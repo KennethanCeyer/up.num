@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CodeBlock, CopyButton, SegmentedControl } from 'wrapup'
+import { CodeBlock, CopyButton, SegmentedControl, highlightCode } from 'wrapup'
 import { REFERENCE_ITEMS, REFERENCE_MODULES, REFERENCE_STATS } from '../data/reference.upx'
 
 const KIND_OPTIONS = [
@@ -89,7 +89,7 @@ export func ReferencePage() {
                         </div>
                         <CopyButton text={item.signature} label="Copy" copiedLabel="Copied" showText={false} />
                     </div>
-                    <pre className="num-ref-sig"><code>{item.signature}</code></pre>
+                    <pre className="num-ref-sig"><code>{highlightCode(item.signature, "up")}</code></pre>
                     <p className="num-muted">{item.summary}</p>
                     {item.fields && item.fields.length > 0 && <ul className="num-ref-params">
                         {item.fields.map((f) => (
