@@ -70,6 +70,7 @@ const EXAMPLES = [
 const args = new Set(process.argv.slice(2));
 const doRun = args.has("--run");
 const doCheck = args.has("--check");
+const upBin = process.env.UP_BIN || "up";
 
 // 1. Guard: zero manual <svg> string building inside examples/*.up
 for (const ex of EXAMPLES) {
@@ -87,8 +88,8 @@ for (const ex of EXAMPLES) {
 
 // 2. Optional execution of all 6 examples at -O3
 if (doRun) {
-  console.log("[sync-examples] Installing examples/ dependencies via `up pkg install`...");
-  const pkgRes = spawnSync("up", ["pkg", "install"], {
+  console.log(`[sync-examples] Installing examples/ dependencies via \`${upBin} pkg install\`...`);
+  const pkgRes = spawnSync(upBin, ["pkg", "install"], {
     cwd: examplesDir,
     stdio: "inherit"
   });
@@ -98,8 +99,8 @@ if (doRun) {
 
   for (const ex of EXAMPLES) {
     const relMain = `examples/${ex.id}/main.up`;
-    console.log(`[sync-examples] Running up run -O3 ${relMain}...`);
-    const res = spawnSync("up", ["run", "-O3", relMain], {
+    console.log(`[sync-examples] Running ${upBin} run -O3 ${relMain}...`);
+    const res = spawnSync(upBin, ["run", "-O3", relMain], {
       cwd: rootDir,
       encoding: "utf8",
       timeout: 60000
