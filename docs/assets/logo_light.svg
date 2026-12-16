@@ -1,11 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 114" width="440" height="114" role="img" aria-label="up.num">
-  <defs>
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&amp;display=swap');
-    </style>
-  </defs>
-  <rect width="440" height="114" fill="#ffffff" />
-  <g transform="translate(22, 23) scale(2.8333)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 136" width="540" height="136" role="img" aria-label="up.num">
+  <rect width="540" height="136" fill="#ffffff" />
+  <g transform="translate(36, 26) scale(3.5)">
     <path d="M3 3 H8 V5.5 H5.5 V18.5 H8 V21 H3 Z" fill="#0a0a0a" />
     <path d="M16 3 H21 V21 H16 V18.5 H18.5 V5.5 H16 Z" fill="#0a0a0a" />
     <rect x="7.5" y="7.5" width="3.75" height="3.75" fill="#0a0a0a" />
@@ -13,8 +8,6 @@
     <rect x="7.5" y="12.75" width="3.75" height="3.75" fill="#6e6e6e" />
     <rect x="12.75" y="12.75" width="3.75" height="3.75" fill="#0a0a0a" />
   </g>
-  <text x="108" y="39.00" xml:space="preserve" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700" fill="#0a0a0a">█  █ █▀▀█   █▀▀█ █  █ █▀▄▀█</text>
-  <text x="108" y="56.55" xml:space="preserve" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700" fill="#0a0a0a">█  █ █  █   █  █ █  █ █ █ █</text>
-  <text x="108" y="74.10" xml:space="preserve" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700" fill="#0a0a0a">█  █ █▀▀▀   █  █ █  █ █   █</text>
-  <text x="108" y="91.65" xml:space="preserve" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="700" fill="#0a0a0a">▀▀▀▀ █    ▀ ▀  ▀ ▀▀▀▀ ▀   ▀</text>
+  <text x="150" y="79" fill="#0a0a0a" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="48" font-weight="700" letter-spacing="-1.5">up.num</text>
+  <text x="152" y="106" fill="#6e6e6e" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="500" letter-spacing="0.4">NDARRAY / LINALG / FFT / SPARSE</text>
 </svg>
