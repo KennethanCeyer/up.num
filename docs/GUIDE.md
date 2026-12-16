@@ -41,7 +41,7 @@ Statistical reductions cover `ndSum`, `ndMean`, `ndVar`, `ndStd`, `ndMedian`, `n
 
 ## Linear Algebra and Decompositions
 
-Dense matrix multiplication (`ndMatmul`) uses a 32x32 cache-blocked `i-p-j` loop with 4-way inner unrolling. For larger matrices, `ndMatmulPar(a, b, workers)` splits row strips across native OS threads via `up` / `down` flows on shared `CMem` buffers.
+Dense matrix multiplication (`ndMatmul`) uses a 32x32 cache-blocked `i-p-j` loop with 4 way inner unrolling. For larger matrices, `ndMatmulPar(a, b, workers)` splits row strips across native OS threads via `up` / `down` flows on shared `CMem` buffers.
 
 ```up
 rng = NumRng(42)
