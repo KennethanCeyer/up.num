@@ -317,3 +317,293 @@ func interp1dLinear(xs: NdArray, ys: NdArray, xq: float) -> float {
     t = (xq - xx.data[lo]) / (xx.data[hi] - xx.data[lo])
     return yy.data[lo] * (1.0 - t) + yy.data[hi] * t
 }
+
+## Natural cubic spline coefficients over ascending knot coordinates.
+class CubicSpline {
+    xs: List<float>
+    a: List<float>
+    b: List<float>
+    c: List<float>
+    d: List<float>
+
+    ## Construct a CubicSpline holding knot coordinates and piecewise cubic coefficients.
+    ##
+    ## @param xs Strictly ascending knot coordinates.
+    ## @param a Constant coefficients (knot values).
+    ## @param b Linear coefficients per interval.
+    ## @param c Quadratic coefficients per interval.
+    ## @param d Cubic coefficients per interval.
+    func init(xs: List<float>, a: List<float>, b: List<float>, c: List<float>, d: List<float>) {
+        this.xs = xs
+        this.a = a
+        this.b = b
+        this.c = c
+        this.d = d
+    }
+
+    ## Evaluate the fitted natural cubic spline at query coordinate xq.
+    ##
+    ## @param xq Query point (clamped to the endpoint interval if outside [xs[0], xs[n-1]]).
+    ## @return Interpolated scalar value S(xq).
+    func eval(xq: float) -> float {
+        n = len(this.xs)
+        if xq <= this.xs[0] { return this.a[0] }
+        if xq >= this.xs[n - 1] { return this.a[n - 1] }
+        lo = 0
+        hi = n - 1
+        while hi - lo > 1 {
+            mid = (lo + hi) / 2
+            if this.xs[mid] <= xq { lo = mid } else { hi = mid }
+        }
+        dx = xq - this.xs[lo]
+        return this.a[lo] + dx * (this.b[lo] + dx * (this.c[lo] + dx * this.d[lo]))
+    }
+}
+
+## Fit a natural cubic spline (zero second derivative at endpoints) to (xs, ys) knots.
+##
+## Solves the tridiagonal system in O(n) time via the Thomas algorithm.
+##
+## @param xs Strictly ascending 1D NdArray of knot coordinates (length >= 3).
+## @param ys 1D NdArray of knot values matching xs.
+## @return Fitted CubicSpline object supporting fast O(log n) evaluation.
+##
+## Example:
+##   sp = cubicSplineFit(ndVec([0.0, 1.0, 2.0, 3.0]), ndVec([0.0, 1.0, 0.0, 1.0]))
+##   val = sp.eval(1.5)
+func cubicSplineFit(xs: NdArray, ys: NdArray) -> CubicSpline {
+    xx = xs.flatten()
+    yy = ys.flatten()
+    n = xx.size
+    if n != yy.size || n < 3 {
+        throw Error("cubicSplineFit requires matching arrays of len >= 3")
+    }
+    h = listFill(n - 1, 0.0)
+    for i in range(n - 1) {
+        h[i] = xx.data[i + 1] - xx.data[i]
+        if h[i] <= 0.0 { throw Error("cubicSplineFit requires strictly ascending xs") }
+    }
+    alpha = listFill(n, 0.0)
+    for i in range(1, n - 1) {
+        alpha[i] = (3.0 / h[i]) * (yy.data[i + 1] - yy.data[i]) - (3.0 / h[i - 1]) * (yy.data[i] - yy.data[i - 1])
+    }
+    l = listFill(n, 1.0)
+    mu = listFill(n, 0.0)
+    z = listFill(n, 0.0)
+    for i in range(1, n - 1) {
+        l[i] = 2.0 * (xx.data[i + 1] - xx.data[i - 1]) - h[i - 1] * mu[i - 1]
+        mu[i] = h[i] / l[i]
+        z[i] = (alpha[i] - h[i - 1] * z[i - 1]) / l[i]
+    }
+    c = listFill(n, 0.0)
+    b = listFill(n - 1, 0.0)
+    d = listFill(n - 1, 0.0)
+    j = n - 2
+    while j >= 0 {
+        c[j] = z[j] - mu[j] * c[j + 1]
+        b[j] = (yy.data[j + 1] - yy.data[j]) / h[j] - h[j] * (c[j + 1] + 2.0 * c[j]) / 3.0
+        d[j] = (c[j + 1] - c[j]) / (3.0 * h[j])
+        j -= 1
+    }
+    return CubicSpline(xx.data.clone(), yy.data.clone(), b, c, d)
+}
+
+## Perform one-shot natural cubic spline 1D interpolation at query coordinate xq.
+##
+## @param xs Strictly ascending 1D NdArray of knot coordinates (length >= 3).
+## @param ys 1D NdArray of knot values matching xs.
+## @param xq Query point.
+## @return Interpolated scalar value at xq.
+func interp1dCubic(xs: NdArray, ys: NdArray, xq: float) -> float {
+    sp = cubicSplineFit(xs, ys)
+    return sp.eval(xq)
+}
+
+## Find a scalar root of f(x) = 0 on [a, b] using Brent's method (inverse quadratic interpolation + secant + bisection).
+##
+## Guarantees bracketed convergence while achieving superlinear speed on smooth functions.
+##
+## @param f Continuous scalar function.
+## @param a Left bracket endpoint.
+## @param b Right bracket endpoint (f(a) and f(b) must have opposite signs).
+## @param tol Absolute root tolerance.
+## @param maxIter Maximum iterations.
+## @return Approximate root location.
+##
+## Example:
+##   r = rootBrentq((x: float) -> float => x * x - 2.0, 1.0, 2.0, 1e-12, 100)
+func rootBrentq(f: (float) -> float, a: float, b: float, tol: float, maxIter: int) -> float {
+    xa = a
+    xb = b
+    fa = f(xa)
+    fb = f(xb)
+    if fa * fb > 0.0 { throw Error("rootBrentq requires opposite signs at endpoints") }
+    if abs(fa) < abs(fb) {
+        t = xa; xa = xb; xb = t
+        tf = fa; fa = fb; fb = tf
+    }
+    xc = xa
+    fc = fa
+    d = xb - xa
+    e = d
+    for iter in range(maxIter) {
+        if abs(fb) <= tol { return xb }
+        if fb * fc > 0.0 {
+            xc = xa
+            fc = fa
+            d = xb - xa
+            e = d
+        }
+        if abs(fc) < abs(fb) {
+            xa = xb; xb = xc; xc = xa
+            fa = fb; fb = fc; fc = fa
+        }
+        tol1 = 2.0 * 2.220446049250313e-16 * abs(xb) + 0.5 * tol
+        xm = 0.5 * (xc - xb)
+        if abs(xm) <= tol1 || fb == 0.0 { return xb }
+        if abs(e) >= tol1 && abs(fa) > abs(fb) {
+            s = fb / fa
+            p = 0.0
+            q = 0.0
+            if xa == xc {
+                p = 2.0 * xm * s
+                q = 1.0 - s
+            } else {
+                q = fa / fc
+                r = fb / fc
+                p = s * (2.0 * xm * q * (q - r) - (xb - xa) * (r - 1.0))
+                q = (q - 1.0) * (r - 1.0) * (s - 1.0)
+            }
+            if p > 0.0 { q = -q }
+            p = abs(p)
+            min1 = 3.0 * xm * q - abs(tol1 * q)
+            min2 = abs(e * q)
+            bound = if min1 < min2 { min1 } else { min2 }
+            if 2.0 * p < bound {
+                e = d
+                d = p / q
+            } else {
+                d = xm
+                e = d
+            }
+        } else {
+            d = xm
+            e = d
+        }
+        xa = xb
+        fa = fb
+        if abs(d) > tol1 {
+            xb += d
+        } else if xm > 0.0 {
+            xb += tol1
+        } else {
+            xb -= tol1
+        }
+        fb = f(xb)
+    }
+    return xb
+}
+
+## Minimize a multivariate objective f(x) without derivatives via the Nelder-Mead downhill simplex algorithm.
+##
+## @param f Objective callback taking a List<float> parameter vector.
+## @param x0 Initial parameter vector of length n >= 1.
+## @param tol Convergence tolerance on simplex function spread.
+## @param maxIter Maximum simplex iterations.
+## @return Optimized parameter vector.
+##
+## Example:
+##   opt = minimizeNelderMead((p: List<float>) -> float => (p[0] - 2.0)*(p[0] - 2.0) + (p[1] + 1.0)*(p[1] + 1.0), [0.0, 0.0], 1e-8, 500)
+func minimizeNelderMead(f: (List<float>) -> float, x0: List<float>, tol: float, maxIter: int) -> List<float> {
+    n = len(x0)
+    if n == 0 { return List<float>() }
+    m = n + 1
+    simplex = List<List<float>>()
+    fvals = listFill(m, 0.0)
+    simplex.push(x0.clone())
+    fvals[0] = f(simplex[0])
+    for i in range(n) {
+        pt = x0.clone()
+        step = if abs(pt[i]) > 1e-4 { 0.05 * pt[i] } else { 0.0025 }
+        pt[i] += step
+        simplex.push(pt)
+        fvals[i + 1] = f(pt)
+    }
+    order = listFill(m, 0)
+    for i in range(m) { order[i] = i }
+    for iter in range(maxIter) {
+        # Insertion sort simplex vertex indices by ascending fvals
+        for i in range(1, m) {
+            key = order[i]
+            kv = fvals[key]
+            j = i - 1
+            while j >= 0 && fvals[order[j]] > kv {
+                order[j + 1] = order[j]
+                j -= 1
+            }
+            order[j + 1] = key
+        }
+        best = order[0]
+        worst = order[m - 1]
+        secondWorst = order[m - 2]
+        if abs(fvals[worst] - fvals[best]) <= tol { break }
+        # Centroid of all vertices except worst
+        centroid = listFill(n, 0.0)
+        for k in range(m - 1) {
+            v = simplex[order[k]]
+            for d in range(n) { centroid[d] += v[d] }
+        }
+        invN = 1.0 / float(n)
+        for d in range(n) { centroid[d] *= invN }
+        # Reflection
+        xr = listFill(n, 0.0)
+        vw = simplex[worst]
+        for d in range(n) { xr[d] = centroid[d] + (centroid[d] - vw[d]) }
+        fr = f(xr)
+        if fr < fvals[best] {
+            # Expansion
+            xe = listFill(n, 0.0)
+            for d in range(n) { xe[d] = centroid[d] + 2.0 * (xr[d] - centroid[d]) }
+            fe = f(xe)
+            if fe < fr {
+                simplex[worst] = xe
+                fvals[worst] = fe
+            } else {
+                simplex[worst] = xr
+                fvals[worst] = fr
+            }
+        } else if fr < fvals[secondWorst] {
+            simplex[worst] = xr
+            fvals[worst] = fr
+        } else {
+            # Contraction
+            xc = listFill(n, 0.0)
+            if fr < fvals[worst] {
+                for d in range(n) { xc[d] = centroid[d] + 0.5 * (xr[d] - centroid[d]) }
+            } else {
+                for d in range(n) { xc[d] = centroid[d] + 0.5 * (vw[d] - centroid[d]) }
+            }
+            fc = f(xc)
+            if fc < fvals[worst] {
+                simplex[worst] = xc
+                fvals[worst] = fc
+            } else {
+                # Shrink toward best
+                vb = simplex[best]
+                for k in range(1, m) {
+                    idx = order[k]
+                    vk = simplex[idx]
+                    nv = listFill(n, 0.0)
+                    for d in range(n) { nv[d] = vb[d] + 0.5 * (vk[d] - vb[d]) }
+                    simplex[idx] = nv
+                    fvals[idx] = f(nv)
+                }
+            }
+        }
+    }
+    bestIdx = 0
+    for i in range(1, m) {
+        if fvals[i] < fvals[bestIdx] { bestIdx = i }
+    }
+    return simplex[bestIdx].clone()
+}

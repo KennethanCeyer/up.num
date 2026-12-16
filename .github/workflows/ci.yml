@@ -23,7 +23,7 @@ jobs:
             os: ubuntu-latest
             coverage_gate: true
           - label: macOS arm64
-            os: macos-latest
+            os: macos-14
             coverage_gate: false
           - label: Windows x86_64
             os: windows-latest
@@ -42,7 +42,7 @@ jobs:
           repository: KennethanCeyer/up
           path: up
 
-      - name: Install standalone up v0.2.0+ toolchain (Unix, zero Zig required)
+      - name: Install standalone up v0.2.0+ toolchain (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
@@ -50,8 +50,23 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/main/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
-          up version --verbose
-          up version --verbose | grep -q "libLLVM 18 in-process"
+          VER_OUT="$(up version --verbose)"
+          printf '%s\n' "$VER_OUT"
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"
+            echo "UP_BACKEND=embedded" >> "$GITHUB_ENV"
+          else
+            if printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"; then
+              echo "UP_BACKEND=embedded" >> "$GITHUB_ENV"
+            else
+              echo "macOS runner using driver backend; installing Zig 0.13.0 for native arm64 linking"
+              mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
+              curl -fsSL "https://ziglang.org/download/0.13.0/zig-macos-aarch64-0.13.0.tar.xz" \
+                | tar -xJ -C "$HOME/.local/opt"
+              ln -sf "$HOME/.local/opt/zig-macos-aarch64-0.13.0/zig" "$HOME/.local/bin/zig"
+              "$HOME/.local/bin/zig" version
+            fi
+          fi
 
       - name: Install standalone up v0.2.0+ toolchain (Windows, zero Zig required)
         if: runner.os == 'Windows'
@@ -106,13 +121,13 @@ jobs:
           set -euo pipefail
           OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/num_test.up
 
-      - name: Run full test suite with coverage gate (>= 95%) (macOS standalone)
+      - name: Run full test suite with coverage gate (>= 95%) (macOS)
         if: runner.os == 'macOS'
         working-directory: pkg
         shell: bash
         run: |
           set -euo pipefail
-          UP_BACKEND=embedded up test --coverage --min-coverage 95 --no-cache tests/
+          up test --coverage --min-coverage 95 --no-cache tests/
 
       - name: Run full test suite with coverage gate (>= 95%) (Windows standalone)
         if: runner.os == 'Windows'

@@ -1,67 +1,112 @@
 import { useState } from 'react'
 import { CodeBlock, SegmentedControl, StepSlider, Tabs } from 'wrapup'
 
-const PG_TABS = [
-    { id: "matrix", label: "Matrix and SVD", icon: "ri-grid-line" },
-    { id: "fft", label: "FFT Spectrum", icon: "ri-pulse-line" },
-    { id: "ode", label: "ODE Trajectory", icon: "ri-line-chart-line" }
-]
-
-const DIAG_STEPS = [
-    { id: "2", label: "2.0" },
-    { id: "3", label: "3.0" },
-    { id: "4", label: "4.0" },
-    { id: "5", label: "5.0" },
-    { id: "6", label: "6.0" }
-]
-
-const COUPLE_STEPS = [
-    { id: "0", label: "0.0" },
-    { id: "0.5", label: "0.5" },
-    { id: "1.0", label: "1.0" },
-    { id: "1.5", label: "1.5" },
-    { id: "2.0", label: "2.0" }
+const LAB_TABS = [
+    { id: "fft", label: "FFT and Windowing", icon: "ri-pulse-line" },
+    { id: "matrix", label: "Linear Algebra and SVD", icon: "ri-grid-line" },
+    { id: "ode", label: "ODE and Curve Fitting", icon: "ri-line-chart-line" }
 ]
 
 const FREQ1_STEPS = [
-    { id: "3", label: "3 Hz" },
-    { id: "6", label: "6 Hz" },
-    { id: "10", label: "10 Hz" },
-    { id: "14", label: "14 Hz" },
-    { id: "20", label: "20 Hz" }
+    { id: "3.5", label: "3.5 Hz" },
+    { id: "6", label: "6.0 Hz" },
+    { id: "10.5", label: "10.5 Hz" },
+    { id: "14", label: "14.0 Hz" },
+    { id: "20", label: "20.0 Hz" }
 ]
 
 const FREQ2_STEPS = [
     { id: "0", label: "Off" },
-    { id: "8", label: "8 Hz" },
+    { id: "9", label: "9 Hz" },
     { id: "16", label: "16 Hz" },
     { id: "24", label: "24 Hz" }
 ]
 
+const NOISE_STEPS = [
+    { id: "0", label: "0.00" },
+    { id: "0.15", label: "0.15" },
+    { id: "0.35", label: "0.35" },
+    { id: "0.6", label: "0.60" }
+]
+
+const WINDOW_OPTS = [
+    { value: "rect", label: "Rect" },
+    { value: "hann", label: "Hann" },
+    { value: "hamming", label: "Hamming" },
+    { value: "blackman", label: "Blackman" }
+]
+
+const MAT_A00_STEPS = [
+    { id: "1.5", label: "1.5" },
+    { id: "2.5", label: "2.5" },
+    { id: "3.5", label: "3.5" },
+    { id: "4.5", label: "4.5" }
+]
+
+const MAT_A01_STEPS = [
+    { id: "-1.5", label: "-1.5" },
+    { id: "0.0", label: "0.0" },
+    { id: "1.0", label: "1.0" },
+    { id: "2.0", label: "2.0" }
+]
+
+const MAT_A10_STEPS = [
+    { id: "-1.0", label: "-1.0" },
+    { id: "0.0", label: "0.0" },
+    { id: "0.5", label: "0.5" },
+    { id: "1.5", label: "1.5" }
+]
+
+const MAT_A11_STEPS = [
+    { id: "1.0", label: "1.0" },
+    { id: "2.0", label: "2.0" },
+    { id: "3.0", label: "3.0" },
+    { id: "4.0", label: "4.0" }
+]
+
+const SIM_OPTS = [
+    { value: "oscillator", label: "Damped Oscillator" },
+    { value: "lotka", label: "Lotka-Volterra" },
+    { value: "polyfit", label: "Polynomial Fit" }
+]
+
 const DAMP_STEPS = [
+    { id: "0.1", label: "0.10" },
     { id: "0.25", label: "0.25" },
     { id: "0.5", label: "0.50" },
-    { id: "1.0", label: "1.00" },
-    { id: "1.5", label: "1.50" },
-    { id: "2.0", label: "2.00" }
+    { id: "0.9", label: "0.90" },
+    { id: "1.4", label: "1.40" }
 ]
 
-const RK4_STEPS = [
-    { id: "8", label: "8 steps" },
-    { id: "16", label: "16 steps" },
-    { id: "32", label: "32 steps" },
-    { id: "64", label: "64 steps" }
+const POLY_DEG_STEPS = [
+    { id: "1", label: "Deg 1" },
+    { id: "2", label: "Deg 2" },
+    { id: "3", label: "Deg 3" },
+    { id: "4", label: "Deg 4" },
+    { id: "5", label: "Deg 5" },
+    { id: "6", label: "Deg 6" }
 ]
 
-func computeDftMag(n, f1, f2) {
-    const samples = []
+func windowWeight(kind, i, n) {
+    if kind === "rect" { return 1.0 }
+    const r = (2.0 * Math.PI * i) / (n - 1)
+    if kind === "hann" { return 0.5 * (1.0 - Math.cos(r)) }
+    if kind === "hamming" { return 0.54 - 0.46 * Math.cos(r) }
+    return 0.42 - 0.5 * Math.cos(r) + 0.08 * Math.cos(2.0 * r)
+}
+
+func computeFftLab(n, f1, f2, noiseAmp, winKind) {
+    const raw = []
+    const windowed = []
     for (let t = 0; t < n; t = t + 1) {
         const phase = (2.0 * Math.PI * t) / n
         let v = Math.sin(phase * f1)
-        if f2 > 0 {
-            v = v + 0.55 * Math.sin(phase * f2)
-        }
-        samples.push(v)
+        if f2 > 0 { v = v + 0.55 * Math.sin(phase * f2) }
+        // Deterministic pseudo-noise so SSR and client match cleanly
+        const pseudo = Math.sin(t * 12.9898 + 1.23) * 0.5 + Math.cos(t * 78.233 + 0.4) * 0.5
+        v = v + noiseAmp * pseudo
+        raw.push(v)
+        windowed.push(v * windowWeight(winKind, t, n))
     }
     const half = n / 2 + 1
     const mags = []
@@ -72,8 +117,8 @@ func computeDftMag(n, f1, f2) {
         let im = 0.0
         for (let t = 0; t < n; t = t + 1) {
             const ang = (-2.0 * Math.PI * k * t) / n
-            re = re + samples[t] * Math.cos(ang)
-            im = im + samples[t] * Math.sin(ang)
+            re = re + windowed[t] * Math.cos(ang)
+            im = im + windowed[t] * Math.sin(ang)
         }
         const m = Math.sqrt(re * re + im * im) / (n * 0.5)
         mags.push(m)
@@ -82,83 +127,214 @@ func computeDftMag(n, f1, f2) {
             peakBin = k
         }
     }
-    return { mags, maxMag, peakBin }
+    let sideSum = 0.0
+    let sideCnt = 0
+    for (let k = 0; k < half; k = k + 1) {
+        if Math.abs(k - peakBin) > 2 {
+            sideSum = sideSum + mags[k]
+            sideCnt = sideCnt + 1
+        }
+    }
+    const noiseFloor = sideCnt > 0 ? sideSum / sideCnt : 0.0
+    return { raw, windowed, mags, maxMag, peakBin, noiseFloor }
 }
 
-func computeRk4(mode, k, steps) {
-    const tEnd = 4.0
+func computeMatrixSvd2x2(a, b, c, d) {
+    // Singular values from eigenvalues of A^T A
+    const g00 = a * a + c * c
+    const g01 = a * b + c * d
+    const g11 = b * b + d * d
+    const trG = g00 + g11
+    const diff = g00 - g11
+    const disc = Math.sqrt(Math.max(0.0, diff * diff + 4.0 * g01 * g01))
+    const s0 = Math.sqrt(Math.max(0.0, 0.5 * (trG + disc)))
+    const s1 = Math.sqrt(Math.max(0.0, 0.5 * (trG - disc)))
+    const det = a * d - b * c
+    const trace = a + d
+    const frob = Math.sqrt(a * a + b * b + c * c + d * d)
+    const cond = s1 > 1e-9 ? s0 / s1 : 999.9
+    const x0 = Math.abs(det) > 1e-9 ? (d - b) / det : 0.0
+    const x1 = Math.abs(det) > 1e-9 ? (a - c) / det : 0.0
+    return { s0, s1, det, trace, frob, cond, x0, x1 }
+}
+
+func computeDampedOscillator(zeta) {
+    const steps = 80
+    const tEnd = 10.0
     const h = tEnd / steps
-    let y = mode === "logistic" ? 0.15 : 1.0
-    const pts = [{ t: 0.0, y: y }]
-    const deriv = (yv) => mode === "logistic" ? (k * yv * (1.0 - yv)) : (-k * yv)
+    const omega = 2.4
+    let x = 1.0
+    let v = 0.0
+    const pts = [{ t: 0.0, y: x }]
     for (let i = 0; i < steps; i = i + 1) {
-        const k1 = deriv(y)
-        const k2 = deriv(y + 0.5 * h * k1)
-        const k3 = deriv(y + 0.5 * h * k2)
-        const k4 = deriv(y + h * k3)
-        y = y + (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
-        pts.push({ t: (i + 1) * h, y: y })
+        const dx1 = v
+        const dv1 = -2.0 * zeta * omega * v - omega * omega * x
+        const x2 = x + 0.5 * h * dx1
+        const v2 = v + 0.5 * h * dv1
+        const dx2 = v2
+        const dv2 = -2.0 * zeta * omega * v2 - omega * omega * x2
+        const x3 = x + 0.5 * h * dx2
+        const v3 = v + 0.5 * h * dv2
+        const dx3 = v3
+        const dv3 = -2.0 * zeta * omega * v3 - omega * omega * x3
+        const x4 = x + h * dx3
+        const v4 = v + h * dv3
+        const dx4 = v4
+        const dv4 = -2.0 * zeta * omega * v4 - omega * omega * x4
+        x = x + (h / 6.0) * (dx1 + 2.0 * dx2 + 2.0 * dx3 + dx4)
+        v = v + (h / 6.0) * (dv1 + 2.0 * dv2 + 2.0 * dv3 + dv4)
+        pts.push({ t: (i + 1) * h, y: x })
     }
-    const exactEnd = mode === "logistic"
-        ? (1.0 / (1.0 + ((1.0 - 0.15) / 0.15) * Math.exp(-k * tEnd)))
-        : Math.exp(-k * tEnd)
-    const err = Math.abs(y - exactEnd)
-    return { pts, endVal: y, exactEnd, err }
+    return { pts, finalVal: x, finalVel: v }
+}
+
+func computeLotkaVolterra(beta) {
+    const steps = 100
+    const tEnd = 12.0
+    const h = tEnd / steps
+    const alpha = 1.1
+    const delta = 0.25
+    const gamma = 0.6
+    let prey = 1.6
+    let pred = 0.8
+    const preyPts = [{ t: 0.0, y: prey }]
+    const predPts = [{ t: 0.0, y: pred }]
+    for (let i = 0; i < steps; i = i + 1) {
+        const dp1 = alpha * prey - beta * prey * pred
+        const dq1 = delta * prey * pred - gamma * pred
+        const p2 = prey + 0.5 * h * dp1
+        const q2 = pred + 0.5 * h * dq1
+        const dp2 = alpha * p2 - beta * p2 * q2
+        const dq2 = delta * p2 * q2 - gamma * q2
+        const p3 = prey + 0.5 * h * dp2
+        const q3 = pred + 0.5 * h * dq2
+        const dp3 = alpha * p3 - beta * p3 * q3
+        const dq3 = delta * p3 * q3 - gamma * q3
+        const p4 = prey + h * dp3
+        const q4 = pred + h * dq3
+        const dp4 = alpha * p4 - beta * p4 * q4
+        const dq4 = delta * p4 * q4 - gamma * q4
+        prey = Math.max(0.05, prey + (h / 6.0) * (dp1 + 2.0 * dp2 + 2.0 * dp3 + dp4))
+        pred = Math.max(0.05, pred + (h / 6.0) * (dq1 + 2.0 * dq2 + 2.0 * dq3 + dq4))
+        preyPts.push({ t: (i + 1) * h, y: prey })
+        predPts.push({ t: (i + 1) * h, y: pred })
+    }
+    return { preyPts, predPts, finalPrey: prey, finalPred: pred }
+}
+
+func solveNormalEquations(xs, ys, deg) {
+    const m = deg + 1
+    const n = xs.length
+    const ata = []
+    const atb = []
+    for (let r = 0; r < m; r = r + 1) {
+        const row = []
+        for (let c = 0; c < m; c = c + 1) {
+            let s = 0.0
+            for (let i = 0; i < n; i = i + 1) { s = s + Math.pow(xs[i], r + c) }
+            row.push(s + (r === c ? 1e-9 : 0.0))
+        }
+        ata.push(row)
+        let b = 0.0
+        for (let i = 0; i < n; i = i + 1) { b = b + Math.pow(xs[i], r) * ys[i] }
+        atb.push(b)
+    }
+    // Gaussian elimination with partial pivoting
+    for (let k = 0; k < m; k = k + 1) {
+        let piv = k
+        for (let r = k + 1; r < m; r = r + 1) {
+            if Math.abs(ata[r][k]) > Math.abs(ata[piv][k]) { piv = r }
+        }
+        if piv !== k {
+            const tmp = ata[k]; ata[k] = ata[piv]; ata[piv] = tmp
+            const tb = atb[k]; atb[k] = atb[piv]; atb[piv] = tb
+        }
+        const diag = Math.abs(ata[k][k]) > 1e-12 ? ata[k][k] : 1e-12
+        for (let r = k + 1; r < m; r = r + 1) {
+            const fac = ata[r][k] / diag
+            for (let c = k; c < m; c = c + 1) { ata[r][c] = ata[r][c] - fac * ata[k][c] }
+            atb[r] = atb[r] - fac * atb[k]
+        }
+    }
+    const coeffsAsc = []
+    for (let i = 0; i < m; i = i + 1) { coeffsAsc.push(0.0) }
+    for (let k = m - 1; k >= 0; k = k - 1) {
+        let s = atb[k]
+        for (let c = k + 1; c < m; c = c + 1) { s = s - ata[k][c] * coeffsAsc[c] }
+        coeffsAsc[k] = s / (Math.abs(ata[k][k]) > 1e-12 ? ata[k][k] : 1e-12)
+    }
+    return coeffsAsc
+}
+
+func computePolyFitLab(deg) {
+    const xs = []
+    const ys = []
+    const nPts = 18
+    for (let i = 0; i < nPts; i = i + 1) {
+        const x = -1.0 + (2.0 * i) / (nPts - 1)
+        const noise = 0.08 * Math.sin(i * 4.3 + 0.7)
+        const y = Math.sin(2.4 * x) + 0.25 * x * x + noise
+        xs.push(x)
+        ys.push(y)
+    }
+    const coeffsAsc = solveNormalEquations(xs, ys, deg)
+    const evalPoly = (x) => {
+        let acc = 0.0
+        for (let k = coeffsAsc.length - 1; k >= 0; k = k - 1) { acc = acc * x + coeffsAsc[k] }
+        return acc
+    }
+    let sqErr = 0.0
+    for (let i = 0; i < nPts; i = i + 1) {
+        const e = evalPoly(xs[i]) - ys[i]
+        sqErr = sqErr + e * e
+    }
+    const rmse = Math.sqrt(sqErr / nPts)
+    const curvePts = []
+    for (let i = 0; i <= 60; i = i + 1) {
+        const x = -1.0 + (2.0 * i) / 60.0
+        curvePts.push({ x, y: evalPoly(x) })
+    }
+    return { xs, ys, curvePts, rmse, coeffsAsc }
 }
 
 export func PlaygroundPage() {
-    const [tab, setTab] = useState("matrix")
-    const [diagStr, setDiagStr] = useState("4")
-    const [coupleStr, setCoupleStr] = useState("1.0")
+    const [tab, setTab] = useState("fft")
+
+    // FFT & Windowing state
     const [f1Str, setF1Str] = useState("6")
     const [f2Str, setF2Str] = useState("16")
-    const [odeMode, setOdeMode] = useState("decay")
-    const [dampStr, setDampStr] = useState("0.5")
-    const [stepStr, setStepStr] = useState("32")
+    const [noiseStr, setNoiseStr] = useState("0.15")
+    const [winKind, setWinKind] = useState("hann")
 
-    // Matrix 2x2 symmetric A = [[d, c], [c, d - 0.5]], b = [1, 1]
-    const d = Number(diagStr)
-    const c = Number(coupleStr)
-    const d2 = d - 0.5
-    const det = d * d2 - c * c
-    const tr = d + d2
-    const disc = Math.sqrt(Math.max(0.0, (d - d2) * (d - d2) + 4.0 * c * c))
-    const lam1 = 0.5 * (tr + disc)
-    const lam2 = 0.5 * (tr - disc)
-    const cond = Math.abs(lam2) > 1e-9 ? Math.abs(lam1 / lam2) : 999.9
-    const solX0 = Math.abs(det) > 1e-9 ? (d2 - c) / det : 0.0
-    const solX1 = Math.abs(det) > 1e-9 ? (d - c) / det : 0.0
+    // Matrix & SVD state
+    const [a00Str, setA00Str] = useState("3.5")
+    const [a01Str, setA01Str] = useState("1.0")
+    const [a10Str, setA10Str] = useState("0.5")
+    const [a11Str, setA11Str] = useState("2.0")
 
-    // Ellipse points for unit circle mapped by A / max(lam1, 1)
-    const ellPts = []
-    const scaleNorm = Math.max(lam1, 1.0)
-    for (let i = 0; i <= 48; i = i + 1) {
-        const th = (2.0 * Math.PI * i) / 48
-        const ux = Math.cos(th)
-        const uy = Math.sin(th)
-        const vx = (d * ux + c * uy) / scaleNorm
-        const vy = (c * ux + d2 * uy) / scaleNorm
-        const px = 160 + vx * 96
-        const py = 110 - vy * 80
-        ellPts.push(px.toFixed(1) + "," + py.toFixed(1))
-    }
+    // ODE & Curve Fitting state
+    const [simMode, setSimMode] = useState("oscillator")
+    const [dampStr, setDampStr] = useState("0.25")
+    const [polyDegStr, setPolyDegStr] = useState("3")
 
-    const matrixCode = [
-        "import mod",
-        "",
-        "a = ndMat(2, 2, [" + d.toFixed(1) + ", " + c.toFixed(1) + ", " + c.toFixed(1) + ", " + d2.toFixed(1) + "])",
-        "b = ndVec([1.0, 1.0])",
-        "x = linalgSolve(a, b)",
-        "res = svd(a)",
-        "print(\"det:\", linalgDet(a), \"cond:\", linalgCond(a))",
-        "print(\"x:\", x.toStr(), \"s:\", res.s.toStr())"
-    ].join("\n")
-
-    // FFT Spectrum (64 points -> 33 half-spectrum bins)
+    // Compute FFT Lab
     const f1 = Number(f1Str)
     const f2 = Number(f2Str)
-    const fftRes = computeDftMag(64, f1, f2)
+    const noiseAmp = Number(noiseStr)
+    const fftRes = computeFftLab(64, f1, f2, noiseAmp, winKind)
+    const waveLine = fftRes.windowed.map((v, i) => {
+        const x = 36 + (i / 63.0) * 444
+        const y = 70 - Math.max(-1.8, Math.min(1.8, v)) * 30
+        return x.toFixed(1) + "," + y.toFixed(1)
+    }).join(" ")
+    const rawWaveLine = fftRes.raw.map((v, i) => {
+        const x = 36 + (i / 63.0) * 444
+        const y = 70 - Math.max(-1.8, Math.min(1.8, v)) * 30
+        return x.toFixed(1) + "," + y.toFixed(1)
+    }).join(" ")
+    const winFnName = winKind === "hann" ? "windowHann(64)" : winKind === "hamming" ? "windowHamming(64)" : winKind === "blackman" ? "windowBlackman(64)" : "ndOnes([64])"
     const fftCode = [
+        "import math",
         "import mod",
         "",
         "n = 64",
@@ -166,85 +342,120 @@ export func PlaygroundPage() {
         f2 > 0
             ? "sig = ndAdd(ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f1.toFixed(1) + ")), ndMulScalar(ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f2.toFixed(1) + ")), 0.55))"
             : "sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f1.toFixed(1) + "))",
-        "mag = rfft(sig).magnitude()",
-        "print(\"peak bin:\", ndArgmax(mag))"
+        "win = " + winFnName,
+        "psd = rfftPower(ndMul(sig, win))",
+        "print(\"peak bin =\", ndArgmax(psd))"
     ].join("\n")
 
-    // ODE RK4
-    const kVal = Number(dampStr)
-    const nSteps = Number(stepStr)
-    const odeRes = computeRk4(odeMode, kVal, nSteps)
-    const odeLine = odeRes.pts.map((pt) => {
-        const x = 44 + (pt.t / 4.0) * 420
-        const y = 186 - Math.max(0.0, Math.min(1.05, pt.y)) * 150
+    // Compute Matrix & SVD Lab
+    const a00 = Number(a00Str)
+    const a01 = Number(a01Str)
+    const a10 = Number(a10Str)
+    const a11 = Number(a11Str)
+    const matRes = computeMatrixSvd2x2(a00, a01, a10, a11)
+    const scaleNorm = Math.max(matRes.s0, 1.5)
+    const ellPts = []
+    for (let i = 0; i <= 48; i = i + 1) {
+        const th = (2.0 * Math.PI * i) / 48
+        const ux = Math.cos(th)
+        const uy = Math.sin(th)
+        const vx = (a00 * ux + a01 * uy) / scaleNorm
+        const vy = (a10 * ux + a11 * uy) / scaleNorm
+        ellPts.push((160 + vx * 92).toFixed(1) + "," + (115 - vy * 82).toFixed(1))
+    }
+    const e1x = 160 + (a00 / scaleNorm) * 92
+    const e1y = 115 - (a10 / scaleNorm) * 82
+    const e2x = 160 + (a01 / scaleNorm) * 92
+    const e2y = 115 - (a11 / scaleNorm) * 82
+    const matrixCode = [
+        "import mod",
+        "",
+        "a = ndMat(2, 2, [" + a00.toFixed(1) + ", " + a01.toFixed(1) + ", " + a10.toFixed(1) + ", " + a11.toFixed(1) + "])",
+        "b = ndVec([1.0, 1.0])",
+        "x = linalgSolve(a, b)",
+        "res = svd(a)",
+        "print(\"det =\", linalgDet(a), \"cond =\", linalgCond(a))",
+        "print(\"singular values =\", res.s.toStr(), \"x =\", x.toStr())"
+    ].join("\n")
+
+    // Compute ODE & Polyfit Lab
+    const dampVal = Number(dampStr)
+    const polyDeg = Number(polyDegStr)
+    const oscRes = computeDampedOscillator(dampVal)
+    const lvRes = computeLotkaVolterra(Math.max(0.2, dampVal))
+    const polyRes = computePolyFitLab(polyDeg)
+
+    const oscLine = oscRes.pts.map((pt) => {
+        const x = 44 + (pt.t / 10.0) * 424
+        const y = 112 - Math.max(-1.1, Math.min(1.1, pt.y)) * 78
         return x.toFixed(1) + "," + y.toFixed(1)
     }).join(" ")
 
-    const odeCode = [
-        "import mod",
-        "",
-        odeMode === "logistic"
-            ? "traj = odeRk4((t: float, y: float) -> float => " + kVal.toFixed(2) + " * y * (1.0 - y), 0.15, 0.0, 4.0, " + nSteps + ")"
-            : "traj = odeRk4((t: float, y: float) -> float => -" + kVal.toFixed(2) + " * y, 1.0, 0.0, 4.0, " + nSteps + ")",
-        "print(\"y(4.0) =\", formatFloat(traj.get1(" + nSteps + "), 6))"
-    ].join("\n")
+    const lvPreyLine = lvRes.preyPts.map((pt) => {
+        const x = 44 + (pt.t / 12.0) * 424
+        const y = 188 - Math.max(0.0, Math.min(6.0, pt.y)) * 27
+        return x.toFixed(1) + "," + y.toFixed(1)
+    }).join(" ")
+
+    const lvPredLine = lvRes.predPts.map((pt) => {
+        const x = 44 + (pt.t / 12.0) * 424
+        const y = 188 - Math.max(0.0, Math.min(6.0, pt.y)) * 27
+        return x.toFixed(1) + "," + y.toFixed(1)
+    }).join(" ")
+
+    const polyLine = polyRes.curvePts.map((pt) => {
+        const x = 44 + ((pt.x + 1.0) / 2.0) * 424
+        const y = 112 - Math.max(-1.4, Math.min(1.4, pt.y)) * 58
+        return x.toFixed(1) + "," + y.toFixed(1)
+    }).join(" ")
+
+    const simCode = simMode === "polyfit"
+        ? [
+            "import math",
+            "import mod",
+            "",
+            "xs = ndLinspace(-1.0, 1.0, 18)",
+            "ys = ndAdd(ndSin(ndMulScalar(xs, 2.4)), ndMulScalar(ndMul(xs, xs), 0.25))",
+            "coeffs = polyfit(xs, ys, " + polyDeg + ")",
+            "print(\"p(0.5) =\", formatFloat(polyval(coeffs, 0.5), 5))"
+        ].join("\n")
+        : simMode === "lotka"
+            ? [
+                "import mod",
+                "",
+                "# Coupled RK4 Lotka-Volterra predator-prey update",
+                "prey = odeRk4((t: float, y: float) -> float => 1.1 * y - " + Math.max(0.2, dampVal).toFixed(2) + " * y * 0.8, 1.6, 0.0, 12.0, 100)",
+                "print(\"prey(12.0) =\", formatFloat(prey.get1(100), 4))"
+            ].join("\n")
+            : [
+                "import math",
+                "import mod",
+                "",
+                "# Damped harmonic envelope via odeRk4 (zeta = " + dampVal.toFixed(2) + ")",
+                "env = odeRk4((t: float, y: float) -> float => -" + (dampVal * 2.4).toFixed(2) + " * y, 1.0, 0.0, 10.0, 80)",
+                "print(\"envelope(10.0) =\", formatFloat(env.get1(80), 5))"
+            ].join("\n")
 
     return <div className="num-page">
         <div className="num-section-head">
-            <span className="num-kicker">Interactive Explorer</span>
-            <h1 className="num-h1">Numerical Playground</h1>
+            <span className="num-kicker">Interactive Numerical Lab</span>
+            <h1 className="num-h1">Explore Algorithms Live</h1>
             <p className="num-lead">
-                Adjust matrix conditioning, signal harmonics, or ODE integration parameters to inspect live computed results and copy matching up.num code.
+                Adjust window functions, matrix entries, damping rates, or polynomial degrees to inspect live monochrome plots and copy matching up.num code.
             </p>
         </div>
 
-        <Tabs tabs={PG_TABS} activeId={tab} onChange={setTab} ariaLabel="Playground modes" />
-
-        {tab === "matrix" && <div className="num-pg-grid" style={{ marginTop: "24px" }}>
-            <div className="num-pg-controls">
-                <h2 className="num-h3">Symmetric Matrix Parameters</h2>
-                <StepSlider
-                    label="Diagonal Entry a00"
-                    options={DIAG_STEPS}
-                    value={diagStr}
-                    onChange={setDiagStr}
-                    ariaLabel="Diagonal entry"
-                />
-                <StepSlider
-                    label="Off-Diagonal Coupling"
-                    options={COUPLE_STEPS}
-                    value={coupleStr}
-                    onChange={setCoupleStr}
-                    ariaLabel="Off-diagonal coupling"
-                />
-                <div className="num-matrix-grid">
-                    <div className="num-matrix-cell"><span>det(A)</span><strong>{det.toFixed(2)}</strong></div>
-                    <div className="num-matrix-cell"><span>cond(A)</span><strong>{cond.toFixed(2)}</strong></div>
-                    <div className="num-matrix-cell"><span>s0</span><strong>{Math.abs(lam1).toFixed(3)}</strong></div>
-                    <div className="num-matrix-cell"><span>s1</span><strong>{Math.abs(lam2).toFixed(3)}</strong></div>
-                    <div className="num-matrix-cell"><span>x[0]</span><strong>{solX0.toFixed(3)}</strong></div>
-                    <div className="num-matrix-cell"><span>x[1]</span><strong>{solX1.toFixed(3)}</strong></div>
-                </div>
-            </div>
-            <div className="num-pg-output">
-                <div className="num-chart-box">
-                    <span className="num-kicker">Unit Circle Image Under A (Normalized)</span>
-                    <svg viewBox="0 0 320 220" className="num-plot-svg" role="img" aria-label="Matrix linear transformation plot">
-                        <line x1="20" y1="110" x2="300" y2="110" stroke="var(--border-subtle)" strokeWidth="1" />
-                        <line x1="160" y1="16" x2="160" y2="204" stroke="var(--border-subtle)" strokeWidth="1" />
-                        <circle cx="160" cy="110" r="64" fill="none" stroke="var(--text-tertiary)" strokeDasharray="4 4" strokeWidth="1.2" />
-                        <polygon points={ellPts.join(" ")} fill="none" stroke="var(--text-primary)" strokeWidth="2.2" />
-                        <text x="26" y="30" fill="var(--text-secondary)" fontSize="11" fontFamily="var(--font-mono)">dashed: ||u|| = 1</text>
-                        <text x="26" y="46" fill="var(--text-primary)" fontSize="11" fontFamily="var(--font-mono)">solid: A * u</text>
-                    </svg>
-                </div>
-                <CodeBlock code={matrixCode} title="Matching up.num snippet" lang="up" />
-            </div>
-        </div>}
+        <Tabs tabs={LAB_TABS} activeId={tab} onChange={setTab} ariaLabel="Numerical lab tabs" />
 
         {tab === "fft" && <div className="num-pg-grid" style={{ marginTop: "24px" }}>
             <div className="num-pg-controls">
-                <h2 className="num-h3">64 Point Signal Harmonics</h2>
+                <h2 className="num-h3">Signal and Window Controls</h2>
+                <SegmentedControl
+                    options={WINDOW_OPTS}
+                    value={winKind}
+                    onChange={setWinKind}
+                    ariaLabel="Window function"
+                />
                 <StepSlider
                     label="Primary Frequency"
                     options={FREQ1_STEPS}
@@ -259,80 +470,160 @@ export func PlaygroundPage() {
                     onChange={setF2Str}
                     ariaLabel="Secondary harmonic"
                 />
+                <StepSlider
+                    label="Noise Amplitude"
+                    options={NOISE_STEPS}
+                    value={noiseStr}
+                    onChange={setNoiseStr}
+                    ariaLabel="Noise amplitude"
+                />
                 <div className="num-matrix-grid">
-                    <div className="num-matrix-cell"><span>Peak Bin</span><strong>{String(fftRes.peakBin)}</strong></div>
+                    <div className="num-matrix-cell"><span>Peak Bin</span><strong>{String(fftRes.peakBin) + " Hz"}</strong></div>
                     <div className="num-matrix-cell"><span>Peak Mag</span><strong>{fftRes.maxMag.toFixed(3)}</strong></div>
+                    <div className="num-matrix-cell"><span>Noise Floor</span><strong>{fftRes.noiseFloor.toFixed(3)}</strong></div>
+                    <div className="num-matrix-cell"><span>Window</span><strong>{winKind}</strong></div>
                 </div>
             </div>
             <div className="num-pg-output">
                 <div className="num-chart-box">
+                    <span className="num-kicker">Time-Domain Waveform (Dashed Raw vs Solid Windowed)</span>
+                    <svg viewBox="0 0 500 140" className="num-plot-svg" role="img" aria-label="Time domain waveform">
+                        <line x1="36" y1="70" x2="480" y2="70" stroke="var(--border-subtle)" strokeWidth="1" />
+                        <polyline points={rawWaveLine} fill="none" stroke="var(--text-tertiary)" strokeDasharray="3 3" strokeWidth="1.2" />
+                        <polyline points={waveLine} fill="none" stroke="var(--text-primary)" strokeWidth="2.0" strokeLinejoin="round" />
+                        <text x="10" y="74" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">0.0</text>
+                        <text x="36" y="130" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">t = 0</text>
+                        <text x="436" y="130" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">n = 64</text>
+                    </svg>
+                </div>
+                <div className="num-chart-box">
                     <span className="num-kicker">One-Sided RFFT Magnitude Spectrum (Bins 0 to 32)</span>
-                    <svg viewBox="0 0 500 210" className="num-plot-svg" role="img" aria-label="FFT magnitude spectrum chart">
-                        <line x1="36" y1="180" x2="484" y2="180" stroke="var(--border-subtle)" strokeWidth="1" />
-                        <line x1="36" y1="20" x2="36" y2="180" stroke="var(--border-subtle)" strokeWidth="1" />
+                    <svg viewBox="0 0 500 195" className="num-plot-svg" role="img" aria-label="FFT magnitude spectrum">
+                        <line x1="36" y1="168" x2="484" y2="168" stroke="var(--border-subtle)" strokeWidth="1" />
+                        <line x1="36" y1="18" x2="36" y2="168" stroke="var(--border-subtle)" strokeWidth="1" />
                         {fftRes.mags.map((m, idx) => {
-                            const h = Math.max(2, (m / fftRes.maxMag) * 145)
+                            const h = Math.max(2, (m / fftRes.maxMag) * 136)
                             const x = 42 + idx * 13.4
-                            const y = 180 - h
+                            const y = 168 - h
                             const fill = idx === fftRes.peakBin ? "var(--text-primary)" : "var(--text-tertiary)"
                             return <rect key={idx} x={x.toFixed(1)} y={y.toFixed(1)} width="8.5" height={h.toFixed(1)} fill={fill} rx="1" />
                         })}
-                        <text x="42" y="198" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">0 Hz</text>
-                        <text x="242" y="198" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">16 Hz</text>
-                        <text x="444" y="198" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">32 Hz</text>
+                        <text x="42" y="186" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">0 Hz</text>
+                        <text x="242" y="186" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">16 Hz</text>
+                        <text x="444" y="186" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">32 Hz</text>
                     </svg>
                 </div>
                 <CodeBlock code={fftCode} title="Matching up.num snippet" lang="up" />
             </div>
         </div>}
 
-        {tab === "ode" && <div className="num-pg-grid" style={{ marginTop: "24px" }}>
+        {tab === "matrix" && <div className="num-pg-grid" style={{ marginTop: "24px" }}>
             <div className="num-pg-controls">
-                <h2 className="num-h3">RK4 ODE Parameters</h2>
-                <SegmentedControl
-                    options={[
-                        { value: "decay", label: "Decay" },
-                        { value: "logistic", label: "Logistic" }
-                    ]}
-                    value={odeMode}
-                    onChange={setOdeMode}
-                    ariaLabel="ODE model"
-                />
-                <StepSlider
-                    label="Rate Constant k"
-                    options={DAMP_STEPS}
-                    value={dampStr}
-                    onChange={setDampStr}
-                    ariaLabel="Rate constant"
-                />
-                <StepSlider
-                    label="RK4 Integration Steps"
-                    options={RK4_STEPS}
-                    value={stepStr}
-                    onChange={setStepStr}
-                    ariaLabel="RK4 integration steps"
-                />
+                <h2 className="num-h3">2x2 Matrix Entries</h2>
+                <StepSlider label="Entry a00" options={MAT_A00_STEPS} value={a00Str} onChange={setA00Str} ariaLabel="Matrix entry a00" />
+                <StepSlider label="Entry a01" options={MAT_A01_STEPS} value={a01Str} onChange={setA01Str} ariaLabel="Matrix entry a01" />
+                <StepSlider label="Entry a10" options={MAT_A10_STEPS} value={a10Str} onChange={setA10Str} ariaLabel="Matrix entry a10" />
+                <StepSlider label="Entry a11" options={MAT_A11_STEPS} value={a11Str} onChange={setA11Str} ariaLabel="Matrix entry a11" />
                 <div className="num-matrix-grid">
-                    <div className="num-matrix-cell"><span>y(4.0)</span><strong>{odeRes.endVal.toFixed(5)}</strong></div>
-                    <div className="num-matrix-cell"><span>Abs Err</span><strong>{odeRes.err.toExponential(1)}</strong></div>
+                    <div className="num-matrix-cell"><span>det(A)</span><strong>{matRes.det.toFixed(2)}</strong></div>
+                    <div className="num-matrix-cell"><span>trace(A)</span><strong>{matRes.trace.toFixed(2)}</strong></div>
+                    <div className="num-matrix-cell"><span>cond(A)</span><strong>{matRes.cond.toFixed(2)}</strong></div>
+                    <div className="num-matrix-cell"><span>||A||_F</span><strong>{matRes.frob.toFixed(2)}</strong></div>
+                    <div className="num-matrix-cell"><span>s0 / s1</span><strong>{matRes.s0.toFixed(2) + " / " + matRes.s1.toFixed(2)}</strong></div>
+                    <div className="num-matrix-cell"><span>Ax = [1,1]</span><strong>{matRes.x0.toFixed(2) + ", " + matRes.x1.toFixed(2)}</strong></div>
                 </div>
             </div>
             <div className="num-pg-output">
                 <div className="num-chart-box">
-                    <span className="num-kicker">Runge-Kutta 4 Trajectory y(t) on [0, 4]</span>
-                    <svg viewBox="0 0 500 215" className="num-plot-svg" role="img" aria-label="ODE trajectory plot">
-                        <line x1="44" y1="186" x2="468" y2="186" stroke="var(--border-subtle)" strokeWidth="1" />
-                        <line x1="44" y1="24" x2="44" y2="186" stroke="var(--border-subtle)" strokeWidth="1" />
-                        <line x1="44" y1="36" x2="468" y2="36" stroke="var(--border-subtle)" strokeDasharray="3 3" strokeWidth="1" />
-                        <polyline points={odeLine} fill="none" stroke="var(--text-primary)" strokeWidth="2.4" strokeLinejoin="round" />
-                        <text x="10" y="40" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">1.0</text>
-                        <text x="10" y="188" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">0.0</text>
-                        <text x="44" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">t = 0.0</text>
-                        <text x="236" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">t = 2.0</text>
-                        <text x="424" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">t = 4.0</text>
+                    <span className="num-kicker">Unit Circle Transformation and Column Basis Vectors</span>
+                    <svg viewBox="0 0 320 230" className="num-plot-svg" role="img" aria-label="Matrix linear transformation plot">
+                        <line x1="20" y1="115" x2="300" y2="115" stroke="var(--border-subtle)" strokeWidth="1" />
+                        <line x1="160" y1="16" x2="160" y2="214" stroke="var(--border-subtle)" strokeWidth="1" />
+                        <circle cx="160" cy="115" r="56" fill="none" stroke="var(--text-tertiary)" strokeDasharray="4 4" strokeWidth="1.2" />
+                        <polygon points={ellPts.join(" ")} fill="none" stroke="var(--text-primary)" strokeWidth="2.2" />
+                        <line x1="160" y1="115" x2={e1x.toFixed(1)} y2={e1y.toFixed(1)} stroke="var(--text-primary)" strokeWidth="1.8" />
+                        <line x1="160" y1="115" x2={e2x.toFixed(1)} y2={e2y.toFixed(1)} stroke="var(--text-secondary)" strokeWidth="1.8" />
+                        <circle cx={e1x.toFixed(1)} cy={e1y.toFixed(1)} r="3.5" fill="var(--text-primary)" />
+                        <circle cx={e2x.toFixed(1)} cy={e2y.toFixed(1)} r="3.5" fill="var(--text-secondary)" />
+                        <text x="16" y="28" fill="var(--text-secondary)" fontSize="11" fontFamily="var(--font-mono)">dashed: ||u|| = 1</text>
+                        <text x="16" y="44" fill="var(--text-primary)" fontSize="11" fontFamily="var(--font-mono)">solid: A*u and basis</text>
                     </svg>
                 </div>
-                <CodeBlock code={odeCode} title="Matching up.num snippet" lang="up" />
+                <CodeBlock code={matrixCode} title="Matching up.num snippet" lang="up" />
+            </div>
+        </div>}
+
+        {tab === "ode" && <div className="num-pg-grid" style={{ marginTop: "24px" }}>
+            <div className="num-pg-controls">
+                <h2 className="num-h3">Simulation Mode</h2>
+                <SegmentedControl
+                    options={SIM_OPTS}
+                    value={simMode}
+                    onChange={setSimMode}
+                    ariaLabel="Simulation mode"
+                />
+                {simMode !== "polyfit" && <StepSlider
+                    label={simMode === "oscillator" ? "Damping Ratio (zeta)" : "Predation Rate (beta)"}
+                    options={DAMP_STEPS}
+                    value={dampStr}
+                    onChange={setDampStr}
+                    ariaLabel="ODE rate parameter"
+                />}
+                {simMode === "polyfit" && <StepSlider
+                    label="Polynomial Degree"
+                    options={POLY_DEG_STEPS}
+                    value={polyDegStr}
+                    onChange={setPolyDegStr}
+                    ariaLabel="Polynomial degree"
+                />}
+                {simMode === "oscillator" && <div className="num-matrix-grid">
+                    <div className="num-matrix-cell"><span>x(10.0)</span><strong>{oscRes.finalVal.toFixed(4)}</strong></div>
+                    <div className="num-matrix-cell"><span>v(10.0)</span><strong>{oscRes.finalVel.toFixed(4)}</strong></div>
+                </div>}
+                {simMode === "lotka" && <div className="num-matrix-grid">
+                    <div className="num-matrix-cell"><span>Prey(12)</span><strong>{lvRes.finalPrey.toFixed(3)}</strong></div>
+                    <div className="num-matrix-cell"><span>Pred(12)</span><strong>{lvRes.finalPred.toFixed(3)}</strong></div>
+                </div>}
+                {simMode === "polyfit" && <div className="num-matrix-grid">
+                    <div className="num-matrix-cell"><span>Degree</span><strong>{String(polyDeg)}</strong></div>
+                    <div className="num-matrix-cell"><span>RMSE</span><strong>{polyRes.rmse.toFixed(4)}</strong></div>
+                </div>}
+            </div>
+            <div className="num-pg-output">
+                <div className="num-chart-box">
+                    <span className="num-kicker">
+                        {simMode === "oscillator" ? "Damped Harmonic Oscillator x(t) via RK4" : simMode === "lotka" ? "Lotka-Volterra Prey (Solid) and Predator (Dashed)" : "Least-Squares Polynomial Fit vs 18 Sampled Points"}
+                    </span>
+                    <svg viewBox="0 0 500 215" className="num-plot-svg" role="img" aria-label="ODE and curve fitting plot">
+                        <line x1="44" y1="188" x2="468" y2="188" stroke="var(--border-subtle)" strokeWidth="1" />
+                        <line x1="44" y1="22" x2="44" y2="188" stroke="var(--border-subtle)" strokeWidth="1" />
+                        {simMode === "oscillator" && <g>
+                            <line x1="44" y1="112" x2="468" y2="112" stroke="var(--border-subtle)" strokeDasharray="3 3" strokeWidth="1" />
+                            <polyline points={oscLine} fill="none" stroke="var(--text-primary)" strokeWidth="2.2" strokeLinejoin="round" />
+                            <text x="10" y="116" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">0.0</text>
+                            <text x="44" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">t = 0</text>
+                            <text x="422" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">t = 10</text>
+                        </g>}
+                        {simMode === "lotka" && <g>
+                            <polyline points={lvPreyLine} fill="none" stroke="var(--text-primary)" strokeWidth="2.2" strokeLinejoin="round" />
+                            <polyline points={lvPredLine} fill="none" stroke="var(--text-secondary)" strokeDasharray="5 3" strokeWidth="2.0" strokeLinejoin="round" />
+                            <text x="44" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">t = 0</text>
+                            <text x="422" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">t = 12</text>
+                        </g>}
+                        {simMode === "polyfit" && <g>
+                            <line x1="44" y1="112" x2="468" y2="112" stroke="var(--border-subtle)" strokeDasharray="3 3" strokeWidth="1" />
+                            {polyRes.xs.map((xv, i) => {
+                                const cx = 44 + ((xv + 1.0) / 2.0) * 424
+                                const cy = 112 - Math.max(-1.4, Math.min(1.4, polyRes.ys[i])) * 58
+                                return <circle key={i} cx={cx.toFixed(1)} cy={cy.toFixed(1)} r="3.2" fill="var(--text-secondary)" />
+                            })}
+                            <polyline points={polyLine} fill="none" stroke="var(--text-primary)" strokeWidth="2.2" strokeLinejoin="round" />
+                            <text x="44" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">x = -1.0</text>
+                            <text x="414" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">x = 1.0</text>
+                        </g>}
+                    </svg>
+                </div>
+                <CodeBlock code={simCode} title="Matching up.num snippet" lang="up" />
             </div>
         </div>}
     </div>

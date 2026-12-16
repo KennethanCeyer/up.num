@@ -740,3 +740,100 @@ func NdArray.matmul(other: NdArray) -> NdArray => ndMatmul(this, other)
 ## @param other Right operand NdArray.
 ## @return Scalar inner product.
 func NdArray.dot(other: NdArray) -> float => ndDot(this, other)
+
+## Compute the trace (sum of main diagonal entries) of a 2D matrix.
+##
+## @param a Input 2D matrix.
+## @return Scalar sum of diagonal elements a[i, i].
+##
+## Example:
+##   tr = linalgTrace(ndEye(4))
+func linalgTrace(a: NdArray) -> float {
+    return a.trace()
+}
+
+## Compute a vector or matrix norm selected by order string ("l1", "l2", "inf", or "fro").
+##
+## @param a Input NdArray.
+## @param ord Norm selector: "l1" (sum of |x|), "l2" (Euclidean), "inf" (max |x|), or "fro" (Frobenius).
+## @return Non-negative scalar norm value.
+##
+## Example:
+##   nInf = linalgNorm(ndVec([-3.0, 1.0, 2.0]), "inf")
+func linalgNorm(a: NdArray, ord: str) -> float {
+    c = a.toContiguous()
+    if ord == "l1" {
+        acc = 0.0
+        for i in range(c.size) { acc += abs(c.data[i]) }
+        return acc
+    }
+    if ord == "inf" {
+        mx = 0.0
+        for i in range(c.size) {
+            v = abs(c.data[i])
+            if v > mx { mx = v }
+        }
+        return mx
+    }
+    if ord == "l2" || ord == "fro" {
+        acc = 0.0
+        for i in range(c.size) { acc += c.data[i] * c.data[i] }
+        return sqrt(acc)
+    }
+    throw Error("linalgNorm: unsupported norm order (expected l1, l2, inf, or fro)")
+}
+
+## Dominant eigenpair returned by powerIteration.
+class PowerIterResult {
+    eigenvalue: float
+    eigenvector: NdArray
+    iterations: int
+
+    ## Construct a PowerIterResult holding the dominant eigenvalue, unit eigenvector, and iteration count.
+    ##
+    ## @param eigenvalue Estimated dominant eigenvalue via Rayleigh quotient.
+    ## @param eigenvector Normalized 1D eigenvector.
+    ## @param iterations Number of power iterations performed.
+    func init(eigenvalue: float, eigenvector: NdArray, iterations: int) {
+        this.eigenvalue = eigenvalue
+        this.eigenvector = eigenvector
+        this.iterations = iterations
+    }
+}
+
+## Estimate the dominant eigenvalue and unit eigenvector of a square matrix via power iteration.
+##
+## @param a Input square 2D matrix of shape [n, n].
+## @param tol Convergence tolerance on successive eigenvalue change.
+## @param maxIter Maximum number of power iterations.
+## @return PowerIterResult with dominant eigenvalue, unit eigenvector, and iteration count.
+##
+## Example:
+##   dom = powerIteration(ndMat(2, 2, [4.0, 1.0, 1.0, 3.0]), 1e-10, 100)
+func powerIteration(a: NdArray, tol: float, maxIter: int) -> PowerIterResult {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("powerIteration requires a square 2D matrix")
+    }
+    n = a.shape[0]
+    v = listFill(n, 0.0)
+    for i in range(n) { v[i] = 1.0 / sqrt(float(n)) }
+    vec = NdArray([n], v)
+    prevLam = 0.0
+    lam = 0.0
+    iters = 0
+    for k in range(maxIter) {
+        iters = k + 1
+        w = ndMatvec(a, vec)
+        nrm = linalgNormFrob(w)
+        if nrm <= 1e-15 { break }
+        invN = 1.0 / nrm
+        nextData = listFill(n, 0.0)
+        for i in range(n) { nextData[i] = w.data[i] * invN }
+        vec = NdArray([n], nextData)
+        av = ndMatvec(a, vec)
+        lam = ndDot(vec, av)
+        if k > 0 && abs(lam - prevLam) <= tol { break }
+        prevLam = lam
+    }
+    return PowerIterResult(lam, vec, iters)
+}

@@ -2,28 +2,53 @@ import { DocsLayout } from 'wrapup'
 import { NUM_DOC_CHAPTERS, NUM_DOC_GROUPS } from '../data/docs.upx'
 
 export func DocsPage({ slug, navigate, theme }) {
-    return <DocsLayout
-        chapters={NUM_DOC_CHAPTERS}
-        groups={NUM_DOC_GROUPS}
-        activeSlug={slug || "getting-started"}
-        docsBasePath="/docs"
-        navigate={navigate}
-        theme={theme}
-        editUrl="https://github.com/KennethanCeyer/up.num/edit/main/website/src/data/docs.upx"
-        issueUrl="https://github.com/KennethanCeyer/up.num/issues/new"
-        sidebarFooter={<div style={{ marginTop: "16px", paddingTop: "12px", borderTop: "1px solid var(--border-subtle)" }}>
-            <button type="button" className="docs-nav-btn" onClick={() => navigate("/playground")}>
-                <i className="ri-sliders-line" style={{ marginRight: "8px" }} aria-hidden="true" />
-                <span>Interactive Playground</span>
-            </button>
-            <button type="button" className="docs-nav-btn" onClick={() => navigate("/reference")}>
-                <i className="ri-code-s-slash-line" style={{ marginRight: "8px" }} aria-hidden="true" />
-                <span>API Reference</span>
-            </button>
-            <button type="button" className="docs-nav-btn" onClick={() => navigate("/benchmarks")}>
-                <i className="ri-bar-chart-horizontal-line" style={{ marginRight: "8px" }} aria-hidden="true" />
-                <span>Benchmarks</span>
-            </button>
-        </div>}
-    />
+    const active = slug || "install"
+    const isDark = theme === "dark"
+    const suffix = isDark ? "dark" : "light"
+    const showDiagrams = active === "getting-started" || active === "install"
+
+    return <div>
+        <DocsLayout
+            chapters={NUM_DOC_CHAPTERS}
+            groups={NUM_DOC_GROUPS}
+            activeSlug={active}
+            docsBasePath="/docs"
+            navigate={navigate}
+            theme={theme}
+            editUrl="https://github.com/KennethanCeyer/up.num/edit/main/website/src/data/docs.upx"
+            issueUrl="https://github.com/KennethanCeyer/up.num/issues/new"
+            sidebarFooter={<div style={{ marginTop: "16px", paddingTop: "12px", borderTop: "1px solid var(--border-subtle)" }}>
+                <button type="button" className="docs-nav-btn" onClick={() => navigate("/playground")}>
+                    <i className="ri-sliders-line" style={{ marginRight: "8px" }} aria-hidden="true" />
+                    <span>Numerical Lab</span>
+                </button>
+                <button type="button" className="docs-nav-btn" onClick={() => navigate("/reference")}>
+                    <i className="ri-code-s-slash-line" style={{ marginRight: "8px" }} aria-hidden="true" />
+                    <span>API Reference</span>
+                </button>
+                <button type="button" className="docs-nav-btn" onClick={() => navigate("/benchmarks")}>
+                    <i className="ri-bar-chart-horizontal-line" style={{ marginRight: "8px" }} aria-hidden="true" />
+                    <span>Benchmarks</span>
+                </button>
+            </div>}
+        />
+        {showDiagrams && <section className="num-docs-diagrams" aria-label="Architecture and memory layout diagrams">
+            <div className="num-diagram-card">
+                <span className="num-kicker">Architecture Overview</span>
+                <img
+                    src={"/assets/pipeline_overview_" + suffix + ".svg"}
+                    alt="up.num module architecture and LLVM 18 compilation pipeline"
+                    className="num-diagram-img"
+                />
+            </div>
+            <div className="num-diagram-card">
+                <span className="num-kicker">NdArray Contiguous Storage and Broadcasting</span>
+                <img
+                    src={"/assets/ndarray_layout_" + suffix + ".svg"}
+                    alt="NdArray row-major float64 memory layout and zero-copy broadcasting"
+                    className="num-diagram-img"
+                />
+            </div>
+        </section>}
+    </div>
 }

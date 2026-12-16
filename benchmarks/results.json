@@ -1,13 +1,13 @@
 {
   "environment": {
-    "recordedAt": "2026-12-16T13:21:41.675Z",
+    "recordedAt": "2026-12-16T13:55:46.542Z",
     "os": "Linux 7.0.0-1021-gcp (x64)",
     "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
     "logicalCores": 4,
     "memoryGb": 15.6,
     "upCompiler": "up 0.2.0 (LLVM 18 embedded, -O3)",
     "baselineCompiler": "C (-O3 -lm, Clang 18 via zig cc)",
-    "rssMb": 26.8
+    "rssMb": 26.88
   },
   "groups": [
     {
@@ -44,12 +44,12 @@
       "size": "128x128",
       "warmup": 1,
       "iterations": 8,
-      "upMs": 2.875,
-      "cMs": 0.412,
+      "upMs": 2.861,
+      "cMs": 0.431,
       "unit": "GFLOP/s",
-      "upThroughput": 1.459,
-      "cThroughput": 10.177,
-      "relativeToC": 0.14
+      "upThroughput": 1.466,
+      "cThroughput": 9.723,
+      "relativeToC": 0.15
     },
     {
       "id": "gemm_256",
@@ -58,12 +58,12 @@
       "size": "256x256",
       "warmup": 1,
       "iterations": 5,
-      "upMs": 26.387,
-      "cMs": 4.726,
+      "upMs": 23.701,
+      "cMs": 4.58,
       "unit": "GFLOP/s",
-      "upThroughput": 1.272,
-      "cThroughput": 7.1,
-      "relativeToC": 0.18
+      "upThroughput": 1.416,
+      "cThroughput": 7.327,
+      "relativeToC": 0.19
     },
     {
       "id": "gemm_512",
@@ -72,12 +72,12 @@
       "size": "512x512",
       "warmup": 1,
       "iterations": 3,
-      "upMs": 227.127,
-      "cMs": 35.03,
+      "upMs": 189.074,
+      "cMs": 40.848,
       "unit": "GFLOP/s",
-      "upThroughput": 1.182,
-      "cThroughput": 7.663,
-      "relativeToC": 0.15
+      "upThroughput": 1.42,
+      "cThroughput": 6.572,
+      "relativeToC": 0.22
     },
     {
       "id": "lu_solve_128",
@@ -86,12 +86,12 @@
       "size": "128x128",
       "warmup": 1,
       "iterations": 10,
-      "upMs": 0.349,
-      "cMs": 0.243,
+      "upMs": 0.311,
+      "cMs": 0.264,
       "unit": "GFLOP/s",
-      "upThroughput": 4.007,
-      "cThroughput": 5.749,
-      "relativeToC": 0.7
+      "upThroughput": 4.496,
+      "cThroughput": 5.3,
+      "relativeToC": 0.85
     },
     {
       "id": "lu_solve_256",
@@ -100,12 +100,12 @@
       "size": "256x256",
       "warmup": 1,
       "iterations": 5,
-      "upMs": 1.859,
-      "cMs": 1.639,
+      "upMs": 1.75,
+      "cMs": 1.674,
       "unit": "GFLOP/s",
-      "upThroughput": 6.015,
-      "cThroughput": 6.823,
-      "relativeToC": 0.88
+      "upThroughput": 6.391,
+      "cThroughput": 6.683,
+      "relativeToC": 0.96
     },
     {
       "id": "svd_64",
@@ -114,11 +114,11 @@
       "size": "64x64",
       "warmup": 1,
       "iterations": 3,
-      "upMs": 12.218,
-      "cMs": 5.443,
+      "upMs": 12.478,
+      "cMs": 5.673,
       "unit": "GFLOP/s",
-      "upThroughput": 0.086,
-      "cThroughput": 0.193,
+      "upThroughput": 0.084,
+      "cThroughput": 0.185,
       "relativeToC": 0.45
     },
     {
@@ -128,11 +128,11 @@
       "size": "4096 pts",
       "warmup": 1,
       "iterations": 30,
-      "upMs": 0.151,
+      "upMs": 0.153,
       "cMs": 0.106,
       "unit": "Mpts/s",
-      "upThroughput": 27.054,
-      "cThroughput": 38.666,
+      "upThroughput": 26.789,
+      "cThroughput": 38.472,
       "relativeToC": 0.7
     },
     {
@@ -142,12 +142,12 @@
       "size": "16384 pts",
       "warmup": 1,
       "iterations": 12,
-      "upMs": 0.756,
+      "upMs": 0.775,
       "cMs": 0.602,
       "unit": "Mpts/s",
-      "upThroughput": 21.677,
-      "cThroughput": 27.235,
-      "relativeToC": 0.8
+      "upThroughput": 21.138,
+      "cThroughput": 27.208,
+      "relativeToC": 0.78
     },
     {
       "id": "fft_1d_65536",
@@ -156,12 +156,12 @@
       "size": "65536 pts",
       "warmup": 1,
       "iterations": 5,
-      "upMs": 4.009,
-      "cMs": 2.835,
+      "upMs": 3.573,
+      "cMs": 3.344,
       "unit": "Mpts/s",
-      "upThroughput": 16.347,
-      "cThroughput": 23.115,
-      "relativeToC": 0.71
+      "upThroughput": 18.343,
+      "cThroughput": 19.598,
+      "relativeToC": 0.94
     },
     {
       "id": "fft_2d_64x64",
@@ -170,12 +170,12 @@
       "size": "64x64",
       "warmup": 1,
       "iterations": 15,
-      "upMs": 0.264,
-      "cMs": 0.133,
+      "upMs": 0.324,
+      "cMs": 0.216,
       "unit": "Mpts/s",
-      "upThroughput": 15.523,
-      "cThroughput": 30.859,
-      "relativeToC": 0.5
+      "upThroughput": 12.624,
+      "cThroughput": 18.934,
+      "relativeToC": 0.67
     },
     {
       "id": "sparse_cg_1024",
@@ -184,12 +184,12 @@
       "size": "1024x1024 (3070 nnz)",
       "warmup": 1,
       "iterations": 20,
-      "upMs": 0.74,
-      "cMs": 0.136,
+      "upMs": 0.733,
+      "cMs": 0.167,
       "unit": "Melem/s",
-      "upThroughput": 1.384,
-      "cThroughput": 7.521,
-      "relativeToC": 0.18
+      "upThroughput": 1.396,
+      "cThroughput": 6.145,
+      "relativeToC": 0.23
     },
     {
       "id": "sparse_cg_4096",
@@ -198,12 +198,12 @@
       "size": "4096x4096 (12286 nnz)",
       "warmup": 1,
       "iterations": 10,
-      "upMs": 2.836,
-      "cMs": 0.464,
+      "upMs": 2.609,
+      "cMs": 0.457,
       "unit": "Melem/s",
-      "upThroughput": 1.444,
-      "cThroughput": 8.82,
-      "relativeToC": 0.16
+      "upThroughput": 1.57,
+      "cThroughput": 8.973,
+      "relativeToC": 0.17
     },
     {
       "id": "bcast_reduce_100k",
@@ -212,11 +212,11 @@
       "size": "200x500 + 1x500",
       "warmup": 1,
       "iterations": 20,
-      "upMs": 1.057,
-      "cMs": 0.256,
+      "upMs": 1.064,
+      "cMs": 0.25,
       "unit": "Melem/s",
-      "upThroughput": 94.567,
-      "cThroughput": 390.854,
+      "upThroughput": 93.994,
+      "cThroughput": 399.441,
       "relativeToC": 0.24
     },
     {
@@ -226,12 +226,12 @@
       "size": "500x1000 + 1x1000",
       "warmup": 1,
       "iterations": 8,
-      "upMs": 15.533,
-      "cMs": 2.06,
+      "upMs": 15.442,
+      "cMs": 1.899,
       "unit": "Melem/s",
-      "upThroughput": 32.189,
-      "cThroughput": 242.674,
-      "relativeToC": 0.13
+      "upThroughput": 32.379,
+      "cThroughput": 263.244,
+      "relativeToC": 0.12
     }
   ]
 }

@@ -44,7 +44,7 @@ const CAPABILITIES = [
     {
         icon: "ri-layout-grid-line",
         title: "Strided NdArray",
-        text: "Row-major float64 arrays with NumPy broadcasting, negative indexing, reshaping, slicing, and stacking."
+        text: "Row-major float64 arrays with NumPy broadcasting, boolean masking, 2D padding, argsort, slicing, and stacking."
     },
     {
         icon: "ri-cpu-line",
@@ -54,17 +54,17 @@ const CAPABILITIES = [
     {
         icon: "ri-function-line",
         title: "Decompositions",
-        text: "LU, Cholesky, Householder QR, cyclic Jacobi Eigh, thin SVD, pseudoinverse, matrix rank, and condition number."
+        text: "LU, Cholesky, Householder QR, Jacobi Eigh, thin SVD, power iteration, pseudoinverse, rank, and norms."
     },
     {
         icon: "ri-sound-module-line",
-        title: "Spectral Toolkit",
-        text: "O(n log n) radix-2 FFT, IFFT, one-sided RFFT, fftFreq, fftShift, and 1D convolution and correlation."
+        title: "1D and 2D Spectral",
+        text: "O(n log n) radix-2 FFT, fft2/ifft2, Hann/Hamming/Blackman windows, PSD, and 1D convolution."
     },
     {
         icon: "ri-compass-3-line",
-        title: "ODE and Quadrature",
-        text: "Classical RK4 integration, adaptive Simpson quadrature, polyfit, bisection, Newton-Raphson, and gradient descent."
+        title: "ODE, Splines, and Opt",
+        text: "Classical RK4 integration, natural cubic splines, adaptive Simpson quadrature, Brentq root finding, and Nelder-Mead."
     },
     {
         icon: "ri-file-transfer-line",
@@ -91,26 +91,28 @@ export func HomePage({ navigate, theme }) {
         if highlights[i].cMs > maxMs { maxMs = highlights[i].cMs }
     }
 
+    const suffix = theme === "dark" ? "dark" : "light"
+
     return <div className="num-page">
         <section className="num-hero-grid">
             <div className="num-hero-copy">
-                <span className="num-kicker">upkg Numerical Package v0.1.0</span>
+                <span className="num-kicker">up.num Package v0.1.0</span>
                 <h1 className="num-h1">Numerical computing compiled to native LLVM 18.</h1>
                 <p className="num-lead">
-                    N-dimensional broadcasting arrays, cache-blocked linear algebra, Cooley-Tukey FFT, statistics, RK4 ODE solvers, CSR sparse matrices, and NumPy .npy I/O for up.
+                    N-dimensional broadcasting arrays, cache-blocked linear algebra, 1D and 2D FFT with windowing, cubic splines, Brentq root finding, Nelder-Mead optimization, CSR sparse solvers, and NumPy .npy I/O for up.
                 </p>
                 <div className="num-install-bar">
-                    <code className="num-install-cmd">upkg add up.num</code>
-                    <CopyButton text="upkg add up.num" label="Copy" copiedLabel="Copied" showText={true} />
+                    <code className="num-install-cmd">up pkg add up.num</code>
+                    <CopyButton text="up pkg add up.num" label="Copy" copiedLabel="Copied" showText={true} />
                 </div>
                 <div className="num-cta-row">
-                    <button type="button" className="num-btn-primary" onClick={() => navigate("/docs/getting-started")}>
-                        <i className="ri-book-open-line" aria-hidden="true" />
-                        <span>Read Docs</span>
+                    <button type="button" className="num-btn-primary" onClick={() => navigate("/docs/install")}>
+                        <i className="ri-download-line" aria-hidden="true" />
+                        <span>Install Guide</span>
                     </button>
                     <button type="button" className="num-btn-secondary" onClick={() => navigate("/playground")}>
                         <i className="ri-sliders-line" aria-hidden="true" />
-                        <span>Playground</span>
+                        <span>Numerical Lab</span>
                     </button>
                     <button type="button" className="num-btn-secondary" onClick={() => navigate("/reference")}>
                         <i className="ri-code-s-slash-line" aria-hidden="true" />
@@ -136,15 +138,15 @@ export func HomePage({ navigate, theme }) {
                 <span className="num-metric-label">Documented symbols (100 percent)</span>
             </div>
             <div className="num-metric">
-                <span className="num-metric-val">98.6%</span>
+                <span className="num-metric-val">97.8%</span>
                 <span className="num-metric-label">Verified test line coverage</span>
             </div>
             <div className="num-metric">
-                <span className="num-metric-val">0.151 ms</span>
+                <span className="num-metric-val">0.153 ms</span>
                 <span className="num-metric-label">4096 point 1D FFT (-O3)</span>
             </div>
             <div className="num-metric">
-                <span className="num-metric-val">6.015 GFLOP/s</span>
+                <span className="num-metric-val">6.391 GFLOP/s</span>
                 <span className="num-metric-label">256x256 LU solve (-O3)</span>
             </div>
         </section>
@@ -169,8 +171,26 @@ export func HomePage({ navigate, theme }) {
 
         <section className="num-section-tight">
             <div className="num-section-head">
-                <span className="num-kicker">Architecture</span>
+                <span className="num-kicker">Architecture and Memory Layout</span>
                 <h2 className="num-h2">Built for deterministic native performance</h2>
+            </div>
+            <div className="num-grid-2" style={{ marginBottom: "24px" }}>
+                <div className="num-diagram-card">
+                    <span className="num-kicker">Module Map and LLVM Pipeline</span>
+                    <img
+                        src={"/assets/pipeline_overview_" + suffix + ".svg"}
+                        alt="up.num module architecture and LLVM 18 pipeline"
+                        className="num-diagram-img"
+                    />
+                </div>
+                <div className="num-diagram-card">
+                    <span className="num-kicker">NdArray Row-Major Layout</span>
+                    <img
+                        src={"/assets/ndarray_layout_" + suffix + ".svg"}
+                        alt="NdArray contiguous float64 layout and broadcasting"
+                        className="num-diagram-img"
+                    />
+                </div>
             </div>
             <div className="num-grid-3">
                 {CAPABILITIES.map((cap) => (

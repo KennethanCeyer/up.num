@@ -590,12 +590,41 @@
   color: var(--text-primary);
 }
 
+/* Docs and Home Adaptive SVG Diagrams */
+.num-docs-diagrams {
+  max-width: 1120px;
+  margin: 0 auto 48px;
+  padding: 0 24px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.num-diagram-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.num-diagram-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .num-hero-grid,
   .num-pg-grid,
   .num-grid-3,
   .num-grid-2,
+  .num-docs-diagrams,
   .num-sponsors {
     grid-template-columns: minmax(0, 1fr);
   }

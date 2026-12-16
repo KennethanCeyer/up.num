@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 340" width="880" height="340" role="img" aria-label="NdArray row-major memory layout and broadcasting diagram">
+  <defs>
+    <style>
+      .t-title { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; font-weight: 700; fill: #101216; }
+      .t-label { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 11px; font-weight: 600; fill: #52525b; letter-spacing: 0.04em; text-transform: uppercase; }
+      .t-mono { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; fill: #101216; }
+      .t-mono-sm { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: #52525b; }
+      .t-inv { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; fill: #ffffff; }
+    </style>
+  </defs>
+
+  <rect width="880" height="340" fill="#ffffff" />
+
+  <!-- Top Header -->
+  <text x="28" y="34" class="t-title">Row-Major NdArray Storage and Right-Aligned Broadcasting</text>
+  <text x="28" y="54" class="t-mono-sm">offset = i * strides[0] + j * strides[1]    dtype: float64 (8 bytes/element, zero GC)</text>
+
+  <!-- Left Panel: Logical 2x3 Matrix -->
+  <rect x="28" y="76" width="236" height="128" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
+  <text x="44" y="98" class="t-label">Logical View A [2, 3]</text>
+  <text x="44" y="116" class="t-mono-sm">shape=[2, 3]  strides=[3, 1]</text>
+
+  <!-- 2x3 Grid -->
+  <rect x="44" y="128" width="64" height="28" fill="#ffffff" stroke="#e4e4e7" />
+  <rect x="108" y="128" width="64" height="28" fill="#ffffff" stroke="#e4e4e7" />
+  <rect x="172" y="128" width="64" height="28" fill="#ffffff" stroke="#e4e4e7" />
+  <text x="76" y="146" text-anchor="middle" class="t-mono">a00</text>
+  <text x="140" y="146" text-anchor="middle" class="t-mono">a01</text>
+  <text x="204" y="146" text-anchor="middle" class="t-mono">a02</text>
+
+  <rect x="44" y="156" width="64" height="28" fill="#f4f4f5" stroke="#e4e4e7" />
+  <rect x="108" y="156" width="64" height="28" fill="#f4f4f5" stroke="#e4e4e7" />
+  <rect x="172" y="156" width="64" height="28" fill="#f4f4f5" stroke="#e4e4e7" />
+  <text x="76" y="174" text-anchor="middle" class="t-mono">a10</text>
+  <text x="140" y="174" text-anchor="middle" class="t-mono">a11</text>
+  <text x="204" y="174" text-anchor="middle" class="t-mono">a12</text>
+
+  <!-- Arrow to Flat Buffer -->
+  <line x1="274" y1="142" x2="314" y2="142" stroke="#101216" stroke-width="1.5" />
+  <polygon points="314,137 324,142 314,147" fill="#101216" />
+
+  <!-- Right Panel: Flat Contiguous Float64 Buffer -->
+  <rect x="334" y="76" width="518" height="128" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
+  <text x="350" y="98" class="t-label">Contiguous Heap Buffer (List&lt;float&gt;)</text>
+  <text x="350" y="116" class="t-mono-sm">cache-line aligned 64-bit IEEE 754 lanes for LLVM -O3 vectorization</text>
+
+  <!-- 6 Contiguous Cells -->
+  <rect x="350" y="130" width="80" height="32" fill="#ffffff" stroke="#e4e4e7" />
+  <rect x="430" y="130" width="80" height="32" fill="#ffffff" stroke="#e4e4e7" />
+  <rect x="510" y="130" width="80" height="32" fill="#ffffff" stroke="#e4e4e7" />
+  <rect x="590" y="130" width="80" height="32" fill="#f4f4f5" stroke="#e4e4e7" />
+  <rect x="670" y="130" width="80" height="32" fill="#f4f4f5" stroke="#e4e4e7" />
+  <rect x="750" y="130" width="80" height="32" fill="#f4f4f5" stroke="#e4e4e7" />
+
+  <text x="390" y="150" text-anchor="middle" class="t-mono">a00</text>
+  <text x="470" y="150" text-anchor="middle" class="t-mono">a01</text>
+  <text x="550" y="150" text-anchor="middle" class="t-mono">a02</text>
+  <text x="630" y="150" text-anchor="middle" class="t-mono">a10</text>
+  <text x="710" y="150" text-anchor="middle" class="t-mono">a11</text>
+  <text x="790" y="150" text-anchor="middle" class="t-mono">a12</text>
+
+  <text x="390" y="180" text-anchor="middle" class="t-mono-sm">[0] +0B</text>
+  <text x="470" y="180" text-anchor="middle" class="t-mono-sm">[1] +8B</text>
+  <text x="550" y="180" text-anchor="middle" class="t-mono-sm">[2] +16B</text>
+  <text x="630" y="180" text-anchor="middle" class="t-mono-sm">[3] +24B</text>
+  <text x="710" y="180" text-anchor="middle" class="t-mono-sm">[4] +32B</text>
+  <text x="790" y="180" text-anchor="middle" class="t-mono-sm">[5] +40B</text>
+
+  <!-- Bottom Panel: Broadcasting Alignment -->
+  <rect x="28" y="222" width="824" height="96" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
+  <text x="44" y="244" class="t-label">Zero-Copy Stride-0 Broadcasting (ndAdd, ndMul, ndWhere)</text>
+
+  <!-- Operand A -->
+  <rect x="44" y="258" width="190" height="44" rx="3" fill="#ffffff" stroke="#e4e4e7" />
+  <text x="56" y="276" class="t-mono">Matrix X</text>
+  <text x="56" y="292" class="t-mono-sm">shape=[500, 1000]</text>
+
+  <text x="256" y="285" text-anchor="middle" class="t-title">+</text>
+
+  <!-- Operand B -->
+  <rect x="278" y="258" width="210" height="44" rx="3" fill="#ffffff" stroke="#e4e4e7" />
+  <text x="290" y="276" class="t-mono">Row Bias b</text>
+  <text x="290" y="292" class="t-mono-sm">shape=[1, 1000] stride[0]=0</text>
+
+  <!-- Arrow -->
+  <line x1="500" y1="280" x2="540" y2="280" stroke="#101216" stroke-width="1.5" />
+  <polygon points="540,275 550,280 540,285" fill="#101216" />
+
+  <!-- Result -->
+  <rect x="562" y="258" width="272" height="44" rx="3" fill="#101216" />
+  <text x="576" y="276" class="t-inv">Output Y  shape=[500, 1000]</text>
+  <text x="576" y="292" class="t-inv">single contiguous pass, no bias copy</text>
+</svg>

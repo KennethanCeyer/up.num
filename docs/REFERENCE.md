@@ -1,18 +1,18 @@
 # up.num API Reference
 
-Generated directly from `src/**/*.up` docstrings by `scripts/gen-docs.mjs`. Covers 228 exported symbols across 9 modules with 100 percent docstring coverage.
+Generated directly from `src/**/*.up` docstrings by `scripts/gen-docs.mjs`. Covers 252 exported symbols across 9 modules with 100 percent docstring coverage.
 
 ## Modules
 
 | Module | Source | Symbols | Description |
 | --- | --- | ---: | --- |
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
-| [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 50 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
-| [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 80 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
-| [Linear Algebra](#linalg) | `src/linalg.up` | 31 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, QR, Jacobi eigendecomposition, SVD, and solvers. |
-| [FFT and Spectral Analysis](#fft) | `src/fft.up` | 20 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
+| [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 52 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
+| [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 81 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
+| [Linear Algebra](#linalg) | `src/linalg.up` | 36 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, QR, Jacobi eigendecomposition, SVD, and solvers. |
+| [FFT and Spectral Analysis](#fft) | `src/fft.up` | 29 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
 | [Random Number Generation](#random) | `src/random.up` | 16 | Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
-| [Calculus and ODE Solvers](#calculus) | `src/calculus.up` | 15 | Polynomial fitting, discrete gradients, trapezoidal and adaptive Simpson quadrature, RK4 ODE integration, root finding, and optimization. |
+| [Calculus and ODE Solvers](#calculus) | `src/calculus.up` | 22 | Polynomial fitting, discrete gradients, trapezoidal and adaptive Simpson quadrature, RK4 ODE integration, root finding, and optimization. |
 | [Sparse Matrices](#sparse) | `src/sparse.up` | 9 | Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, and Conjugate Gradient solver. |
 | [NumPy and CSV I/O](#io) | `src/io.up` | 6 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4) encoder/decoder and 2D CSV reader/writer. |
 
@@ -688,6 +688,46 @@ Parameters:
 - `b`: Values selected where cond == 0.0.
 
 Returns: Broadcasted NdArray containing selected values.
+
+### `ndPad2D`
+
+```up
+func ndPad2D(a: NdArray, padTop: int, padBottom: int, padLeft: int, padRight: int, val: float) -> NdArray
+```
+
+Pad a 2D matrix with a constant value along top, bottom, left, and right borders.
+
+Parameters:
+- `a`: Input 2D NdArray of shape [rows, cols].
+- `padTop`: Number of rows added above.
+- `padBottom`: Number of rows added below.
+- `padLeft`: Number of columns added on the left.
+- `padRight`: Number of columns added on the right.
+- `val`: Constant fill value for padded cells.
+
+Returns: Padded 2D NdArray of shape [rows + padTop + padBottom, cols + padLeft + padRight].
+
+```up
+padded = ndPad2D(ndOnes([2, 2]), 1, 1, 1, 1, 0.0)
+```
+
+### `ndMaskSelect`
+
+```up
+func ndMaskSelect(a: NdArray, mask: NdArray) -> NdArray
+```
+
+Extract elements from a where the corresponding mask entry is nonzero, returning a 1D NdArray.
+
+Parameters:
+- `a`: Source NdArray.
+- `mask`: Boolean mask NdArray (same total size as a; nonzero selects the element).
+
+Returns: 1D NdArray containing the selected elements in row-major order.
+
+```up
+positives = ndMaskSelect(x, ndGt(x, ndFull(x.shape, 0.0)))
+```
 
 <a id="ops"></a>
 ## Elementwise Ops and Statistics
@@ -1746,6 +1786,23 @@ Fluent trailing-axis softmax wrapper calling ndSoftmax(this).
 
 Returns: Normalized probability NdArray.
 
+### `ndArgsort`
+
+```up
+func ndArgsort(a: NdArray) -> List<int>
+```
+
+Return the indices that would sort a flattened array in ascending order. Uses bottom-up merge sort for O(n log n) guaranteed runtime and stable ordering.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: List of 0-based integer indices sorting a in ascending order.
+
+```up
+order = ndArgsort(ndVec([30.0, 10.0, 20.0]))
+```
+
 <a id="linalg"></a>
 ## Linear Algebra
 
@@ -2176,6 +2233,86 @@ Parameters:
 
 Returns: Scalar inner product.
 
+### `linalgTrace`
+
+```up
+func linalgTrace(a: NdArray) -> float
+```
+
+Compute the trace (sum of main diagonal entries) of a 2D matrix.
+
+Parameters:
+- `a`: Input 2D matrix.
+
+Returns: Scalar sum of diagonal elements a[i, i].
+
+```up
+tr = linalgTrace(ndEye(4))
+```
+
+### `linalgNorm`
+
+```up
+func linalgNorm(a: NdArray, ord: str) -> float
+```
+
+Compute a vector or matrix norm selected by order string ("l1", "l2", "inf", or "fro").
+
+Parameters:
+- `a`: Input NdArray.
+- `ord`: Norm selector: "l1" (sum of |x|), "l2" (Euclidean), "inf" (max |x|), or "fro" (Frobenius).
+
+Returns: Non-negative scalar norm value.
+
+```up
+nInf = linalgNorm(ndVec([-3.0, 1.0, 2.0]), "inf")
+```
+
+### `PowerIterResult`
+
+```up
+class PowerIterResult
+```
+
+Dominant eigenpair returned by powerIteration.
+
+Fields:
+- `eigenvalue: float`
+- `eigenvector: NdArray`
+- `iterations: int`
+
+### `PowerIterResult.init`
+
+```up
+func PowerIterResult.init(eigenvalue: float, eigenvector: NdArray, iterations: int) -> PowerIterResult
+```
+
+Construct a PowerIterResult holding the dominant eigenvalue, unit eigenvector, and iteration count.
+
+Parameters:
+- `eigenvalue`: Estimated dominant eigenvalue via Rayleigh quotient.
+- `eigenvector`: Normalized 1D eigenvector.
+- `iterations`: Number of power iterations performed.
+
+### `powerIteration`
+
+```up
+func powerIteration(a: NdArray, tol: float, maxIter: int) -> PowerIterResult
+```
+
+Estimate the dominant eigenvalue and unit eigenvector of a square matrix via power iteration.
+
+Parameters:
+- `a`: Input square 2D matrix of shape [n, n].
+- `tol`: Convergence tolerance on successive eigenvalue change.
+- `maxIter`: Maximum number of power iterations.
+
+Returns: PowerIterResult with dominant eigenvalue, unit eigenvector, and iteration count.
+
+```up
+dom = powerIteration(ndMat(2, 2, [4.0, 1.0, 1.0, 3.0]), 1e-10, 100)
+```
+
 <a id="fft"></a>
 ## FFT and Spectral Analysis
 
@@ -2430,6 +2567,142 @@ Parameters:
 - `b`: Second 1D template signal.
 
 Returns: 1D NdArray of length a.size + b.size - 1.
+
+### `windowHann`
+
+```up
+func windowHann(n: int) -> NdArray
+```
+
+Generate a Hann (raised-cosine) tapering window of length n.
+
+Parameters:
+- `n`: Window length in samples.
+
+Returns: 1D NdArray of length n with values in [0, 1].
+
+```up
+w = windowHann(256)
+```
+
+### `windowHamming`
+
+```up
+func windowHamming(n: int) -> NdArray
+```
+
+Generate a Hamming window of length n for reduced first side-lobe leakage.
+
+Parameters:
+- `n`: Window length in samples.
+
+Returns: 1D NdArray of length n.
+
+```up
+w = windowHamming(256)
+```
+
+### `windowBlackman`
+
+```up
+func windowBlackman(n: int) -> NdArray
+```
+
+Generate a Blackman three-term window of length n for high side-lobe attenuation.
+
+Parameters:
+- `n`: Window length in samples.
+
+Returns: 1D NdArray of length n.
+
+```up
+w = windowBlackman(256)
+```
+
+### `rfftPower`
+
+```up
+func rfftPower(x: NdArray) -> NdArray
+```
+
+Compute the one-sided Power Spectral Density (periodogram) |RFFT(x)|^2 / n.
+
+Parameters:
+- `x`: Real 1D input signal NdArray.
+
+Returns: 1D NdArray of length x.size / 2 + 1 containing spectral power per bin.
+
+```up
+power = rfftPower(signal)
+```
+
+### `ComplexMat`
+
+```up
+class ComplexMat
+```
+
+Split-array 2D complex matrix returned by fft2 and consumed by ifft2.
+
+Fields:
+- `rows: int`
+- `cols: int`
+- `re: NdArray`
+- `im: NdArray`
+
+### `ComplexMat.init`
+
+```up
+func ComplexMat.init(rows: int, cols: int, re: NdArray, im: NdArray) -> ComplexMat
+```
+
+Construct a ComplexMat from matching 2D real and imaginary NdArrays.
+
+Parameters:
+- `rows`: Matrix row count.
+- `cols`: Matrix column count.
+- `re`: 2D NdArray of real parts.
+- `im`: 2D NdArray of imaginary parts.
+
+### `ComplexMat.magnitude`
+
+```up
+func ComplexMat.magnitude() -> NdArray
+```
+
+Compute the 2D elementwise magnitude matrix sqrt(re^2 + im^2).
+
+Returns: 2D NdArray of shape [rows, cols].
+
+### `fft2`
+
+```up
+func fft2(a: NdArray) -> ComplexMat
+```
+
+Compute the separable 2D forward Discrete Fourier Transform of a real 2D matrix. Applies 1D transforms along every row followed by every column.
+
+Parameters:
+- `a`: Input 2D real NdArray of shape [rows, cols].
+
+Returns: ComplexMat frequency spectrum of shape [rows, cols].
+
+```up
+spec2d = fft2(ndOnes([16, 16]))
+```
+
+### `ifft2`
+
+```up
+func ifft2(spec: ComplexMat) -> ComplexMat
+```
+
+Compute the separable 2D inverse Discrete Fourier Transform of a ComplexMat spectrum.
+
+Parameters:
+- `spec`: Input 2D ComplexMat returned by fft2.
+
+Returns: Reconstructed 2D ComplexMat in the spatial domain.
 
 <a id="random"></a>
 ## Random Number Generation
@@ -2894,6 +3167,124 @@ Parameters:
 - `xq`: Query point.
 
 Returns: Interpolated scalar value at xq.
+
+### `CubicSpline`
+
+```up
+class CubicSpline
+```
+
+Natural cubic spline coefficients over ascending knot coordinates.
+
+Fields:
+- `xs: List<float>`
+- `a: List<float>`
+- `b: List<float>`
+- `c: List<float>`
+- `d: List<float>`
+
+### `CubicSpline.init`
+
+```up
+func CubicSpline.init(xs: List<float>, a: List<float>, b: List<float>, c: List<float>, d: List<float>) -> CubicSpline
+```
+
+Construct a CubicSpline holding knot coordinates and piecewise cubic coefficients.
+
+Parameters:
+- `xs`: Strictly ascending knot coordinates.
+- `a`: Constant coefficients (knot values).
+- `b`: Linear coefficients per interval.
+- `c`: Quadratic coefficients per interval.
+- `d`: Cubic coefficients per interval.
+
+### `CubicSpline.eval`
+
+```up
+func CubicSpline.eval(xq: float) -> float
+```
+
+Evaluate the fitted natural cubic spline at query coordinate xq.
+
+Parameters:
+- `xq`: Query point (clamped to the endpoint interval if outside [xs[0], xs[n-1]]).
+
+Returns: Interpolated scalar value S(xq).
+
+### `cubicSplineFit`
+
+```up
+func cubicSplineFit(xs: NdArray, ys: NdArray) -> CubicSpline
+```
+
+Fit a natural cubic spline (zero second derivative at endpoints) to (xs, ys) knots. Solves the tridiagonal system in O(n) time via the Thomas algorithm.
+
+Parameters:
+- `xs`: Strictly ascending 1D NdArray of knot coordinates (length >= 3).
+- `ys`: 1D NdArray of knot values matching xs.
+
+Returns: Fitted CubicSpline object supporting fast O(log n) evaluation.
+
+```up
+sp = cubicSplineFit(ndVec([0.0, 1.0, 2.0, 3.0]), ndVec([0.0, 1.0, 0.0, 1.0]))
+val = sp.eval(1.5)
+```
+
+### `interp1dCubic`
+
+```up
+func interp1dCubic(xs: NdArray, ys: NdArray, xq: float) -> float
+```
+
+Perform one-shot natural cubic spline 1D interpolation at query coordinate xq.
+
+Parameters:
+- `xs`: Strictly ascending 1D NdArray of knot coordinates (length >= 3).
+- `ys`: 1D NdArray of knot values matching xs.
+- `xq`: Query point.
+
+Returns: Interpolated scalar value at xq.
+
+### `rootBrentq`
+
+```up
+func rootBrentq(f: (float) -> float,
+```
+
+Find a scalar root of f(x) = 0 on [a, b] using Brent's method (inverse quadratic interpolation + secant + bisection). Guarantees bracketed convergence while achieving superlinear speed on smooth functions.
+
+Parameters:
+- `f`: Continuous scalar function.
+- `a`: Left bracket endpoint.
+- `b`: Right bracket endpoint (f(a) and f(b) must have opposite signs).
+- `tol`: Absolute root tolerance.
+- `maxIter`: Maximum iterations.
+
+Returns: Approximate root location.
+
+```up
+r = rootBrentq((x: float) -> float => x * x - 2.0, 1.0, 2.0, 1e-12, 100)
+```
+
+### `minimizeNelderMead`
+
+```up
+func minimizeNelderMead(f: (List<float>) -> float,
+```
+
+Minimize a multivariate objective f(x) without derivatives via the Nelder-Mead downhill simplex algorithm.
+
+Parameters:
+- `f`: Objective callback taking a List<float> parameter vector.
+- `x0`: Initial parameter vector of length n >= 1.
+- `tol`: Convergence tolerance on simplex function spread.
+- `maxIter`: Maximum simplex iterations.
+
+Returns: Optimized parameter vector.
+
+```up
+opt = minimizeNelderMead((p: List<float>) -> float => (p[0] - 2.0)*(p[0] - 2.0) + (p[1] + 1.0)*(p[1] + 1.0), [0.0, 0.0], 1e-8, 500)
+```
 
 <a id="sparse"></a>
 ## Sparse Matrices

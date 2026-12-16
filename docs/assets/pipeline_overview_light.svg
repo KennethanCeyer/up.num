@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 332" width="880" height="332" role="img" aria-label="up.num module architecture and native LLVM compilation pipeline">
+  <defs>
+    <style>
+      .t-title { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; font-weight: 700; fill: #101216; }
+      .t-mono-bold { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; font-weight: 700; fill: #101216; }
+      .t-mono { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; fill: #101216; }
+      .t-mono-sm { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: #52525b; }
+      .t-desc { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 11px; fill: #71717a; }
+      .t-inv { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; fill: #ffffff; }
+    </style>
+  </defs>
+
+  <rect width="880" height="332" fill="#ffffff" />
+
+  <!-- Top Pipeline Banner -->
+  <text x="28" y="34" class="t-title">up.num Module Map and Native LLVM 18 Compilation Pipeline</text>
+
+  <!-- 3 Pipeline Boxes -->
+  <rect x="28" y="52" width="246" height="52" rx="4" fill="#fafafa" stroke="#e4e4e7" />
+  <text x="42" y="73" class="t-mono-bold">1. Import up.num</text>
+  <text x="42" y="92" class="t-mono-sm">import mod  (252 pure-up APIs)</text>
+
+  <line x1="282" y1="78" x2="314" y2="78" stroke="#101216" stroke-width="1.5" />
+  <polygon points="314,73 324,78 314,83" fill="#101216" />
+
+  <rect x="332" y="52" width="246" height="52" rx="4" fill="#fafafa" stroke="#e4e4e7" />
+  <text x="346" y="73" class="t-mono-bold">2. Compile with LLVM 18</text>
+  <text x="346" y="92" class="t-mono-sm">up build -O3  (in-process LLD)</text>
+
+  <line x1="586" y1="78" x2="618" y2="78" stroke="#101216" stroke-width="1.5" />
+  <polygon points="618,73 628,78 618,83" fill="#101216" />
+
+  <rect x="636" y="52" width="216" height="52" rx="4" fill="#101216" />
+  <text x="650" y="73" class="t-inv">3. Native Binary</text>
+  <text x="650" y="92" class="t-inv">zero GC, 0 byte leaks</text>
+
+  <!-- 8 Module Cards -->
+  
+  <rect x="28" y="132" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
+  <text x="40" y="154" class="t-mono-bold">NdArray Core</text>
+  <text x="40" y="172" class="t-mono-sm">ndarray.up</text>
+  <text x="40" y="192" class="t-desc">strided views, pad, mask</text>
+  <rect x="238" y="132" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
+  <text x="250" y="154" class="t-mono-bold">Ufuncs & Stats</text>
+  <text x="250" y="172" class="t-mono-sm">ops.up</text>
+  <text x="250" y="192" class="t-desc">broadcast, argsort, cov</text>
+  <rect x="448" y="132" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
+  <text x="460" y="154" class="t-mono-bold">Linear Algebra</text>
+  <text x="460" y="172" class="t-mono-sm">linalg.up</text>
+  <text x="460" y="192" class="t-desc">GEMM, LU, QR, SVD, eig</text>
+  <rect x="658" y="132" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
+  <text x="670" y="154" class="t-mono-bold">Spectral & 2D FFT</text>
+  <text x="670" y="172" class="t-mono-sm">fft.up</text>
+  <text x="670" y="192" class="t-desc">fft2, windows, PSD</text>
+  <rect x="28" y="224" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
+  <text x="40" y="246" class="t-mono-bold">Calculus & Opt</text>
+  <text x="40" y="264" class="t-mono-sm">calculus.up</text>
+  <text x="40" y="284" class="t-desc">RK4, splines, Brentq, NM</text>
+  <rect x="238" y="224" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
+  <text x="250" y="246" class="t-mono-bold">CSR Sparse</text>
+  <text x="250" y="264" class="t-mono-sm">sparse.up</text>
+  <text x="250" y="284" class="t-desc">SpMV, Conjugate Grad</text>
+  <rect x="448" y="224" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
+  <text x="460" y="246" class="t-mono-bold">PRNG Suite</text>
+  <text x="460" y="264" class="t-mono-sm">random.up</text>
+  <text x="460" y="284" class="t-desc">SplitMix64, Normal, Gamma</text>
+  <rect x="658" y="224" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
+  <text x="670" y="246" class="t-mono-bold">NumPy & CSV I/O</text>
+  <text x="670" y="264" class="t-mono-sm">io.up</text>
+  <text x="670" y="284" class="t-desc">binary .npy v1.0, CSV</text>
+</svg>

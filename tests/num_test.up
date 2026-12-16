@@ -343,3 +343,98 @@ test "up.num: FFT, IFFT, RFFT, convolution, RNG, calculus, ODE, sparse, and NPY/
     file.remove(tmpNpy)
     file.remove(tmpCsv)
 }
+
+test "up.num extended APIs (masking, argsort, norms, power iteration, 2D FFT, windows, splines, Brentq, Nelder-Mead)" {
+    # 2D padding and boolean masking
+    p2 = ndPad2D(ndOnes([2, 2]), 1, 1, 1, 1, 0.0)
+    assertEq(p2.shape[0], 4)
+    assertEq(p2.shape[1], 4)
+    assertNear(p2.get2(0, 0), 0.0, 1e-9)
+    assertNear(p2.get2(1, 1), 1.0, 1e-9)
+    assertNear(p2.sum(), 4.0, 1e-9)
+
+    vals = ndVec([-3.0, 4.0, -1.0, 7.0, 0.0, 2.0])
+    pos = ndMaskSelect(vals, ndGt(vals, ndFull([6], 0.0)))
+    assertEq(pos.size, 3)
+    assertNear(pos.get1(0), 4.0, 1e-9)
+    assertNear(pos.get1(1), 7.0, 1e-9)
+    assertNear(pos.get1(2), 2.0, 1e-9)
+
+    # Argsort
+    ordIdx = ndArgsort(ndVec([30.0, 10.0, 50.0, 20.0, 40.0]))
+    assertEq(len(ordIdx), 5)
+    assertEq(ordIdx[0], 1)
+    assertEq(ordIdx[1], 3)
+    assertEq(ordIdx[2], 0)
+    assertEq(ordIdx[3], 4)
+    assertEq(ordIdx[4], 2)
+
+    # Linear algebra trace, norms, and power iteration
+    assertNear(linalgTrace(ndEye(4)), 4.0, 1e-9)
+    nv = ndVec([-3.0, 4.0, 0.0])
+    assertNear(linalgNorm(nv, "l1"), 7.0, 1e-9)
+    assertNear(linalgNorm(nv, "l2"), 5.0, 1e-9)
+    assertNear(linalgNorm(nv, "fro"), 5.0, 1e-9)
+    assertNear(linalgNorm(nv, "inf"), 4.0, 1e-9)
+
+    symMat = ndMat(2, 2, [4.0, 1.0, 1.0, 3.0])
+    dom = powerIteration(symMat, 1e-11, 100)
+    expectedLam = 0.5 * (7.0 + sqrt(5.0))
+    assertNear(dom.eigenvalue, expectedLam, 1e-7)
+    assertNear(linalgNorm(dom.eigenvector, "l2"), 1.0, 1e-9)
+    assertTrue(dom.iterations > 0)
+
+    # FFT windows, PSD, and 2D FFT roundtrip
+    wh = windowHann(8)
+    assertEq(wh.size, 8)
+    assertNear(wh.get1(0), 0.0, 1e-9)
+    assertNear(wh.get1(7), 0.0, 1e-9)
+    wm = windowHamming(8)
+    assertNear(wm.get1(0), 0.08, 1e-6)
+    wb = windowBlackman(8)
+    assertNear(wb.get1(0), 0.0, 1e-6)
+    assertEq(windowHann(1).size, 1)
+    assertEq(windowHamming(1).size, 1)
+    assertEq(windowBlackman(1).size, 1)
+
+    nSig = 64
+    sig = listFill(nSig, 0.0)
+    for i in range(nSig) {
+        sig[i] = math.cos(2.0 * NUM_PI * 4.0 * float(i) / float(nSig))
+    }
+    psd = rfftPower(NdArray([nSig], sig))
+    assertEq(psd.size, nSig / 2 + 1)
+    assertEq(ndArgmax(psd), 4)
+
+    img = ndMat(4, 4, [
+        1.0, 2.0, 3.0, 4.0,
+        5.0, 6.0, 7.0, 8.0,
+        2.0, 1.0, 4.0, 3.0,
+        8.0, 7.0, 6.0, 5.0
+    ])
+    sp2 = fft2(img)
+    mag2 = sp2.magnitude()
+    assertNear(mag2.get2(0, 0), img.sum(), 1e-6)
+    rec2 = ifft2(sp2)
+    assertTrue(ndAllClose(rec2.re, img, 1e-6, 1e-6))
+
+    # Natural cubic spline interpolation
+    kx = ndVec([0.0, 1.0, 2.0, 3.0, 4.0])
+    ky = ndVec([0.0, 1.0, 4.0, 9.0, 16.0])
+    sp = cubicSplineFit(kx, ky)
+    assertNear(sp.eval(0.0), 0.0, 1e-9)
+    assertNear(sp.eval(2.0), 4.0, 1e-9)
+    assertNear(sp.eval(4.0), 16.0, 1e-9)
+    assertNear(sp.eval(-1.0), 0.0, 1e-9)
+    assertNear(sp.eval(5.0), 16.0, 1e-9)
+    assertTrue(abs(interp1dCubic(kx, ky, 2.5) - 6.25) < 0.2)
+
+    # Brent's method root finder
+    rb = rootBrentq((x: float) => x * x * x - x - 2.0, 1.0, 2.0, 1e-12, 100)
+    assertNear(rb * rb * rb - rb - 2.0, 0.0, 1e-10)
+
+    # Nelder-Mead derivative-free minimization
+    nm = minimizeNelderMead((p: List<float>) => (p[0] - 2.5) * (p[0] - 2.5) + (p[1] + 1.5) * (p[1] + 1.5), [0.0, 0.0], 1e-10, 500)
+    assertNear(nm[0], 2.5, 1e-4)
+    assertNear(nm[1], -1.5, 1e-4)
+}

@@ -2,8 +2,8 @@
 
 export const REFERENCE_STATS = {
     "moduleCount": 9,
-    "totalSymbols": 228,
-    "documentedSymbols": 228,
+    "totalSymbols": 252,
+    "documentedSymbols": 252,
     "coveragePct": 100
 }
 
@@ -20,28 +20,28 @@ export const REFERENCE_MODULES = [
         "file": "src/ndarray.up",
         "title": "NdArray and Shape Ops",
         "summary": "Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking.",
-        "count": 50
+        "count": 52
     },
     {
         "id": "ops",
         "file": "src/ops.up",
         "title": "Elementwise Ops and Statistics",
         "summary": "Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms.",
-        "count": 80
+        "count": 81
     },
     {
         "id": "linalg",
         "file": "src/linalg.up",
         "title": "Linear Algebra",
         "summary": "Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, QR, Jacobi eigendecomposition, SVD, and solvers.",
-        "count": 31
+        "count": 36
     },
     {
         "id": "fft",
         "file": "src/fft.up",
         "title": "FFT and Spectral Analysis",
         "summary": "Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution.",
-        "count": 20
+        "count": 29
     },
     {
         "id": "random",
@@ -55,7 +55,7 @@ export const REFERENCE_MODULES = [
         "file": "src/calculus.up",
         "title": "Calculus and ODE Solvers",
         "summary": "Polynomial fitting, discrete gradients, trapezoidal and adaptive Simpson quadrature, RK4 ODE integration, root finding, and optimization.",
-        "count": 15
+        "count": 22
     },
     {
         "id": "sparse",
@@ -1158,6 +1158,70 @@ export const REFERENCE_ITEMS = [
         ],
         "returns": "Broadcasted NdArray containing selected values.",
         "example": "",
+        "fields": []
+    },
+    {
+        "id": "ndarray-ndpad2d",
+        "module": "ndarray",
+        "moduleTitle": "NdArray and Shape Ops",
+        "file": "src/ndarray.up",
+        "line": 792,
+        "kind": "func",
+        "name": "ndPad2D",
+        "signature": "func ndPad2D(a: NdArray, padTop: int, padBottom: int, padLeft: int, padRight: int, val: float) -> NdArray",
+        "summary": "Pad a 2D matrix with a constant value along top, bottom, left, and right borders.",
+        "params": [
+            {
+                "name": "a",
+                "desc": "Input 2D NdArray of shape [rows, cols]."
+            },
+            {
+                "name": "padTop",
+                "desc": "Number of rows added above."
+            },
+            {
+                "name": "padBottom",
+                "desc": "Number of rows added below."
+            },
+            {
+                "name": "padLeft",
+                "desc": "Number of columns added on the left."
+            },
+            {
+                "name": "padRight",
+                "desc": "Number of columns added on the right."
+            },
+            {
+                "name": "val",
+                "desc": "Constant fill value for padded cells."
+            }
+        ],
+        "returns": "Padded 2D NdArray of shape [rows + padTop + padBottom, cols + padLeft + padRight].",
+        "example": "padded = ndPad2D(ndOnes([2, 2]), 1, 1, 1, 1, 0.0)",
+        "fields": []
+    },
+    {
+        "id": "ndarray-ndmaskselect",
+        "module": "ndarray",
+        "moduleTitle": "NdArray and Shape Ops",
+        "file": "src/ndarray.up",
+        "line": 816,
+        "kind": "func",
+        "name": "ndMaskSelect",
+        "signature": "func ndMaskSelect(a: NdArray, mask: NdArray) -> NdArray",
+        "summary": "Extract elements from a where the corresponding mask entry is nonzero, returning a 1D NdArray.",
+        "params": [
+            {
+                "name": "a",
+                "desc": "Source NdArray."
+            },
+            {
+                "name": "mask",
+                "desc": "Boolean mask NdArray (same total size as a; nonzero selects the element)."
+            }
+        ],
+        "returns": "1D NdArray containing the selected elements in row-major order.",
+        "example": "positives = ndMaskSelect(x, ndGt(x, ndFull(x.shape, 0.0)))",
         "fields": []
     },
     {
@@ -2874,6 +2938,26 @@ export const REFERENCE_ITEMS = [
         "fields": []
     },
     {
+        "id": "ops-ndargsort",
+        "module": "ops",
+        "moduleTitle": "Elementwise Ops and Statistics",
+        "file": "src/ops.up",
+        "line": 965,
+        "kind": "func",
+        "name": "ndArgsort",
+        "signature": "func ndArgsort(a: NdArray) -> List<int>",
+        "summary": "Return the indices that would sort a flattened array in ascending order. Uses bottom-up merge sort for O(n log n) guaranteed runtime and stable ordering.",
+        "params": [
+            {
+                "name": "a",
+                "desc": "Input NdArray."
+            }
+        ],
+        "returns": "List of 0-based integer indices sorting a in ascending order.",
+        "example": "order = ndArgsort(ndVec([30.0, 10.0, 20.0]))",
+        "fields": []
+    },
+    {
         "id": "linalg-nddot",
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
@@ -3614,6 +3698,134 @@ export const REFERENCE_ITEMS = [
         "fields": []
     },
     {
+        "id": "linalg-linalgtrace",
+        "module": "linalg",
+        "moduleTitle": "Linear Algebra",
+        "file": "src/linalg.up",
+        "line": 751,
+        "kind": "func",
+        "name": "linalgTrace",
+        "signature": "func linalgTrace(a: NdArray) -> float",
+        "summary": "Compute the trace (sum of main diagonal entries) of a 2D matrix.",
+        "params": [
+            {
+                "name": "a",
+                "desc": "Input 2D matrix."
+            }
+        ],
+        "returns": "Scalar sum of diagonal elements a[i, i].",
+        "example": "tr = linalgTrace(ndEye(4))",
+        "fields": []
+    },
+    {
+        "id": "linalg-linalgnorm",
+        "module": "linalg",
+        "moduleTitle": "Linear Algebra",
+        "file": "src/linalg.up",
+        "line": 763,
+        "kind": "func",
+        "name": "linalgNorm",
+        "signature": "func linalgNorm(a: NdArray, ord: str) -> float",
+        "summary": "Compute a vector or matrix norm selected by order string (\"l1\", \"l2\", \"inf\", or \"fro\").",
+        "params": [
+            {
+                "name": "a",
+                "desc": "Input NdArray."
+            },
+            {
+                "name": "ord",
+                "desc": "Norm selector: \"l1\" (sum of |x|), \"l2\" (Euclidean), \"inf\" (max |x|), or \"fro\" (Frobenius)."
+            }
+        ],
+        "returns": "Non-negative scalar norm value.",
+        "example": "nInf = linalgNorm(ndVec([-3.0, 1.0, 2.0]), \"inf\")",
+        "fields": []
+    },
+    {
+        "id": "linalg-poweriterresult",
+        "module": "linalg",
+        "moduleTitle": "Linear Algebra",
+        "file": "src/linalg.up",
+        "line": 787,
+        "kind": "class",
+        "name": "PowerIterResult",
+        "signature": "class PowerIterResult",
+        "summary": "Dominant eigenpair returned by powerIteration.",
+        "params": [],
+        "returns": "",
+        "example": "",
+        "fields": [
+            {
+                "name": "eigenvalue",
+                "type": "float"
+            },
+            {
+                "name": "eigenvector",
+                "type": "NdArray"
+            },
+            {
+                "name": "iterations",
+                "type": "int"
+            }
+        ]
+    },
+    {
+        "id": "linalg-poweriterresult-init",
+        "module": "linalg",
+        "moduleTitle": "Linear Algebra",
+        "file": "src/linalg.up",
+        "line": 797,
+        "kind": "method",
+        "name": "PowerIterResult.init",
+        "signature": "func PowerIterResult.init(eigenvalue: float, eigenvector: NdArray, iterations: int) -> PowerIterResult",
+        "summary": "Construct a PowerIterResult holding the dominant eigenvalue, unit eigenvector, and iteration count.",
+        "params": [
+            {
+                "name": "eigenvalue",
+                "desc": "Estimated dominant eigenvalue via Rayleigh quotient."
+            },
+            {
+                "name": "eigenvector",
+                "desc": "Normalized 1D eigenvector."
+            },
+            {
+                "name": "iterations",
+                "desc": "Number of power iterations performed."
+            }
+        ],
+        "returns": "",
+        "example": "",
+        "fields": []
+    },
+    {
+        "id": "linalg-poweriteration",
+        "module": "linalg",
+        "moduleTitle": "Linear Algebra",
+        "file": "src/linalg.up",
+        "line": 813,
+        "kind": "func",
+        "name": "powerIteration",
+        "signature": "func powerIteration(a: NdArray, tol: float, maxIter: int) -> PowerIterResult",
+        "summary": "Estimate the dominant eigenvalue and unit eigenvector of a square matrix via power iteration.",
+        "params": [
+            {
+                "name": "a",
+                "desc": "Input square 2D matrix of shape [n, n]."
+            },
+            {
+                "name": "tol",
+                "desc": "Convergence tolerance on successive eigenvalue change."
+            },
+            {
+                "name": "maxIter",
+                "desc": "Maximum number of power iterations."
+            }
+        ],
+        "returns": "PowerIterResult with dominant eigenvalue, unit eigenvector, and iteration count.",
+        "example": "dom = powerIteration(ndMat(2, 2, [4.0, 1.0, 1.0, 3.0]), 1e-10, 100)",
+        "fields": []
+    },
+    {
         "id": "fft-num_pi",
         "module": "fft",
         "moduleTitle": "FFT and Spectral Analysis",
@@ -4020,6 +4232,205 @@ export const REFERENCE_ITEMS = [
             }
         ],
         "returns": "1D NdArray of length a.size + b.size - 1.",
+        "example": "",
+        "fields": []
+    },
+    {
+        "id": "fft-windowhann",
+        "module": "fft",
+        "moduleTitle": "FFT and Spectral Analysis",
+        "file": "src/fft.up",
+        "line": 321,
+        "kind": "func",
+        "name": "windowHann",
+        "signature": "func windowHann(n: int) -> NdArray",
+        "summary": "Generate a Hann (raised-cosine) tapering window of length n.",
+        "params": [
+            {
+                "name": "n",
+                "desc": "Window length in samples."
+            }
+        ],
+        "returns": "1D NdArray of length n with values in [0, 1].",
+        "example": "w = windowHann(256)",
+        "fields": []
+    },
+    {
+        "id": "fft-windowhamming",
+        "module": "fft",
+        "moduleTitle": "FFT and Spectral Analysis",
+        "file": "src/fft.up",
+        "line": 339,
+        "kind": "func",
+        "name": "windowHamming",
+        "signature": "func windowHamming(n: int) -> NdArray",
+        "summary": "Generate a Hamming window of length n for reduced first side-lobe leakage.",
+        "params": [
+            {
+                "name": "n",
+                "desc": "Window length in samples."
+            }
+        ],
+        "returns": "1D NdArray of length n.",
+        "example": "w = windowHamming(256)",
+        "fields": []
+    },
+    {
+        "id": "fft-windowblackman",
+        "module": "fft",
+        "moduleTitle": "FFT and Spectral Analysis",
+        "file": "src/fft.up",
+        "line": 357,
+        "kind": "func",
+        "name": "windowBlackman",
+        "signature": "func windowBlackman(n: int) -> NdArray",
+        "summary": "Generate a Blackman three-term window of length n for high side-lobe attenuation.",
+        "params": [
+            {
+                "name": "n",
+                "desc": "Window length in samples."
+            }
+        ],
+        "returns": "1D NdArray of length n.",
+        "example": "w = windowBlackman(256)",
+        "fields": []
+    },
+    {
+        "id": "fft-rfftpower",
+        "module": "fft",
+        "moduleTitle": "FFT and Spectral Analysis",
+        "file": "src/fft.up",
+        "line": 376,
+        "kind": "func",
+        "name": "rfftPower",
+        "signature": "func rfftPower(x: NdArray) -> NdArray",
+        "summary": "Compute the one-sided Power Spectral Density (periodogram) |RFFT(x)|^2 / n.",
+        "params": [
+            {
+                "name": "x",
+                "desc": "Real 1D input signal NdArray."
+            }
+        ],
+        "returns": "1D NdArray of length x.size / 2 + 1 containing spectral power per bin.",
+        "example": "power = rfftPower(signal)",
+        "fields": []
+    },
+    {
+        "id": "fft-complexmat",
+        "module": "fft",
+        "moduleTitle": "FFT and Spectral Analysis",
+        "file": "src/fft.up",
+        "line": 391,
+        "kind": "class",
+        "name": "ComplexMat",
+        "signature": "class ComplexMat",
+        "summary": "Split-array 2D complex matrix returned by fft2 and consumed by ifft2.",
+        "params": [],
+        "returns": "",
+        "example": "",
+        "fields": [
+            {
+                "name": "rows",
+                "type": "int"
+            },
+            {
+                "name": "cols",
+                "type": "int"
+            },
+            {
+                "name": "re",
+                "type": "NdArray"
+            },
+            {
+                "name": "im",
+                "type": "NdArray"
+            }
+        ]
+    },
+    {
+        "id": "fft-complexmat-init",
+        "module": "fft",
+        "moduleTitle": "FFT and Spectral Analysis",
+        "file": "src/fft.up",
+        "line": 403,
+        "kind": "method",
+        "name": "ComplexMat.init",
+        "signature": "func ComplexMat.init(rows: int, cols: int, re: NdArray, im: NdArray) -> ComplexMat",
+        "summary": "Construct a ComplexMat from matching 2D real and imaginary NdArrays.",
+        "params": [
+            {
+                "name": "rows",
+                "desc": "Matrix row count."
+            },
+            {
+                "name": "cols",
+                "desc": "Matrix column count."
+            },
+            {
+                "name": "re",
+                "desc": "2D NdArray of real parts."
+            },
+            {
+                "name": "im",
+                "desc": "2D NdArray of imaginary parts."
+            }
+        ],
+        "returns": "",
+        "example": "",
+        "fields": []
+    },
+    {
+        "id": "fft-complexmat-magnitude",
+        "module": "fft",
+        "moduleTitle": "FFT and Spectral Analysis",
+        "file": "src/fft.up",
+        "line": 413,
+        "kind": "method",
+        "name": "ComplexMat.magnitude",
+        "signature": "func ComplexMat.magnitude() -> NdArray",
+        "summary": "Compute the 2D elementwise magnitude matrix sqrt(re^2 + im^2).",
+        "params": [],
+        "returns": "2D NdArray of shape [rows, cols].",
+        "example": "",
+        "fields": []
+    },
+    {
+        "id": "fft-fft2",
+        "module": "fft",
+        "moduleTitle": "FFT and Spectral Analysis",
+        "file": "src/fft.up",
+        "line": 432,
+        "kind": "func",
+        "name": "fft2",
+        "signature": "func fft2(a: NdArray) -> ComplexMat",
+        "summary": "Compute the separable 2D forward Discrete Fourier Transform of a real 2D matrix. Applies 1D transforms along every row followed by every column.",
+        "params": [
+            {
+                "name": "a",
+                "desc": "Input 2D real NdArray of shape [rows, cols]."
+            }
+        ],
+        "returns": "ComplexMat frequency spectrum of shape [rows, cols].",
+        "example": "spec2d = fft2(ndOnes([16, 16]))",
+        "fields": []
+    },
+    {
+        "id": "fft-ifft2",
+        "module": "fft",
+        "moduleTitle": "FFT and Spectral Analysis",
+        "file": "src/fft.up",
+        "line": 471,
+        "kind": "func",
+        "name": "ifft2",
+        "signature": "func ifft2(spec: ComplexMat) -> ComplexMat",
+        "summary": "Compute the separable 2D inverse Discrete Fourier Transform of a ComplexMat spectrum.",
+        "params": [
+            {
+                "name": "spec",
+                "desc": "Input 2D ComplexMat returned by fft2."
+            }
+        ],
+        "returns": "Reconstructed 2D ComplexMat in the spatial domain.",
         "example": "",
         "fields": []
     },
@@ -4827,6 +5238,218 @@ export const REFERENCE_ITEMS = [
         ],
         "returns": "Interpolated scalar value at xq.",
         "example": "",
+        "fields": []
+    },
+    {
+        "id": "calculus-cubicspline",
+        "module": "calculus",
+        "moduleTitle": "Calculus and ODE Solvers",
+        "file": "src/calculus.up",
+        "line": 322,
+        "kind": "class",
+        "name": "CubicSpline",
+        "signature": "class CubicSpline",
+        "summary": "Natural cubic spline coefficients over ascending knot coordinates.",
+        "params": [],
+        "returns": "",
+        "example": "",
+        "fields": [
+            {
+                "name": "xs",
+                "type": "List<float>"
+            },
+            {
+                "name": "a",
+                "type": "List<float>"
+            },
+            {
+                "name": "b",
+                "type": "List<float>"
+            },
+            {
+                "name": "c",
+                "type": "List<float>"
+            },
+            {
+                "name": "d",
+                "type": "List<float>"
+            }
+        ]
+    },
+    {
+        "id": "calculus-cubicspline-init",
+        "module": "calculus",
+        "moduleTitle": "Calculus and ODE Solvers",
+        "file": "src/calculus.up",
+        "line": 336,
+        "kind": "method",
+        "name": "CubicSpline.init",
+        "signature": "func CubicSpline.init(xs: List<float>, a: List<float>, b: List<float>, c: List<float>, d: List<float>) -> CubicSpline",
+        "summary": "Construct a CubicSpline holding knot coordinates and piecewise cubic coefficients.",
+        "params": [
+            {
+                "name": "xs",
+                "desc": "Strictly ascending knot coordinates."
+            },
+            {
+                "name": "a",
+                "desc": "Constant coefficients (knot values)."
+            },
+            {
+                "name": "b",
+                "desc": "Linear coefficients per interval."
+            },
+            {
+                "name": "c",
+                "desc": "Quadratic coefficients per interval."
+            },
+            {
+                "name": "d",
+                "desc": "Cubic coefficients per interval."
+            }
+        ],
+        "returns": "",
+        "example": "",
+        "fields": []
+    },
+    {
+        "id": "calculus-cubicspline-eval",
+        "module": "calculus",
+        "moduleTitle": "Calculus and ODE Solvers",
+        "file": "src/calculus.up",
+        "line": 348,
+        "kind": "method",
+        "name": "CubicSpline.eval",
+        "signature": "func CubicSpline.eval(xq: float) -> float",
+        "summary": "Evaluate the fitted natural cubic spline at query coordinate xq.",
+        "params": [
+            {
+                "name": "xq",
+                "desc": "Query point (clamped to the endpoint interval if outside [xs[0], xs[n-1]])."
+            }
+        ],
+        "returns": "Interpolated scalar value S(xq).",
+        "example": "",
+        "fields": []
+    },
+    {
+        "id": "calculus-cubicsplinefit",
+        "module": "calculus",
+        "moduleTitle": "Calculus and ODE Solvers",
+        "file": "src/calculus.up",
+        "line": 374,
+        "kind": "func",
+        "name": "cubicSplineFit",
+        "signature": "func cubicSplineFit(xs: NdArray, ys: NdArray) -> CubicSpline",
+        "summary": "Fit a natural cubic spline (zero second derivative at endpoints) to (xs, ys) knots. Solves the tridiagonal system in O(n) time via the Thomas algorithm.",
+        "params": [
+            {
+                "name": "xs",
+                "desc": "Strictly ascending 1D NdArray of knot coordinates (length >= 3)."
+            },
+            {
+                "name": "ys",
+                "desc": "1D NdArray of knot values matching xs."
+            }
+        ],
+        "returns": "Fitted CubicSpline object supporting fast O(log n) evaluation.",
+        "example": "sp = cubicSplineFit(ndVec([0.0, 1.0, 2.0, 3.0]), ndVec([0.0, 1.0, 0.0, 1.0]))\nval = sp.eval(1.5)",
+        "fields": []
+    },
+    {
+        "id": "calculus-interp1dcubic",
+        "module": "calculus",
+        "moduleTitle": "Calculus and ODE Solvers",
+        "file": "src/calculus.up",
+        "line": 417,
+        "kind": "func",
+        "name": "interp1dCubic",
+        "signature": "func interp1dCubic(xs: NdArray, ys: NdArray, xq: float) -> float",
+        "summary": "Perform one-shot natural cubic spline 1D interpolation at query coordinate xq.",
+        "params": [
+            {
+                "name": "xs",
+                "desc": "Strictly ascending 1D NdArray of knot coordinates (length >= 3)."
+            },
+            {
+                "name": "ys",
+                "desc": "1D NdArray of knot values matching xs."
+            },
+            {
+                "name": "xq",
+                "desc": "Query point."
+            }
+        ],
+        "returns": "Interpolated scalar value at xq.",
+        "example": "",
+        "fields": []
+    },
+    {
+        "id": "calculus-rootbrentq",
+        "module": "calculus",
+        "moduleTitle": "Calculus and ODE Solvers",
+        "file": "src/calculus.up",
+        "line": 435,
+        "kind": "func",
+        "name": "rootBrentq",
+        "signature": "func rootBrentq(f: (float) -> float,",
+        "summary": "Find a scalar root of f(x) = 0 on [a, b] using Brent's method (inverse quadratic interpolation + secant + bisection). Guarantees bracketed convergence while achieving superlinear speed on smooth functions.",
+        "params": [
+            {
+                "name": "f",
+                "desc": "Continuous scalar function."
+            },
+            {
+                "name": "a",
+                "desc": "Left bracket endpoint."
+            },
+            {
+                "name": "b",
+                "desc": "Right bracket endpoint (f(a) and f(b) must have opposite signs)."
+            },
+            {
+                "name": "tol",
+                "desc": "Absolute root tolerance."
+            },
+            {
+                "name": "maxIter",
+                "desc": "Maximum iterations."
+            }
+        ],
+        "returns": "Approximate root location.",
+        "example": "r = rootBrentq((x: float) -> float => x * x - 2.0, 1.0, 2.0, 1e-12, 100)",
+        "fields": []
+    },
+    {
+        "id": "calculus-minimizeneldermead",
+        "module": "calculus",
+        "moduleTitle": "Calculus and ODE Solvers",
+        "file": "src/calculus.up",
+        "line": 517,
+        "kind": "func",
+        "name": "minimizeNelderMead",
+        "signature": "func minimizeNelderMead(f: (List<float>) -> float,",
+        "summary": "Minimize a multivariate objective f(x) without derivatives via the Nelder-Mead downhill simplex algorithm.",
+        "params": [
+            {
+                "name": "f",
+                "desc": "Objective callback taking a List<float> parameter vector."
+            },
+            {
+                "name": "x0",
+                "desc": "Initial parameter vector of length n >= 1."
+            },
+            {
+                "name": "tol",
+                "desc": "Convergence tolerance on simplex function spread."
+            },
+            {
+                "name": "maxIter",
+                "desc": "Maximum simplex iterations."
+            }
+        ],
+        "returns": "Optimized parameter vector.",
+        "example": "opt = minimizeNelderMead((p: List<float>) -> float => (p[0] - 2.0)*(p[0] - 2.0) + (p[1] + 1.0)*(p[1] + 1.0), [0.0, 0.0], 1e-8, 500)",
         "fields": []
     },
     {

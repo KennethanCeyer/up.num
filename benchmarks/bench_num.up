@@ -167,11 +167,12 @@ func main() {
     emitBench("fft_1d_65536", 1, 5, time.nowUs() - t0, chk)
 
     img64 = rng.ndRandn([64, 64])
-    _ = fft2dRowCol(img64)
+    _ = fft2(img64)
     t0 = time.nowUs()
     chk = 0.0
     for i in range(15) {
-        chk += fft2dRowCol(img64)
+        sp2 = fft2(img64)
+        chk += sp2.re.data[0]
     }
     emitBench("fft_2d_64x64", 1, 15, time.nowUs() - t0, chk)
 

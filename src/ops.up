@@ -952,3 +952,50 @@ func NdArray.sigmoid() -> NdArray => ndSigmoid(this)
 ##
 ## @return Normalized probability NdArray.
 func NdArray.softmax() -> NdArray => ndSoftmax(this)
+
+## Return the indices that would sort a flattened array in ascending order.
+##
+## Uses bottom-up merge sort for O(n log n) guaranteed runtime and stable ordering.
+##
+## @param a Input NdArray.
+## @return List of 0-based integer indices sorting a in ascending order.
+##
+## Example:
+##   order = ndArgsort(ndVec([30.0, 10.0, 20.0]))
+func ndArgsort(a: NdArray) -> List<int> {
+    c = a.flatten()
+    n = c.size
+    idx = listFill(n, 0)
+    for i in range(n) { idx[i] = i }
+    if n <= 1 { return idx }
+    tmp = listFill(n, 0)
+    width = 1
+    while width < n {
+        left = 0
+        while left < n {
+            mid = left + width
+            if mid > n { mid = n }
+            right = left + 2 * width
+            if right > n { right = n }
+            i = left
+            j = mid
+            k = left
+            while i < mid && j < right {
+                if c.data[idx[i]] <= c.data[idx[j]] {
+                    tmp[k] = idx[i]
+                    i += 1
+                } else {
+                    tmp[k] = idx[j]
+                    j += 1
+                }
+                k += 1
+            }
+            while i < mid { tmp[k] = idx[i]; i += 1; k += 1 }
+            while j < right { tmp[k] = idx[j]; j += 1; k += 1 }
+            for p in range(left, right) { idx[p] = tmp[p] }
+            left += 2 * width
+        }
+        width = width << 1
+    }
+    return idx
+}

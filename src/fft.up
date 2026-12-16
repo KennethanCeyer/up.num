@@ -310,3 +310,196 @@ func ndCorrelate1D(a: NdArray, b: NdArray) -> NdArray {
     for i in range(bb.size) { rev[i] = bb.data[bb.size - 1 - i] }
     return ndConvolve1D(a, NdArray([bb.size], rev))
 }
+
+## Generate a Hann (raised-cosine) tapering window of length n.
+##
+## @param n Window length in samples.
+## @return 1D NdArray of length n with values in [0, 1].
+##
+## Example:
+##   w = windowHann(256)
+func windowHann(n: int) -> NdArray {
+    if n <= 0 { return NdArray([0], List<float>()) }
+    if n == 1 { return NdArray([1], [1.0]) }
+    out = listFill(n, 0.0)
+    denom = float(n - 1)
+    for i in range(n) {
+        out[i] = 0.5 * (1.0 - math.cos(2.0 * NUM_PI * float(i) / denom))
+    }
+    return NdArray([n], out)
+}
+
+## Generate a Hamming window of length n for reduced first side-lobe leakage.
+##
+## @param n Window length in samples.
+## @return 1D NdArray of length n.
+##
+## Example:
+##   w = windowHamming(256)
+func windowHamming(n: int) -> NdArray {
+    if n <= 0 { return NdArray([0], List<float>()) }
+    if n == 1 { return NdArray([1], [1.0]) }
+    out = listFill(n, 0.0)
+    denom = float(n - 1)
+    for i in range(n) {
+        out[i] = 0.54 - 0.46 * math.cos(2.0 * NUM_PI * float(i) / denom)
+    }
+    return NdArray([n], out)
+}
+
+## Generate a Blackman three-term window of length n for high side-lobe attenuation.
+##
+## @param n Window length in samples.
+## @return 1D NdArray of length n.
+##
+## Example:
+##   w = windowBlackman(256)
+func windowBlackman(n: int) -> NdArray {
+    if n <= 0 { return NdArray([0], List<float>()) }
+    if n == 1 { return NdArray([1], [1.0]) }
+    out = listFill(n, 0.0)
+    denom = float(n - 1)
+    for i in range(n) {
+        t = 2.0 * NUM_PI * float(i) / denom
+        out[i] = 0.42 - 0.5 * math.cos(t) + 0.08 * math.cos(2.0 * t)
+    }
+    return NdArray([n], out)
+}
+
+## Compute the one-sided Power Spectral Density (periodogram) |RFFT(x)|^2 / n.
+##
+## @param x Real 1D input signal NdArray.
+## @return 1D NdArray of length x.size / 2 + 1 containing spectral power per bin.
+##
+## Example:
+##   power = rfftPower(signal)
+func rfftPower(x: NdArray) -> NdArray {
+    flat = x.flatten()
+    n = flat.size
+    if n <= 0 { return NdArray([0], List<float>()) }
+    spec = rfft(flat)
+    m = spec.len()
+    out = listFill(m, 0.0)
+    invN = 1.0 / float(n)
+    for i in range(m) {
+        out[i] = (spec.re[i] * spec.re[i] + spec.im[i] * spec.im[i]) * invN
+    }
+    return NdArray([m], out)
+}
+
+## Split-array 2D complex matrix returned by fft2 and consumed by ifft2.
+class ComplexMat {
+    rows: int
+    cols: int
+    re: NdArray
+    im: NdArray
+
+    ## Construct a ComplexMat from matching 2D real and imaginary NdArrays.
+    ##
+    ## @param rows Matrix row count.
+    ## @param cols Matrix column count.
+    ## @param re 2D NdArray of real parts.
+    ## @param im 2D NdArray of imaginary parts.
+    func init(rows: int, cols: int, re: NdArray, im: NdArray) {
+        this.rows = rows
+        this.cols = cols
+        this.re = re
+        this.im = im
+    }
+
+    ## Compute the 2D elementwise magnitude matrix sqrt(re^2 + im^2).
+    ##
+    ## @return 2D NdArray of shape [rows, cols].
+    func magnitude() -> NdArray {
+        n = this.rows * this.cols
+        out = listFill(n, 0.0)
+        for i in range(n) {
+            out[i] = sqrt(this.re.data[i] * this.re.data[i] + this.im.data[i] * this.im.data[i])
+        }
+        return NdArray([this.rows, this.cols], out)
+    }
+}
+
+## Compute the separable 2D forward Discrete Fourier Transform of a real 2D matrix.
+##
+## Applies 1D transforms along every row followed by every column.
+##
+## @param a Input 2D real NdArray of shape [rows, cols].
+## @return ComplexMat frequency spectrum of shape [rows, cols].
+##
+## Example:
+##   spec2d = fft2(ndOnes([16, 16]))
+func fft2(a: NdArray) -> ComplexMat {
+    if a.ndim() != 2 { throw Error("fft2 requires a 2D array") }
+    src = a.toContiguous()
+    r = src.shape[0]
+    c = src.shape[1]
+    rowRe = listFill(r * c, 0.0)
+    rowIm = listFill(r * c, 0.0)
+    zeroCol = listFill(c, 0.0)
+    for i in range(r) {
+        inRe = listFill(c, 0.0)
+        for j in range(c) { inRe[j] = src.data[i * c + j] }
+        vec = if fftIsPow2(c) { fftRadix2(inRe, zeroCol, false) } else { dftDirect(inRe, zeroCol, false) }
+        for j in range(c) {
+            rowRe[i * c + j] = vec.re[j]
+            rowIm[i * c + j] = vec.im[j]
+        }
+    }
+    outRe = listFill(r * c, 0.0)
+    outIm = listFill(r * c, 0.0)
+    for j in range(c) {
+        colRe = listFill(r, 0.0)
+        colIm = listFill(r, 0.0)
+        for i in range(r) {
+            colRe[i] = rowRe[i * c + j]
+            colIm[i] = rowIm[i * c + j]
+        }
+        vec = if fftIsPow2(r) { fftRadix2(colRe, colIm, false) } else { dftDirect(colRe, colIm, false) }
+        for i in range(r) {
+            outRe[i * c + j] = vec.re[i]
+            outIm[i * c + j] = vec.im[i]
+        }
+    }
+    return ComplexMat(r, c, NdArray([r, c], outRe), NdArray([r, c], outIm))
+}
+
+## Compute the separable 2D inverse Discrete Fourier Transform of a ComplexMat spectrum.
+##
+## @param spec Input 2D ComplexMat returned by fft2.
+## @return Reconstructed 2D ComplexMat in the spatial domain.
+func ifft2(spec: ComplexMat) -> ComplexMat {
+    r = spec.rows
+    c = spec.cols
+    colOutRe = listFill(r * c, 0.0)
+    colOutIm = listFill(r * c, 0.0)
+    for j in range(c) {
+        colRe = listFill(r, 0.0)
+        colIm = listFill(r, 0.0)
+        for i in range(r) {
+            colRe[i] = spec.re.data[i * c + j]
+            colIm[i] = spec.im.data[i * c + j]
+        }
+        vec = if fftIsPow2(r) { fftRadix2(colRe, colIm, true) } else { dftDirect(colRe, colIm, true) }
+        for i in range(r) {
+            colOutRe[i * c + j] = vec.re[i]
+            colOutIm[i * c + j] = vec.im[i]
+        }
+    }
+    outRe = listFill(r * c, 0.0)
+    outIm = listFill(r * c, 0.0)
+    for i in range(r) {
+        rowRe = listFill(c, 0.0)
+        rowIm = listFill(c, 0.0)
+        for j in range(c) {
+            rowRe[j] = colOutRe[i * c + j]
+            rowIm[j] = colOutIm[i * c + j]
+        }
+        vec = if fftIsPow2(c) { fftRadix2(rowRe, rowIm, true) } else { dftDirect(rowRe, rowIm, true) }
+        for j in range(c) {
+            outRe[i * c + j] = vec.re[j]
+            outIm[i * c + j] = vec.im[j]
+        }
+    }
+    return ComplexMat(r, c, NdArray([r, c], outRe), NdArray([r, c], outIm))
+}

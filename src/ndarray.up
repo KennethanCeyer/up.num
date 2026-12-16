@@ -776,3 +776,58 @@ func ndWhere(cond: NdArray, a: NdArray, b: NdArray) -> NdArray {
     }
     return NdArray(sh, out)
 }
+
+## Pad a 2D matrix with a constant value along top, bottom, left, and right borders.
+##
+## @param a Input 2D NdArray of shape [rows, cols].
+## @param padTop Number of rows added above.
+## @param padBottom Number of rows added below.
+## @param padLeft Number of columns added on the left.
+## @param padRight Number of columns added on the right.
+## @param val Constant fill value for padded cells.
+## @return Padded 2D NdArray of shape [rows + padTop + padBottom, cols + padLeft + padRight].
+##
+## Example:
+##   padded = ndPad2D(ndOnes([2, 2]), 1, 1, 1, 1, 0.0)
+func ndPad2D(a: NdArray, padTop: int, padBottom: int, padLeft: int, padRight: int, val: float) -> NdArray {
+    if a.ndim() != 2 { throw Error("ndPad2D requires a 2D array") }
+    src = a.toContiguous()
+    r = src.shape[0]
+    c = src.shape[1]
+    nr = r + padTop + padBottom
+    nc = c + padLeft + padRight
+    out = listFill(nr * nc, val)
+    for i in range(r) {
+        for j in range(c) {
+            out[(i + padTop) * nc + (j + padLeft)] = src.data[i * c + j]
+        }
+    }
+    return NdArray([nr, nc], out)
+}
+
+## Extract elements from a where the corresponding mask entry is nonzero, returning a 1D NdArray.
+##
+## @param a Source NdArray.
+## @param mask Boolean mask NdArray (same total size as a; nonzero selects the element).
+## @return 1D NdArray containing the selected elements in row-major order.
+##
+## Example:
+##   positives = ndMaskSelect(x, ndGt(x, ndFull(x.shape, 0.0)))
+func ndMaskSelect(a: NdArray, mask: NdArray) -> NdArray {
+    aa = a.flatten()
+    mm = mask.flatten()
+    if aa.size != mm.size { throw Error("ndMaskSelect requires arrays with identical element count") }
+    cnt = 0
+    for i in range(aa.size) {
+        if mm.data[i] != 0.0 { cnt += 1 }
+    }
+    out = listFill(cnt, 0.0)
+    k = 0
+    for i in range(aa.size) {
+        if mm.data[i] != 0.0 {
+            out[k] = aa.data[i]
+            k += 1
+        }
+    }
+    return NdArray([cnt], out)
+}
