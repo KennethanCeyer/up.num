@@ -1,7 +1,0 @@
-import math
-import mod
-
-func main() {
-    _ = csvSave("table.csv", ndMat(2, 2, [1.0, 2.0, 3.0, 4.0]))
-    m = csvLoad("table.csv")
-}
