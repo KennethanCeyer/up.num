@@ -177,3 +177,287 @@ func csvLoad(path: str) -> NdArray {
     }
     return NdArray([r, cols], out)
 }
+
+## Compute IEEE 802.3 CRC-32 checksum over a Bytes buffer for standard ZIP / .npz archives.
+##
+## @param data Bytes buffer to checksum.
+## @return Unsigned 32-bit CRC-32 value stored in int.
+func npzCrc32(data: Bytes) -> int {
+    crc = 4294967295
+    for i in range(len(data)) {
+        crc = crc ^ (data.get(i) & 255)
+        for b in range(8) {
+            if (crc & 1) != 0 {
+                crc = ((crc >> 1) & 2147483647) ^ 3988292384
+            } else {
+                crc = (crc >> 1) & 2147483647
+            }
+        }
+    }
+    return (crc ^ 4294967295) & 4294967295
+}
+
+## Append a 16-bit little-endian unsigned integer to a List<int> byte buffer.
+##
+## @param buf Target byte list.
+## @param v Unsigned 16-bit integer.
+func npzPushU16(buf: List<int>, v: int) {
+    buf.push(v & 255)
+    buf.push((v >> 8) & 255)
+}
+
+## Append a 32-bit little-endian unsigned integer to a List<int> byte buffer.
+##
+## @param buf Target byte list.
+## @param v Unsigned 32-bit integer.
+func npzPushU32(buf: List<int>, v: int) {
+    buf.push(v & 255)
+    buf.push((v >> 8) & 255)
+    buf.push((v >> 16) & 255)
+    buf.push((v >> 24) & 255)
+}
+
+## Read a 16-bit little-endian unsigned integer from a Bytes buffer.
+##
+## @param data Source Bytes buffer.
+## @param off Byte offset.
+## @return Decoded integer.
+func npzReadU16(data: Bytes, off: int) -> int {
+    return (data.get(off) & 255) | ((data.get(off + 1) & 255) << 8)
+}
+
+## Read a 32-bit little-endian unsigned integer from a Bytes buffer.
+##
+## @param data Source Bytes buffer.
+## @param off Byte offset.
+## @return Decoded integer.
+func npzReadU32(data: Bytes, off: int) -> int {
+    return (data.get(off) & 255) | ((data.get(off + 1) & 255) << 8) | ((data.get(off + 2) & 255) << 16) | ((data.get(off + 3) & 255) << 24)
+}
+
+## In-memory container holding named NdArrays decoded from a NumPy .npz archive.
+class NpzArchive {
+    names: List<str>
+    arrays: List<NdArray>
+
+    ## Initialize an NpzArchive from parallel name and NdArray lists.
+    ##
+    ## @param names Entry names (without .npy suffix).
+    ## @param arrays Matching NdArray instances.
+    func init(names: List<str>, arrays: List<NdArray>) {
+        this.names = names
+        this.arrays = arrays
+    }
+
+    ## Look up an NdArray by entry name, throwing if not found.
+    ##
+    ## @param name Array key name.
+    ## @return Matching NdArray.
+    func get(name: str) -> NdArray {
+        for i in range(len(this.names)) {
+            if this.names[i] == name { return this.arrays[i] }
+        }
+        throw Error("NpzArchive missing key: " + name)
+    }
+
+    ## Return true if this archive contains an array with the given name.
+    ##
+    ## @param name Array key name.
+    ## @return True if present.
+    func has(name: str) -> bool {
+        for i in range(len(this.names)) {
+            if this.names[i] == name { return true }
+        }
+        return false
+    }
+}
+
+## Encode multiple named NdArrays into a standard uncompressed NumPy .npz ZIP archive Bytes buffer.
+##
+## @param names List of array names (".npy" is appended automatically in ZIP entries).
+## @param arrays Matching list of NdArrays.
+## @return Raw ZIP archive Bytes readable by NumPy numpy.load and npzDecode.
+func npzEncode(names: List<str>, arrays: List<NdArray>) -> Bytes {
+    if len(names) != len(arrays) { throw Error("npzEncode names and arrays length mismatch") }
+    out = List<int>()
+    offsets = List<int>()
+    crcs = List<int>()
+    sizes = List<int>()
+    entryNames = List<str>()
+    for i in range(len(names)) {
+        nm = names[i]
+        if !nm.endsWith(".npy") { nm = nm + ".npy" }
+        entryNames.push(nm)
+        payload = npyEncode(arrays[i])
+        crc = npzCrc32(payload)
+        sz = len(payload)
+        offsets.push(len(out))
+        crcs.push(crc)
+        sizes.push(sz)
+        # Local file header (PK\x03\x04)
+        npzPushU32(out, 67324752)
+        npzPushU16(out, 20)
+        npzPushU16(out, 0)
+        npzPushU16(out, 0)
+        npzPushU16(out, 0)
+        npzPushU16(out, 0)
+        npzPushU32(out, crc)
+        npzPushU32(out, sz)
+        npzPushU32(out, sz)
+        npzPushU16(out, len(nm))
+        npzPushU16(out, 0)
+        nmB = bytes.fromStr(nm)
+        for k in range(len(nmB)) { out.push(nmB.get(k)) }
+        for k in range(sz) { out.push(payload.get(k)) }
+    }
+    cdStart = len(out)
+    for i in range(len(entryNames)) {
+        nm = entryNames[i]
+        # Central directory header (PK\x01\x02)
+        npzPushU32(out, 33639248)
+        npzPushU16(out, 20)
+        npzPushU16(out, 20)
+        npzPushU16(out, 0)
+        npzPushU16(out, 0)
+        npzPushU16(out, 0)
+        npzPushU16(out, 0)
+        npzPushU32(out, crcs[i])
+        npzPushU32(out, sizes[i])
+        npzPushU32(out, sizes[i])
+        npzPushU16(out, len(nm))
+        npzPushU16(out, 0)
+        npzPushU16(out, 0)
+        npzPushU16(out, 0)
+        npzPushU16(out, 0)
+        npzPushU32(out, 0)
+        npzPushU32(out, offsets[i])
+        nmB = bytes.fromStr(nm)
+        for k in range(len(nmB)) { out.push(nmB.get(k)) }
+    }
+    cdSize = len(out) - cdStart
+    # End of central directory record (PK\x05\x06)
+    npzPushU32(out, 101010256)
+    npzPushU16(out, 0)
+    npzPushU16(out, 0)
+    npzPushU16(out, len(entryNames))
+    npzPushU16(out, len(entryNames))
+    npzPushU32(out, cdSize)
+    npzPushU32(out, cdStart)
+    npzPushU16(out, 0)
+    res = bytes.alloc(len(out))
+    for i in range(len(out)) { _ = res.set(i, out[i]) }
+    return res
+}
+
+## Decode an uncompressed NumPy .npz ZIP archive Bytes buffer into an NpzArchive.
+##
+## @param raw Raw Bytes of an uncompressed .npz archive.
+## @return NpzArchive containing all decoded NdArrays.
+func npzDecode(raw: Bytes) -> NpzArchive {
+    names = List<str>()
+    arrays = List<NdArray>()
+    pos = 0
+    total = len(raw)
+    while pos + 30 <= total {
+        sig = npzReadU32(raw, pos)
+        if sig != 67324752 { break }
+        method = npzReadU16(raw, pos + 8)
+        if method != 0 { throw Error("npzDecode supports uncompressed STORE entries (method 0)") }
+        compSize = npzReadU32(raw, pos + 18)
+        nameLen = npzReadU16(raw, pos + 26)
+        extraLen = npzReadU16(raw, pos + 28)
+        nameStart = pos + 30
+        nmBytes = bytes.alloc(nameLen)
+        _ = nmBytes.copyFrom(0, raw, nameStart, nameLen)
+        nm = nmBytes.toStr()
+        if nm.endsWith(".npy") { nm = nm.slice(0, len(nm) - 4) }
+        dataStart = nameStart + nameLen + extraLen
+        payload = bytes.alloc(compSize)
+        _ = payload.copyFrom(0, raw, dataStart, compSize)
+        names.push(nm)
+        arrays.push(npyDecode(payload))
+        pos = dataStart + compSize
+    }
+    return NpzArchive(names, arrays)
+}
+
+## Save multiple named NdArrays to a standard .npz archive file on disk, matching NumPy savez.
+##
+## @param path Destination .npz file path.
+## @param names List of array names.
+## @param arrays Matching list of NdArrays.
+## @return Number of bytes written to disk.
+func npzSave(path: str, names: List<str>, arrays: List<NdArray>) -> int {
+    return file.writeBytes(path, npzEncode(names, arrays))
+}
+
+## Load a standard .npz archive file from disk into an NpzArchive, matching NumPy load for .npz files.
+##
+## @param path Source .npz file path.
+## @return Decoded NpzArchive.
+func npzLoad(path: str) -> NpzArchive {
+    return npzDecode(file.readBytes(path))
+}
+
+## Save a 1D or 2D NdArray to a delimited text file (CSV/TSV), matching NumPy savetxt.
+##
+## @param path Destination file path.
+## @param a Input 1D or 2D NdArray.
+## @param delimiter Column separator (default ",").
+## @param precision Decimal digits per entry (default 6).
+## @return Number of bytes written.
+func savetxt(path: str, a: NdArray, delimiter: str = ",", precision: int = 6) -> int {
+    c = if a.ndim() == 1 { a.reshape([a.size, 1]) } else { a.toContiguous() }
+    if c.ndim() != 2 { throw Error("savetxt requires a 1D or 2D array") }
+    r = c.shape[0]
+    cols = c.shape[1]
+    sb = StrBuf()
+    for i in range(r) {
+        for j in range(cols) {
+            if j > 0 { sb.append(delimiter) }
+            sb.append(formatFloat(c.data[i * cols + j], precision))
+        }
+        sb.append("\n")
+    }
+    return file.writeAll(path, sb.str())
+}
+
+## Load a delimited numeric text file (CSV/TSV) into a 2D NdArray, matching NumPy loadtxt.
+##
+## @param path Source text file path.
+## @param delimiter Column separator (default ",").
+## @return Loaded 2D float64 NdArray.
+func loadtxt(path: str, delimiter: str = ",") -> NdArray {
+    raw = file.readAll(path).trim()
+    if raw == "" { return NdArray([0, 0], List<float>()) }
+    lines = raw.split("\n")
+    rows = List<List<float>>()
+    cols = 0
+    for i in range(len(lines)) {
+        ln = lines[i].trim()
+        if ln == "" || ln.startsWith("#") { continue }
+        parts = ln.split(delimiter)
+        row = List<float>()
+        for j in range(len(parts)) { row.push(parts[j].trim().toFloat()) }
+        if cols == 0 { cols = len(row) }
+        rows.push(row)
+    }
+    r = len(rows)
+    out = listFill(r * cols, 0.0)
+    for i in range(r) {
+        for j in range(cols) { out[i * cols + j] = rows[i][j] }
+    }
+    return NdArray([r, cols], out)
+}
+
+## Fluent .npy save receiver calling npySave(path, this).
+##
+## @param path Destination .npy file path.
+## @return Number of bytes written.
+func NdArray.saveNpy(path: str) -> int => npySave(path, this)
+
+## Fluent .csv save receiver calling csvSave(path, this).
+##
+## @param path Destination .csv file path.
+## @return Number of bytes written.
+func NdArray.saveCsv(path: str) -> int => csvSave(path, this)

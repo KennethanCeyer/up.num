@@ -845,3 +845,846 @@ func ndMaskSelect(a: NdArray, mask: NdArray) -> NdArray {
     }
     return NdArray([cnt], out)
 }
+
+## Convert a native [float] list directly into a 1D NdArray via receiver syntax.
+##
+## @return 1D NdArray containing a cloned copy of the float list.
+##
+## Example:
+##   v = [1.0, 2.0, 3.0].toNdArray()
+func [float].toNdArray() -> NdArray {
+    return NdArray([len(it)], it.clone())
+}
+
+## Convert a nested [[float]] matrix literal directly into a 2D NdArray via receiver syntax.
+##
+## @return 2D NdArray of shape [rows, cols].
+##
+## Example:
+##   m = [[1.0, 2.0], [3.0, 4.0]].toNdArray()
+func [[float]].toNdArray() -> NdArray {
+    return ndFrom2D(it)
+}
+
+## Convert a native [int] list directly into a 1D float64 NdArray via receiver syntax.
+##
+## @return 1D NdArray with elements promoted to float64.
+##
+## Example:
+##   v = [1, 2, 3, 4].toNdArray()
+func [int].toNdArray() -> NdArray {
+    n = len(it)
+    out = listFill(n, 0.0)
+    for i in range(n) { out[i] = float(it[i]) }
+    return NdArray([n], out)
+}
+
+## Return a flat contiguous List<float> copy of all elements in row-major order.
+##
+## @return Flat List<float> of length this.size.
+func NdArray.toList() -> List<float> {
+    return this.flatten().data.clone()
+}
+
+## Freeze this NdArray into an immutable Frozen<NdArray> value verified at compile time.
+##
+## @return Immutable Frozen<NdArray>.
+func NdArray.frozen() -> Frozen<NdArray> {
+    return freeze(this)
+}
+
+## Return a zero-filled NdArray with the same shape as the template array.
+##
+## @param a Template NdArray.
+## @return Zero-initialized NdArray matching a.shape.
+func ndZerosLike(a: NdArray) -> NdArray {
+    return ndZeros(a.shape)
+}
+
+## Return a ones-filled NdArray with the same shape as the template array.
+##
+## @param a Template NdArray.
+## @return Ones-initialized NdArray matching a.shape.
+func ndOnesLike(a: NdArray) -> NdArray {
+    return ndOnes(a.shape)
+}
+
+## Return a constant-filled NdArray with the same shape as the template array.
+##
+## @param a Template NdArray.
+## @param val Fill constant.
+## @return Filled NdArray matching a.shape.
+func ndFullLike(a: NdArray, val: float) -> NdArray {
+    return ndFull(a.shape, val)
+}
+
+## Construct an n x n identity matrix, matching NumPy identity(n).
+##
+## @param n Matrix dimension.
+## @return 2D identity NdArray of shape [n, n].
+func ndIdentity(n: int) -> NdArray {
+    return ndEye(n)
+}
+
+## Pair of 2D coordinate grid matrices produced by ndMeshgrid or ndMgrid.
+class Meshgrid2D {
+    x: NdArray
+    y: NdArray
+
+    ## Initialize a Meshgrid2D container with X and Y coordinate grids.
+    ##
+    ## @param x 2D grid of x-coordinates.
+    ## @param y 2D grid of y-coordinates.
+    func init(x: NdArray, y: NdArray) {
+        this.x = x
+        this.y = y
+    }
+}
+
+## Build 2D Cartesian coordinate matrices (X, Y) from 1D coordinate vectors x and y.
+##
+## @param x 1D vector of length nx.
+## @param y 1D vector of length ny.
+## @return Meshgrid2D with x and y each of shape [ny, nx].
+func ndMeshgrid(x: NdArray, y: NdArray) -> Meshgrid2D {
+    xx = x.flatten()
+    yy = y.flatten()
+    nx = xx.size
+    ny = yy.size
+    gx = listFill(ny * nx, 0.0)
+    gy = listFill(ny * nx, 0.0)
+    for r in range(ny) {
+        yv = yy.data[r]
+        base = r * nx
+        for c in range(nx) {
+            gx[base + c] = xx.data[c]
+            gy[base + c] = yv
+        }
+    }
+    return Meshgrid2D(NdArray([ny, nx], gx), NdArray([ny, nx], gy))
+}
+
+## Build a dense 2D mesh grid from evenly spaced start/stop bounds, matching NumPy mgrid.
+##
+## @param xStart Start coordinate along X.
+## @param xStop End coordinate along X.
+## @param nx Number of X samples.
+## @param yStart Start coordinate along Y.
+## @param yStop End coordinate along Y.
+## @param ny Number of Y samples.
+## @return Meshgrid2D with coordinate grids of shape [ny, nx].
+func ndMgrid(xStart: float, xStop: float, nx: int, yStart: float, yStop: float, ny: int) -> Meshgrid2D {
+    return ndMeshgrid(ndLinspace(xStart, xStop, nx), ndLinspace(yStart, yStop, ny))
+}
+
+## Construct a 2D lower-triangular matrix of ones at and below the k-th diagonal.
+##
+## @param n Number of rows.
+## @param m Number of columns (defaults to n when < 0).
+## @param k Diagonal offset (0 main, > 0 above, < 0 below).
+## @return 2D NdArray of shape [n, m].
+func ndTri(n: int, m: int = -1, k: int = 0) -> NdArray {
+    cols = m
+    if cols < 0 { cols = n }
+    out = listFill(n * cols, 0.0)
+    for i in range(n) {
+        for j in range(cols) {
+            if j <= i + k { out[i * cols + j] = 1.0 }
+        }
+    }
+    return NdArray([n, cols], out)
+}
+
+## Return the lower triangle of a 2D matrix, zeroing elements above the k-th diagonal.
+##
+## @param a Input 2D NdArray.
+## @param k Diagonal offset (default 0).
+## @return Lower-triangular 2D NdArray.
+func ndTril(a: NdArray, k: int = 0) -> NdArray {
+    if a.ndim() != 2 { throw Error("ndTril requires a 2D matrix") }
+    src = a.toContiguous()
+    r = src.shape[0]
+    c = src.shape[1]
+    out = listFill(r * c, 0.0)
+    for i in range(r) {
+        for j in range(c) {
+            if j <= i + k { out[i * c + j] = src.data[i * c + j] }
+        }
+    }
+    return NdArray([r, c], out)
+}
+
+## Return the upper triangle of a 2D matrix, zeroing elements below the k-th diagonal.
+##
+## @param a Input 2D NdArray.
+## @param k Diagonal offset (default 0).
+## @return Upper-triangular 2D NdArray.
+func ndTriu(a: NdArray, k: int = 0) -> NdArray {
+    if a.ndim() != 2 { throw Error("ndTriu requires a 2D matrix") }
+    src = a.toContiguous()
+    r = src.shape[0]
+    c = src.shape[1]
+    out = listFill(r * c, 0.0)
+    for i in range(r) {
+        for j in range(c) {
+            if j >= i + k { out[i * c + j] = src.data[i * c + j] }
+        }
+    }
+    return NdArray([r, c], out)
+}
+
+## Fluent lower-triangle receiver calling ndTril(this, k).
+##
+## @param k Diagonal offset (default 0).
+## @return Lower-triangular 2D NdArray.
+func NdArray.tril(k: int = 0) -> NdArray => ndTril(this, k)
+
+## Fluent upper-triangle receiver calling ndTriu(this, k).
+##
+## @param k Diagonal offset (default 0).
+## @return Upper-triangular 2D NdArray.
+func NdArray.triu(k: int = 0) -> NdArray => ndTriu(this, k)
+
+## Slice an NdArray along a single axis with Python/NumPy start, stop, step, and negative index semantics.
+##
+## @param axis Target axis (supports negative indexing).
+## @param start Inclusive start index (negative counts from axis length).
+## @param stop Exclusive stop index (negative counts from axis length).
+## @param step Nonzero stride step (default 1; supports negative reversal).
+## @return Contiguous sliced NdArray.
+func NdArray.sliceAxis(axis: int, start: int, stop: int, step: int = 1) -> NdArray {
+    if step == 0 { throw Error("sliceAxis step cannot be zero") }
+    nd = this.ndim()
+    ax = axis
+    if ax < 0 { ax += nd }
+    if ax < 0 || ax >= nd { throw Error("sliceAxis axis out of bounds") }
+    dim = this.shape[ax]
+    s = start
+    e = stop
+    if s < 0 { s += dim }
+    if e < 0 { e += dim }
+    if step > 0 {
+        if s < 0 { s = 0 }
+        if s > dim { s = dim }
+        if e < 0 { e = 0 }
+        if e > dim { e = dim }
+    } else {
+        if s >= dim { s = dim - 1 }
+        if s < -1 { s = -1 }
+        if e >= dim { e = dim - 1 }
+        if e < -1 { e = -1 }
+    }
+    indices = List<int>()
+    idx = s
+    if step > 0 {
+        while idx < e {
+            indices.push(idx)
+            idx += step
+        }
+    } else {
+        while idx > e {
+            indices.push(idx)
+            idx += step
+        }
+    }
+    newShape = this.shape.clone()
+    newShape[ax] = len(indices)
+    outSz = ndComputeSize(newShape)
+    out = listFill(outSz, 0.0)
+    if outSz == 0 { return NdArray(newShape, out) }
+    outStrides = ndComputeStrides(newShape)
+    for flat in range(outSz) {
+        rem = flat
+        srcOff = this.offset
+        for d in range(nd) {
+            c = rem / outStrides[d]
+            rem = rem % outStrides[d]
+            if d == ax {
+                srcOff += indices[c] * this.strides[d]
+            } else {
+                srcOff += c * this.strides[d]
+            }
+        }
+        out[flat] = this.data[srcOff]
+    }
+    return NdArray(newShape, out)
+}
+
+## Slice an NdArray across all dimensions simultaneously using per-axis start, stop, and step lists.
+##
+## @param starts Per-axis inclusive start indices.
+## @param stops Per-axis exclusive stop indices.
+## @param steps Per-axis nonzero stride steps.
+## @return Contiguous N-D sliced NdArray.
+func NdArray.sliceND(starts: List<int>, stops: List<int>, steps: List<int>) -> NdArray {
+    nd = this.ndim()
+    if len(starts) != nd || len(stops) != nd || len(steps) != nd {
+        throw Error("sliceND requires starts, stops, and steps of length ndim")
+    }
+    cur = this
+    for ax in range(nd) {
+        cur = cur.sliceAxis(ax, starts[ax], stops[ax], steps[ax])
+    }
+    return cur
+}
+
+## Remove unit-length axes, either all of them (default) or a single specified axis.
+##
+## @param axis Optional axis to squeeze (pass -999 to squeeze all unit axes).
+## @return Squeezed NdArray.
+func NdArray.squeezeAxis(axis: int = -999) -> NdArray {
+    if axis == -999 { return this.squeeze() }
+    nd = this.ndim()
+    ax = axis
+    if ax < 0 { ax += nd }
+    if ax < 0 || ax >= nd { throw Error("squeezeAxis axis out of bounds") }
+    if this.shape[ax] != 1 { throw Error("cannot squeeze an axis whose size is not 1") }
+    newShape = List<int>()
+    for i in range(nd) {
+        if i != ax { newShape.push(this.shape[i]) }
+    }
+    if len(newShape) == 0 { newShape.push(1) }
+    return this.reshape(newShape)
+}
+
+## Interchange two axes of an NdArray.
+##
+## @param axis1 First axis index (supports negative indexing).
+## @param axis2 Second axis index (supports negative indexing).
+## @return Permuted NdArray.
+func NdArray.swapaxes(axis1: int, axis2: int) -> NdArray {
+    nd = this.ndim()
+    a1 = axis1
+    a2 = axis2
+    if a1 < 0 { a1 += nd }
+    if a2 < 0 { a2 += nd }
+    if a1 < 0 || a1 >= nd || a2 < 0 || a2 >= nd { throw Error("swapaxes out of bounds") }
+    perm = listFill(nd, 0)
+    for i in range(nd) { perm[i] = i }
+    perm[a1] = a2
+    perm[a2] = a1
+    return this.permute(perm)
+}
+
+## Move an axis of an NdArray to a new position while keeping other axes in order.
+##
+## @param src Source axis index.
+## @param dst Destination axis index.
+## @return Permuted NdArray.
+func NdArray.moveaxis(src: int, dst: int) -> NdArray {
+    nd = this.ndim()
+    s = src
+    d = dst
+    if s < 0 { s += nd }
+    if d < 0 { d += nd }
+    if s < 0 || s >= nd || d < 0 || d >= nd { throw Error("moveaxis out of bounds") }
+    order = List<int>()
+    for i in range(nd) {
+        if i != s { order.push(i) }
+    }
+    perm = List<int>()
+    inserted = false
+    for i in range(len(order)) {
+        if i == d {
+            perm.push(s)
+            inserted = true
+        }
+        perm.push(order[i])
+    }
+    if !inserted { perm.push(s) }
+    return this.permute(perm)
+}
+
+## Circularly shift elements along a given axis (or flattened when axis == -999).
+##
+## @param shift Number of positions to roll (positive shifts right/down, negative shifts left/up).
+## @param axis Target axis, or -999 to roll flattened data and restore original shape.
+## @return Rolled NdArray.
+func NdArray.roll(shift: int, axis: int = -999) -> NdArray {
+    if this.size == 0 { return this.clone() }
+    if axis == -999 {
+        flat = this.flatten()
+        n = flat.size
+        sh = ((shift % n) + n) % n
+        out = listFill(n, 0.0)
+        for i in range(n) {
+            out[(i + sh) % n] = flat.data[i]
+        }
+        return NdArray(this.shape.clone(), out)
+    }
+    nd = this.ndim()
+    ax = axis
+    if ax < 0 { ax += nd }
+    if ax < 0 || ax >= nd { throw Error("roll axis out of bounds") }
+    dim = this.shape[ax]
+    sh = ((shift % dim) + dim) % dim
+    src = this.toContiguous()
+    out = listFill(src.size, 0.0)
+    strides = src.strides
+    for flat in range(src.size) {
+        rem = flat
+        dstOff = 0
+        for d in range(nd) {
+            c = rem / strides[d]
+            rem = rem % strides[d]
+            if d == ax { c = (c + sh) % dim }
+            dstOff += c * strides[d]
+        }
+        out[dstOff] = src.data[flat]
+    }
+    return NdArray(src.shape.clone(), out)
+}
+
+## Reverse the order of elements along a given axis (or along all axes when axis == -999).
+##
+## @param axis Target axis, or -999 to reverse every axis.
+## @return Flipped NdArray.
+func NdArray.flip(axis: int = -999) -> NdArray {
+    nd = this.ndim()
+    if axis != -999 {
+        ax = axis
+        if ax < 0 { ax += nd }
+        if ax < 0 || ax >= nd { throw Error("flip axis out of bounds") }
+        dim = this.shape[ax]
+        return this.sliceAxis(ax, dim - 1, -dim - 1, -1)
+    }
+    cur = this
+    for ax in range(nd) {
+        dim = cur.shape[ax]
+        cur = cur.sliceAxis(ax, dim - 1, -dim - 1, -1)
+    }
+    return cur
+}
+
+## Rotate a 2D matrix counter-clockwise by 90 degrees k times, matching NumPy rot90.
+##
+## @param k Number of 90-degree counter-clockwise rotations (default 1).
+## @return Rotated 2D NdArray.
+func NdArray.rot90(k: int = 1) -> NdArray {
+    if this.ndim() != 2 { throw Error("rot90 requires a 2D matrix") }
+    rot = ((k % 4) + 4) % 4
+    if rot == 0 { return this.toContiguous() }
+    src = this.toContiguous()
+    r = src.shape[0]
+    c = src.shape[1]
+    if rot == 1 {
+        out = listFill(r * c, 0.0)
+        for i in range(r) {
+            for j in range(c) {
+                out[(c - 1 - j) * r + i] = src.data[i * c + j]
+            }
+        }
+        return NdArray([c, r], out)
+    }
+    if rot == 2 {
+        out = listFill(r * c, 0.0)
+        for i in range(r) {
+            for j in range(c) {
+                out[(r - 1 - i) * c + (c - 1 - j)] = src.data[i * c + j]
+            }
+        }
+        return NdArray([r, c], out)
+    }
+    out = listFill(r * c, 0.0)
+    for i in range(r) {
+        for j in range(c) {
+            out[j * r + (r - 1 - i)] = src.data[i * c + j]
+        }
+    }
+    return NdArray([c, r], out)
+}
+
+## Repeat elements of an NdArray along an optional axis (or flattened when axis == -999).
+##
+## @param a Input NdArray.
+## @param repeats Number of times each element is repeated.
+## @param axis Optional target axis (default -999 flattens).
+## @return Repeated NdArray.
+func ndRepeat(a: NdArray, repeats: int, axis: int = -999) -> NdArray {
+    if repeats < 0 { throw Error("ndRepeat repeats must be non-negative") }
+    if axis == -999 {
+        flat = a.flatten()
+        out = listFill(flat.size * repeats, 0.0)
+        for i in range(flat.size) {
+            v = flat.data[i]
+            base = i * repeats
+            for r in range(repeats) { out[base + r] = v }
+        }
+        return NdArray([flat.size * repeats], out)
+    }
+    nd = a.ndim()
+    ax = axis
+    if ax < 0 { ax += nd }
+    if ax < 0 || ax >= nd { throw Error("ndRepeat axis out of bounds") }
+    src = a.toContiguous()
+    newShape = src.shape.clone()
+    newShape[ax] = src.shape[ax] * repeats
+    outSz = ndComputeSize(newShape)
+    out = listFill(outSz, 0.0)
+    outStrides = ndComputeStrides(newShape)
+    for flat in range(outSz) {
+        rem = flat
+        srcOff = 0
+        for d in range(nd) {
+            c = rem / outStrides[d]
+            rem = rem % outStrides[d]
+            if d == ax { c = c / repeats }
+            srcOff += c * src.strides[d]
+        }
+        out[flat] = src.data[srcOff]
+    }
+    return NdArray(newShape, out)
+}
+
+## Fluent element repetition receiver calling ndRepeat(this, repeats, axis).
+##
+## @param repeats Number of repetitions.
+## @param axis Optional axis (default -999 flattens).
+## @return Repeated NdArray.
+func NdArray.repeatElements(repeats: int, axis: int = -999) -> NdArray => ndRepeat(this, repeats, axis)
+
+## Tile an NdArray across arbitrary N dimensions, matching NumPy tile(a, reps).
+##
+## @param a Input NdArray.
+## @param reps List of repetition factors for trailing (or all) axes.
+## @return Tiled NdArray.
+func ndTileND(a: NdArray, reps: List<int>) -> NdArray {
+    src = a.toContiguous()
+    na = src.ndim()
+    nr = len(reps)
+    nd = na
+    if nr > nd { nd = nr }
+    aShape = listFill(nd, 1)
+    rShape = listFill(nd, 1)
+    for i in range(na) { aShape[nd - na + i] = src.shape[i] }
+    for i in range(nr) { rShape[nd - nr + i] = reps[i] }
+    outShape = listFill(nd, 1)
+    for i in range(nd) { outShape[i] = aShape[i] * rShape[i] }
+    aStrides = ndComputeStrides(aShape)
+    outStrides = ndComputeStrides(outShape)
+    outSz = ndComputeSize(outShape)
+    out = listFill(outSz, 0.0)
+    for flat in range(outSz) {
+        rem = flat
+        srcOff = 0
+        for d in range(nd) {
+            c = rem / outStrides[d]
+            rem = rem % outStrides[d]
+            srcOff += (c % aShape[d]) * aStrides[d]
+        }
+        out[flat] = src.data[srcOff]
+    }
+    return NdArray(outShape, out)
+}
+
+## Fluent N-D tiling receiver calling ndTileND(this, reps).
+##
+## @param reps Repetition counts per axis.
+## @return Tiled NdArray.
+func NdArray.tileND(reps: List<int>) -> NdArray => ndTileND(this, reps)
+
+## Split an NdArray into equal-sized sub-arrays along an axis, throwing if not evenly divisible.
+##
+## @param a Input NdArray.
+## @param sections Number of equal sections (> 0).
+## @param axis Split axis (default 0).
+## @return List of sub-NdArrays.
+func ndSplit(a: NdArray, sections: int, axis: int = 0) -> List<NdArray> {
+    if sections <= 0 { throw Error("ndSplit requires sections > 0") }
+    nd = a.ndim()
+    ax = axis
+    if ax < 0 { ax += nd }
+    if ax < 0 || ax >= nd { throw Error("ndSplit axis out of bounds") }
+    dim = a.shape[ax]
+    if dim % sections != 0 { throw Error("ndSplit array cannot be evenly divided") }
+    chunk = dim / sections
+    parts = List<NdArray>()
+    for i in range(sections) {
+        parts.push(a.sliceAxis(ax, i * chunk, (i + 1) * chunk, 1))
+    }
+    return parts
+}
+
+## Split an NdArray into near-equal sub-arrays along an axis (allowing uneven division), matching NumPy array_split.
+##
+## @param a Input NdArray.
+## @param sections Number of sections (> 0).
+## @param axis Split axis (default 0).
+## @return List of sub-NdArrays.
+func ndArraySplit(a: NdArray, sections: int, axis: int = 0) -> List<NdArray> {
+    if sections <= 0 { throw Error("ndArraySplit requires sections > 0") }
+    nd = a.ndim()
+    ax = axis
+    if ax < 0 { ax += nd }
+    if ax < 0 || ax >= nd { throw Error("ndArraySplit axis out of bounds") }
+    dim = a.shape[ax]
+    base = dim / sections
+    rem = dim % sections
+    parts = List<NdArray>()
+    pos = 0
+    for i in range(sections) {
+        sz = base
+        if i < rem { sz += 1 }
+        parts.push(a.sliceAxis(ax, pos, pos + sz, 1))
+        pos += sz
+    }
+    return parts
+}
+
+## Split an array horizontally (column-wise) into equal sections, matching NumPy hsplit.
+##
+## @param a Input 1D or 2D NdArray.
+## @param sections Number of equal sections.
+## @return List of sub-NdArrays.
+func ndHsplit(a: NdArray, sections: int) -> List<NdArray> {
+    if a.ndim() == 1 { return ndSplit(a, sections, 0) }
+    return ndSplit(a, sections, 1)
+}
+
+## Split a 2D array vertically (row-wise) into equal sections, matching NumPy vsplit.
+##
+## @param a Input 2D+ NdArray.
+## @param sections Number of equal sections.
+## @return List of sub-NdArrays.
+func ndVsplit(a: NdArray, sections: int) -> List<NdArray> {
+    if a.ndim() < 2 { throw Error("ndVsplit requires >= 2D array") }
+    return ndSplit(a, sections, 0)
+}
+
+## Stack two arrays depth-wise along the third axis (axis 2), matching NumPy dstack.
+##
+## @param a First NdArray.
+## @param b Second NdArray.
+## @return 3D NdArray stacked along axis 2.
+func ndDstack(a: NdArray, b: NdArray) -> NdArray {
+    aa = a
+    bb = b
+    if aa.ndim() == 1 { aa = aa.reshape([1, aa.shape[0], 1]) }
+    else if aa.ndim() == 2 { aa = aa.reshape([aa.shape[0], aa.shape[1], 1]) }
+    if bb.ndim() == 1 { bb = bb.reshape([1, bb.shape[0], 1]) }
+    else if bb.ndim() == 2 { bb = bb.reshape([bb.shape[0], bb.shape[1], 1]) }
+    return ndConcat([aa, bb], 2)
+}
+
+## Stack two 1D or 2D arrays as columns into a 2D matrix, matching NumPy column_stack.
+##
+## @param a First NdArray.
+## @param b Second NdArray.
+## @return 2D NdArray with columns stacked side by side.
+func ndColumnStack(a: NdArray, b: NdArray) -> NdArray {
+    aa = a
+    bb = b
+    if aa.ndim() == 1 { aa = aa.reshape([aa.shape[0], 1]) }
+    if bb.ndim() == 1 { bb = bb.reshape([bb.shape[0], 1]) }
+    return ndConcat([aa, bb], 1)
+}
+
+## Broadcast two NdArrays against each other to their common broadcasted shape.
+##
+## @param a First NdArray.
+## @param b Second NdArray.
+## @return Two-element list [aBroadcast, bBroadcast] sharing the common broadcasted shape.
+func ndBroadcastArrays(a: NdArray, b: NdArray) -> List<NdArray> {
+    sh = ndBroadcastShape(a.shape, b.shape)
+    return [ndBroadcastTo(a, sh), ndBroadcastTo(b, sh)]
+}
+
+## Pad a 1D array with configurable NumPy boundary mode: constant, edge, reflect, or symmetric.
+##
+## @param a Input NdArray (flattened to 1D).
+## @param padBefore Number of leading elements to add.
+## @param padAfter Number of trailing elements to add.
+## @param mode Padding mode: "constant", "edge", "reflect", or "symmetric" (default "constant").
+## @param val Constant fill value used when mode == "constant" (default 0.0).
+## @return Padded 1D NdArray.
+func ndPadMode(a: NdArray, padBefore: int, padAfter: int, mode: str = "constant", val: float = 0.0) -> NdArray {
+    src = a.flatten()
+    n = src.size
+    if n == 0 || mode == "constant" {
+        return ndPad1D(src, padBefore, padAfter, val)
+    }
+    outLen = padBefore + n + padAfter
+    out = listFill(outLen, val)
+    for i in range(n) { out[padBefore + i] = src.data[i] }
+    for i in range(padBefore) {
+        dist = padBefore - i
+        if mode == "edge" {
+            out[i] = src.data[0]
+        } else if mode == "reflect" {
+            idx = dist
+            if n == 1 { idx = 0 }
+            else {
+                period = 2 * (n - 1)
+                idx = idx % period
+                if idx >= n { idx = period - idx }
+            }
+            out[i] = src.data[idx]
+        } else if mode == "symmetric" {
+            idx = dist - 1
+            if n == 1 { idx = 0 }
+            else {
+                period = 2 * n
+                idx = idx % period
+                if idx >= n { idx = period - 1 - idx }
+            }
+            out[i] = src.data[idx]
+        } else {
+            throw Error("unsupported pad mode: " + mode)
+        }
+    }
+    for i in range(padAfter) {
+        dist = i + 1
+        pos = padBefore + n + i
+        if mode == "edge" {
+            out[pos] = src.data[n - 1]
+        } else if mode == "reflect" {
+            idx = n - 1 - dist
+            if n == 1 { idx = 0 }
+            else {
+                period = 2 * (n - 1)
+                m = (dist) % period
+                if m < n { idx = n - 1 - m } else { idx = m - (n - 1) }
+            }
+            out[pos] = src.data[idx]
+        } else if mode == "symmetric" {
+            idx = n - dist
+            if n == 1 { idx = 0 }
+            else {
+                period = 2 * n
+                m = (dist - 1) % period
+                if m < n { idx = n - 1 - m } else { idx = m - n }
+            }
+            out[pos] = src.data[idx]
+        } else {
+            throw Error("unsupported pad mode: " + mode)
+        }
+    }
+    return NdArray([outLen], out)
+}
+
+## Fluent 1D padding receiver calling ndPadMode(this, padBefore, padAfter, mode, val).
+##
+## @param padBefore Leading pad length.
+## @param padAfter Trailing pad length.
+## @param mode Padding mode: "constant", "edge", "reflect", or "symmetric" (default "constant").
+## @param val Constant fill value (default 0.0).
+## @return Padded 1D NdArray.
+func NdArray.pad(padBefore: int, padAfter: int, mode: str = "constant", val: float = 0.0) -> NdArray => ndPadMode(this, padBefore, padAfter, mode, val)
+
+## Return flat 0-based indices of all nonzero elements, matching NumPy flatnonzero.
+##
+## @param a Input NdArray.
+## @return List of flat integer indices where element != 0.0.
+func ndFlatnonzero(a: NdArray) -> List<int> {
+    c = a.flatten()
+    out = List<int>()
+    for i in range(c.size) {
+        if c.data[i] != 0.0 { out.push(i) }
+    }
+    return out
+}
+
+## Return the N-D coordinate tuples of all nonzero elements, matching NumPy argwhere.
+##
+## @param a Input NdArray.
+## @return List of coordinate lists (each of length a.ndim()).
+func ndArgwhere(a: NdArray) -> List<List<int>> {
+    c = a.toContiguous()
+    nd = c.ndim()
+    coords = List<List<int>>()
+    for flat in range(c.size) {
+        if c.data[flat] != 0.0 {
+            pt = listFill(nd, 0)
+            rem = flat
+            for d in range(nd) {
+                pt[d] = rem / c.strides[d]
+                rem = rem % c.strides[d]
+            }
+            coords.push(pt)
+        }
+    }
+    return coords
+}
+
+## Return per-axis index arrays of all nonzero elements, matching NumPy nonzero.
+##
+## @param a Input NdArray.
+## @return List of ndim lists, where entry d holds the axis-d indices of nonzero elements.
+func ndNonzero(a: NdArray) -> List<List<int>> {
+    pts = ndArgwhere(a)
+    nd = a.ndim()
+    axes = List<List<int>>()
+    for d in range(nd) {
+        col = listFill(len(pts), 0)
+        for i in range(len(pts)) { col[i] = pts[i][d] }
+        axes.push(col)
+    }
+    return axes
+}
+
+## Return a copy of an NdArray with specified flat indices replaced by given values, matching NumPy put.
+##
+## @param a Source NdArray.
+## @param indices Flat element indices (supports negative indexing).
+## @param values Replacement values (cycled if shorter than indices).
+## @return Updated NdArray preserving a.shape.
+func ndPut(a: NdArray, indices: List<int>, values: List<float>) -> NdArray {
+    if len(values) == 0 { return a.clone() }
+    c = a.toContiguous()
+    out = c.data.clone()
+    n = c.size
+    nv = len(values)
+    for i in range(len(indices)) {
+        idx = indices[i]
+        if idx < 0 { idx += n }
+        if idx < 0 || idx >= n { throw Error("ndPut index out of bounds") }
+        out[idx] = values[i % nv]
+    }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Construct an array by selecting elements from a list of choice arrays according to an index list, matching NumPy choose.
+##
+## @param indices Choice index per element position.
+## @param choices List of NdArrays to select from.
+## @return 1D NdArray of chosen elements.
+func ndChoose(indices: List<int>, choices: List<NdArray>) -> NdArray {
+    n = len(indices)
+    k = len(choices)
+    if k == 0 { throw Error("ndChoose requires non-empty choices") }
+    flats = List<NdArray>()
+    for j in range(k) { flats.push(choices[j].flatten()) }
+    out = listFill(n, 0.0)
+    for i in range(n) {
+        ci = indices[i]
+        if ci < 0 || ci >= k { throw Error("ndChoose choice index out of bounds") }
+        arr = flats[ci]
+        out[i] = arr.data[i % arr.size]
+    }
+    return NdArray([n], out)
+}
+
+## Select elements from a list of choice arrays according to a list of condition masks, matching NumPy select.
+##
+## @param conds List of condition mask NdArrays (first nonzero condition wins).
+## @param choices Matching list of choice NdArrays.
+## @param defaultVal Fallback value where no condition holds (default 0.0).
+## @return NdArray of selected values.
+func ndSelect(conds: List<NdArray>, choices: List<NdArray>, defaultVal: float = 0.0) -> NdArray {
+    k = len(conds)
+    if k == 0 || k != len(choices) { throw Error("ndSelect requires matching non-empty conds and choices") }
+    shape = conds[0].shape.clone()
+    n = conds[0].size
+    out = listFill(n, defaultVal)
+    for i in range(n) {
+        for j in range(k) {
+            c = conds[j].flatten()
+            if c.data[i] != 0.0 {
+                ch = choices[j].flatten()
+                out[i] = ch.data[i]
+                break
+            }
+        }
+    }
+    return NdArray(shape, out)
+}

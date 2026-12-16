@@ -72,7 +72,19 @@ const MODULE_META = [
     id: "io",
     file: "io.up",
     title: "NumPy and CSV I/O",
-    summary: "Binary NumPy .npy (v1.0/v2.0, <f8 and <f4) encoder/decoder and 2D CSV reader/writer."
+    summary: "Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers."
+  },
+  {
+    id: "lazy",
+    file: "lazy.up",
+    title: "Lazy Kernel Fusion and upflow Parallelism",
+    summary: "Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls."
+  },
+  {
+    id: "stream",
+    file: "stream.up",
+    title: "Reactive Numeric Streams",
+    summary: "Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts."
   }
 ];
 
@@ -119,6 +131,32 @@ function parseDocLines(rawLines) {
     returns,
     example: exampleLines.join("\n").trim()
   };
+}
+
+function parseFuncHeader(raw, isMethod) {
+  const prefix = isMethod ? /^\s+(?:pub\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/ : /^(?:pub\s+)?func\s+((?:\[*[A-Za-z_][A-Za-z0-9_]*\]*\.)?[A-Za-z_][A-Za-z0-9_.]*)\s*\(/;
+  const m = raw.match(prefix);
+  if (!m) return null;
+  const name = m[1];
+  const openIdx = raw.indexOf("(", m.index + m[0].length - 1);
+  let depth = 0;
+  let closeIdx = -1;
+  for (let k = openIdx; k < raw.length; k++) {
+    if (raw[k] === "(") depth += 1;
+    else if (raw[k] === ")") {
+      depth -= 1;
+      if (depth === 0) {
+        closeIdx = k;
+        break;
+      }
+    }
+  }
+  if (closeIdx < 0) return null;
+  const paramStr = raw.slice(openIdx + 1, closeIdx).trim();
+  const rest = raw.slice(closeIdx + 1);
+  const retMatch = rest.match(/^\s*->\s*([^\s{=]+)/);
+  const retType = retMatch ? retMatch[1].trim() : null;
+  return { name, paramStr, retType };
 }
 
 function parseModule(meta) {
@@ -206,11 +244,11 @@ function parseModule(meta) {
           });
           docBuffer = [];
         } else {
-          const funcMatch = raw.match(/^(?:pub\s+)?func\s+([A-Za-z_][A-Za-z0-9_.]*)\s*\(([^)]*)\)(?:\s*->\s*([^\s{=]+))?/);
+          const funcMatch = parseFuncHeader(raw, false);
           if (funcMatch) {
-            const name = funcMatch[1];
-            const paramStr = funcMatch[2].trim();
-            const retType = funcMatch[3] ? funcMatch[3].trim() : "nil";
+            const name = funcMatch.name;
+            const paramStr = funcMatch.paramStr;
+            const retType = funcMatch.retType ? funcMatch.retType : "nil";
             const isReceiver = name.includes(".");
             const hasDoc = docBuffer.length > 0;
             const parsed = parseDocLines(docBuffer);
@@ -218,7 +256,7 @@ function parseModule(meta) {
               missing.push(`${meta.file}:${lineNum} func ${name}`);
             }
             symbols.push({
-              id: `${meta.id}-${name.toLowerCase().replaceAll(".", "-")}`,
+              id: `${meta.id}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
               module: meta.id,
               moduleTitle: meta.title,
               file: `src/${meta.file}`,
@@ -239,11 +277,11 @@ function parseModule(meta) {
       }
     } else if (braceDepth === 1 && currentClass) {
       // Inside a class body: capture fields and methods
-      const methodMatch = raw.match(/^\s+(?:pub\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)(?:\s*->\s*([^\s{=]+))?/);
+      const methodMatch = parseFuncHeader(raw, true);
       if (methodMatch) {
-        const mName = methodMatch[1];
-        const paramStr = methodMatch[2].trim();
-        const retType = methodMatch[3] ? methodMatch[3].trim() : (mName === "init" ? currentClass.name : "nil");
+        const mName = methodMatch.name;
+        const paramStr = methodMatch.paramStr;
+        const retType = methodMatch.retType ? methodMatch.retType : (mName === "init" ? currentClass.name : "nil");
         const fullName = `${currentClass.name}.${mName}`;
         const hasDoc = docBuffer.length > 0;
         const parsed = parseDocLines(docBuffer);

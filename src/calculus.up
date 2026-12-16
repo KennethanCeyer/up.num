@@ -2,7 +2,7 @@
 
 import math
 import NdArray from ndarray
-import linalgLstsq, linalgSolve from linalg
+import linalgLstsq, linalgSolve, linalgEigvals from linalg
 
 ## Evaluate a polynomial at x using Horner's method.
 ##
@@ -606,4 +606,47 @@ func minimizeNelderMead(f: (List<float>) -> float, x0: List<float>, tol: float, 
         if fvals[i] < fvals[bestIdx] { bestIdx = i }
     }
     return simplex[bestIdx].clone()
+}
+
+## NumPy 2.0 alias for trapezoidal numerical integration trapz(y, x).
+##
+## @param y Sampled integrand values NdArray.
+## @param x Sampled grid coordinate NdArray matching y.size.
+## @return Approximate definite integral.
+func trapezoid(y: NdArray, x: NdArray) -> float {
+    return trapz(y, x)
+}
+
+## Compute the real roots of a polynomial in descending powers via companion matrix QR iteration, matching NumPy roots.
+##
+## @param coeffs Polynomial coefficients [c_n, ..., c_1, c_0] with c_n != 0.
+## @return 1D NdArray of real roots.
+func polyroots(coeffs: NdArray) -> NdArray {
+    c = coeffs.flatten()
+    # Strip leading zeros
+    start = 0
+    while start < c.size && abs(c.data[start]) <= 1e-15 { start += 1 }
+    deg = c.size - start - 1
+    if deg <= 0 { return NdArray([0], List<float>()) }
+    lead = c.data[start]
+    if deg == 1 {
+        return NdArray([1], [-c.data[start + 1] / lead])
+    }
+    if deg == 2 {
+        b = c.data[start + 1] / lead
+        d = c.data[start + 2] / lead
+        disc = b * b - 4.0 * d
+        if disc < 0.0 { return NdArray([0], List<float>()) }
+        sd = sqrt(disc)
+        return NdArray([2], [(-b + sd) * 0.5, (-b - sd) * 0.5])
+    }
+    # Companion matrix of degree deg
+    comp = listFill(deg * deg, 0.0)
+    for j in range(deg) {
+        comp[j] = -c.data[start + 1 + j] / lead
+    }
+    for i in range(1, deg) {
+        comp[i * deg + (i - 1)] = 1.0
+    }
+    return linalgEigvals(NdArray([deg, deg], comp))
 }

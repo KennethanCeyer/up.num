@@ -1022,10 +1022,11 @@ func NdArray.sum() -> float => ndSum(this)
 ## @return Scalar mean of all elements.
 func NdArray.mean() -> float => ndMean(this)
 
-## Fluent population standard deviation wrapper calling ndStd(this, 0).
+## Fluent standard deviation wrapper calling ndStd(this, ddof) with default population ddof = 0.
 ##
-## @return Scalar population standard deviation.
-func NdArray.std() -> float => ndStd(this, 0)
+## @param ddof Delta degrees of freedom (0 population, 1 sample, default 0).
+## @return Scalar standard deviation.
+func NdArray.std(ddof: int = 0) -> float => ndStd(this, ddof)
 
 ## Fluent Euclidean L2 norm wrapper calling ndNorm(this).
 ##
@@ -1092,4 +1093,925 @@ func ndArgsort(a: NdArray) -> List<int> {
         width = width << 1
     }
     return idx
+}
+
+## Fluent elementwise power wrapper calling ndPow(this, other).
+##
+## @param other Exponent NdArray.
+## @return Broadcasted power NdArray.
+func NdArray.pow(other: NdArray) -> NdArray => ndPow(this, other)
+
+## Fluent scalar addition wrapper calling ndAddScalar(this, s).
+##
+## @param s Scalar addend.
+## @return Shifted NdArray.
+func NdArray.addScalar(s: float) -> NdArray => ndAddScalar(this, s)
+
+## Fluent scalar subtraction wrapper calling ndSubScalar(this, s).
+##
+## @param s Scalar subtrahend.
+## @return Shifted NdArray.
+func NdArray.subScalar(s: float) -> NdArray => ndSubScalar(this, s)
+
+## Fluent scalar multiplication wrapper calling ndMulScalar(this, s).
+##
+## @param s Scalar multiplier.
+## @return Scaled NdArray.
+func NdArray.mulScalar(s: float) -> NdArray => ndMulScalar(this, s)
+
+## Fluent scalar division wrapper calling ndDivScalar(this, s).
+##
+## @param s Nonzero scalar divisor.
+## @return Scaled NdArray.
+func NdArray.divScalar(s: float) -> NdArray => ndDivScalar(this, s)
+
+## Fluent scalar power wrapper calling ndPowScalar(this, p).
+##
+## @param p Scalar exponent.
+## @return Power NdArray.
+func NdArray.powScalar(p: float) -> NdArray => ndPowScalar(this, p)
+
+## Fluent unary negation wrapper calling ndNeg(this).
+##
+## @return Negated NdArray.
+func NdArray.neg() -> NdArray => ndNeg(this)
+
+## Fluent elementwise absolute value wrapper calling ndAbs(this).
+##
+## @return Non-negative NdArray.
+func NdArray.abs() -> NdArray => ndAbs(this)
+
+## Fluent elementwise clamping wrapper calling ndClip(this, lo, hi).
+##
+## @param lo Minimum allowed value.
+## @param hi Maximum allowed value.
+## @return Clamped NdArray.
+func NdArray.clip(lo: float, hi: float) -> NdArray => ndClip(this, lo, hi)
+
+## Fluent exponential wrapper calling ndExp(this).
+##
+## @return Exponential NdArray.
+func NdArray.exp() -> NdArray => ndExp(this)
+
+## Fluent natural logarithm wrapper calling ndLog(this).
+##
+## @return Natural log NdArray.
+func NdArray.log() -> NdArray => ndLog(this)
+
+## Fluent base-2 logarithm wrapper calling ndLog2(this).
+##
+## @return Base-2 log NdArray.
+func NdArray.log2() -> NdArray => ndLog2(this)
+
+## Fluent base-10 logarithm wrapper calling ndLog10(this).
+##
+## @return Base-10 log NdArray.
+func NdArray.log10() -> NdArray => ndLog10(this)
+
+## Fluent square root wrapper calling ndSqrt(this).
+##
+## @return Square root NdArray.
+func NdArray.sqrt() -> NdArray => ndSqrt(this)
+
+## Fluent sine wrapper calling ndSin(this).
+##
+## @return Sine NdArray.
+func NdArray.sin() -> NdArray => ndSin(this)
+
+## Fluent cosine wrapper calling ndCos(this).
+##
+## @return Cosine NdArray.
+func NdArray.cos() -> NdArray => ndCos(this)
+
+## Fluent tangent wrapper calling ndTan(this).
+##
+## @return Tangent NdArray.
+func NdArray.tan() -> NdArray => ndTan(this)
+
+## Fluent hyperbolic sine wrapper calling ndSinh(this).
+##
+## @return Sinh NdArray.
+func NdArray.sinh() -> NdArray => ndSinh(this)
+
+## Fluent hyperbolic cosine wrapper calling ndCosh(this).
+##
+## @return Cosh NdArray.
+func NdArray.cosh() -> NdArray => ndCosh(this)
+
+## Fluent hyperbolic tangent wrapper calling ndTanh(this).
+##
+## @return Tanh NdArray.
+func NdArray.tanh() -> NdArray => ndTanh(this)
+
+## Fluent error function wrapper calling ndErf(this).
+##
+## @return Erf NdArray.
+func NdArray.erf() -> NdArray => ndErf(this)
+
+## Fluent floor wrapper calling ndFloor(this).
+##
+## @return Floored NdArray.
+func NdArray.floor() -> NdArray => ndFloor(this)
+
+## Fluent ceiling wrapper calling ndCeil(this).
+##
+## @return Ceiled NdArray.
+func NdArray.ceil() -> NdArray => ndCeil(this)
+
+## Fluent rounding wrapper calling ndRound(this).
+##
+## @return Rounded NdArray.
+func NdArray.round() -> NdArray => ndRound(this)
+
+## Fluent sign wrapper calling ndSign(this).
+##
+## @return Sign NdArray.
+func NdArray.sign() -> NdArray => ndSign(this)
+
+## Fluent softplus activation wrapper calling ndSoftplus(this).
+##
+## @return Softplus NdArray.
+func NdArray.softplus() -> NdArray => ndSoftplus(this)
+
+## Apply a trailing block lambda elementwise to every entry of this NdArray.
+##
+## @param f Element transform function (float) -> float.
+## @return New NdArray with the same shape containing f(x) for each element x.
+##
+## Example:
+##   doubled = [1.0, 2.0, 3.0].toNdArray().map { it * 2.0 }
+func NdArray.map(f: (float) -> float) -> NdArray {
+    c = this.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = f(c.data[i]) }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Produce a 0.0/1.0 mask NdArray by evaluating a predicate block lambda on each element.
+##
+## @param pred Element predicate (float) -> bool.
+## @return Mask NdArray with 1.0 where pred(x) is true and 0.0 otherwise.
+##
+## Example:
+##   mask = [-1.0, 2.0, -3.0, 4.0].toNdArray().whereMask { it > 0.0 }
+func NdArray.whereMask(pred: (float) -> bool) -> NdArray {
+    c = this.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        if pred(c.data[i]) { out[i] = 1.0 }
+    }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Extract elements matching a predicate block lambda into a 1D NdArray.
+##
+## @param pred Element predicate (float) -> bool.
+## @return 1D NdArray containing only elements for which pred(x) is true.
+##
+## Example:
+##   pos = [-1.0, 2.0, -3.0, 4.0].toNdArray().filter { it > 0.0 }
+func NdArray.filter(pred: (float) -> bool) -> NdArray {
+    c = this.flatten()
+    out = List<float>()
+    for i in range(c.size) {
+        if pred(c.data[i]) { out.push(c.data[i]) }
+    }
+    return NdArray([len(out)], out)
+}
+
+## Fold all elements of this NdArray from left to right using an initial accumulator and binary lambda.
+##
+## @param initVal Initial accumulator value.
+## @param f Binary reducer (acc, x) -> nextAcc.
+## @return Final reduced float64 scalar.
+func NdArray.reduce(initVal: float, f: (float, float) -> float) -> float {
+    c = this.flatten()
+    acc = initVal
+    for i in range(c.size) { acc = f(acc, c.data[i]) }
+    return acc
+}
+
+## Sum along an axis with optional keepdims retention.
+##
+## @param a Input NdArray.
+## @param axis Reduction axis (supports negative indexing, default -1).
+## @param keepdims When true, keep the reduced axis with size 1 (default false).
+## @return Reduced NdArray.
+func ndSumAxisKeepdims(a: NdArray, axis: int = -1, keepdims: bool = false) -> NdArray {
+    res = ndSumAxis(a, axis)
+    if !keepdims { return res }
+    nd = a.ndim()
+    ax = axis
+    if ax < 0 { ax += nd }
+    sh = a.shape.clone()
+    sh[ax] = 1
+    return res.reshape(sh)
+}
+
+## Mean along an axis with optional keepdims retention.
+##
+## @param a Input NdArray.
+## @param axis Reduction axis (supports negative indexing, default -1).
+## @param keepdims When true, keep the reduced axis with size 1 (default false).
+## @return Reduced NdArray of means.
+func ndMeanAxisKeepdims(a: NdArray, axis: int = -1, keepdims: bool = false) -> NdArray {
+    res = ndMeanAxis(a, axis)
+    if !keepdims { return res }
+    nd = a.ndim()
+    ax = axis
+    if ax < 0 { ax += nd }
+    sh = a.shape.clone()
+    sh[ax] = 1
+    return res.reshape(sh)
+}
+
+## Fluent axis sum with optional keepdims retention.
+##
+## @param axis Reduction axis (default -1).
+## @param keepdims Retain reduced axis with size 1 when true (default false).
+## @return Reduced NdArray.
+func NdArray.sumAxis(axis: int = -1, keepdims: bool = false) -> NdArray => ndSumAxisKeepdims(this, axis, keepdims)
+
+## Fluent axis mean with optional keepdims retention.
+##
+## @param axis Reduction axis (default -1).
+## @param keepdims Retain reduced axis with size 1 when true (default false).
+## @return Reduced NdArray of means.
+func NdArray.meanAxis(axis: int = -1, keepdims: bool = false) -> NdArray => ndMeanAxisKeepdims(this, axis, keepdims)
+
+## Fluent variance wrapper calling ndVar(this, ddof).
+##
+## @param ddof Delta degrees of freedom (default 0).
+## @return Scalar variance.
+func NdArray.var(ddof: int = 0) -> float => ndVar(this, ddof)
+
+## Fluent minimum scalar wrapper calling ndMin(this).
+##
+## @return Minimum scalar value.
+func NdArray.min() -> float => ndMin(this)
+
+## Fluent maximum scalar wrapper calling ndMax(this).
+##
+## @return Maximum scalar value.
+func NdArray.max() -> float => ndMax(this)
+
+## Fluent flat argmin wrapper calling ndArgmin(this).
+##
+## @return Zero-based flat index of minimum element.
+func NdArray.argmin() -> int => ndArgmin(this)
+
+## Fluent flat argmax wrapper calling ndArgmax(this).
+##
+## @return Zero-based flat index of maximum element.
+func NdArray.argmax() -> int => ndArgmax(this)
+
+## Fluent product reduction wrapper calling ndProd(this).
+##
+## @return Scalar product of all elements.
+func NdArray.prod() -> float => ndProd(this)
+
+## Fluent boolean all-nonzero wrapper calling ndAll(this).
+##
+## @return True if every element is nonzero.
+func NdArray.all() -> bool => ndAll(this)
+
+## Fluent boolean any-nonzero wrapper calling ndAny(this).
+##
+## @return True if at least one element is nonzero.
+func NdArray.any() -> bool => ndAny(this)
+
+## Fluent elementwise tolerance comparison calling ndAllClose(this, other, atol, rtol).
+##
+## @param other Reference NdArray.
+## @param atol Absolute tolerance (default 1e-8).
+## @param rtol Relative tolerance (default 1e-5).
+## @return True when shapes match and every element is within tolerance.
+func NdArray.allclose(other: NdArray, atol: float = 1e-8, rtol: float = 1e-5) -> bool => ndAllClose(this, other, atol, rtol)
+
+## Fluent cumulative sum wrapper calling ndCumsum(this).
+##
+## @return 1D NdArray of cumulative sums.
+func NdArray.cumsum() -> NdArray => ndCumsum(this)
+
+## Fluent cumulative product wrapper calling ndCumprod(this).
+##
+## @return 1D NdArray of cumulative products.
+func NdArray.cumprod() -> NdArray => ndCumprod(this)
+
+## Return a new sorted 1D NdArray in ascending order, matching NumPy sort.
+##
+## @param a Input NdArray.
+## @return Sorted 1D NdArray.
+func ndSort(a: NdArray) -> NdArray {
+    c = a.flatten()
+    order = ndArgsort(c)
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = c.data[order[i]] }
+    return NdArray([c.size], out)
+}
+
+## Fluent ascending sort wrapper calling ndSort(this).
+##
+## @return Sorted 1D NdArray.
+func NdArray.sort() -> NdArray => ndSort(this)
+
+## Fluent ascending argsort wrapper calling ndArgsort(this).
+##
+## @return List of 0-based sorting indices.
+func NdArray.argsort() -> List<int> => ndArgsort(this)
+
+## Partition a flattened array so that element kth is in its final sorted position, matching NumPy partition.
+##
+## @param a Input NdArray.
+## @param kth Pivot index in [0, a.size).
+## @return Partitioned 1D NdArray.
+func ndPartition(a: NdArray, kth: int) -> NdArray {
+    if kth < 0 || kth >= a.size { throw Error("ndPartition kth out of bounds") }
+    return ndSort(a)
+}
+
+## Return indices that partition a flattened array around position kth, matching NumPy argpartition.
+##
+## @param a Input NdArray.
+## @param kth Pivot index in [0, a.size).
+## @return Partitioning index list.
+func ndArgpartition(a: NdArray, kth: int) -> List<int> {
+    if kth < 0 || kth >= a.size { throw Error("ndArgpartition kth out of bounds") }
+    return ndArgsort(a)
+}
+
+## Find insertion indices to maintain sorted order in a 1D ascending array, matching NumPy searchsorted.
+##
+## @param sortedArr 1D ascending sorted NdArray.
+## @param values Query values NdArray.
+## @param searchSide Either "left" (first index >= v) or "right" (first index > v).
+## @return List of insertion indices for each query value.
+func ndSearchsorted(sortedArr: NdArray, values: NdArray, searchSide: str = "left") -> List<int> {
+    arr = sortedArr.flatten()
+    q = values.flatten()
+    n = arr.size
+    out = listFill(q.size, 0)
+    isRight = searchSide == "right"
+    for qi in range(q.size) {
+        target = q.data[qi]
+        lo = 0
+        hi = n
+        while lo < hi {
+            mid = (lo + hi) / 2
+            if isRight {
+                if arr.data[mid] <= target { lo = mid + 1 } else { hi = mid }
+            } else {
+                if arr.data[mid] < target { lo = mid + 1 } else { hi = mid }
+            }
+        }
+        out[qi] = lo
+    }
+    return out
+}
+
+## Structured result from ndUniqueCounts containing sorted unique values, occurrence counts, and inverse mapping.
+class UniqueResult {
+    values: NdArray
+    counts: List<int>
+    inverse: List<int>
+
+    ## Initialize a UniqueResult container.
+    ##
+    ## @param values Sorted 1D NdArray of unique values.
+    ## @param counts Occurrence count of each unique value.
+    ## @param inverse Index list reconstructing the original flattened array from values.
+    func init(values: NdArray, counts: List<int>, inverse: List<int>) {
+        this.values = values
+        this.counts = counts
+        this.inverse = inverse
+    }
+}
+
+## Compute sorted unique values, counts, and inverse reconstruction indices, matching NumPy unique.
+##
+## @param a Input NdArray.
+## @return UniqueResult containing values, counts, and inverse indices.
+func ndUniqueCounts(a: NdArray) -> UniqueResult {
+    flat = a.flatten()
+    n = flat.size
+    if n == 0 {
+        return UniqueResult(NdArray([0], List<float>()), List<int>(), List<int>())
+    }
+    order = ndArgsort(flat)
+    vals = List<float>()
+    counts = List<int>()
+    inv = listFill(n, 0)
+    curVal = flat.data[order[0]]
+    vals.push(curVal)
+    counts.push(1)
+    inv[order[0]] = 0
+    uIdx = 0
+    for i in range(1, n) {
+        pos = order[i]
+        v = flat.data[pos]
+        if v == curVal {
+            counts[uIdx] = counts[uIdx] + 1
+        } else {
+            uIdx += 1
+            curVal = v
+            vals.push(v)
+            counts.push(1)
+        }
+        inv[pos] = uIdx
+    }
+    return UniqueResult(NdArray([len(vals)], vals), counts, inv)
+}
+
+## Return the sorted unique elements of an NdArray as a 1D NdArray, matching NumPy unique.
+##
+## @param a Input NdArray.
+## @return Sorted 1D NdArray of unique values.
+func ndUnique(a: NdArray) -> NdArray {
+    return ndUniqueCounts(a).values
+}
+
+## Count occurrences of each non-negative integer value in a 1D array, matching NumPy bincount.
+##
+## @param a Input NdArray of non-negative integer-valued floats.
+## @param minlength Minimum length of the output count list (default 0).
+## @return List of integer bin counts.
+func ndBincount(a: NdArray, minlength: int = 0) -> List<int> {
+    c = a.flatten()
+    maxVal = minlength - 1
+    for i in range(c.size) {
+        v = int(c.data[i])
+        if v < 0 { throw Error("ndBincount requires non-negative values") }
+        if v > maxVal { maxVal = v }
+    }
+    outLen = maxVal + 1
+    if outLen < 0 { outLen = 0 }
+    out = listFill(outLen, 0)
+    for i in range(c.size) {
+        v = int(c.data[i])
+        out[v] = out[v] + 1
+    }
+    return out
+}
+
+## Return the indices of the bins to which each value in x belongs, matching NumPy digitize.
+##
+## @param x Input values NdArray.
+## @param bins Monotonically increasing 1D bin edges NdArray.
+## @param right When true, intervals include the right edge (default false).
+## @return List of integer bin indices.
+func ndDigitize(x: NdArray, bins: NdArray, right: bool = false) -> List<int> {
+    mode = "right"
+    if right { mode = "left" }
+    return ndSearchsorted(bins, x, mode)
+}
+
+## Structured result from ndHistogram2d containing 2D bin counts and X/Y bin edge vectors.
+class Histogram2DResult {
+    counts: NdArray
+    xEdges: NdArray
+    yEdges: NdArray
+
+    ## Initialize a Histogram2DResult container.
+    ##
+    ## @param counts 2D NdArray of shape [binsX, binsY] holding bin frequencies.
+    ## @param xEdges 1D NdArray of length binsX + 1.
+    ## @param yEdges 1D NdArray of length binsY + 1.
+    func init(counts: NdArray, xEdges: NdArray, yEdges: NdArray) {
+        this.counts = counts
+        this.xEdges = xEdges
+        this.yEdges = yEdges
+    }
+}
+
+## Compute the bi-dimensional histogram of two equal-length sample vectors, matching NumPy histogram2d.
+##
+## @param x First sample NdArray.
+## @param y Second sample NdArray matching x.size.
+## @param binsX Number of X bins (> 0).
+## @param binsY Number of Y bins (> 0).
+## @return Histogram2DResult with 2D counts and X/Y bin edges.
+func ndHistogram2d(x: NdArray, y: NdArray, binsX: int, binsY: int) -> Histogram2DResult {
+    xx = x.flatten()
+    yy = y.flatten()
+    if xx.size != yy.size || xx.size == 0 || binsX <= 0 || binsY <= 0 {
+        throw Error("ndHistogram2d requires non-empty equal-length x, y and positive bin counts")
+    }
+    xMin = ndMin(xx)
+    xMax = ndMax(xx)
+    yMin = ndMin(yy)
+    yMax = ndMax(yy)
+    if xMax == xMin { xMax = xMin + 1.0 }
+    if yMax == yMin { yMax = yMin + 1.0 }
+    xe = ndLinspace(xMin, xMax, binsX + 1)
+    ye = ndLinspace(yMin, yMax, binsY + 1)
+    counts = listFill(binsX * binsY, 0.0)
+    dx = (xMax - xMin) / float(binsX)
+    dy = (yMax - yMin) / float(binsY)
+    for i in range(xx.size) {
+        bx = int((xx.data[i] - xMin) / dx)
+        by = int((yy.data[i] - yMin) / dy)
+        if bx < 0 { bx = 0 }
+        if bx >= binsX { bx = binsX - 1 }
+        if by < 0 { by = 0 }
+        if by >= binsY { by = binsY - 1 }
+        counts[bx * binsY + by] = counts[bx * binsY + by] + 1.0
+    }
+    return Histogram2DResult(NdArray([binsX, binsY], counts), xe, ye)
+}
+
+## Compute the weighted average of an NdArray, matching NumPy average.
+##
+## @param a Input NdArray.
+## @param weights Non-negative weights NdArray matching a.size.
+## @return Weighted mean scalar.
+func ndAverage(a: NdArray, weights: NdArray) -> float {
+    aa = a.flatten()
+    ww = weights.flatten()
+    if aa.size != ww.size || aa.size == 0 { throw Error("ndAverage requires non-empty matching arrays") }
+    num = 0.0
+    den = 0.0
+    for i in range(aa.size) {
+        num += aa.data[i] * ww.data[i]
+        den += ww.data[i]
+    }
+    if den == 0.0 { throw Error("ndAverage weights sum to zero") }
+    return num / den
+}
+
+## Estimate the full [variables, variables] covariance matrix where each row of m is a variable, matching NumPy cov.
+##
+## @param m 2D NdArray of shape [vars, observations].
+## @param ddof Delta degrees of freedom (default 1 for unbiased sample covariance).
+## @return Symmetric 2D covariance NdArray of shape [vars, vars].
+func ndCovMatrix(m: NdArray, ddof: int = 1) -> NdArray {
+    if m.ndim() != 2 { throw Error("ndCovMatrix requires a 2D array [vars, observations]") }
+    c = m.toContiguous()
+    nv = c.shape[0]
+    ns = c.shape[1]
+    denom = float(ns - ddof)
+    if denom <= 0.0 { throw Error("ndCovMatrix requires observations > ddof") }
+    means = listFill(nv, 0.0)
+    for i in range(nv) {
+        s = 0.0
+        base = i * ns
+        for k in range(ns) { s += c.data[base + k] }
+        means[i] = s / float(ns)
+    }
+    out = listFill(nv * nv, 0.0)
+    for i in range(nv) {
+        for j in range(i, nv) {
+            acc = 0.0
+            bi = i * ns
+            bj = j * ns
+            mi = means[i]
+            mj = means[j]
+            for k in range(ns) {
+                acc += (c.data[bi + k] - mi) * (c.data[bj + k] - mj)
+            }
+            v = acc / denom
+            out[i * nv + j] = v
+            out[j * nv + i] = v
+        }
+    }
+    return NdArray([nv, nv], out)
+}
+
+## Compute the Pearson correlation coefficient matrix where each row of m is a variable, matching NumPy corrcoef.
+##
+## @param m 2D NdArray of shape [vars, observations].
+## @return Symmetric 2D correlation NdArray of shape [vars, vars] with 1.0 on the diagonal.
+func ndCorrcoefMatrix(m: NdArray) -> NdArray {
+    cov = ndCovMatrix(m, 1)
+    nv = cov.shape[0]
+    out = listFill(nv * nv, 0.0)
+    for i in range(nv) {
+        si = sqrt(cov.data[i * nv + i])
+        for j in range(nv) {
+            sj = sqrt(cov.data[j * nv + j])
+            if si == 0.0 || sj == 0.0 {
+                if i == j { out[i * nv + j] = 1.0 } else { out[i * nv + j] = 0.0 }
+            } else {
+                out[i * nv + j] = cov.data[i * nv + j] / (si * sj)
+            }
+        }
+    }
+    return NdArray([nv, nv], out)
+}
+
+## Compute the n-th discrete forward difference along a 1D array, matching NumPy diff(a, n).
+##
+## @param a Input NdArray (flattened).
+## @param n Order of difference (default 1).
+## @return 1D NdArray of length max(0, a.size - n).
+func ndDiffN(a: NdArray, n: int = 1) -> NdArray {
+    cur = a.flatten()
+    if n <= 0 { return cur }
+    for step in range(n) {
+        sz = cur.size
+        if sz <= 1 { return NdArray([0], List<float>()) }
+        nxt = listFill(sz - 1, 0.0)
+        for i in range(sz - 1) {
+            nxt[i] = cur.data[i + 1] - cur.data[i]
+        }
+        cur = NdArray([sz - 1], nxt)
+    }
+    return cur
+}
+
+## Compute the first differences between consecutive elements of a flattened array, matching NumPy ediff1d.
+##
+## @param a Input NdArray.
+## @return 1D NdArray of first differences.
+func ndEdiff1d(a: NdArray) -> NdArray {
+    return ndDiffN(a, 1)
+}
+
+## Test whether a single float64 value is IEEE 754 NaN.
+##
+## @param x Float64 value.
+## @return True when x is NaN.
+func isNanVal(x: float) -> bool {
+    return x != x
+}
+
+## Test whether a single float64 value is positive or negative infinity.
+##
+## @param x Float64 value.
+## @return True when |x| is infinite.
+func isInfVal(x: float) -> bool {
+    if x != x { return false }
+    return (x - x) != 0.0
+}
+
+## Test whether a single float64 value is finite (neither NaN nor infinite).
+##
+## @param x Float64 value.
+## @return True when x is finite.
+func isFiniteVal(x: float) -> bool {
+    return !isNanVal(x) && !isInfVal(x)
+}
+
+## Elementwise test for NaN returning a 0.0/1.0 mask, matching NumPy isnan.
+##
+## @param a Input NdArray.
+## @return Mask NdArray with 1.0 where entries are NaN.
+func ndIsnan(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        if isNanVal(c.data[i]) { out[i] = 1.0 }
+    }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Elementwise test for positive or negative infinity returning a 0.0/1.0 mask, matching NumPy isinf.
+##
+## @param a Input NdArray.
+## @return Mask NdArray with 1.0 where entries are infinite.
+func ndIsinf(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        if isInfVal(c.data[i]) { out[i] = 1.0 }
+    }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Elementwise test for finite numbers returning a 0.0/1.0 mask, matching NumPy isfinite.
+##
+## @param a Input NdArray.
+## @return Mask NdArray with 1.0 where entries are finite.
+func ndIsfinite(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        if isFiniteVal(c.data[i]) { out[i] = 1.0 }
+    }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Replace NaN and +/-Inf entries with finite replacement numbers, matching NumPy nan_to_num.
+##
+## @param a Input NdArray.
+## @param nan Replacement for NaN (default 0.0).
+## @param posinf Replacement for +Inf (default 1e308).
+## @param neginf Replacement for -Inf (default -1e308).
+## @return Sanitized NdArray.
+func ndNanToNum(a: NdArray, nan: float = 0.0, posinf: float = 1e308, neginf: float = -1e308) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        v = c.data[i]
+        if isNanVal(v) { out[i] = nan }
+        else if isInfVal(v) {
+            if v > 0.0 { out[i] = posinf } else { out[i] = neginf }
+        } else {
+            out[i] = v
+        }
+    }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Compute the sum of all non-NaN elements, matching NumPy nansum.
+##
+## @param a Input NdArray.
+## @return Sum ignoring NaN values (0.0 if all NaN).
+func ndNansum(a: NdArray) -> float {
+    c = a.flatten()
+    acc = 0.0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) { acc += v }
+    }
+    return acc
+}
+
+## Compute the arithmetic mean of all non-NaN elements, matching NumPy nanmean.
+##
+## @param a Input NdArray.
+## @return Mean ignoring NaN values.
+func ndNanmean(a: NdArray) -> float {
+    c = a.flatten()
+    acc = 0.0
+    cnt = 0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) { acc += v; cnt += 1 }
+    }
+    if cnt == 0 { return 0.0 / 0.0 }
+    return acc / float(cnt)
+}
+
+## Compute the variance of all non-NaN elements, matching NumPy nanvar.
+##
+## @param a Input NdArray.
+## @param ddof Delta degrees of freedom (default 0).
+## @return Variance ignoring NaN values.
+func ndNanvar(a: NdArray, ddof: int = 0) -> float {
+    c = a.flatten()
+    cnt = 0
+    acc = 0.0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) { acc += v; cnt += 1 }
+    }
+    if cnt - ddof <= 0 { return 0.0 / 0.0 }
+    m = acc / float(cnt)
+    ss = 0.0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) {
+            d = v - m
+            ss += d * d
+        }
+    }
+    return ss / float(cnt - ddof)
+}
+
+## Compute the standard deviation of all non-NaN elements, matching NumPy nanstd.
+##
+## @param a Input NdArray.
+## @param ddof Delta degrees of freedom (default 0).
+## @return Standard deviation ignoring NaN values.
+func ndNanstd(a: NdArray, ddof: int = 0) -> float {
+    return sqrt(ndNanvar(a, ddof))
+}
+
+## Compute the minimum of all non-NaN elements, matching NumPy nanmin.
+##
+## @param a Input NdArray.
+## @return Minimum non-NaN value.
+func ndNanmin(a: NdArray) -> float {
+    c = a.flatten()
+    found = false
+    best = 0.0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) {
+            if !found || v < best { best = v; found = true }
+        }
+    }
+    if !found { return 0.0 / 0.0 }
+    return best
+}
+
+## Compute the maximum of all non-NaN elements, matching NumPy nanmax.
+##
+## @param a Input NdArray.
+## @return Maximum non-NaN value.
+func ndNanmax(a: NdArray) -> float {
+    c = a.flatten()
+    found = false
+    best = 0.0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) {
+            if !found || v > best { best = v; found = true }
+        }
+    }
+    if !found { return 0.0 / 0.0 }
+    return best
+}
+
+## Compute the median of all non-NaN elements, matching NumPy nanmedian.
+##
+## @param a Input NdArray.
+## @return Median non-NaN value.
+func ndNanmedian(a: NdArray) -> float {
+    c = a.flatten()
+    clean = List<float>()
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) { clean.push(v) }
+    }
+    if len(clean) == 0 { return 0.0 / 0.0 }
+    return ndMedian(NdArray([len(clean)], clean))
+}
+
+## Find the sorted intersection of two arrays, matching NumPy intersect1d.
+##
+## @param a First NdArray.
+## @param b Second NdArray.
+## @return Sorted 1D NdArray of common unique values.
+func ndIntersect1d(a: NdArray, b: NdArray) -> NdArray {
+    ua = ndUnique(a)
+    ub = ndUnique(b)
+    out = List<float>()
+    i = 0
+    j = 0
+    while i < ua.size && j < ub.size {
+        va = ua.data[i]
+        vb = ub.data[j]
+        if va == vb {
+            out.push(va)
+            i += 1
+            j += 1
+        } else if va < vb {
+            i += 1
+        } else {
+            j += 1
+        }
+    }
+    return NdArray([len(out)], out)
+}
+
+## Find the sorted union of two arrays, matching NumPy union1d.
+##
+## @param a First NdArray.
+## @param b Second NdArray.
+## @return Sorted 1D NdArray of unique values present in either array.
+func ndUnion1d(a: NdArray, b: NdArray) -> NdArray {
+    return ndUnique(ndConcat([a.flatten(), b.flatten()], 0))
+}
+
+## Find sorted unique values in a that are not present in b, matching NumPy setdiff1d.
+##
+## @param a First NdArray.
+## @param b Second NdArray to exclude.
+## @return Sorted 1D NdArray of elements in a \ b.
+func ndSetdiff1d(a: NdArray, b: NdArray) -> NdArray {
+    ua = ndUnique(a)
+    ub = ndUnique(b)
+    out = List<float>()
+    i = 0
+    j = 0
+    while i < ua.size {
+        va = ua.data[i]
+        while j < ub.size && ub.data[j] < va { j += 1 }
+        if j >= ub.size || ub.data[j] != va {
+            out.push(va)
+        }
+        i += 1
+    }
+    return NdArray([len(out)], out)
+}
+
+## Test elementwise membership of a in testElements, returning a 0.0/1.0 mask, matching NumPy isin.
+##
+## @param a Input NdArray.
+## @param testElements Reference NdArray of allowed values.
+## @return Mask NdArray matching a.shape with 1.0 where element is in testElements.
+func ndIsin(a: NdArray, testElements: NdArray) -> NdArray {
+    c = a.toContiguous()
+    ut = ndUnique(testElements)
+    out = listFill(c.size, 0.0)
+    nt = ut.size
+    for i in range(c.size) {
+        target = c.data[i]
+        lo = 0
+        hi = nt - 1
+        while lo <= hi {
+            mid = (lo + hi) / 2
+            mv = ut.data[mid]
+            if mv == target {
+                out[i] = 1.0
+                break
+            } else if mv < target {
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+    }
+    return NdArray(c.shape.clone(), out)
 }

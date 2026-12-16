@@ -1,6 +1,7 @@
 # up.num: 1D/2D Cooley-Tukey FFT, IFFT, RFFT, convolution, and spectral utilities
 
 import math
+import c
 import NdArray from ndarray
 
 ## Mathematical constant pi in IEEE 754 float64 precision.
@@ -561,4 +562,393 @@ func ifft2(spec: ComplexMat) -> ComplexMat {
         }
     }
     return ComplexMat(r, c, NdArray([r, c], outRe), NdArray([r, c], outIm))
+}
+
+## Return the Discrete Fourier Transform sample frequencies for real-input rfft, matching NumPy fft.rfftfreq.
+##
+## @param n Window length (> 0).
+## @param d Sample spacing (default 1.0).
+## @return 1D NdArray of length n / 2 + 1 containing non-negative frequencies.
+func rfftfreq(n: int, d: float = 1.0) -> NdArray {
+    m = n / 2 + 1
+    out = listFill(m, 0.0)
+    scale = 1.0 / (float(n) * d)
+    for i in range(m) { out[i] = float(i) * scale }
+    return NdArray([m], out)
+}
+
+## Inverse of fftshift: undo zero-frequency centering, matching NumPy fft.ifftshift.
+##
+## @param x Shifted 1D NdArray.
+## @return Unshifted 1D NdArray.
+func ifftshift(x: NdArray) -> NdArray {
+    c = x.flatten()
+    n = c.size
+    if n <= 1 { return c.clone() }
+    half = n / 2
+    out = listFill(n, 0.0)
+    for i in range(n) {
+        out[i] = c.data[(i + half) % n]
+    }
+    return NdArray([n], out)
+}
+
+## Compute the 2D real-input FFT returning the non-redundant right half-spectrum [rows, cols/2 + 1], matching NumPy fft.rfft2.
+##
+## @param a Real 2D NdArray of shape [rows, cols].
+## @return ComplexMat of shape [rows, cols / 2 + 1].
+func rfft2(a: NdArray) -> ComplexMat {
+    full = fft2(a)
+    r = full.rows
+    c = full.cols
+    hc = c / 2 + 1
+    outRe = listFill(r * hc, 0.0)
+    outIm = listFill(r * hc, 0.0)
+    for i in range(r) {
+        for j in range(hc) {
+            outRe[i * hc + j] = full.re.data[i * c + j]
+            outIm[i * hc + j] = full.im.data[i * c + j]
+        }
+    }
+    return ComplexMat(r, hc, NdArray([r, hc], outRe), NdArray([r, hc], outIm))
+}
+
+## Compute the inverse 2D real FFT from a half-spectrum ComplexMat, matching NumPy fft.irfft2.
+##
+## @param spec Half-spectrum ComplexMat of shape [rows, cols/2 + 1].
+## @param origCols Original column count (defaults to 2 * (spec.cols - 1)).
+## @return Reconstructed real 2D NdArray of shape [rows, origCols].
+func irfft2(spec: ComplexMat, origCols: int = -1) -> NdArray {
+    r = spec.rows
+    hc = spec.cols
+    c = origCols
+    if c <= 0 { c = 2 * (hc - 1) }
+    fullRe = listFill(r * c, 0.0)
+    fullIm = listFill(r * c, 0.0)
+    for i in range(r) {
+        for j in range(hc) {
+            fullRe[i * c + j] = spec.re.data[i * hc + j]
+            fullIm[i * c + j] = spec.im.data[i * hc + j]
+        }
+        # Hermitian conjugate symmetry across columns and rows
+        for j in range(hc, c) {
+            mirrorRow = (r - i) % r
+            mirrorCol = c - j
+            fullRe[i * c + j] = spec.re.data[mirrorRow * hc + mirrorCol]
+            fullIm[i * c + j] = -spec.im.data[mirrorRow * hc + mirrorCol]
+        }
+    }
+    rec = ifft2(ComplexMat(r, c, NdArray([r, c], fullRe), NdArray([r, c], fullIm)))
+    return rec.re
+}
+
+## Compute a separable N-dimensional FFT over an arbitrary-rank real NdArray, matching NumPy fft.fftn.
+##
+## @param a Input real NdArray of any rank >= 1.
+## @return ComplexVec containing flat row-major complex N-D spectrum of length a.size.
+func fftn(a: NdArray) -> ComplexVec {
+    src = a.toContiguous()
+    n = src.size
+    nd = src.ndim()
+    re = src.data.clone()
+    im = listFill(n, 0.0)
+    strides = src.strides
+    for ax in range(nd) {
+        dim = src.shape[ax]
+        if dim <= 1 { continue }
+        st = strides[ax]
+        outerStride = dim * st
+        blocks = n / outerStride
+        for b in range(blocks) {
+            base = b * outerStride
+            for inner in range(st) {
+                lineRe = listFill(dim, 0.0)
+                lineIm = listFill(dim, 0.0)
+                for k in range(dim) {
+                    idx = base + k * st + inner
+                    lineRe[k] = re[idx]
+                    lineIm[k] = im[idx]
+                }
+                vec = if fftIsPow2(dim) { fftRadix2(lineRe, lineIm, false) } else { dftDirect(lineRe, lineIm, false) }
+                for k in range(dim) {
+                    idx = base + k * st + inner
+                    re[idx] = vec.re[k]
+                    im[idx] = vec.im[k]
+                }
+            }
+        }
+    }
+    return ComplexVec(re, im)
+}
+
+## Compute the inverse N-dimensional FFT from a ComplexVec and target shape, matching NumPy fft.ifftn.
+##
+## @param spec Flat N-D ComplexVec spectrum.
+## @param shape Target N-D shape whose product equals spec.len().
+## @return Reconstructed ComplexVec in row-major order.
+func ifftn(spec: ComplexVec, shape: List<int>) -> ComplexVec {
+    n = spec.len()
+    nd = len(shape)
+    re = spec.re.clone()
+    im = spec.im.clone()
+    strides = listFill(nd, 1)
+    acc = 1
+    di = nd - 1
+    while di >= 0 {
+        strides[di] = acc
+        acc *= shape[di]
+        di -= 1
+    }
+    for ax in range(nd) {
+        dim = shape[ax]
+        if dim <= 1 { continue }
+        st = strides[ax]
+        outerStride = dim * st
+        blocks = n / outerStride
+        for b in range(blocks) {
+            base = b * outerStride
+            for inner in range(st) {
+                lineRe = listFill(dim, 0.0)
+                lineIm = listFill(dim, 0.0)
+                for k in range(dim) {
+                    idx = base + k * st + inner
+                    lineRe[k] = re[idx]
+                    lineIm[k] = im[idx]
+                }
+                vec = if fftIsPow2(dim) { fftRadix2(lineRe, lineIm, true) } else { dftDirect(lineRe, lineIm, true) }
+                for k in range(dim) {
+                    idx = base + k * st + inner
+                    re[idx] = vec.re[k]
+                    im[idx] = vec.im[k]
+                }
+            }
+        }
+    }
+    return ComplexVec(re, im)
+}
+
+## Worker routine computing row-wise 1D FFTs for rows [r0, r1) directly on shared CMem pointers.
+##
+## @param inPtr Raw pointer to contiguous [rows, cols] float64 input.
+## @param outRePtr Raw pointer to [rows, cols] float64 output real buffer.
+## @param outImPtr Raw pointer to [rows, cols] float64 output imag buffer.
+## @param r0 Inclusive start row.
+## @param r1 Exclusive end row.
+## @param cols Number of columns per row.
+## @return Number of rows transformed.
+func fftRowStripPtr(inPtr: Ptr, outRePtr: Ptr, outImPtr: Ptr, r0: int, r1: int, cols: int) -> int {
+    isP2 = fftIsPow2(cols)
+    for r in range(r0, r1) {
+        rowRe = listFill(cols, 0.0)
+        rowIm = listFill(cols, 0.0)
+        base = r * cols
+        for j in range(cols) { rowRe[j] = inPtr.readF64((base + j) * 8) }
+        vec = if isP2 { fftRadix2(rowRe, rowIm, false) } else { dftDirect(rowRe, rowIm, false) }
+        for j in range(cols) {
+            outRePtr.writeF64((base + j) * 8, vec.re[j])
+            outImPtr.writeF64((base + j) * 8, vec.im[j])
+        }
+    }
+    return r1 - r0
+}
+
+## Compute batched row-wise 1D FFTs across a 2D signal matrix in parallel via upflow workers.
+##
+## @param mat 2D NdArray of shape [batch, n].
+## @param workers Number of parallel upflow workers (default 4).
+## @return ComplexMat of shape [batch, n] holding per-row spectra.
+func fftBatchParallel(mat: NdArray, workers: int = 4) -> ComplexMat {
+    if mat.ndim() != 2 { throw Error("fftBatchParallel requires a 2D [batch, n] array") }
+    src = mat.toContiguous()
+    rows = src.shape[0]
+    cols = src.shape[1]
+    w = workers
+    if w > rows { w = rows }
+    if w <= 1 || rows < 4 {
+        outRe = listFill(rows * cols, 0.0)
+        outIm = listFill(rows * cols, 0.0)
+        isP2 = fftIsPow2(cols)
+        for i in range(rows) {
+            rowRe = listFill(cols, 0.0)
+            rowIm = listFill(cols, 0.0)
+            for j in range(cols) { rowRe[j] = src.data[i * cols + j] }
+            vec = if isP2 { fftRadix2(rowRe, rowIm, false) } else { dftDirect(rowRe, rowIm, false) }
+            for j in range(cols) {
+                outRe[i * cols + j] = vec.re[j]
+                outIm[i * cols + j] = vec.im[j]
+            }
+        }
+        return ComplexMat(rows, cols, NdArray([rows, cols], outRe), NdArray([rows, cols], outIm))
+    }
+    memIn = c.alloc(rows * cols * 8)
+    memRe = c.alloc(rows * cols * 8)
+    memIm = c.alloc(rows * cols * 8)
+    pIn = memIn.ptr()
+    pRe = memRe.ptr()
+    pIm = memIm.ptr()
+    for i in range(rows * cols) { pIn.writeF64(i * 8, src.data[i]) }
+    flows = List<UpFlow<int>>()
+    chunk = (rows + w - 1) / w
+    r0 = 0
+    while r0 < rows {
+        r1 = r0 + chunk
+        if r1 > rows { r1 = rows }
+        flows.push(up fftRowStripPtr(pIn, pRe, pIm, r0, r1, cols))
+        r0 = r1
+    }
+    for fi in range(len(flows)) { _ = down flows[fi] }
+    outRe = listFill(rows * cols, 0.0)
+    outIm = listFill(rows * cols, 0.0)
+    for i in range(rows * cols) {
+        outRe[i] = pRe.readF64(i * 8)
+        outIm[i] = pIm.readF64(i * 8)
+    }
+    return ComplexMat(rows, cols, NdArray([rows, cols], outRe), NdArray([rows, cols], outIm))
+}
+
+## Compute 1D cross-correlation of two sequences, matching NumPy correlate.
+##
+## @param a First 1D NdArray.
+## @param v Second 1D NdArray.
+## @param mode Output mode: "full", "same", or "valid" (default "full").
+## @return Cross-correlated 1D NdArray.
+func correlate1d(a: NdArray, v: NdArray, mode: str = "full") -> NdArray {
+    vv = v.flatten()
+    n = vv.size
+    rev = listFill(n, 0.0)
+    for i in range(n) { rev[i] = vv.data[n - 1 - i] }
+    full = ndConvolve1D(a, NdArray([n], rev))
+    if mode == "full" { return full }
+    aa = a.flatten()
+    na = aa.size
+    nv = n
+    if mode == "same" {
+        start = (nv - 1) / 2
+        out = listFill(na, 0.0)
+        for i in range(na) { out[i] = full.data[start + i] }
+        return NdArray([na], out)
+    }
+    if mode == "valid" {
+        outLen = na - nv + 1
+        if outLen < 0 { outLen = nv - na + 1 }
+        start = if na >= nv { nv - 1 } else { na - 1 }
+        out = listFill(outLen, 0.0)
+        for i in range(outLen) { out[i] = full.data[start + i] }
+        return NdArray([outLen], out)
+    }
+    throw Error("correlate1d unsupported mode: " + mode)
+}
+
+## One-dimensional piecewise linear interpolation over monotonically increasing knots, matching NumPy interp.
+##
+## @param x Query coordinates NdArray.
+## @param xp Monotonically increasing knot x-coordinates.
+## @param fp Knot y-values matching xp.size.
+## @return 1D NdArray of interpolated values clamped at endpoints.
+func ndInterp(x: NdArray, xp: NdArray, fp: NdArray) -> NdArray {
+    qx = x.flatten()
+    kx = xp.flatten()
+    ky = fp.flatten()
+    n = kx.size
+    if n == 0 || n != ky.size { throw Error("ndInterp requires non-empty matching xp and fp") }
+    out = listFill(qx.size, 0.0)
+    for i in range(qx.size) {
+        v = qx.data[i]
+        if v <= kx.data[0] {
+            out[i] = ky.data[0]
+        } else if v >= kx.data[n - 1] {
+            out[i] = ky.data[n - 1]
+        } else {
+            lo = 0
+            hi = n - 1
+            while hi - lo > 1 {
+                mid = (lo + hi) / 2
+                if kx.data[mid] <= v { lo = mid } else { hi = mid }
+            }
+            t = (v - kx.data[lo]) / (kx.data[hi] - kx.data[lo])
+            out[i] = ky.data[lo] + t * (ky.data[hi] - ky.data[lo])
+        }
+    }
+    return NdArray([qx.size], out)
+}
+
+## Fluent 1D FFT receiver calling fft(this).
+##
+## @return ComplexVec spectrum.
+func NdArray.fft() -> ComplexVec => fft(this)
+
+## Fluent 1D real FFT receiver calling rfft(this).
+##
+## @return Half-spectrum ComplexVec.
+func NdArray.rfft() -> ComplexVec => rfft(this)
+
+## Fluent 2D FFT receiver calling fft2(this).
+##
+## @return 2D ComplexMat spectrum.
+func NdArray.fft2() -> ComplexMat => fft2(this)
+
+## Fluent 1D convolution receiver calling ndConvolve1D(this, kernel).
+##
+## @param kernel Convolution kernel NdArray.
+## @return Convolved 1D NdArray.
+func NdArray.convolve(kernel: NdArray) -> NdArray => ndConvolve1D(this, kernel)
+
+## Fluent 1D correlation receiver calling correlate1d(this, kernel, mode).
+##
+## @param kernel Correlation kernel NdArray.
+## @param mode Mode string ("full", "same", "valid").
+## @return Correlated 1D NdArray.
+func NdArray.correlate(kernel: NdArray, mode: str = "full") -> NdArray => correlate1d(this, kernel, mode)
+
+## Fluent inverse FFT receiver on ComplexVec calling ifft(this).
+##
+## @return Reconstructed ComplexVec.
+func ComplexVec.ifft() -> ComplexVec => ifft(this)
+
+## Fluent inverse real FFT receiver on ComplexVec calling irfft(this, n).
+##
+## @param n Output real signal length.
+## @return Reconstructed real 1D NdArray.
+func ComplexVec.irfft(n: int) -> NdArray => irfft(this, n)
+
+## Return the complex conjugate of this ComplexVec.
+##
+## @return Conjugated ComplexVec (re, -im).
+func ComplexVec.conj() -> ComplexVec {
+    n = len(this.re)
+    imOut = listFill(n, 0.0)
+    for i in range(n) { imOut[i] = -this.im[i] }
+    return ComplexVec(this.re.clone(), imOut)
+}
+
+## Add two equal-length ComplexVec instances elementwise.
+##
+## @param other Right ComplexVec operand.
+## @return Sum ComplexVec.
+func ComplexVec.add(other: ComplexVec) -> ComplexVec {
+    n = len(this.re)
+    if len(other.re) != n { throw Error("ComplexVec.add length mismatch") }
+    r = listFill(n, 0.0)
+    im = listFill(n, 0.0)
+    for i in range(n) {
+        r[i] = this.re[i] + other.re[i]
+        im[i] = this.im[i] + other.im[i]
+    }
+    return ComplexVec(r, im)
+}
+
+## Multiply two equal-length ComplexVec instances elementwise.
+##
+## @param other Right ComplexVec operand.
+## @return Product ComplexVec.
+func ComplexVec.mul(other: ComplexVec) -> ComplexVec {
+    n = len(this.re)
+    if len(other.re) != n { throw Error("ComplexVec.mul length mismatch") }
+    r = listFill(n, 0.0)
+    im = listFill(n, 0.0)
+    for i in range(n) {
+        r[i] = this.re[i] * other.re[i] - this.im[i] * other.im[i]
+        im[i] = this.re[i] * other.im[i] + this.im[i] * other.re[i]
+    }
+    return ComplexVec(r, im)
 }

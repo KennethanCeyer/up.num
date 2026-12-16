@@ -1,0 +1,91 @@
+# Benchmarks demonstrating up.num's up-native pillars:
+#   1. Zero-allocation LazyArray kernel fusion vs naive eager intermediate chains
+#   2. upflow multi-threaded scaling (matmul, batched FFT, parallel Generator sampling)
+
+import time
+import mod
+
+func main() {
+    print("=== up.num Architecture Benchmarks (up -O3) ===")
+
+    # 1. Lazy Fusion vs Naive Eager Chain (250,000 elements x 20 iterations)
+    n = 250000
+    x = ndLinspace(-3.0, 3.0, n)
+    iters = 20
+
+    t0 = time.nowMs()
+    eagerSum = 0.0
+    for it in range(iters) {
+        r = x.mulScalar(1.75).addScalar(-0.4).clip(-2.5, 2.5).relu().addScalar(1.0).sqrt()
+        eagerSum += r.sum()
+    }
+    tEager = time.nowMs() - t0
+
+    t1 = time.nowMs()
+    lazySum = 0.0
+    for it in range(iters) {
+        lazySum += x.lazy().mulScalar(1.75).addScalar(-0.4).clip(-2.5, 2.5).relu().addScalar(1.0).sqrt().sum()
+    }
+    tLazy = time.nowMs() - t1
+
+    t1p = time.nowMs()
+    lazyParSum = 0.0
+    for it in range(iters) {
+        lazyParSum += x.lazy().parallel(4).mulScalar(1.75).addScalar(-0.4).clip(-2.5, 2.5).relu().addScalar(1.0).sqrt().sum()
+    }
+    tLazyPar = time.nowMs() - t1p
+
+    speedupLazy = float(tEager) / float(if tLazy > 0 { tLazy } else { 1 })
+    speedupLazyPar = float(tEager) / float(if tLazyPar > 0 { tLazyPar } else { 1 })
+    print("1. 6-Stage Pipeline + Sum (250k x 20):")
+    print("   Eager (6 intermediate NdArrays)          :", tEager, "ms | sum =", formatFloat(eagerSum, 2))
+    print("   Lazy  (0 intermediate NdArrays, 1 thread):", tLazy, "ms | sum =", formatFloat(lazySum, 2), "| speedup =", formatFloat(speedupLazy, 2) + "x")
+    print("   Lazy  (0 intermediate NdArrays, 4 upflow):", tLazyPar, "ms | sum =", formatFloat(lazyParSum, 2), "| speedup =", formatFloat(speedupLazyPar, 2) + "x")
+
+    # 2. upflow Parallel GEMM (256 x 256)
+    rng = defaultRng(42)
+    a = rng.standardNormal([256, 256])
+    b = rng.standardNormal([256, 256])
+
+    t2 = time.nowMs()
+    c1 = a.matmul(b)
+    tGemm1 = time.nowMs() - t2
+
+    t3 = time.nowMs()
+    c4 = a.parallel(4).matmul(b)
+    tGemm4 = time.nowMs() - t3
+
+    speedupGemm = float(tGemm1) / float(if tGemm4 > 0 { tGemm4 } else { 1 })
+    print("2. GEMM 256x256:")
+    print("   1 worker :", tGemm1, "ms | trace =", formatFloat(c1.trace(), 3))
+    print("   4 workers:", tGemm4, "ms | trace =", formatFloat(c4.trace(), 3), "| speedup =", formatFloat(speedupGemm, 2) + "x")
+
+    # 3. upflow Parallel Batched FFT (128 x 256)
+    sig = rng.standardNormal([128, 256])
+    t4 = time.nowMs()
+    f1 = fftBatchParallel(sig, workers = 1)
+    tFft1 = time.nowMs() - t4
+
+    t5 = time.nowMs()
+    f4 = sig.parallel(4).fftRows()
+    tFft4 = time.nowMs() - t5
+
+    speedupFft = float(tFft1) / float(if tFft4 > 0 { tFft4 } else { 1 })
+    print("3. Batched 1D FFT (128 x 256):")
+    print("   1 worker :", tFft1, "ms | re[0,0] =", formatFloat(f1.re.get2(0, 0), 3))
+    print("   4 workers:", tFft4, "ms | re[0,0] =", formatFloat(f4.re.get2(0, 0), 3), "| speedup =", formatFloat(speedupFft, 2) + "x")
+
+    # 4. upflow Parallel Deterministic Generator Sampling (400,000 normals)
+    t6 = time.nowMs()
+    n1 = defaultRng(99).normalParallel([400000], 0.0, 1.0, workers = 1)
+    tRng1 = time.nowMs() - t6
+
+    t7 = time.nowMs()
+    n4 = defaultRng(99).normalParallel([400000], 0.0, 1.0, workers = 4)
+    tRng4 = time.nowMs() - t7
+
+    speedupRng = float(tRng1) / float(if tRng4 > 0 { tRng4 } else { 1 })
+    print("4. Normal Sampling (400,000 samples):")
+    print("   1 worker :", tRng1, "ms | mean =", formatFloat(n1.mean(), 4))
+    print("   4 workers:", tRng4, "ms | mean =", formatFloat(n4.mean(), 4), "| speedup =", formatFloat(speedupRng, 2) + "x")
+}

@@ -1,0 +1,362 @@
+# up.num: Reactive numeric dataflow streams (watch-style signals, rolling stats, EMA, z-score, threshold detectors)
+
+import math
+import NdArray from ndarray
+
+## Sink that collects emitted float64 values from a NumStream into a list or NdArray.
+class StreamCollector {
+    values: List<float>
+
+    ## Initialize an empty StreamCollector.
+    func init() {
+        this.values = List<float>()
+    }
+
+    ## Return the number of collected stream events.
+    ##
+    ## @return Count of emitted values.
+    func count() -> int {
+        return len(this.values)
+    }
+
+    ## Convert collected stream values into a 1D NdArray.
+    ##
+    ## @return 1D NdArray containing all collected samples.
+    func toNdArray() -> NdArray {
+        return NdArray([len(this.values)], this.values.clone())
+    }
+}
+
+## Composable reactive numeric stream supporting filter, map, rolling mean/std, EMA, z-score, and threshold detection.
+class NumStream {
+    listeners: List<(float) -> nil>
+
+    ## Initialize a new NumStream with no attached listeners.
+    func init() {
+        this.listeners = List<(float) -> nil>()
+    }
+
+    ## Push a new numeric sample into this stream, notifying all downstream subscribers synchronously.
+    ##
+    ## @param v Incoming float64 sample.
+    func emit(v: float) {
+        for i in range(len(this.listeners)) {
+            cb = this.listeners[i]
+            cb(v)
+        }
+    }
+
+    ## Subscribe a trailing block callback invoked on every emitted sample.
+    ##
+    ## @param cb Subscriber callback (float) -> nil.
+    ## @return This NumStream for chaining.
+    func subscribe(cb: (float) -> nil) -> NumStream {
+        this.listeners.push(cb)
+        return this
+    }
+
+    ## Attach a StreamCollector sink to capture every emitted value.
+    ##
+    ## @return StreamCollector receiving all future values from this stream.
+    func collect() -> StreamCollector {
+        col = StreamCollector()
+        this.listeners.push((v: float) => { col.values.push(v) })
+        return col
+    }
+
+    ## Derive a downstream NumStream that emits only values satisfying the predicate block.
+    ##
+    ## @param pred Filter predicate (float) -> bool.
+    ## @return Filtered NumStream.
+    func filter(pred: (float) -> bool) -> NumStream {
+        next = NumStream()
+        this.listeners.push((v: float) => {
+            if pred(v) { next.emit(v) }
+        })
+        return next
+    }
+
+    ## Derive a downstream NumStream transforming each emitted value via a mapping block.
+    ##
+    ## @param f Mapping transform (float) -> float.
+    ## @return Mapped NumStream.
+    func map(f: (float) -> float) -> NumStream {
+        next = NumStream()
+        this.listeners.push((v: float) => {
+            next.emit(f(v))
+        })
+        return next
+    }
+
+    ## Derive a downstream NumStream emitting the sliding-window arithmetic mean over the last window samples.
+    ##
+    ## @param window Positive sliding window length.
+    ## @return Rolling-mean NumStream.
+    func rollingMean(window: int) -> NumStream {
+        if window <= 0 { throw Error("rollingMean window must be > 0") }
+        next = NumStream()
+        buf = List<float>()
+        this.listeners.push((v: float) => {
+            buf.push(v)
+            if len(buf) > window {
+                # Shift window in-place
+                for i in range(window) { buf[i] = buf[i + 1] }
+                _ = buf.pop()
+            }
+            s = 0.0
+            for i in range(len(buf)) { s += buf[i] }
+            next.emit(s / float(len(buf)))
+        })
+        return next
+    }
+
+    ## Derive a downstream NumStream emitting the sliding-window population standard deviation.
+    ##
+    ## @param window Positive sliding window length.
+    ## @return Rolling-std NumStream.
+    func rollingStd(window: int) -> NumStream {
+        if window <= 0 { throw Error("rollingStd window must be > 0") }
+        next = NumStream()
+        buf = List<float>()
+        this.listeners.push((v: float) => {
+            buf.push(v)
+            if len(buf) > window {
+                for i in range(window) { buf[i] = buf[i + 1] }
+                _ = buf.pop()
+            }
+            n = len(buf)
+            s = 0.0
+            for i in range(n) { s += buf[i] }
+            m = s / float(n)
+            ss = 0.0
+            for i in range(n) {
+                d = buf[i] - m
+                ss += d * d
+            }
+            next.emit(sqrt(ss / float(n)))
+        })
+        return next
+    }
+
+    ## Derive a downstream NumStream computing the Exponential Moving Average with smoothing factor alpha in (0, 1].
+    ##
+    ## @param alpha Smoothing weight for the newest observation.
+    ## @return EMA NumStream.
+    func ema(alpha: float) -> NumStream {
+        next = NumStream()
+        state = [0.0, 0.0] # [initialized_flag, current_ema]
+        this.listeners.push((v: float) => {
+            if state[0] == 0.0 {
+                state[0] = 1.0
+                state[1] = v
+            } else {
+                state[1] = alpha * v + (1.0 - alpha) * state[1]
+            }
+            next.emit(state[1])
+        })
+        return next
+    }
+
+    ## Derive a downstream NumStream emitting the live rolling z-score (x - mean) / std over the trailing window.
+    ##
+    ## @param window Positive sliding window length.
+    ## @return Rolling z-score NumStream (emits 0.0 when window std is 0).
+    func zscore(window: int) -> NumStream {
+        if window <= 0 { throw Error("zscore window must be > 0") }
+        next = NumStream()
+        buf = List<float>()
+        this.listeners.push((v: float) => {
+            buf.push(v)
+            if len(buf) > window {
+                for i in range(window) { buf[i] = buf[i + 1] }
+                _ = buf.pop()
+            }
+            n = len(buf)
+            s = 0.0
+            for i in range(n) { s += buf[i] }
+            m = s / float(n)
+            ss = 0.0
+            for i in range(n) {
+                d = buf[i] - m
+                ss += d * d
+            }
+            sd = sqrt(ss / float(n))
+            if sd <= 1e-12 { next.emit(0.0) } else { next.emit((v - m) / sd) }
+        })
+        return next
+    }
+
+    ## Derive a downstream NumStream emitting only samples whose magnitude exceeds limit (|x| > limit).
+    ##
+    ## @param limit Non-negative threshold magnitude.
+    ## @return Threshold-alert NumStream.
+    func threshold(limit: float) -> NumStream {
+        return this.filter { abs(it) > limit }
+    }
+}
+
+## Reactive watched float64 signal mirroring up's watch / .stream() / .subscribe() pattern.
+class WatchValue {
+    val: float
+    changeSubs: List<(float, float) -> nil>
+    outStream: NumStream
+
+    ## Initialize a WatchValue with an initial numeric value.
+    ##
+    ## @param initVal Initial float64 value.
+    func init(initVal: float) {
+        this.val = initVal
+        this.changeSubs = List<(float, float) -> nil>()
+        this.outStream = NumStream()
+    }
+
+    ## Read the current value of this watched signal.
+    ##
+    ## @return Current float64 value.
+    func get() -> float {
+        return this.val
+    }
+
+    ## Update the watched value and notify all change subscribers and downstream .stream() pipelines.
+    ##
+    ## @param nextVal New float64 value.
+    func set(nextVal: float) {
+        oldVal = this.val
+        this.val = nextVal
+        for i in range(len(this.changeSubs)) {
+            cb = this.changeSubs[i]
+            cb(oldVal, nextVal)
+        }
+        this.outStream.emit(nextVal)
+    }
+
+    ## Push a sequence of values from an NdArray into this reactive signal in order.
+    ##
+    ## @param samples NdArray of observations to feed through the reactive pipeline.
+    func feed(samples: NdArray) {
+        c = samples.flatten()
+        for i in range(c.size) { this.set(c.data[i]) }
+    }
+
+    ## Subscribe to (oldVal, newVal) transitions on this watched signal.
+    ##
+    ## @param cb Callback receiving (oldValue, newValue).
+    func subscribe(cb: (float, float) -> nil) {
+        this.changeSubs.push(cb)
+    }
+
+    ## Return the number of direct change subscribers attached to this watched signal.
+    ##
+    ## @return Subscriber count.
+    func subscriberCount() -> int {
+        return len(this.changeSubs)
+    }
+
+    ## Remove all direct change subscribers from this watched signal.
+    func unsubscribeAll() {
+        this.changeSubs = List<(float, float) -> nil>()
+    }
+
+    ## Access the composable NumStream fed by every update to this watched signal.
+    ##
+    ## @return Downstream NumStream.
+    func stream() -> NumStream {
+        return this.outStream
+    }
+}
+
+## Construct a new reactive watched float64 signal with the given initial value.
+##
+## @param initVal Starting scalar value (default 0.0).
+## @return Initialized WatchValue signal.
+##
+## Example:
+##   sensor = watchValue(0.0)
+##   alerts = sensor.stream().ema(0.5).threshold(2.0).collect()
+##   sensor.feed([1.0, 2.0, 5.0].toNdArray())
+func watchValue(initVal: float = 0.0) -> WatchValue {
+    return WatchValue(initVal)
+}
+
+## Reactive stream emitting transformed NdArray frames.
+class ArrayStream {
+    listeners: List<(NdArray) -> nil>
+
+    ## Initialize an empty ArrayStream.
+    func init() {
+        this.listeners = List<(NdArray) -> nil>()
+    }
+
+    ## Emit an NdArray frame to all attached subscribers.
+    ##
+    ## @param frame Incoming NdArray snapshot.
+    func emit(frame: NdArray) {
+        for i in range(len(this.listeners)) {
+            cb = this.listeners[i]
+            cb(frame)
+        }
+    }
+
+    ## Derive a downstream ArrayStream transforming each incoming NdArray frame.
+    ##
+    ## @param f Frame transform (NdArray) -> NdArray.
+    ## @return Transformed ArrayStream.
+    func map(f: (NdArray) -> NdArray) -> ArrayStream {
+        next = ArrayStream()
+        this.listeners.push((a: NdArray) => { next.emit(f(a)) })
+        return next
+    }
+
+    ## Subscribe a callback invoked on every emitted NdArray frame.
+    ##
+    ## @param cb Subscriber callback (NdArray) -> nil.
+    ## @return This ArrayStream.
+    func subscribe(cb: (NdArray) -> nil) -> ArrayStream {
+        this.listeners.push(cb)
+        return this
+    }
+}
+
+## Reactive watched NdArray container emitting snapshots into an ArrayStream on every update.
+class WatchArray {
+    current: NdArray
+    outStream: ArrayStream
+
+    ## Initialize a WatchArray with an initial NdArray snapshot.
+    ##
+    ## @param initArr Initial NdArray.
+    func init(initArr: NdArray) {
+        this.current = initArr
+        this.outStream = ArrayStream()
+    }
+
+    ## Return the latest NdArray snapshot.
+    ##
+    ## @return Current NdArray.
+    func get() -> NdArray {
+        return this.current
+    }
+
+    ## Replace the current NdArray snapshot and emit it downstream.
+    ##
+    ## @param nextArr Updated NdArray.
+    func set(nextArr: NdArray) {
+        this.current = nextArr
+        this.outStream.emit(nextArr)
+    }
+
+    ## Access the composable ArrayStream fed by updates to this WatchArray.
+    ##
+    ## @return Downstream ArrayStream.
+    func stream() -> ArrayStream {
+        return this.outStream
+    }
+}
+
+## Construct a new reactive WatchArray initialized with the given NdArray.
+##
+## @param initArr Starting NdArray snapshot.
+## @return Initialized WatchArray.
+func watchArray(initArr: NdArray) -> WatchArray {
+    return WatchArray(initArr)
+}

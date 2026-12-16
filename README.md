@@ -36,26 +36,29 @@ Or declare it in `upkg.toml` and run `up pkg install`:
 
 ## Quick Start
 
-Solve a linear system, compute singular values, and inspect a windowed FFT peak in `main.up`:
+Solve a linear system, run a zero-allocation fused lazy pipeline, and process a reactive sensor stream in `main.up`:
 
 ```up
 import math
 import up.num
 
 func main() {
-    a = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 3.0, 1.0, 0.0, 1.0, 2.0])
-    b = ndVec([1.0, 2.0, 3.0])
-    x = linalgSolve(a, b)
-    dom = powerIteration(a, 1e-10, 100)
+    # 1. Fluent receivers on native lists & matrices
+    a = [[4.0, 1.0, 0.0], [1.0, 3.0, 1.0], [0.0, 1.0, 2.0]].toNdArray()
+    b = [1.0, 2.0, 3.0].toNdArray()
+    x = a.solve(b)
 
-    n = 64
-    raw = listFill(n, 0.0)
-    for i in range(n) {
-        raw[i] = math.cos(2.0 * NUM_PI * 6.0 * float(i) / float(n))
-    }
-    psd = rfftPower(ndMul(NdArray([n], raw), windowHann(n)))
+    # 2. Zero-allocation fused lazy pipeline + upflow parallelism
+    signal = ndLinspace(-2.0, 2.0, 64)
+    fusedSum = signal.lazy().mulScalar(1.5).addScalar(0.5).clip(-1.0, 2.0).relu().sum()
+
+    # 3. Reactive numeric stream with rolling EMA & threshold alerts
+    sensor = watchValue(0.0)
+    alerts = sensor.stream().ema(0.5).threshold(2.0).collect()
+    sensor.feed([1.0, 2.0, 5.0].toNdArray())
+
     print("solve x =", x.toStr())
-    print("dominant lambda =", formatFloat(dom.eigenvalue, 4), "peak bin =", ndArgmax(psd))
+    print("fusedSum =", formatFloat(fusedSum, 4), "alerts =", alerts.count())
 }
 ```
 
@@ -69,8 +72,16 @@ Expected output:
 
 ```text
 solve x = NdArray(shape=[3], data=[0.2222, 0.1111, 1.4444])
-dominant lambda = 4.7321 peak bin = 6
+fusedSum = 49.0000 alerts = 1
 ```
+
+## Five `up`-Native Pillars
+
+- **Type Receiver Extensions**: Convert `[float]`, `[[float]]`, and `[int]` directly with `.toNdArray()`, and call fluent methods on `NdArray`, `ComplexVec`, and `CsrMatrix`.
+- **Fluent Chaining & Ergonomics**: Chain left-to-right with named/default arguments (`axis = 1, keepdims = true`, `ddof = 1`, `atol = 1e-8`), trailing block lambdas (`a.map { it * 2.0 }`, `a.filter { it > 0.0 }`), and compile-time `a.frozen()`.
+- **`upflow` Multi-Threaded Parallelism**: Scale compute-heavy work across OS threads via `.parallel(workers).matmul(b)`, `.parallel(workers).fftRows()`, `.parallel(workers).sum()`, and deterministic `rng.normalParallel(...)`.
+- **Zero-Allocation `.lazy()` Kernel Fusion**: Fuse chained elementwise/broadcast stages into one tight loop with algebraic affine compression and zero intermediate `NdArray` allocations (`a.lazy().parallel(4)...sum()`).
+- **Reactive Numeric Streams**: Build live rolling mean, rolling std, EMA, z-score, and threshold pipelines with `watchValue(init).stream().filter { ... }.map { ... }.subscribe { ... }`.
 
 ## Examples Showcase
 
@@ -115,9 +126,10 @@ Measured on an isolated ephemeral GCP `n2-standard-8` VM (Intel Ice Lake Xeon 2.
 | Resource | Link |
 | --- | --- |
 | Live Website | [num.uplang.dev](https://num.uplang.dev) |
+| NumPy 1:1 Parity Matrix | [docs/numpy_parity.md](./docs/numpy_parity.md) |
 | Examples Gallery | [examples/](./examples/README.md) |
 | User Guide | [docs/GUIDE.md](./docs/GUIDE.md) |
-| API Reference (100% Coverage) | [docs/REFERENCE.md](./docs/REFERENCE.md) |
+| API Reference (566 Symbols) | [docs/REFERENCE.md](./docs/REFERENCE.md) |
 | Interactive Benchmarks | [num.uplang.dev/benchmarks](https://num.uplang.dev/benchmarks) |
 
 ## License

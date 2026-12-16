@@ -1,4 +1,4 @@
-# up.num: Unified entry point re-exporting N-D arrays, ops, linear algebra, FFT, RNG, calculus, sparse, and I/O
+# up.num: Unified entry point re-exporting N-D arrays, ops, linear algebra, FFT, RNG, calculus, sparse, lazy/parallel, streams, and I/O
 
 import ndarray
 import ops
@@ -8,6 +8,8 @@ import random
 import calculus
 import sparse
 import io
+import lazy
+import stream
 
 ## Return the current semantic version string of the up.num package.
 ##

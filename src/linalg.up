@@ -904,3 +904,480 @@ func powerIteration(a: NdArray, tol: float, maxIter: int) -> PowerIterResult {
     }
     return PowerIterResult(lam, vec, iters)
 }
+
+## Compute the inner product of two arrays (1D dot product, or sum-product over last axes for 2D), matching NumPy inner.
+##
+## @param a First NdArray.
+## @param b Second NdArray with matching trailing dimension.
+## @return Scalar 1-element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inputs [m, k] and [n, k].
+func ndInner(a: NdArray, b: NdArray) -> NdArray {
+    if a.ndim() == 1 && b.ndim() == 1 {
+        return NdArray([1], [ndDot(a, b)])
+    }
+    if a.ndim() == 2 && b.ndim() == 2 {
+        return ndMatmul(a, b.transpose2D())
+    }
+    throw Error("ndInner supports 1D or 2D arrays")
+}
+
+## Compute the flattened vector dot product of two arrays, matching NumPy vdot for real arrays.
+##
+## @param a First NdArray.
+## @param b Second NdArray.
+## @return Scalar dot product.
+func ndVdot(a: NdArray, b: NdArray) -> float {
+    return ndDot(a.flatten(), b.flatten())
+}
+
+## Compute the 3D vector cross product a x b, matching NumPy cross.
+##
+## @param a 3-element 1D NdArray.
+## @param b 3-element 1D NdArray.
+## @return 3-element 1D NdArray equal to a x b.
+func ndCross(a: NdArray, b: NdArray) -> NdArray {
+    aa = a.flatten()
+    bb = b.flatten()
+    if aa.size != 3 || bb.size != 3 { throw Error("ndCross requires 3-element vectors") }
+    x = aa.data[1] * bb.data[2] - aa.data[2] * bb.data[1]
+    y = aa.data[2] * bb.data[0] - aa.data[0] * bb.data[2]
+    z = aa.data[0] * bb.data[1] - aa.data[1] * bb.data[0]
+    return NdArray([3], [x, y, z])
+}
+
+## Compute tensor contraction along the last axes of a and first axes of b, matching NumPy tensordot(a, b, axes).
+##
+## @param a First NdArray.
+## @param b Second NdArray.
+## @param axes Number of trailing axes of a to contract with leading axes of b (default 1).
+## @return Contracted NdArray.
+func ndTensordot(a: NdArray, b: NdArray, axes: int = 1) -> NdArray {
+    if axes == 0 {
+        aa = a.flatten()
+        bb = b.flatten()
+        outShape = List<int>()
+        for d in range(a.ndim()) { outShape.push(a.shape[d]) }
+        for d in range(b.ndim()) { outShape.push(b.shape[d]) }
+        out = listFill(aa.size * bb.size, 0.0)
+        for i in range(aa.size) {
+            ai = aa.data[i]
+            base = i * bb.size
+            for j in range(bb.size) { out[base + j] = ai * bb.data[j] }
+        }
+        return NdArray(outShape, out)
+    }
+    if axes < 0 || axes > a.ndim() || axes > b.ndim() {
+        throw Error("ndTensordot axes out of range")
+    }
+    mRows = 1
+    outShape = List<int>()
+    for i in range(a.ndim() - axes) {
+        mRows *= a.shape[i]
+        outShape.push(a.shape[i])
+    }
+    k = 1
+    for i in range(axes) {
+        da = a.shape[a.ndim() - axes + i]
+        db = b.shape[i]
+        if da != db { throw Error("ndTensordot contracted dimension mismatch") }
+        k *= da
+    }
+    nCols = 1
+    for i in range(axes, b.ndim()) {
+        nCols *= b.shape[i]
+        outShape.push(b.shape[i])
+    }
+    matA = a.reshape([mRows, k])
+    matB = b.reshape([k, nCols])
+    prod = ndMatmul(matA, matB)
+    if len(outShape) == 0 { return NdArray([1], prod.data) }
+    return prod.reshape(outShape)
+}
+
+## Evaluate common Einstein summation contractions on one or two arrays, matching NumPy einsum.
+##
+## Supported subscripts include: "ij,jk->ik", "ij,kj->ik", "ji,jk->ik", "ij,j->i",
+## "i,i->", "i,j->ij", "ij,ij->ij", "ij,ij->", "bij,bjk->bik", "ii->", "ii->i", "ij->ji", "ij->i", "ij->j".
+##
+## @param subscripts Einstein summation notation string.
+## @param a First NdArray operand.
+## @param b Second NdArray operand (pass a for unary contractions).
+## @return Resulting contracted NdArray.
+func ndEinsum(subscripts: str, a: NdArray, b: NdArray) -> NdArray {
+    s = subscripts.trim()
+    if s == "ij,jk->ik" { return ndMatmul(a, b) }
+    if s == "ij,kj->ik" { return ndMatmul(a, b.transpose2D()) }
+    if s == "ji,jk->ik" { return ndMatmul(a.transpose2D(), b) }
+    if s == "ij,j->i" { return ndMatvec(a, b) }
+    if s == "i,i->" { return NdArray([1], [ndDot(a, b)]) }
+    if s == "i,j->ij" { return ndOuter(a, b) }
+    if s == "bij,bjk->bik" { return ndBmm(a, b) }
+    if s == "ij,ij->ij" {
+        aa = a.toContiguous()
+        bb = b.toContiguous()
+        if aa.size != bb.size { throw Error("ndEinsum shape mismatch") }
+        out = listFill(aa.size, 0.0)
+        for i in range(aa.size) { out[i] = aa.data[i] * bb.data[i] }
+        return NdArray(aa.shape.clone(), out)
+    }
+    if s == "ij,ij->" { return NdArray([1], [ndDot(a, b)]) }
+    if s == "ii->" { return NdArray([1], [a.trace()]) }
+    if s == "ii->i" { return a.diag() }
+    if s == "ij->ji" { return a.transpose2D() }
+    if s == "ij->i" {
+        aa = a.toContiguous()
+        r = aa.shape[0]; c = aa.shape[1]
+        out = listFill(r, 0.0)
+        for i in range(r) {
+            acc = 0.0
+            for j in range(c) { acc += aa.data[i * c + j] }
+            out[i] = acc
+        }
+        return NdArray([r], out)
+    }
+    if s == "ij->j" {
+        aa = a.toContiguous()
+        r = aa.shape[0]; c = aa.shape[1]
+        out = listFill(c, 0.0)
+        for j in range(c) {
+            acc = 0.0
+            for i in range(r) { acc += aa.data[i * c + j] }
+            out[j] = acc
+        }
+        return NdArray([c], out)
+    }
+    throw Error("unsupported ndEinsum subscripts: " + s)
+}
+
+## Multiply a chain of 2D matrices left-to-right, matching NumPy linalg.multi_dot.
+##
+## @param mats Non-empty list of compatible 2D NdArrays.
+## @return Matrix product NdArray.
+func ndMultiDot(mats: List<NdArray>) -> NdArray {
+    k = len(mats)
+    if k == 0 { throw Error("ndMultiDot requires non-empty matrix list") }
+    cur = mats[0]
+    for i in range(1, k) {
+        cur = ndMatmul(cur, mats[i])
+    }
+    return cur
+}
+
+## Raise a square 2D matrix to an integer power n (including n == 0 and negative n via inverse), matching NumPy linalg.matrix_power.
+##
+## @param a Square 2D matrix [m, m].
+## @param n Integer exponent (negative uses matrix inverse).
+## @return Matrix raised to power n.
+func ndMatrixPower(a: NdArray, n: int) -> NdArray {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("ndMatrixPower requires a square 2D matrix")
+    }
+    m = a.shape[0]
+    if n == 0 { return ndEye(m) }
+    base = a
+    exp = n
+    if exp < 0 {
+        base = linalgInv(a)
+        exp = -exp
+    }
+    res = ndEye(m)
+    while exp > 0 {
+        if (exp & 1) == 1 { res = ndMatmul(res, base) }
+        exp = exp >> 1
+        if exp > 0 { base = ndMatmul(base, base) }
+    }
+    return res
+}
+
+## Sign and natural logarithm of the absolute determinant returned by linalgSlogdet.
+class SlogdetResult {
+    sign: float
+    logabsdet: float
+
+    ## Initialize a SlogdetResult container.
+    ##
+    ## @param sign Sign of determinant (-1.0, 0.0, or 1.0).
+    ## @param logabsdet Natural log of |det(A)|.
+    func init(sign: float, logabsdet: float) {
+        this.sign = sign
+        this.logabsdet = logabsdet
+    }
+}
+
+## Compute sign and log(|det(A)|) via LU decomposition without overflow, matching NumPy linalg.slogdet.
+##
+## @param a Square 2D matrix [n, n].
+## @return SlogdetResult containing sign and logabsdet.
+func linalgSlogdet(a: NdArray) -> SlogdetResult {
+    luRes = luDecomp(a)
+    n = a.shape[0]
+    sign = float(luRes.sign)
+    logSum = 0.0
+    for i in range(n) {
+        diag = luRes.lu.data[i * n + i]
+        if diag == 0.0 {
+            return SlogdetResult(0.0, -1e308)
+        }
+        if diag < 0.0 {
+            sign = -sign
+            logSum += math.log(-diag)
+        } else {
+            logSum += math.log(diag)
+        }
+    }
+    return SlogdetResult(sign, logSum)
+}
+
+## Compute the real eigenvalues of a general square matrix via shifted QR iteration, matching NumPy linalg.eigvals.
+##
+## @param a Square 2D matrix [n, n].
+## @return 1D NdArray of eigenvalues (sorted descending for symmetric matrices).
+func linalgEigvals(a: NdArray) -> NdArray {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgEigvals requires a square 2D matrix")
+    }
+    n = a.shape[0]
+    c = a.toContiguous()
+    # Fast symmetric path using Jacobi eigh
+    isSym = true
+    for i in range(n) {
+        for j in range(i + 1, n) {
+            if abs(c.data[i * n + j] - c.data[j * n + i]) > 1e-12 {
+                isSym = false
+                break
+            }
+        }
+        if !isSym { break }
+    }
+    if isSym {
+        return eigh(c).values
+    }
+    # Shifted QR iteration on general real matrix
+    ak = c.clone()
+    eyeN = ndEye(n)
+    for iter in range(200) {
+        mu = ak.data[(n - 1) * n + (n - 1)]
+        shifted = listFill(n * n, 0.0)
+        for i in range(n * n) { shifted[i] = ak.data[i] }
+        for i in range(n) { shifted[i * n + i] = shifted[i * n + i] - mu }
+        qrRes = qrDecomp(NdArray([n, n], shifted))
+        rq = ndMatmul(qrRes.r, qrRes.q)
+        for i in range(n) { rq.data[i * n + i] = rq.data[i * n + i] + mu }
+        ak = rq
+        offNorm = 0.0
+        for i in range(1, n) {
+            for j in range(i) {
+                offNorm += abs(ak.data[i * n + j])
+            }
+        }
+        if offNorm < 1e-11 { break }
+    }
+    vals = listFill(n, 0.0)
+    for i in range(n) { vals[i] = ak.data[i * n + i] }
+    return NdArray([n], vals)
+}
+
+## Compute eigenvalues and eigenvectors of a square matrix, matching NumPy linalg.eig.
+##
+## Uses exact Jacobi eigendecomposition for symmetric matrices and QR iteration with inverse iteration for general real matrices.
+##
+## @param a Square 2D matrix [n, n].
+## @return EighResult containing eigenvalues (.values) and column eigenvectors (.vectors).
+func linalgEig(a: NdArray) -> EighResult {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgEig requires a square 2D matrix")
+    }
+    n = a.shape[0]
+    c = a.toContiguous()
+    isSym = true
+    for i in range(n) {
+        for j in range(i + 1, n) {
+            if abs(c.data[i * n + j] - c.data[j * n + i]) > 1e-12 {
+                isSym = false
+                break
+            }
+        }
+        if !isSym { break }
+    }
+    if isSym { return eigh(c) }
+    vals = linalgEigvals(c)
+    vecs = listFill(n * n, 0.0)
+    for k in range(n) {
+        lam = vals.data[k]
+        # Inverse iteration with small shift for eigenvector corresponding to lam
+        mData = c.data.clone()
+        for i in range(n) { mData[i * n + i] = mData[i * n + i] - (lam + 1e-9) }
+        shifted = NdArray([n, n], mData)
+        v = listFill(n, 1.0 / sqrt(float(n)))
+        v[k % n] = v[k % n] + 0.5
+        vec = NdArray([n], v)
+        for it in range(6) {
+            w = linalgSolve(shifted, vec)
+            nrm = linalgNormFrob(w)
+            if nrm <= 1e-15 { break }
+            invN = 1.0 / nrm
+            nv = listFill(n, 0.0)
+            for i in range(n) { nv[i] = w.data[i] * invN }
+            vec = NdArray([n], nv)
+        }
+        for i in range(n) { vecs[i * n + k] = vec.data[i] }
+    }
+    return EighResult(vals, NdArray([n, n], vecs))
+}
+
+## Compute vector or matrix norm by order string ("fro", "2", "1", "inf", "-inf", "nuc"), matching NumPy linalg.norm.
+##
+## @param a Input NdArray.
+## @param ord Norm order string (default "fro").
+## @return Non-negative scalar norm.
+func linalgNormOrder(a: NdArray, ord: str = "fro") -> float {
+    if ord == "fro" || ord == "2" {
+        if ord == "2" && a.ndim() == 2 {
+            s = svd(a).s
+            if s.size == 0 { return 0.0 }
+            return s.data[0]
+        }
+        return linalgNormFrob(a)
+    }
+    if ord == "1" || ord == "l1" { return linalgNorm(a, "l1") }
+    if ord == "inf" { return linalgNorm(a, "inf") }
+    if ord == "-inf" {
+        c = a.flatten()
+        if c.size == 0 { return 0.0 }
+        best = abs(c.data[0])
+        for i in range(1, c.size) {
+            v = abs(c.data[i])
+            if v < best { best = v }
+        }
+        return best
+    }
+    if ord == "nuc" {
+        if a.ndim() != 2 { throw Error("nuclear norm requires 2D matrix") }
+        s = svd(a).s
+        acc = 0.0
+        for i in range(s.size) { acc += s.data[i] }
+        return acc
+    }
+    throw Error("unsupported norm order: " + ord)
+}
+
+## Fluent parallel matrix multiplication receiver calling ndMatmulPar(this, other, workers).
+##
+## @param other Right 2D NdArray operand.
+## @param workers Number of parallel upflow workers (default 4).
+## @return Matrix product NdArray.
+func NdArray.matmulPar(other: NdArray, workers: int = 4) -> NdArray => ndMatmulPar(this, other, workers)
+
+## Fluent linear system solver receiver calling linalgSolve(this, b).
+##
+## @param b Right-hand side vector or matrix.
+## @return Solution NdArray x solving A x = b.
+func NdArray.solve(b: NdArray) -> NdArray => linalgSolve(this, b)
+
+## Fluent matrix inverse receiver calling linalgInv(this).
+##
+## @return Inverse 2D NdArray.
+func NdArray.inv() -> NdArray => linalgInv(this)
+
+## Fluent Moore-Penrose pseudoinverse receiver calling linalgPinv(this, rcond).
+##
+## @param rcond Relative singular value cutoff (default 1e-12).
+## @return Pseudoinverse 2D NdArray.
+func NdArray.pinv(rcond: float = 1e-12) -> NdArray => linalgPinv(this, rcond)
+
+## Fluent matrix determinant receiver calling linalgDet(this).
+##
+## @return Scalar determinant.
+func NdArray.det() -> float => linalgDet(this)
+
+## Fluent sign-and-log-determinant receiver calling linalgSlogdet(this).
+##
+## @return SlogdetResult.
+func NdArray.slogdet() -> SlogdetResult => linalgSlogdet(this)
+
+## Fluent numerical rank receiver calling linalgMatrixRank(this, tol).
+##
+## @param tol Singular value cutoff (default 1e-10).
+## @return Integer matrix rank.
+func NdArray.rank(tol: float = 1e-10) -> int => linalgMatrixRank(this, tol)
+
+## Fluent condition number receiver calling linalgCond(this).
+##
+## @return Condition number scalar.
+func NdArray.cond() -> float => linalgCond(this)
+
+## Fluent SVD receiver calling svd(this).
+##
+## @return SvdResult.
+func NdArray.svd() -> SvdResult => svd(this)
+
+## Fluent QR decomposition receiver calling qrDecomp(this).
+##
+## @return QrResult.
+func NdArray.qr() -> QrResult => qrDecomp(this)
+
+## Fluent Cholesky factorization receiver calling cholesky(this).
+##
+## @return Lower-triangular Cholesky factor L.
+func NdArray.cholesky() -> NdArray => cholesky(this)
+
+## Fluent LU decomposition receiver calling luDecomp(this).
+##
+## @return LuResult.
+func NdArray.lu() -> LuResult => luDecomp(this)
+
+## Fluent symmetric eigendecomposition receiver calling eigh(this).
+##
+## @return EighResult.
+func NdArray.eigh() -> EighResult => eigh(this)
+
+## Fluent general eigendecomposition receiver calling linalgEig(this).
+##
+## @return EighResult.
+func NdArray.eig() -> EighResult => linalgEig(this)
+
+## Fluent eigenvalues receiver calling linalgEigvals(this).
+##
+## @return 1D NdArray of eigenvalues.
+func NdArray.eigvals() -> NdArray => linalgEigvals(this)
+
+## Fluent least-squares receiver calling linalgLstsq(this, b).
+##
+## @param b Right-hand side NdArray.
+## @return Least-squares solution NdArray.
+func NdArray.lstsq(b: NdArray) -> NdArray => linalgLstsq(this, b)
+
+## Fluent Kronecker product receiver calling ndKron(this, other).
+##
+## @param other Right NdArray operand.
+## @return Kronecker product NdArray.
+func NdArray.kron(other: NdArray) -> NdArray => ndKron(this, other)
+
+## Fluent outer product receiver calling ndOuter(this, other).
+##
+## @param other Right vector NdArray.
+## @return Outer product 2D NdArray.
+func NdArray.outer(other: NdArray) -> NdArray => ndOuter(this, other)
+
+## Fluent inner product receiver calling ndInner(this, other).
+##
+## @param other Right NdArray.
+## @return Inner product NdArray.
+func NdArray.inner(other: NdArray) -> NdArray => ndInner(this, other)
+
+## Fluent 3D cross product receiver calling ndCross(this, other).
+##
+## @param other Right 3-element vector NdArray.
+## @return Cross product 1D NdArray.
+func NdArray.cross(other: NdArray) -> NdArray => ndCross(this, other)
+
+## Fluent matrix power receiver calling ndMatrixPower(this, n).
+##
+## @param n Integer exponent.
+## @return Matrix raised to power n.
+func NdArray.matrixPower(n: int) -> NdArray => ndMatrixPower(this, n)
+
+## Fluent parameterized norm receiver calling linalgNormOrder(this, ord).
+##
+## @param ord Norm order string ("fro", "2", "1", "inf", "-inf", "nuc").
+## @return Non-negative scalar norm.
+func NdArray.normOrd(ord: str = "fro") -> float => linalgNormOrder(this, ord)

@@ -1,7 +1,18 @@
-# up.num: Deterministic Xoshiro256** PRNG and probability distributions
+# up.num: Deterministic Xoshiro256** / SplitMix64 Generator, NumPy distributions, and upflow parallel sampling
 
 import math
+import c
 import NdArray, ndComputeSize from ndarray
+
+## Perform a portable 64-bit bitwise left rotation without external runtime dependencies.
+##
+## @param x 64-bit integer value to rotate.
+## @param k Bit rotation count in [1, 63].
+## @return Left-rotated 64-bit integer.
+func rotl64(x: int, k: int) -> int {
+    mask = (1 << k) - 1
+    return (x << k) | ((x >> (64 - k)) & mask)
+}
 
 ## Advance a single-element SplitMix64 state and return the next 64-bit pseudo-random integer.
 ##
@@ -15,7 +26,42 @@ func splitMix64Next(state: List<int>) -> int {
     return z ^ (z >> 31)
 }
 
-## Deterministic Xoshiro256** pseudo-random number generator with common continuous and discrete distributions.
+## Fill a contiguous float64 buffer slice [start, stop) with uniform samples using a deterministic chunk seed.
+##
+## @param outPtr Raw pointer to the destination float64 buffer.
+## @param start Inclusive starting element index.
+## @param stop Exclusive ending element index.
+## @param lo Lower bound (inclusive).
+## @param hi Upper bound (exclusive).
+## @param chunkSeed Deterministic 64-bit seed derived for this worker chunk.
+## @return Number of samples generated.
+func rngUniformChunkPtr(outPtr: Ptr, start: int, stop: int, lo: float, hi: float, chunkSeed: int) -> int {
+    rng = NumRng(chunkSeed)
+    span = hi - lo
+    for i in range(start, stop) {
+        outPtr.writeF64(i * 8, lo + span * rng.nextFloat())
+    }
+    return stop - start
+}
+
+## Fill a contiguous float64 buffer slice [start, stop) with normal samples using a deterministic chunk seed.
+##
+## @param outPtr Raw pointer to the destination float64 buffer.
+## @param start Inclusive starting element index.
+## @param stop Exclusive ending element index.
+## @param mean Normal distribution mean.
+## @param std Normal distribution standard deviation.
+## @param chunkSeed Deterministic 64-bit seed derived for this worker chunk.
+## @return Number of samples generated.
+func rngNormalChunkPtr(outPtr: Ptr, start: int, stop: int, mean: float, std: float, chunkSeed: int) -> int {
+    rng = NumRng(chunkSeed)
+    for i in range(start, stop) {
+        outPtr.writeF64(i * 8, rng.normal(mean, std))
+    }
+    return stop - start
+}
+
+## Deterministic Xoshiro256** pseudo-random number generator with full NumPy Generator distribution parity.
 class NumRng {
     s0: int
     s1: int
@@ -41,14 +87,14 @@ class NumRng {
     ##
     ## @return Raw 64-bit integer sample.
     func nextInt64() -> int {
-        res = (this.s1 * 5).rotateLeft(7) * 9
+        res = rotl64(this.s1 * 5, 7) * 9
         t = this.s1 << 17
         this.s2 = this.s2 ^ this.s0
         this.s3 = this.s3 ^ this.s1
         this.s1 = this.s1 ^ this.s2
         this.s0 = this.s0 ^ this.s3
         this.s2 = this.s2 ^ t
-        this.s3 = this.s3.rotateLeft(45)
+        this.s3 = rotl64(this.s3, 45)
         return res
     }
 
@@ -56,7 +102,6 @@ class NumRng {
     ##
     ## @return Uniform sample in [0.0, 1.0).
     func nextFloat() -> float {
-        # 53 bits of uniform precision in [0, 1)
         u = (this.nextInt64() >> 11) & 9007199254740991
         return float(u) / 9007199254740992.0
     }
@@ -82,6 +127,20 @@ class NumRng {
         return lo + (v % span)
     }
 
+    ## Draw n uniform integers in [lo, hi), matching NumPy Generator.integers.
+    ##
+    ## @param lo Lower integer bound (inclusive).
+    ## @param hi Upper integer bound (exclusive).
+    ## @param n Number of integer samples to draw.
+    ## @return List of n random integers in [lo, hi).
+    func integers(lo: int, hi: int, n: int) -> List<int> {
+        out = listFill(n, lo)
+        for i in range(n) {
+            out[i] = this.randint(lo, hi)
+        }
+        return out
+    }
+
     ## Draw a Gaussian sample using the Box-Muller transform.
     ##
     ## @param mean Distribution mean.
@@ -102,6 +161,14 @@ class NumRng {
         return mean + std * mag * math.cos(ang)
     }
 
+    ## Fill a new NdArray with standard normal N(0, 1) draws, matching NumPy Generator.standard_normal.
+    ##
+    ## @param shape Output array dimensions.
+    ## @return NdArray populated with N(0, 1) draws.
+    func standardNormal(shape: List<int>) -> NdArray {
+        return this.ndRandn(shape)
+    }
+
     ## Draw a sample from an exponential distribution with the given rate lambda.
     ##
     ## @param rate Positive rate parameter (1 / scale).
@@ -119,6 +186,21 @@ class NumRng {
     func bernoulli(p: float) -> float {
         if this.nextFloat() < p { return 1.0 }
         return 0.0
+    }
+
+    ## Draw a Binomial(n, p) count of successes across n independent Bernoulli(p) trials.
+    ##
+    ## @param n Number of trials (>= 0).
+    ## @param p Per-trial success probability in [0.0, 1.0].
+    ## @return Integer success count in [0, n].
+    func binomial(n: int, p: float) -> int {
+        if n <= 0 || p <= 0.0 { return 0 }
+        if p >= 1.0 { return n }
+        hits = 0
+        for i in range(n) {
+            if this.nextFloat() < p { hits += 1 }
+        }
+        return hits
     }
 
     ## Draw a Poisson count using Knuth's algorithm.
@@ -142,17 +224,16 @@ class NumRng {
     ## @param scale Positive scale parameter (theta).
     ## @return Gamma sample > 0.
     func gamma(shape: float, scale: float) -> float {
-        # Marsaglia and Tsang method
         if shape < 1.0 {
             u = this.nextFloat()
             while u <= 1e-15 { u = this.nextFloat() }
             return this.gamma(shape + 1.0, scale) * pow(u, 1.0 / shape)
         }
         d = shape - 1.0 / 3.0
-        c = 1.0 / sqrt(9.0 * d)
+        cval = 1.0 / sqrt(9.0 * d)
         for iter in range(1000) {
             x = this.normal(0.0, 1.0)
-            v = 1.0 + c * x
+            v = 1.0 + cval * x
             if v <= 0.0 { continue }
             v = v * v * v
             u = this.nextFloat()
@@ -172,6 +253,97 @@ class NumRng {
         y = this.gamma(b, 1.0)
         if x + y == 0.0 { return 0.5 }
         return x / (x + y)
+    }
+
+    ## Draw a Laplace(loc, scale) double-exponential sample.
+    ##
+    ## @param loc Distribution mean / location parameter (default 0.0).
+    ## @param scale Positive scale parameter (default 1.0).
+    ## @return Laplace sample.
+    func laplace(loc: float = 0.0, scale: float = 1.0) -> float {
+        u = this.nextFloat() - 0.5
+        if u < 0.0 {
+            au = -u
+            if 1.0 - 2.0 * au <= 1e-15 { return loc - scale * 34.5 }
+            return loc + scale * math.log(1.0 - 2.0 * au)
+        }
+        if 1.0 - 2.0 * u <= 1e-15 { return loc + scale * 34.5 }
+        return loc - scale * math.log(1.0 - 2.0 * u)
+    }
+
+    ## Draw a LogNormal(mean, sigma) sample equal to exp(N(mean, sigma^2)).
+    ##
+    ## @param mean Mean of the underlying normal distribution (default 0.0).
+    ## @param sigma Standard deviation of the underlying normal distribution (default 1.0).
+    ## @return Strictly positive log-normal sample.
+    func lognormal(mean: float = 0.0, sigma: float = 1.0) -> float {
+        return math.exp(this.normal(mean, sigma))
+    }
+
+    ## Draw a simplex vector from Dirichlet(alpha) whose entries sum to 1.0.
+    ##
+    ## @param alpha Positive concentration parameters of length k.
+    ## @return 1D NdArray of length k summing to 1.0.
+    func dirichlet(alpha: List<float>) -> NdArray {
+        k = len(alpha)
+        if k == 0 { throw Error("dirichlet requires non-empty alpha") }
+        out = listFill(k, 0.0)
+        total = 0.0
+        for i in range(k) {
+            g = this.gamma(alpha[i], 1.0)
+            out[i] = g
+            total += g
+        }
+        if total > 0.0 {
+            for i in range(k) { out[i] = out[i] / total }
+        }
+        return NdArray([k], out)
+    }
+
+    ## Draw n samples from a multivariate normal distribution N(mean, cov) via Cholesky factorization.
+    ##
+    ## @param mean 1D mean NdArray of length d.
+    ## @param cov Symmetric positive-definite 2D covariance NdArray of shape [d, d].
+    ## @param n Number of samples to draw (default 1).
+    ## @return 2D NdArray of shape [n, d].
+    func multivariateNormal(mean: NdArray, cov: NdArray, n: int = 1) -> NdArray {
+        mm = mean.flatten()
+        cc = cov.toContiguous()
+        d = mm.size
+        if len(cc.shape) != 2 || cc.shape[0] != d || cc.shape[1] != d {
+            throw Error("multivariateNormal requires [d] mean and [d, d] cov")
+        }
+        # Lower Cholesky factor L such that L * L^T = cov
+        lmat = listFill(d * d, 0.0)
+        for i in range(d) {
+            for j in range(i + 1) {
+                s = cc.data[i * d + j]
+                for k in range(j) {
+                    s -= lmat[i * d + k] * lmat[j * d + k]
+                }
+                if i == j {
+                    if s < 0.0 { s = 0.0 }
+                    lmat[i * d + j] = sqrt(s)
+                } else {
+                    diag = lmat[j * d + j]
+                    if diag > 0.0 { lmat[i * d + j] = s / diag }
+                }
+            }
+        }
+        out = listFill(n * d, 0.0)
+        z = listFill(d, 0.0)
+        for sIdx in range(n) {
+            for j in range(d) { z[j] = this.normal(0.0, 1.0) }
+            base = sIdx * d
+            for i in range(d) {
+                acc = mm.data[i]
+                for k in range(i + 1) {
+                    acc += lmat[i * d + k] * z[k]
+                }
+                out[base + i] = acc
+            }
+        }
+        return NdArray([n, d], out)
     }
 
     ## Fill a new NdArray with uniform random floats in [lo, hi).
@@ -198,6 +370,155 @@ class NumRng {
         return NdArray(shape, out)
     }
 
+    ## Fill a new NdArray with uniform random floats in parallel across upflow workers using deterministic chunk seeds.
+    ##
+    ## @param shape Output array dimensions.
+    ## @param lo Lower bound (inclusive, default 0.0).
+    ## @param hi Upper bound (exclusive, default 1.0).
+    ## @param workers Number of parallel upflow workers (default 4).
+    ## @return NdArray populated deterministically in parallel.
+    func uniformParallel(shape: List<int>, lo: float = 0.0, hi: float = 1.0, workers: int = 4) -> NdArray {
+        sz = ndComputeSize(shape)
+        if workers <= 1 || sz < 4096 {
+            return this.ndUniform(shape, lo, hi)
+        }
+        w = workers
+        if w > sz { w = sz }
+        buf = c.alloc(sz * 8)
+        p = buf.ptr()
+        chunk = (sz + w - 1) / w
+        seeds = listFill(w, 0)
+        for t in range(w) { seeds[t] = this.nextInt64() }
+        flows = List<UpFlow<int>>()
+        for t in range(w) {
+            r0 = t * chunk
+            if r0 >= sz { break }
+            r1 = r0 + chunk
+            if r1 > sz { r1 = sz }
+            flows.push(up rngUniformChunkPtr(p, r0, r1, lo, hi, seeds[t]))
+        }
+        for t in range(len(flows)) {
+            done = down flows[t]
+        }
+        out = listFill(sz, 0.0)
+        for i in range(sz) { out[i] = p.readF64(i * 8) }
+        return NdArray(shape, out)
+    }
+
+    ## Fill a new NdArray with normal random floats in parallel across upflow workers using deterministic chunk seeds.
+    ##
+    ## @param shape Output array dimensions.
+    ## @param mean Distribution mean (default 0.0).
+    ## @param std Distribution standard deviation (default 1.0).
+    ## @param workers Number of parallel upflow workers (default 4).
+    ## @return NdArray populated deterministically in parallel.
+    func normalParallel(shape: List<int>, mean: float = 0.0, std: float = 1.0, workers: int = 4) -> NdArray {
+        sz = ndComputeSize(shape)
+        if workers <= 1 || sz < 4096 {
+            out = listFill(sz, 0.0)
+            for i in range(sz) { out[i] = this.normal(mean, std) }
+            return NdArray(shape, out)
+        }
+        w = workers
+        if w > sz { w = sz }
+        buf = c.alloc(sz * 8)
+        p = buf.ptr()
+        chunk = (sz + w - 1) / w
+        seeds = listFill(w, 0)
+        for t in range(w) { seeds[t] = this.nextInt64() }
+        flows = List<UpFlow<int>>()
+        for t in range(w) {
+            r0 = t * chunk
+            if r0 >= sz { break }
+            r1 = r0 + chunk
+            if r1 > sz { r1 = sz }
+            flows.push(up rngNormalChunkPtr(p, r0, r1, mean, std, seeds[t]))
+        }
+        for t in range(len(flows)) {
+            done = down flows[t]
+        }
+        out = listFill(sz, 0.0)
+        for i in range(sz) { out[i] = p.readF64(i * 8) }
+        return NdArray(shape, out)
+    }
+
+    ## Draw random samples from a 1D array with or without replacement and optional probability weights.
+    ##
+    ## @param a Source NdArray (flattened).
+    ## @param size Number of samples to draw.
+    ## @param replace When true, sample with replacement (default true).
+    ## @param weights Optional non-negative probability weights matching a.size (empty for uniform).
+    ## @return 1D NdArray of sampled elements.
+    func choice(a: NdArray, size: int, replace: bool = true, weights: List<float> = []) -> NdArray {
+        c = a.flatten()
+        n = c.size
+        if n == 0 || size < 0 { throw Error("choice requires non-empty array and non-negative size") }
+        if !replace && size > n { throw Error("cannot take a larger sample than population without replacement") }
+        hasWeights = len(weights) > 0
+        if hasWeights && len(weights) != n { throw Error("choice weights length mismatch") }
+        out = listFill(size, 0.0)
+        if !hasWeights {
+            if replace {
+                for i in range(size) {
+                    out[i] = c.data[this.randint(0, n)]
+                }
+            } else {
+                perm = this.permutation(n)
+                for i in range(size) {
+                    out[i] = c.data[perm[i]]
+                }
+            }
+            return NdArray([size], out)
+        }
+        # Weighted sampling
+        remW = weights.clone()
+        for i in range(size) {
+            total = 0.0
+            for j in range(n) { total += remW[j] }
+            if total <= 0.0 { throw Error("choice weights must have positive sum") }
+            target = this.nextFloat() * total
+            acc = 0.0
+            picked = n - 1
+            for j in range(n) {
+                acc += remW[j]
+                if target < acc {
+                    picked = j
+                    break
+                }
+            }
+            out[i] = c.data[picked]
+            if !replace { remW[picked] = 0.0 }
+        }
+        return NdArray([size], out)
+    }
+
+    ## Return a randomly shuffled copy of an NdArray along its flat or leading axis.
+    ##
+    ## @param a Input NdArray.
+    ## @return New NdArray with shuffled elements along axis 0.
+    func shuffle(a: NdArray) -> NdArray {
+        c = a.toContiguous()
+        if len(c.shape) <= 1 {
+            n = c.size
+            perm = this.permutation(n)
+            out = listFill(n, 0.0)
+            for i in range(n) { out[i] = c.data[perm[i]] }
+            return NdArray(c.shape, out)
+        }
+        rows = c.shape[0]
+        rowSize = c.size / rows
+        perm = this.permutation(rows)
+        out = listFill(c.size, 0.0)
+        for r in range(rows) {
+            srcBase = perm[r] * rowSize
+            dstBase = r * rowSize
+            for k in range(rowSize) {
+                out[dstBase + k] = c.data[srcBase + k]
+            }
+        }
+        return NdArray(c.shape, out)
+    }
+
     ## Generate a random Fisher-Yates permutation of integers 0 through n - 1.
     ##
     ## @param n Length of the permutation.
@@ -213,4 +534,16 @@ class NumRng {
         }
         return arr
     }
+}
+
+## Construct a new deterministic random Generator seeded with the given 64-bit integer, matching NumPy default_rng.
+##
+## @param seed 64-bit integer seed (default 0).
+## @return Initialized NumRng generator instance.
+##
+## Example:
+##   rng = defaultRng(42)
+##   samples = rng.standardNormal([4])
+func defaultRng(seed: int = 0) -> NumRng {
+    return NumRng(seed)
 }

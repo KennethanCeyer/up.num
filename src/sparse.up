@@ -197,3 +197,23 @@ func csrCgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray {
     }
     return NdArray([n], x)
 }
+
+## Convert this dense 2D NdArray into a Compressed Sparse Row matrix, dropping entries with |v| <= tol.
+##
+## @param tol Zero-drop threshold (default 1e-12).
+## @return CsrMatrix representation.
+func NdArray.toCsr(tol: float = 1e-12) -> CsrMatrix => csrFromDense(this, tol)
+
+## Fluent sparse matrix-vector product alias calling this.spmv(x).
+##
+## @param x Input 1D vector NdArray.
+## @return Product vector NdArray.
+func CsrMatrix.matvec(x: NdArray) -> NdArray => this.spmv(x)
+
+## Fluent Conjugate Gradient solver calling csrCgSolve(this, b, tol, maxIter).
+##
+## @param b Right-hand side vector NdArray.
+## @param tol Residual tolerance (default 1e-10).
+## @param maxIter Maximum CG iterations (default 500).
+## @return Solution vector NdArray.
+func CsrMatrix.solveCg(b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray => csrCgSolve(this, b, tol, maxIter)

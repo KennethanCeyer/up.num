@@ -1,20 +1,22 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 254 exported symbols across 9 modules.
+Complete API reference for `up.num` covering 566 exported symbols across 11 modules.
 
 ## Modules
 
 | Module | Source | Symbols | Description |
 | --- | --- | ---: | --- |
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
-| [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 53 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
-| [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 82 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
-| [Linear Algebra](#linalg) | `src/linalg.up` | 36 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, QR, Jacobi eigendecomposition, SVD, and solvers. |
-| [FFT and Spectral Analysis](#fft) | `src/fft.up` | 29 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
-| [Random Number Generation](#random) | `src/random.up` | 16 | Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
-| [Calculus and ODE Solvers](#calculus) | `src/calculus.up` | 22 | Polynomial fitting, discrete gradients, trapezoidal and adaptive Simpson quadrature, RK4 ODE integration, root finding, and optimization. |
-| [Sparse Matrices](#sparse) | `src/sparse.up` | 9 | Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, and Conjugate Gradient solver. |
-| [NumPy and CSV I/O](#io) | `src/io.up` | 6 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4) encoder/decoder and 2D CSV reader/writer. |
+| [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 98 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
+| [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 165 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
+| [Linear Algebra](#linalg) | `src/linalg.up` | 71 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, QR, Jacobi eigendecomposition, SVD, and solvers. |
+| [FFT and Spectral Analysis](#fft) | `src/fft.up` | 49 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
+| [Random Number Generation](#random) | `src/random.up` | 31 | Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
+| [Calculus and ODE Solvers](#calculus) | `src/calculus.up` | 24 | Polynomial fitting, discrete gradients, trapezoidal and adaptive Simpson quadrature, RK4 ODE integration, root finding, and optimization. |
+| [Sparse Matrices](#sparse) | `src/sparse.up` | 12 | Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, and Conjugate Gradient solver. |
+| [NumPy and CSV I/O](#io) | `src/io.up` | 23 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
+| [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 55 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
+| [Reactive Numeric Streams](#stream) | `src/stream.up` | 37 | Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts. |
 
 <a id="mod"></a>
 ## Package Entry Point
@@ -739,6 +741,630 @@ Returns: 1D NdArray containing the selected elements in row-major order.
 x = ndVec([-2.0, 4.5, 0.0, 9.1])
 positives = ndMaskSelect(x, ndGt(x, ndFull(x.shape, 0.0)))
 ```
+
+### `[float].toNdArray`
+
+```up
+func [float].toNdArray() -> NdArray
+```
+
+Convert a native [float] list directly into a 1D NdArray via receiver syntax.
+
+Returns: 1D NdArray containing a cloned copy of the float list.
+
+```up
+v = [1.0, 2.0, 3.0].toNdArray()
+```
+
+### `[[float]].toNdArray`
+
+```up
+func [[float]].toNdArray() -> NdArray
+```
+
+Convert a nested [[float]] matrix literal directly into a 2D NdArray via receiver syntax.
+
+Returns: 2D NdArray of shape [rows, cols].
+
+```up
+m = [[1.0, 2.0], [3.0, 4.0]].toNdArray()
+```
+
+### `[int].toNdArray`
+
+```up
+func [int].toNdArray() -> NdArray
+```
+
+Convert a native [int] list directly into a 1D float64 NdArray via receiver syntax.
+
+Returns: 1D NdArray with elements promoted to float64.
+
+```up
+v = [1, 2, 3, 4].toNdArray()
+```
+
+### `NdArray.toList`
+
+```up
+func NdArray.toList() -> List<float>
+```
+
+Return a flat contiguous List<float> copy of all elements in row-major order.
+
+Returns: Flat List<float> of length this.size.
+
+### `NdArray.frozen`
+
+```up
+func NdArray.frozen() -> Frozen<NdArray>
+```
+
+Freeze this NdArray into an immutable Frozen<NdArray> value verified at compile time.
+
+Returns: Immutable Frozen<NdArray>.
+
+### `ndZerosLike`
+
+```up
+func ndZerosLike(a: NdArray) -> NdArray
+```
+
+Return a zero-filled NdArray with the same shape as the template array.
+
+Parameters:
+- `a`: Template NdArray.
+
+Returns: Zero-initialized NdArray matching a.shape.
+
+### `ndOnesLike`
+
+```up
+func ndOnesLike(a: NdArray) -> NdArray
+```
+
+Return a ones-filled NdArray with the same shape as the template array.
+
+Parameters:
+- `a`: Template NdArray.
+
+Returns: Ones-initialized NdArray matching a.shape.
+
+### `ndFullLike`
+
+```up
+func ndFullLike(a: NdArray, val: float) -> NdArray
+```
+
+Return a constant-filled NdArray with the same shape as the template array.
+
+Parameters:
+- `a`: Template NdArray.
+- `val`: Fill constant.
+
+Returns: Filled NdArray matching a.shape.
+
+### `ndIdentity`
+
+```up
+func ndIdentity(n: int) -> NdArray
+```
+
+Construct an n x n identity matrix, matching NumPy identity(n).
+
+Parameters:
+- `n`: Matrix dimension.
+
+Returns: 2D identity NdArray of shape [n, n].
+
+### `Meshgrid2D`
+
+```up
+class Meshgrid2D
+```
+
+Pair of 2D coordinate grid matrices produced by ndMeshgrid or ndMgrid.
+
+Fields:
+- `x: NdArray`
+- `y: NdArray`
+
+### `Meshgrid2D.init`
+
+```up
+func Meshgrid2D.init(x: NdArray, y: NdArray) -> Meshgrid2D
+```
+
+Initialize a Meshgrid2D container with X and Y coordinate grids.
+
+Parameters:
+- `x`: 2D grid of x-coordinates.
+- `y`: 2D grid of y-coordinates.
+
+### `ndMeshgrid`
+
+```up
+func ndMeshgrid(x: NdArray, y: NdArray) -> Meshgrid2D
+```
+
+Build 2D Cartesian coordinate matrices (X, Y) from 1D coordinate vectors x and y.
+
+Parameters:
+- `x`: 1D vector of length nx.
+- `y`: 1D vector of length ny.
+
+Returns: Meshgrid2D with x and y each of shape [ny, nx].
+
+### `ndMgrid`
+
+```up
+func ndMgrid(xStart: float, xStop: float, nx: int, yStart: float, yStop: float, ny: int) -> Meshgrid2D
+```
+
+Build a dense 2D mesh grid from evenly spaced start/stop bounds, matching NumPy mgrid.
+
+Parameters:
+- `xStart`: Start coordinate along X.
+- `xStop`: End coordinate along X.
+- `nx`: Number of X samples.
+- `yStart`: Start coordinate along Y.
+- `yStop`: End coordinate along Y.
+- `ny`: Number of Y samples.
+
+Returns: Meshgrid2D with coordinate grids of shape [ny, nx].
+
+### `ndTri`
+
+```up
+func ndTri(n: int, m: int = -1, k: int = 0) -> NdArray
+```
+
+Construct a 2D lower-triangular matrix of ones at and below the k-th diagonal.
+
+Parameters:
+- `n`: Number of rows.
+- `m`: Number of columns (defaults to n when < 0).
+- `k`: Diagonal offset (0 main, > 0 above, < 0 below).
+
+Returns: 2D NdArray of shape [n, m].
+
+### `ndTril`
+
+```up
+func ndTril(a: NdArray, k: int = 0) -> NdArray
+```
+
+Return the lower triangle of a 2D matrix, zeroing elements above the k-th diagonal.
+
+Parameters:
+- `a`: Input 2D NdArray.
+- `k`: Diagonal offset (default 0).
+
+Returns: Lower-triangular 2D NdArray.
+
+### `ndTriu`
+
+```up
+func ndTriu(a: NdArray, k: int = 0) -> NdArray
+```
+
+Return the upper triangle of a 2D matrix, zeroing elements below the k-th diagonal.
+
+Parameters:
+- `a`: Input 2D NdArray.
+- `k`: Diagonal offset (default 0).
+
+Returns: Upper-triangular 2D NdArray.
+
+### `NdArray.tril`
+
+```up
+func NdArray.tril(k: int = 0) -> NdArray
+```
+
+Fluent lower-triangle receiver calling ndTril(this, k).
+
+Parameters:
+- `k`: Diagonal offset (default 0).
+
+Returns: Lower-triangular 2D NdArray.
+
+### `NdArray.triu`
+
+```up
+func NdArray.triu(k: int = 0) -> NdArray
+```
+
+Fluent upper-triangle receiver calling ndTriu(this, k).
+
+Parameters:
+- `k`: Diagonal offset (default 0).
+
+Returns: Upper-triangular 2D NdArray.
+
+### `NdArray.sliceAxis`
+
+```up
+func NdArray.sliceAxis(axis: int, start: int, stop: int, step: int = 1) -> NdArray
+```
+
+Slice an NdArray along a single axis with Python/NumPy start, stop, step, and negative index semantics.
+
+Parameters:
+- `axis`: Target axis (supports negative indexing).
+- `start`: Inclusive start index (negative counts from axis length).
+- `stop`: Exclusive stop index (negative counts from axis length).
+- `step`: Nonzero stride step (default 1; supports negative reversal).
+
+Returns: Contiguous sliced NdArray.
+
+### `NdArray.sliceND`
+
+```up
+func NdArray.sliceND(starts: List<int>, stops: List<int>, steps: List<int>) -> NdArray
+```
+
+Slice an NdArray across all dimensions simultaneously using per-axis start, stop, and step lists.
+
+Parameters:
+- `starts`: Per-axis inclusive start indices.
+- `stops`: Per-axis exclusive stop indices.
+- `steps`: Per-axis nonzero stride steps.
+
+Returns: Contiguous N-D sliced NdArray.
+
+### `NdArray.squeezeAxis`
+
+```up
+func NdArray.squeezeAxis(axis: int = -999) -> NdArray
+```
+
+Remove unit-length axes, either all of them (default) or a single specified axis.
+
+Parameters:
+- `axis`: Optional axis to squeeze (pass -999 to squeeze all unit axes).
+
+Returns: Squeezed NdArray.
+
+### `NdArray.swapaxes`
+
+```up
+func NdArray.swapaxes(axis1: int, axis2: int) -> NdArray
+```
+
+Interchange two axes of an NdArray.
+
+Parameters:
+- `axis1`: First axis index (supports negative indexing).
+- `axis2`: Second axis index (supports negative indexing).
+
+Returns: Permuted NdArray.
+
+### `NdArray.moveaxis`
+
+```up
+func NdArray.moveaxis(src: int, dst: int) -> NdArray
+```
+
+Move an axis of an NdArray to a new position while keeping other axes in order.
+
+Parameters:
+- `src`: Source axis index.
+- `dst`: Destination axis index.
+
+Returns: Permuted NdArray.
+
+### `NdArray.roll`
+
+```up
+func NdArray.roll(shift: int, axis: int = -999) -> NdArray
+```
+
+Circularly shift elements along a given axis (or flattened when axis == -999).
+
+Parameters:
+- `shift`: Number of positions to roll (positive shifts right/down, negative shifts left/up).
+- `axis`: Target axis, or -999 to roll flattened data and restore original shape.
+
+Returns: Rolled NdArray.
+
+### `NdArray.flip`
+
+```up
+func NdArray.flip(axis: int = -999) -> NdArray
+```
+
+Reverse the order of elements along a given axis (or along all axes when axis == -999).
+
+Parameters:
+- `axis`: Target axis, or -999 to reverse every axis.
+
+Returns: Flipped NdArray.
+
+### `NdArray.rot90`
+
+```up
+func NdArray.rot90(k: int = 1) -> NdArray
+```
+
+Rotate a 2D matrix counter-clockwise by 90 degrees k times, matching NumPy rot90.
+
+Parameters:
+- `k`: Number of 90-degree counter-clockwise rotations (default 1).
+
+Returns: Rotated 2D NdArray.
+
+### `ndRepeat`
+
+```up
+func ndRepeat(a: NdArray, repeats: int, axis: int = -999) -> NdArray
+```
+
+Repeat elements of an NdArray along an optional axis (or flattened when axis == -999).
+
+Parameters:
+- `a`: Input NdArray.
+- `repeats`: Number of times each element is repeated.
+- `axis`: Optional target axis (default -999 flattens).
+
+Returns: Repeated NdArray.
+
+### `NdArray.repeatElements`
+
+```up
+func NdArray.repeatElements(repeats: int, axis: int = -999) -> NdArray
+```
+
+Fluent element repetition receiver calling ndRepeat(this, repeats, axis).
+
+Parameters:
+- `repeats`: Number of repetitions.
+- `axis`: Optional axis (default -999 flattens).
+
+Returns: Repeated NdArray.
+
+### `ndTileND`
+
+```up
+func ndTileND(a: NdArray, reps: List<int>) -> NdArray
+```
+
+Tile an NdArray across arbitrary N dimensions, matching NumPy tile(a, reps).
+
+Parameters:
+- `a`: Input NdArray.
+- `reps`: List of repetition factors for trailing (or all) axes.
+
+Returns: Tiled NdArray.
+
+### `NdArray.tileND`
+
+```up
+func NdArray.tileND(reps: List<int>) -> NdArray
+```
+
+Fluent N-D tiling receiver calling ndTileND(this, reps).
+
+Parameters:
+- `reps`: Repetition counts per axis.
+
+Returns: Tiled NdArray.
+
+### `ndSplit`
+
+```up
+func ndSplit(a: NdArray, sections: int, axis: int = 0) -> List<NdArray>
+```
+
+Split an NdArray into equal-sized sub-arrays along an axis, throwing if not evenly divisible.
+
+Parameters:
+- `a`: Input NdArray.
+- `sections`: Number of equal sections (> 0).
+- `axis`: Split axis (default 0).
+
+Returns: List of sub-NdArrays.
+
+### `ndArraySplit`
+
+```up
+func ndArraySplit(a: NdArray, sections: int, axis: int = 0) -> List<NdArray>
+```
+
+Split an NdArray into near-equal sub-arrays along an axis (allowing uneven division), matching NumPy array_split.
+
+Parameters:
+- `a`: Input NdArray.
+- `sections`: Number of sections (> 0).
+- `axis`: Split axis (default 0).
+
+Returns: List of sub-NdArrays.
+
+### `ndHsplit`
+
+```up
+func ndHsplit(a: NdArray, sections: int) -> List<NdArray>
+```
+
+Split an array horizontally (column-wise) into equal sections, matching NumPy hsplit.
+
+Parameters:
+- `a`: Input 1D or 2D NdArray.
+- `sections`: Number of equal sections.
+
+Returns: List of sub-NdArrays.
+
+### `ndVsplit`
+
+```up
+func ndVsplit(a: NdArray, sections: int) -> List<NdArray>
+```
+
+Split a 2D array vertically (row-wise) into equal sections, matching NumPy vsplit.
+
+Parameters:
+- `a`: Input 2D+ NdArray.
+- `sections`: Number of equal sections.
+
+Returns: List of sub-NdArrays.
+
+### `ndDstack`
+
+```up
+func ndDstack(a: NdArray, b: NdArray) -> NdArray
+```
+
+Stack two arrays depth-wise along the third axis (axis 2), matching NumPy dstack.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray.
+
+Returns: 3D NdArray stacked along axis 2.
+
+### `ndColumnStack`
+
+```up
+func ndColumnStack(a: NdArray, b: NdArray) -> NdArray
+```
+
+Stack two 1D or 2D arrays as columns into a 2D matrix, matching NumPy column_stack.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray.
+
+Returns: 2D NdArray with columns stacked side by side.
+
+### `ndBroadcastArrays`
+
+```up
+func ndBroadcastArrays(a: NdArray, b: NdArray) -> List<NdArray>
+```
+
+Broadcast two NdArrays against each other to their common broadcasted shape.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray.
+
+Returns: Two-element list [aBroadcast, bBroadcast] sharing the common broadcasted shape.
+
+### `ndPadMode`
+
+```up
+func ndPadMode(a: NdArray, padBefore: int, padAfter: int, mode: str = "constant", val: float = 0.0) -> NdArray
+```
+
+Pad a 1D array with configurable NumPy boundary mode: constant, edge, reflect, or symmetric.
+
+Parameters:
+- `a`: Input NdArray (flattened to 1D).
+- `padBefore`: Number of leading elements to add.
+- `padAfter`: Number of trailing elements to add.
+- `mode`: Padding mode: "constant", "edge", "reflect", or "symmetric" (default "constant").
+- `val`: Constant fill value used when mode == "constant" (default 0.0).
+
+Returns: Padded 1D NdArray.
+
+### `NdArray.pad`
+
+```up
+func NdArray.pad(padBefore: int, padAfter: int, mode: str = "constant", val: float = 0.0) -> NdArray
+```
+
+Fluent 1D padding receiver calling ndPadMode(this, padBefore, padAfter, mode, val).
+
+Parameters:
+- `padBefore`: Leading pad length.
+- `padAfter`: Trailing pad length.
+- `mode`: Padding mode: "constant", "edge", "reflect", or "symmetric" (default "constant").
+- `val`: Constant fill value (default 0.0).
+
+Returns: Padded 1D NdArray.
+
+### `ndFlatnonzero`
+
+```up
+func ndFlatnonzero(a: NdArray) -> List<int>
+```
+
+Return flat 0-based indices of all nonzero elements, matching NumPy flatnonzero.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: List of flat integer indices where element != 0.0.
+
+### `ndArgwhere`
+
+```up
+func ndArgwhere(a: NdArray) -> List<List<int>>
+```
+
+Return the N-D coordinate tuples of all nonzero elements, matching NumPy argwhere.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: List of coordinate lists (each of length a.ndim()).
+
+### `ndNonzero`
+
+```up
+func ndNonzero(a: NdArray) -> List<List<int>>
+```
+
+Return per-axis index arrays of all nonzero elements, matching NumPy nonzero.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: List of ndim lists, where entry d holds the axis-d indices of nonzero elements.
+
+### `ndPut`
+
+```up
+func ndPut(a: NdArray, indices: List<int>, values: List<float>) -> NdArray
+```
+
+Return a copy of an NdArray with specified flat indices replaced by given values, matching NumPy put.
+
+Parameters:
+- `a`: Source NdArray.
+- `indices`: Flat element indices (supports negative indexing).
+- `values`: Replacement values (cycled if shorter than indices).
+
+Returns: Updated NdArray preserving a.shape.
+
+### `ndChoose`
+
+```up
+func ndChoose(indices: List<int>, choices: List<NdArray>) -> NdArray
+```
+
+Construct an array by selecting elements from a list of choice arrays according to an index list, matching NumPy choose.
+
+Parameters:
+- `indices`: Choice index per element position.
+- `choices`: List of NdArrays to select from.
+
+Returns: 1D NdArray of chosen elements.
+
+### `ndSelect`
+
+```up
+func ndSelect(conds: List<NdArray>, choices: List<NdArray>, defaultVal: float = 0.0) -> NdArray
+```
+
+Select elements from a list of choice arrays according to a list of condition masks, matching NumPy select.
+
+Parameters:
+- `conds`: List of condition mask NdArrays (first nonzero condition wins).
+- `choices`: Matching list of choice NdArrays.
+- `defaultVal`: Fallback value where no condition holds (default 0.0).
+
+Returns: NdArray of selected values.
 
 <a id="ops"></a>
 ## Elementwise Ops and Statistics
@@ -1766,12 +2392,15 @@ Returns: Scalar mean of all elements.
 ### `NdArray.std`
 
 ```up
-func NdArray.std() -> float
+func NdArray.std(ddof: int = 0) -> float
 ```
 
-Fluent population standard deviation wrapper calling ndStd(this, 0).
+Fluent standard deviation wrapper calling ndStd(this, ddof) with default population ddof = 0.
 
-Returns: Scalar population standard deviation.
+Parameters:
+- `ddof`: Delta degrees of freedom (0 population, 1 sample, default 0).
+
+Returns: Scalar standard deviation.
 
 ### `NdArray.norm`
 
@@ -1829,6 +2458,1039 @@ Returns: List of 0-based integer indices sorting a in ascending order.
 ```up
 order = ndArgsort(ndVec([30.0, 10.0, 20.0]))
 ```
+
+### `NdArray.pow`
+
+```up
+func NdArray.pow(other: NdArray) -> NdArray
+```
+
+Fluent elementwise power wrapper calling ndPow(this, other).
+
+Parameters:
+- `other`: Exponent NdArray.
+
+Returns: Broadcasted power NdArray.
+
+### `NdArray.addScalar`
+
+```up
+func NdArray.addScalar(s: float) -> NdArray
+```
+
+Fluent scalar addition wrapper calling ndAddScalar(this, s).
+
+Parameters:
+- `s`: Scalar addend.
+
+Returns: Shifted NdArray.
+
+### `NdArray.subScalar`
+
+```up
+func NdArray.subScalar(s: float) -> NdArray
+```
+
+Fluent scalar subtraction wrapper calling ndSubScalar(this, s).
+
+Parameters:
+- `s`: Scalar subtrahend.
+
+Returns: Shifted NdArray.
+
+### `NdArray.mulScalar`
+
+```up
+func NdArray.mulScalar(s: float) -> NdArray
+```
+
+Fluent scalar multiplication wrapper calling ndMulScalar(this, s).
+
+Parameters:
+- `s`: Scalar multiplier.
+
+Returns: Scaled NdArray.
+
+### `NdArray.divScalar`
+
+```up
+func NdArray.divScalar(s: float) -> NdArray
+```
+
+Fluent scalar division wrapper calling ndDivScalar(this, s).
+
+Parameters:
+- `s`: Nonzero scalar divisor.
+
+Returns: Scaled NdArray.
+
+### `NdArray.powScalar`
+
+```up
+func NdArray.powScalar(p: float) -> NdArray
+```
+
+Fluent scalar power wrapper calling ndPowScalar(this, p).
+
+Parameters:
+- `p`: Scalar exponent.
+
+Returns: Power NdArray.
+
+### `NdArray.neg`
+
+```up
+func NdArray.neg() -> NdArray
+```
+
+Fluent unary negation wrapper calling ndNeg(this).
+
+Returns: Negated NdArray.
+
+### `NdArray.abs`
+
+```up
+func NdArray.abs() -> NdArray
+```
+
+Fluent elementwise absolute value wrapper calling ndAbs(this).
+
+Returns: Non-negative NdArray.
+
+### `NdArray.clip`
+
+```up
+func NdArray.clip(lo: float, hi: float) -> NdArray
+```
+
+Fluent elementwise clamping wrapper calling ndClip(this, lo, hi).
+
+Parameters:
+- `lo`: Minimum allowed value.
+- `hi`: Maximum allowed value.
+
+Returns: Clamped NdArray.
+
+### `NdArray.exp`
+
+```up
+func NdArray.exp() -> NdArray
+```
+
+Fluent exponential wrapper calling ndExp(this).
+
+Returns: Exponential NdArray.
+
+### `NdArray.log`
+
+```up
+func NdArray.log() -> NdArray
+```
+
+Fluent natural logarithm wrapper calling ndLog(this).
+
+Returns: Natural log NdArray.
+
+### `NdArray.log2`
+
+```up
+func NdArray.log2() -> NdArray
+```
+
+Fluent base-2 logarithm wrapper calling ndLog2(this).
+
+Returns: Base-2 log NdArray.
+
+### `NdArray.log10`
+
+```up
+func NdArray.log10() -> NdArray
+```
+
+Fluent base-10 logarithm wrapper calling ndLog10(this).
+
+Returns: Base-10 log NdArray.
+
+### `NdArray.sqrt`
+
+```up
+func NdArray.sqrt() -> NdArray
+```
+
+Fluent square root wrapper calling ndSqrt(this).
+
+Returns: Square root NdArray.
+
+### `NdArray.sin`
+
+```up
+func NdArray.sin() -> NdArray
+```
+
+Fluent sine wrapper calling ndSin(this).
+
+Returns: Sine NdArray.
+
+### `NdArray.cos`
+
+```up
+func NdArray.cos() -> NdArray
+```
+
+Fluent cosine wrapper calling ndCos(this).
+
+Returns: Cosine NdArray.
+
+### `NdArray.tan`
+
+```up
+func NdArray.tan() -> NdArray
+```
+
+Fluent tangent wrapper calling ndTan(this).
+
+Returns: Tangent NdArray.
+
+### `NdArray.sinh`
+
+```up
+func NdArray.sinh() -> NdArray
+```
+
+Fluent hyperbolic sine wrapper calling ndSinh(this).
+
+Returns: Sinh NdArray.
+
+### `NdArray.cosh`
+
+```up
+func NdArray.cosh() -> NdArray
+```
+
+Fluent hyperbolic cosine wrapper calling ndCosh(this).
+
+Returns: Cosh NdArray.
+
+### `NdArray.tanh`
+
+```up
+func NdArray.tanh() -> NdArray
+```
+
+Fluent hyperbolic tangent wrapper calling ndTanh(this).
+
+Returns: Tanh NdArray.
+
+### `NdArray.erf`
+
+```up
+func NdArray.erf() -> NdArray
+```
+
+Fluent error function wrapper calling ndErf(this).
+
+Returns: Erf NdArray.
+
+### `NdArray.floor`
+
+```up
+func NdArray.floor() -> NdArray
+```
+
+Fluent floor wrapper calling ndFloor(this).
+
+Returns: Floored NdArray.
+
+### `NdArray.ceil`
+
+```up
+func NdArray.ceil() -> NdArray
+```
+
+Fluent ceiling wrapper calling ndCeil(this).
+
+Returns: Ceiled NdArray.
+
+### `NdArray.round`
+
+```up
+func NdArray.round() -> NdArray
+```
+
+Fluent rounding wrapper calling ndRound(this).
+
+Returns: Rounded NdArray.
+
+### `NdArray.sign`
+
+```up
+func NdArray.sign() -> NdArray
+```
+
+Fluent sign wrapper calling ndSign(this).
+
+Returns: Sign NdArray.
+
+### `NdArray.softplus`
+
+```up
+func NdArray.softplus() -> NdArray
+```
+
+Fluent softplus activation wrapper calling ndSoftplus(this).
+
+Returns: Softplus NdArray.
+
+### `NdArray.map`
+
+```up
+func NdArray.map(f: (float) -> float) -> NdArray
+```
+
+Apply a trailing block lambda elementwise to every entry of this NdArray.
+
+Parameters:
+- `f`: Element transform function (float) -> float.
+
+Returns: New NdArray with the same shape containing f(x) for each element x.
+
+```up
+doubled = [1.0, 2.0, 3.0].toNdArray().map { it * 2.0 }
+```
+
+### `NdArray.whereMask`
+
+```up
+func NdArray.whereMask(pred: (float) -> bool) -> NdArray
+```
+
+Produce a 0.0/1.0 mask NdArray by evaluating a predicate block lambda on each element.
+
+Parameters:
+- `pred`: Element predicate (float) -> bool.
+
+Returns: Mask NdArray with 1.0 where pred(x) is true and 0.0 otherwise.
+
+```up
+mask = [-1.0, 2.0, -3.0, 4.0].toNdArray().whereMask { it > 0.0 }
+```
+
+### `NdArray.filter`
+
+```up
+func NdArray.filter(pred: (float) -> bool) -> NdArray
+```
+
+Extract elements matching a predicate block lambda into a 1D NdArray.
+
+Parameters:
+- `pred`: Element predicate (float) -> bool.
+
+Returns: 1D NdArray containing only elements for which pred(x) is true.
+
+```up
+pos = [-1.0, 2.0, -3.0, 4.0].toNdArray().filter { it > 0.0 }
+```
+
+### `NdArray.reduce`
+
+```up
+func NdArray.reduce(initVal: float, f: (float, float) -> float) -> float
+```
+
+Fold all elements of this NdArray from left to right using an initial accumulator and binary lambda.
+
+Parameters:
+- `initVal`: Initial accumulator value.
+- `f`: Binary reducer (acc, x) -> nextAcc.
+
+Returns: Final reduced float64 scalar.
+
+### `ndSumAxisKeepdims`
+
+```up
+func ndSumAxisKeepdims(a: NdArray, axis: int = -1, keepdims: bool = false) -> NdArray
+```
+
+Sum along an axis with optional keepdims retention.
+
+Parameters:
+- `a`: Input NdArray.
+- `axis`: Reduction axis (supports negative indexing, default -1).
+- `keepdims`: When true, keep the reduced axis with size 1 (default false).
+
+Returns: Reduced NdArray.
+
+### `ndMeanAxisKeepdims`
+
+```up
+func ndMeanAxisKeepdims(a: NdArray, axis: int = -1, keepdims: bool = false) -> NdArray
+```
+
+Mean along an axis with optional keepdims retention.
+
+Parameters:
+- `a`: Input NdArray.
+- `axis`: Reduction axis (supports negative indexing, default -1).
+- `keepdims`: When true, keep the reduced axis with size 1 (default false).
+
+Returns: Reduced NdArray of means.
+
+### `NdArray.sumAxis`
+
+```up
+func NdArray.sumAxis(axis: int = -1, keepdims: bool = false) -> NdArray
+```
+
+Fluent axis sum with optional keepdims retention.
+
+Parameters:
+- `axis`: Reduction axis (default -1).
+- `keepdims`: Retain reduced axis with size 1 when true (default false).
+
+Returns: Reduced NdArray.
+
+### `NdArray.meanAxis`
+
+```up
+func NdArray.meanAxis(axis: int = -1, keepdims: bool = false) -> NdArray
+```
+
+Fluent axis mean with optional keepdims retention.
+
+Parameters:
+- `axis`: Reduction axis (default -1).
+- `keepdims`: Retain reduced axis with size 1 when true (default false).
+
+Returns: Reduced NdArray of means.
+
+### `NdArray.var`
+
+```up
+func NdArray.var(ddof: int = 0) -> float
+```
+
+Fluent variance wrapper calling ndVar(this, ddof).
+
+Parameters:
+- `ddof`: Delta degrees of freedom (default 0).
+
+Returns: Scalar variance.
+
+### `NdArray.min`
+
+```up
+func NdArray.min() -> float
+```
+
+Fluent minimum scalar wrapper calling ndMin(this).
+
+Returns: Minimum scalar value.
+
+### `NdArray.max`
+
+```up
+func NdArray.max() -> float
+```
+
+Fluent maximum scalar wrapper calling ndMax(this).
+
+Returns: Maximum scalar value.
+
+### `NdArray.argmin`
+
+```up
+func NdArray.argmin() -> int
+```
+
+Fluent flat argmin wrapper calling ndArgmin(this).
+
+Returns: Zero-based flat index of minimum element.
+
+### `NdArray.argmax`
+
+```up
+func NdArray.argmax() -> int
+```
+
+Fluent flat argmax wrapper calling ndArgmax(this).
+
+Returns: Zero-based flat index of maximum element.
+
+### `NdArray.prod`
+
+```up
+func NdArray.prod() -> float
+```
+
+Fluent product reduction wrapper calling ndProd(this).
+
+Returns: Scalar product of all elements.
+
+### `NdArray.all`
+
+```up
+func NdArray.all() -> bool
+```
+
+Fluent boolean all-nonzero wrapper calling ndAll(this).
+
+Returns: True if every element is nonzero.
+
+### `NdArray.any`
+
+```up
+func NdArray.any() -> bool
+```
+
+Fluent boolean any-nonzero wrapper calling ndAny(this).
+
+Returns: True if at least one element is nonzero.
+
+### `NdArray.allclose`
+
+```up
+func NdArray.allclose(other: NdArray, atol: float = 1e-8, rtol: float = 1e-5) -> bool
+```
+
+Fluent elementwise tolerance comparison calling ndAllClose(this, other, atol, rtol).
+
+Parameters:
+- `other`: Reference NdArray.
+- `atol`: Absolute tolerance (default 1e-8).
+- `rtol`: Relative tolerance (default 1e-5).
+
+Returns: True when shapes match and every element is within tolerance.
+
+### `NdArray.cumsum`
+
+```up
+func NdArray.cumsum() -> NdArray
+```
+
+Fluent cumulative sum wrapper calling ndCumsum(this).
+
+Returns: 1D NdArray of cumulative sums.
+
+### `NdArray.cumprod`
+
+```up
+func NdArray.cumprod() -> NdArray
+```
+
+Fluent cumulative product wrapper calling ndCumprod(this).
+
+Returns: 1D NdArray of cumulative products.
+
+### `ndSort`
+
+```up
+func ndSort(a: NdArray) -> NdArray
+```
+
+Return a new sorted 1D NdArray in ascending order, matching NumPy sort.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Sorted 1D NdArray.
+
+### `NdArray.sort`
+
+```up
+func NdArray.sort() -> NdArray
+```
+
+Fluent ascending sort wrapper calling ndSort(this).
+
+Returns: Sorted 1D NdArray.
+
+### `NdArray.argsort`
+
+```up
+func NdArray.argsort() -> List<int>
+```
+
+Fluent ascending argsort wrapper calling ndArgsort(this).
+
+Returns: List of 0-based sorting indices.
+
+### `ndPartition`
+
+```up
+func ndPartition(a: NdArray, kth: int) -> NdArray
+```
+
+Partition a flattened array so that element kth is in its final sorted position, matching NumPy partition.
+
+Parameters:
+- `a`: Input NdArray.
+- `kth`: Pivot index in [0, a.size).
+
+Returns: Partitioned 1D NdArray.
+
+### `ndArgpartition`
+
+```up
+func ndArgpartition(a: NdArray, kth: int) -> List<int>
+```
+
+Return indices that partition a flattened array around position kth, matching NumPy argpartition.
+
+Parameters:
+- `a`: Input NdArray.
+- `kth`: Pivot index in [0, a.size).
+
+Returns: Partitioning index list.
+
+### `ndSearchsorted`
+
+```up
+func ndSearchsorted(sortedArr: NdArray, values: NdArray, searchSide: str = "left") -> List<int>
+```
+
+Find insertion indices to maintain sorted order in a 1D ascending array, matching NumPy searchsorted.
+
+Parameters:
+- `sortedArr`: 1D ascending sorted NdArray.
+- `values`: Query values NdArray.
+- `searchSide`: Either "left" (first index >= v) or "right" (first index > v).
+
+Returns: List of insertion indices for each query value.
+
+### `UniqueResult`
+
+```up
+class UniqueResult
+```
+
+Structured result from ndUniqueCounts containing sorted unique values, occurrence counts, and inverse mapping.
+
+Fields:
+- `values: NdArray`
+- `counts: List<int>`
+- `inverse: List<int>`
+
+### `UniqueResult.init`
+
+```up
+func UniqueResult.init(values: NdArray, counts: List<int>, inverse: List<int>) -> UniqueResult
+```
+
+Initialize a UniqueResult container.
+
+Parameters:
+- `values`: Sorted 1D NdArray of unique values.
+- `counts`: Occurrence count of each unique value.
+- `inverse`: Index list reconstructing the original flattened array from values.
+
+### `ndUniqueCounts`
+
+```up
+func ndUniqueCounts(a: NdArray) -> UniqueResult
+```
+
+Compute sorted unique values, counts, and inverse reconstruction indices, matching NumPy unique.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: UniqueResult containing values, counts, and inverse indices.
+
+### `ndUnique`
+
+```up
+func ndUnique(a: NdArray) -> NdArray
+```
+
+Return the sorted unique elements of an NdArray as a 1D NdArray, matching NumPy unique.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Sorted 1D NdArray of unique values.
+
+### `ndBincount`
+
+```up
+func ndBincount(a: NdArray, minlength: int = 0) -> List<int>
+```
+
+Count occurrences of each non-negative integer value in a 1D array, matching NumPy bincount.
+
+Parameters:
+- `a`: Input NdArray of non-negative integer-valued floats.
+- `minlength`: Minimum length of the output count list (default 0).
+
+Returns: List of integer bin counts.
+
+### `ndDigitize`
+
+```up
+func ndDigitize(x: NdArray, bins: NdArray, right: bool = false) -> List<int>
+```
+
+Return the indices of the bins to which each value in x belongs, matching NumPy digitize.
+
+Parameters:
+- `x`: Input values NdArray.
+- `bins`: Monotonically increasing 1D bin edges NdArray.
+- `right`: When true, intervals include the right edge (default false).
+
+Returns: List of integer bin indices.
+
+### `Histogram2DResult`
+
+```up
+class Histogram2DResult
+```
+
+Structured result from ndHistogram2d containing 2D bin counts and X/Y bin edge vectors.
+
+Fields:
+- `counts: NdArray`
+- `xEdges: NdArray`
+- `yEdges: NdArray`
+
+### `Histogram2DResult.init`
+
+```up
+func Histogram2DResult.init(counts: NdArray, xEdges: NdArray, yEdges: NdArray) -> Histogram2DResult
+```
+
+Initialize a Histogram2DResult container.
+
+Parameters:
+- `counts`: 2D NdArray of shape [binsX, binsY] holding bin frequencies.
+- `xEdges`: 1D NdArray of length binsX + 1.
+- `yEdges`: 1D NdArray of length binsY + 1.
+
+### `ndHistogram2d`
+
+```up
+func ndHistogram2d(x: NdArray, y: NdArray, binsX: int, binsY: int) -> Histogram2DResult
+```
+
+Compute the bi-dimensional histogram of two equal-length sample vectors, matching NumPy histogram2d.
+
+Parameters:
+- `x`: First sample NdArray.
+- `y`: Second sample NdArray matching x.size.
+- `binsX`: Number of X bins (> 0).
+- `binsY`: Number of Y bins (> 0).
+
+Returns: Histogram2DResult with 2D counts and X/Y bin edges.
+
+### `ndAverage`
+
+```up
+func ndAverage(a: NdArray, weights: NdArray) -> float
+```
+
+Compute the weighted average of an NdArray, matching NumPy average.
+
+Parameters:
+- `a`: Input NdArray.
+- `weights`: Non-negative weights NdArray matching a.size.
+
+Returns: Weighted mean scalar.
+
+### `ndCovMatrix`
+
+```up
+func ndCovMatrix(m: NdArray, ddof: int = 1) -> NdArray
+```
+
+Estimate the full [variables, variables] covariance matrix where each row of m is a variable, matching NumPy cov.
+
+Parameters:
+- `m`: 2D NdArray of shape [vars, observations].
+- `ddof`: Delta degrees of freedom (default 1 for unbiased sample covariance).
+
+Returns: Symmetric 2D covariance NdArray of shape [vars, vars].
+
+### `ndCorrcoefMatrix`
+
+```up
+func ndCorrcoefMatrix(m: NdArray) -> NdArray
+```
+
+Compute the Pearson correlation coefficient matrix where each row of m is a variable, matching NumPy corrcoef.
+
+Parameters:
+- `m`: 2D NdArray of shape [vars, observations].
+
+Returns: Symmetric 2D correlation NdArray of shape [vars, vars] with 1.0 on the diagonal.
+
+### `ndDiffN`
+
+```up
+func ndDiffN(a: NdArray, n: int = 1) -> NdArray
+```
+
+Compute the n-th discrete forward difference along a 1D array, matching NumPy diff(a, n).
+
+Parameters:
+- `a`: Input NdArray (flattened).
+- `n`: Order of difference (default 1).
+
+Returns: 1D NdArray of length max(0, a.size - n).
+
+### `ndEdiff1d`
+
+```up
+func ndEdiff1d(a: NdArray) -> NdArray
+```
+
+Compute the first differences between consecutive elements of a flattened array, matching NumPy ediff1d.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: 1D NdArray of first differences.
+
+### `isNanVal`
+
+```up
+func isNanVal(x: float) -> bool
+```
+
+Test whether a single float64 value is IEEE 754 NaN.
+
+Parameters:
+- `x`: Float64 value.
+
+Returns: True when x is NaN.
+
+### `isInfVal`
+
+```up
+func isInfVal(x: float) -> bool
+```
+
+Test whether a single float64 value is positive or negative infinity.
+
+Parameters:
+- `x`: Float64 value.
+
+Returns: True when |x| is infinite.
+
+### `isFiniteVal`
+
+```up
+func isFiniteVal(x: float) -> bool
+```
+
+Test whether a single float64 value is finite (neither NaN nor infinite).
+
+Parameters:
+- `x`: Float64 value.
+
+Returns: True when x is finite.
+
+### `ndIsnan`
+
+```up
+func ndIsnan(a: NdArray) -> NdArray
+```
+
+Elementwise test for NaN returning a 0.0/1.0 mask, matching NumPy isnan.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Mask NdArray with 1.0 where entries are NaN.
+
+### `ndIsinf`
+
+```up
+func ndIsinf(a: NdArray) -> NdArray
+```
+
+Elementwise test for positive or negative infinity returning a 0.0/1.0 mask, matching NumPy isinf.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Mask NdArray with 1.0 where entries are infinite.
+
+### `ndIsfinite`
+
+```up
+func ndIsfinite(a: NdArray) -> NdArray
+```
+
+Elementwise test for finite numbers returning a 0.0/1.0 mask, matching NumPy isfinite.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Mask NdArray with 1.0 where entries are finite.
+
+### `ndNanToNum`
+
+```up
+func ndNanToNum(a: NdArray, nan: float = 0.0, posinf: float = 1e308, neginf: float = -1e308) -> NdArray
+```
+
+Replace NaN and +/-Inf entries with finite replacement numbers, matching NumPy nan_to_num.
+
+Parameters:
+- `a`: Input NdArray.
+- `nan`: Replacement for NaN (default 0.0).
+- `posinf`: Replacement for +Inf (default 1e308).
+- `neginf`: Replacement for -Inf (default -1e308).
+
+Returns: Sanitized NdArray.
+
+### `ndNansum`
+
+```up
+func ndNansum(a: NdArray) -> float
+```
+
+Compute the sum of all non-NaN elements, matching NumPy nansum.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Sum ignoring NaN values (0.0 if all NaN).
+
+### `ndNanmean`
+
+```up
+func ndNanmean(a: NdArray) -> float
+```
+
+Compute the arithmetic mean of all non-NaN elements, matching NumPy nanmean.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Mean ignoring NaN values.
+
+### `ndNanvar`
+
+```up
+func ndNanvar(a: NdArray, ddof: int = 0) -> float
+```
+
+Compute the variance of all non-NaN elements, matching NumPy nanvar.
+
+Parameters:
+- `a`: Input NdArray.
+- `ddof`: Delta degrees of freedom (default 0).
+
+Returns: Variance ignoring NaN values.
+
+### `ndNanstd`
+
+```up
+func ndNanstd(a: NdArray, ddof: int = 0) -> float
+```
+
+Compute the standard deviation of all non-NaN elements, matching NumPy nanstd.
+
+Parameters:
+- `a`: Input NdArray.
+- `ddof`: Delta degrees of freedom (default 0).
+
+Returns: Standard deviation ignoring NaN values.
+
+### `ndNanmin`
+
+```up
+func ndNanmin(a: NdArray) -> float
+```
+
+Compute the minimum of all non-NaN elements, matching NumPy nanmin.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Minimum non-NaN value.
+
+### `ndNanmax`
+
+```up
+func ndNanmax(a: NdArray) -> float
+```
+
+Compute the maximum of all non-NaN elements, matching NumPy nanmax.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Maximum non-NaN value.
+
+### `ndNanmedian`
+
+```up
+func ndNanmedian(a: NdArray) -> float
+```
+
+Compute the median of all non-NaN elements, matching NumPy nanmedian.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Median non-NaN value.
+
+### `ndIntersect1d`
+
+```up
+func ndIntersect1d(a: NdArray, b: NdArray) -> NdArray
+```
+
+Find the sorted intersection of two arrays, matching NumPy intersect1d.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray.
+
+Returns: Sorted 1D NdArray of common unique values.
+
+### `ndUnion1d`
+
+```up
+func ndUnion1d(a: NdArray, b: NdArray) -> NdArray
+```
+
+Find the sorted union of two arrays, matching NumPy union1d.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray.
+
+Returns: Sorted 1D NdArray of unique values present in either array.
+
+### `ndSetdiff1d`
+
+```up
+func ndSetdiff1d(a: NdArray, b: NdArray) -> NdArray
+```
+
+Find sorted unique values in a that are not present in b, matching NumPy setdiff1d.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray to exclude.
+
+Returns: Sorted 1D NdArray of elements in a \ b.
+
+### `ndIsin`
+
+```up
+func ndIsin(a: NdArray, testElements: NdArray) -> NdArray
+```
+
+Test elementwise membership of a in testElements, returning a 0.0/1.0 mask, matching NumPy isin.
+
+Parameters:
+- `a`: Input NdArray.
+- `testElements`: Reference NdArray of allowed values.
+
+Returns: Mask NdArray matching a.shape with 1.0 where element is in testElements.
 
 <a id="linalg"></a>
 ## Linear Algebra
@@ -2342,6 +4004,436 @@ Returns: PowerIterResult with dominant eigenvalue, unit eigenvector, and iterati
 dom = powerIteration(ndMat(2, 2, [4.0, 1.0, 1.0, 3.0]), 1e-10, 100)
 ```
 
+### `ndInner`
+
+```up
+func ndInner(a: NdArray, b: NdArray) -> NdArray
+```
+
+Compute the inner product of two arrays (1D dot product, or sum-product over last axes for 2D), matching NumPy inner.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray with matching trailing dimension.
+
+Returns: Scalar 1-element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inputs [m, k] and [n, k].
+
+### `ndVdot`
+
+```up
+func ndVdot(a: NdArray, b: NdArray) -> float
+```
+
+Compute the flattened vector dot product of two arrays, matching NumPy vdot for real arrays.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray.
+
+Returns: Scalar dot product.
+
+### `ndCross`
+
+```up
+func ndCross(a: NdArray, b: NdArray) -> NdArray
+```
+
+Compute the 3D vector cross product a x b, matching NumPy cross.
+
+Parameters:
+- `a`: 3-element 1D NdArray.
+- `b`: 3-element 1D NdArray.
+
+Returns: 3-element 1D NdArray equal to a x b.
+
+### `ndTensordot`
+
+```up
+func ndTensordot(a: NdArray, b: NdArray, axes: int = 1) -> NdArray
+```
+
+Compute tensor contraction along the last axes of a and first axes of b, matching NumPy tensordot(a, b, axes).
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray.
+- `axes`: Number of trailing axes of a to contract with leading axes of b (default 1).
+
+Returns: Contracted NdArray.
+
+### `ndEinsum`
+
+```up
+func ndEinsum(subscripts: str, a: NdArray, b: NdArray) -> NdArray
+```
+
+Evaluate common Einstein summation contractions on one or two arrays, matching NumPy einsum. Supported subscripts include: "ij,jk->ik", "ij,kj->ik", "ji,jk->ik", "ij,j->i", "i,i->", "i,j->ij", "ij,ij->ij", "ij,ij->", "bij,bjk->bik", "ii->", "ii->i", "ij->ji", "ij->i", "ij->j".
+
+Parameters:
+- `subscripts`: Einstein summation notation string.
+- `a`: First NdArray operand.
+- `b`: Second NdArray operand (pass a for unary contractions).
+
+Returns: Resulting contracted NdArray.
+
+### `ndMultiDot`
+
+```up
+func ndMultiDot(mats: List<NdArray>) -> NdArray
+```
+
+Multiply a chain of 2D matrices left-to-right, matching NumPy linalg.multi_dot.
+
+Parameters:
+- `mats`: Non-empty list of compatible 2D NdArrays.
+
+Returns: Matrix product NdArray.
+
+### `ndMatrixPower`
+
+```up
+func ndMatrixPower(a: NdArray, n: int) -> NdArray
+```
+
+Raise a square 2D matrix to an integer power n (including n == 0 and negative n via inverse), matching NumPy linalg.matrix_power.
+
+Parameters:
+- `a`: Square 2D matrix [m, m].
+- `n`: Integer exponent (negative uses matrix inverse).
+
+Returns: Matrix raised to power n.
+
+### `SlogdetResult`
+
+```up
+class SlogdetResult
+```
+
+Sign and natural logarithm of the absolute determinant returned by linalgSlogdet.
+
+Fields:
+- `sign: float`
+- `logabsdet: float`
+
+### `SlogdetResult.init`
+
+```up
+func SlogdetResult.init(sign: float, logabsdet: float) -> SlogdetResult
+```
+
+Initialize a SlogdetResult container.
+
+Parameters:
+- `sign`: Sign of determinant (-1.0, 0.0, or 1.0).
+- `logabsdet`: Natural log of |det(A)|.
+
+### `linalgSlogdet`
+
+```up
+func linalgSlogdet(a: NdArray) -> SlogdetResult
+```
+
+Compute sign and log(|det(A)|) via LU decomposition without overflow, matching NumPy linalg.slogdet.
+
+Parameters:
+- `a`: Square 2D matrix [n, n].
+
+Returns: SlogdetResult containing sign and logabsdet.
+
+### `linalgEigvals`
+
+```up
+func linalgEigvals(a: NdArray) -> NdArray
+```
+
+Compute the real eigenvalues of a general square matrix via shifted QR iteration, matching NumPy linalg.eigvals.
+
+Parameters:
+- `a`: Square 2D matrix [n, n].
+
+Returns: 1D NdArray of eigenvalues (sorted descending for symmetric matrices).
+
+### `linalgEig`
+
+```up
+func linalgEig(a: NdArray) -> EighResult
+```
+
+Compute eigenvalues and eigenvectors of a square matrix, matching NumPy linalg.eig. Uses exact Jacobi eigendecomposition for symmetric matrices and QR iteration with inverse iteration for general real matrices.
+
+Parameters:
+- `a`: Square 2D matrix [n, n].
+
+Returns: EighResult containing eigenvalues (.values) and column eigenvectors (.vectors).
+
+### `linalgNormOrder`
+
+```up
+func linalgNormOrder(a: NdArray, ord: str = "fro") -> float
+```
+
+Compute vector or matrix norm by order string ("fro", "2", "1", "inf", "-inf", "nuc"), matching NumPy linalg.norm.
+
+Parameters:
+- `a`: Input NdArray.
+- `ord`: Norm order string (default "fro").
+
+Returns: Non-negative scalar norm.
+
+### `NdArray.matmulPar`
+
+```up
+func NdArray.matmulPar(other: NdArray, workers: int = 4) -> NdArray
+```
+
+Fluent parallel matrix multiplication receiver calling ndMatmulPar(this, other, workers).
+
+Parameters:
+- `other`: Right 2D NdArray operand.
+- `workers`: Number of parallel upflow workers (default 4).
+
+Returns: Matrix product NdArray.
+
+### `NdArray.solve`
+
+```up
+func NdArray.solve(b: NdArray) -> NdArray
+```
+
+Fluent linear system solver receiver calling linalgSolve(this, b).
+
+Parameters:
+- `b`: Right-hand side vector or matrix.
+
+Returns: Solution NdArray x solving A x = b.
+
+### `NdArray.inv`
+
+```up
+func NdArray.inv() -> NdArray
+```
+
+Fluent matrix inverse receiver calling linalgInv(this).
+
+Returns: Inverse 2D NdArray.
+
+### `NdArray.pinv`
+
+```up
+func NdArray.pinv(rcond: float = 1e-12) -> NdArray
+```
+
+Fluent Moore-Penrose pseudoinverse receiver calling linalgPinv(this, rcond).
+
+Parameters:
+- `rcond`: Relative singular value cutoff (default 1e-12).
+
+Returns: Pseudoinverse 2D NdArray.
+
+### `NdArray.det`
+
+```up
+func NdArray.det() -> float
+```
+
+Fluent matrix determinant receiver calling linalgDet(this).
+
+Returns: Scalar determinant.
+
+### `NdArray.slogdet`
+
+```up
+func NdArray.slogdet() -> SlogdetResult
+```
+
+Fluent sign-and-log-determinant receiver calling linalgSlogdet(this).
+
+Returns: SlogdetResult.
+
+### `NdArray.rank`
+
+```up
+func NdArray.rank(tol: float = 1e-10) -> int
+```
+
+Fluent numerical rank receiver calling linalgMatrixRank(this, tol).
+
+Parameters:
+- `tol`: Singular value cutoff (default 1e-10).
+
+Returns: Integer matrix rank.
+
+### `NdArray.cond`
+
+```up
+func NdArray.cond() -> float
+```
+
+Fluent condition number receiver calling linalgCond(this).
+
+Returns: Condition number scalar.
+
+### `NdArray.svd`
+
+```up
+func NdArray.svd() -> SvdResult
+```
+
+Fluent SVD receiver calling svd(this).
+
+Returns: SvdResult.
+
+### `NdArray.qr`
+
+```up
+func NdArray.qr() -> QrResult
+```
+
+Fluent QR decomposition receiver calling qrDecomp(this).
+
+Returns: QrResult.
+
+### `NdArray.cholesky`
+
+```up
+func NdArray.cholesky() -> NdArray
+```
+
+Fluent Cholesky factorization receiver calling cholesky(this).
+
+Returns: Lower-triangular Cholesky factor L.
+
+### `NdArray.lu`
+
+```up
+func NdArray.lu() -> LuResult
+```
+
+Fluent LU decomposition receiver calling luDecomp(this).
+
+Returns: LuResult.
+
+### `NdArray.eigh`
+
+```up
+func NdArray.eigh() -> EighResult
+```
+
+Fluent symmetric eigendecomposition receiver calling eigh(this).
+
+Returns: EighResult.
+
+### `NdArray.eig`
+
+```up
+func NdArray.eig() -> EighResult
+```
+
+Fluent general eigendecomposition receiver calling linalgEig(this).
+
+Returns: EighResult.
+
+### `NdArray.eigvals`
+
+```up
+func NdArray.eigvals() -> NdArray
+```
+
+Fluent eigenvalues receiver calling linalgEigvals(this).
+
+Returns: 1D NdArray of eigenvalues.
+
+### `NdArray.lstsq`
+
+```up
+func NdArray.lstsq(b: NdArray) -> NdArray
+```
+
+Fluent least-squares receiver calling linalgLstsq(this, b).
+
+Parameters:
+- `b`: Right-hand side NdArray.
+
+Returns: Least-squares solution NdArray.
+
+### `NdArray.kron`
+
+```up
+func NdArray.kron(other: NdArray) -> NdArray
+```
+
+Fluent Kronecker product receiver calling ndKron(this, other).
+
+Parameters:
+- `other`: Right NdArray operand.
+
+Returns: Kronecker product NdArray.
+
+### `NdArray.outer`
+
+```up
+func NdArray.outer(other: NdArray) -> NdArray
+```
+
+Fluent outer product receiver calling ndOuter(this, other).
+
+Parameters:
+- `other`: Right vector NdArray.
+
+Returns: Outer product 2D NdArray.
+
+### `NdArray.inner`
+
+```up
+func NdArray.inner(other: NdArray) -> NdArray
+```
+
+Fluent inner product receiver calling ndInner(this, other).
+
+Parameters:
+- `other`: Right NdArray.
+
+Returns: Inner product NdArray.
+
+### `NdArray.cross`
+
+```up
+func NdArray.cross(other: NdArray) -> NdArray
+```
+
+Fluent 3D cross product receiver calling ndCross(this, other).
+
+Parameters:
+- `other`: Right 3-element vector NdArray.
+
+Returns: Cross product 1D NdArray.
+
+### `NdArray.matrixPower`
+
+```up
+func NdArray.matrixPower(n: int) -> NdArray
+```
+
+Fluent matrix power receiver calling ndMatrixPower(this, n).
+
+Parameters:
+- `n`: Integer exponent.
+
+Returns: Matrix raised to power n.
+
+### `NdArray.normOrd`
+
+```up
+func NdArray.normOrd(ord: str = "fro") -> float
+```
+
+Fluent parameterized norm receiver calling linalgNormOrder(this, ord).
+
+Parameters:
+- `ord`: Norm order string ("fro", "2", "1", "inf", "-inf", "nuc").
+
+Returns: Non-negative scalar norm.
+
 <a id="fft"></a>
 ## FFT and Spectral Analysis
 
@@ -2734,10 +4826,283 @@ Parameters:
 
 Returns: Reconstructed 2D ComplexMat in the spatial domain.
 
+### `rfftfreq`
+
+```up
+func rfftfreq(n: int, d: float = 1.0) -> NdArray
+```
+
+Return the Discrete Fourier Transform sample frequencies for real-input rfft, matching NumPy fft.rfftfreq.
+
+Parameters:
+- `n`: Window length (> 0).
+- `d`: Sample spacing (default 1.0).
+
+Returns: 1D NdArray of length n / 2 + 1 containing non-negative frequencies.
+
+### `ifftshift`
+
+```up
+func ifftshift(x: NdArray) -> NdArray
+```
+
+Inverse of fftshift: undo zero-frequency centering, matching NumPy fft.ifftshift.
+
+Parameters:
+- `x`: Shifted 1D NdArray.
+
+Returns: Unshifted 1D NdArray.
+
+### `rfft2`
+
+```up
+func rfft2(a: NdArray) -> ComplexMat
+```
+
+Compute the 2D real-input FFT returning the non-redundant right half-spectrum [rows, cols/2 + 1], matching NumPy fft.rfft2.
+
+Parameters:
+- `a`: Real 2D NdArray of shape [rows, cols].
+
+Returns: ComplexMat of shape [rows, cols / 2 + 1].
+
+### `irfft2`
+
+```up
+func irfft2(spec: ComplexMat, origCols: int = -1) -> NdArray
+```
+
+Compute the inverse 2D real FFT from a half-spectrum ComplexMat, matching NumPy fft.irfft2.
+
+Parameters:
+- `spec`: Half-spectrum ComplexMat of shape [rows, cols/2 + 1].
+- `origCols`: Original column count (defaults to 2 * (spec.cols - 1)).
+
+Returns: Reconstructed real 2D NdArray of shape [rows, origCols].
+
+### `fftn`
+
+```up
+func fftn(a: NdArray) -> ComplexVec
+```
+
+Compute a separable N-dimensional FFT over an arbitrary-rank real NdArray, matching NumPy fft.fftn.
+
+Parameters:
+- `a`: Input real NdArray of any rank >= 1.
+
+Returns: ComplexVec containing flat row-major complex N-D spectrum of length a.size.
+
+### `ifftn`
+
+```up
+func ifftn(spec: ComplexVec, shape: List<int>) -> ComplexVec
+```
+
+Compute the inverse N-dimensional FFT from a ComplexVec and target shape, matching NumPy fft.ifftn.
+
+Parameters:
+- `spec`: Flat N-D ComplexVec spectrum.
+- `shape`: Target N-D shape whose product equals spec.len().
+
+Returns: Reconstructed ComplexVec in row-major order.
+
+### `fftRowStripPtr`
+
+```up
+func fftRowStripPtr(inPtr: Ptr, outRePtr: Ptr, outImPtr: Ptr, r0: int, r1: int, cols: int) -> int
+```
+
+Worker routine computing row-wise 1D FFTs for rows [r0, r1) directly on shared CMem pointers.
+
+Parameters:
+- `inPtr`: Raw pointer to contiguous [rows, cols] float64 input.
+- `outRePtr`: Raw pointer to [rows, cols] float64 output real buffer.
+- `outImPtr`: Raw pointer to [rows, cols] float64 output imag buffer.
+- `r0`: Inclusive start row.
+- `r1`: Exclusive end row.
+- `cols`: Number of columns per row.
+
+Returns: Number of rows transformed.
+
+### `fftBatchParallel`
+
+```up
+func fftBatchParallel(mat: NdArray, workers: int = 4) -> ComplexMat
+```
+
+Compute batched row-wise 1D FFTs across a 2D signal matrix in parallel via upflow workers.
+
+Parameters:
+- `mat`: 2D NdArray of shape [batch, n].
+- `workers`: Number of parallel upflow workers (default 4).
+
+Returns: ComplexMat of shape [batch, n] holding per-row spectra.
+
+### `correlate1d`
+
+```up
+func correlate1d(a: NdArray, v: NdArray, mode: str = "full") -> NdArray
+```
+
+Compute 1D cross-correlation of two sequences, matching NumPy correlate.
+
+Parameters:
+- `a`: First 1D NdArray.
+- `v`: Second 1D NdArray.
+- `mode`: Output mode: "full", "same", or "valid" (default "full").
+
+Returns: Cross-correlated 1D NdArray.
+
+### `ndInterp`
+
+```up
+func ndInterp(x: NdArray, xp: NdArray, fp: NdArray) -> NdArray
+```
+
+One-dimensional piecewise linear interpolation over monotonically increasing knots, matching NumPy interp.
+
+Parameters:
+- `x`: Query coordinates NdArray.
+- `xp`: Monotonically increasing knot x-coordinates.
+- `fp`: Knot y-values matching xp.size.
+
+Returns: 1D NdArray of interpolated values clamped at endpoints.
+
+### `NdArray.fft`
+
+```up
+func NdArray.fft() -> ComplexVec
+```
+
+Fluent 1D FFT receiver calling fft(this).
+
+Returns: ComplexVec spectrum.
+
+### `NdArray.rfft`
+
+```up
+func NdArray.rfft() -> ComplexVec
+```
+
+Fluent 1D real FFT receiver calling rfft(this).
+
+Returns: Half-spectrum ComplexVec.
+
+### `NdArray.fft2`
+
+```up
+func NdArray.fft2() -> ComplexMat
+```
+
+Fluent 2D FFT receiver calling fft2(this).
+
+Returns: 2D ComplexMat spectrum.
+
+### `NdArray.convolve`
+
+```up
+func NdArray.convolve(kernel: NdArray) -> NdArray
+```
+
+Fluent 1D convolution receiver calling ndConvolve1D(this, kernel).
+
+Parameters:
+- `kernel`: Convolution kernel NdArray.
+
+Returns: Convolved 1D NdArray.
+
+### `NdArray.correlate`
+
+```up
+func NdArray.correlate(kernel: NdArray, mode: str = "full") -> NdArray
+```
+
+Fluent 1D correlation receiver calling correlate1d(this, kernel, mode).
+
+Parameters:
+- `kernel`: Correlation kernel NdArray.
+- `mode`: Mode string ("full", "same", "valid").
+
+Returns: Correlated 1D NdArray.
+
+### `ComplexVec.ifft`
+
+```up
+func ComplexVec.ifft() -> ComplexVec
+```
+
+Fluent inverse FFT receiver on ComplexVec calling ifft(this).
+
+Returns: Reconstructed ComplexVec.
+
+### `ComplexVec.irfft`
+
+```up
+func ComplexVec.irfft(n: int) -> NdArray
+```
+
+Fluent inverse real FFT receiver on ComplexVec calling irfft(this, n).
+
+Parameters:
+- `n`: Output real signal length.
+
+Returns: Reconstructed real 1D NdArray.
+
+### `ComplexVec.conj`
+
+```up
+func ComplexVec.conj() -> ComplexVec
+```
+
+Return the complex conjugate of this ComplexVec.
+
+Returns: Conjugated ComplexVec (re, -im).
+
+### `ComplexVec.add`
+
+```up
+func ComplexVec.add(other: ComplexVec) -> ComplexVec
+```
+
+Add two equal-length ComplexVec instances elementwise.
+
+Parameters:
+- `other`: Right ComplexVec operand.
+
+Returns: Sum ComplexVec.
+
+### `ComplexVec.mul`
+
+```up
+func ComplexVec.mul(other: ComplexVec) -> ComplexVec
+```
+
+Multiply two equal-length ComplexVec instances elementwise.
+
+Parameters:
+- `other`: Right ComplexVec operand.
+
+Returns: Product ComplexVec.
+
 <a id="random"></a>
 ## Random Number Generation
 
 Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers.
+
+### `rotl64`
+
+```up
+func rotl64(x: int, k: int) -> int
+```
+
+Perform a portable 64-bit bitwise left rotation without external runtime dependencies.
+
+Parameters:
+- `x`: 64-bit integer value to rotate.
+- `k`: Bit rotation count in [1, 63].
+
+Returns: Left-rotated 64-bit integer.
 
 ### `splitMix64Next`
 
@@ -2752,13 +5117,49 @@ Parameters:
 
 Returns: Mixed 64-bit integer used for seeding Xoshiro256** lanes.
 
+### `rngUniformChunkPtr`
+
+```up
+func rngUniformChunkPtr(outPtr: Ptr, start: int, stop: int, lo: float, hi: float, chunkSeed: int) -> int
+```
+
+Fill a contiguous float64 buffer slice [start, stop) with uniform samples using a deterministic chunk seed.
+
+Parameters:
+- `outPtr`: Raw pointer to the destination float64 buffer.
+- `start`: Inclusive starting element index.
+- `stop`: Exclusive ending element index.
+- `lo`: Lower bound (inclusive).
+- `hi`: Upper bound (exclusive).
+- `chunkSeed`: Deterministic 64-bit seed derived for this worker chunk.
+
+Returns: Number of samples generated.
+
+### `rngNormalChunkPtr`
+
+```up
+func rngNormalChunkPtr(outPtr: Ptr, start: int, stop: int, mean: float, std: float, chunkSeed: int) -> int
+```
+
+Fill a contiguous float64 buffer slice [start, stop) with normal samples using a deterministic chunk seed.
+
+Parameters:
+- `outPtr`: Raw pointer to the destination float64 buffer.
+- `start`: Inclusive starting element index.
+- `stop`: Exclusive ending element index.
+- `mean`: Normal distribution mean.
+- `std`: Normal distribution standard deviation.
+- `chunkSeed`: Deterministic 64-bit seed derived for this worker chunk.
+
+Returns: Number of samples generated.
+
 ### `NumRng`
 
 ```up
 class NumRng
 ```
 
-Deterministic Xoshiro256** pseudo-random number generator with common continuous and discrete distributions.
+Deterministic Xoshiro256** pseudo-random number generator with full NumPy Generator distribution parity.
 
 Fields:
 - `s0: int`
@@ -2827,6 +5228,21 @@ Parameters:
 
 Returns: Integer sample in [lo, hi).
 
+### `NumRng.integers`
+
+```up
+func NumRng.integers(lo: int, hi: int, n: int) -> List<int>
+```
+
+Draw n uniform integers in [lo, hi), matching NumPy Generator.integers.
+
+Parameters:
+- `lo`: Lower integer bound (inclusive).
+- `hi`: Upper integer bound (exclusive).
+- `n`: Number of integer samples to draw.
+
+Returns: List of n random integers in [lo, hi).
+
 ### `NumRng.normal`
 
 ```up
@@ -2840,6 +5256,19 @@ Parameters:
 - `std`: Standard deviation.
 
 Returns: Normal sample N(mean, std^2).
+
+### `NumRng.standardNormal`
+
+```up
+func NumRng.standardNormal(shape: List<int>) -> NdArray
+```
+
+Fill a new NdArray with standard normal N(0, 1) draws, matching NumPy Generator.standard_normal.
+
+Parameters:
+- `shape`: Output array dimensions.
+
+Returns: NdArray populated with N(0, 1) draws.
 
 ### `NumRng.exponential`
 
@@ -2866,6 +5295,20 @@ Parameters:
 - `p`: Success probability in [0.0, 1.0].
 
 Returns: 1.0 or 0.0.
+
+### `NumRng.binomial`
+
+```up
+func NumRng.binomial(n: int, p: float) -> int
+```
+
+Draw a Binomial(n, p) count of successes across n independent Bernoulli(p) trials.
+
+Parameters:
+- `n`: Number of trials (>= 0).
+- `p`: Per-trial success probability in [0.0, 1.0].
+
+Returns: Integer success count in [0, n].
 
 ### `NumRng.poisson`
 
@@ -2908,6 +5351,62 @@ Parameters:
 
 Returns: Beta sample in [0.0, 1.0].
 
+### `NumRng.laplace`
+
+```up
+func NumRng.laplace(loc: float = 0.0, scale: float = 1.0) -> float
+```
+
+Draw a Laplace(loc, scale) double-exponential sample.
+
+Parameters:
+- `loc`: Distribution mean / location parameter (default 0.0).
+- `scale`: Positive scale parameter (default 1.0).
+
+Returns: Laplace sample.
+
+### `NumRng.lognormal`
+
+```up
+func NumRng.lognormal(mean: float = 0.0, sigma: float = 1.0) -> float
+```
+
+Draw a LogNormal(mean, sigma) sample equal to exp(N(mean, sigma^2)).
+
+Parameters:
+- `mean`: Mean of the underlying normal distribution (default 0.0).
+- `sigma`: Standard deviation of the underlying normal distribution (default 1.0).
+
+Returns: Strictly positive log-normal sample.
+
+### `NumRng.dirichlet`
+
+```up
+func NumRng.dirichlet(alpha: List<float>) -> NdArray
+```
+
+Draw a simplex vector from Dirichlet(alpha) whose entries sum to 1.0.
+
+Parameters:
+- `alpha`: Positive concentration parameters of length k.
+
+Returns: 1D NdArray of length k summing to 1.0.
+
+### `NumRng.multivariateNormal`
+
+```up
+func NumRng.multivariateNormal(mean: NdArray, cov: NdArray, n: int = 1) -> NdArray
+```
+
+Draw n samples from a multivariate normal distribution N(mean, cov) via Cholesky factorization.
+
+Parameters:
+- `mean`: 1D mean NdArray of length d.
+- `cov`: Symmetric positive-definite 2D covariance NdArray of shape [d, d].
+- `n`: Number of samples to draw (default 1).
+
+Returns: 2D NdArray of shape [n, d].
+
 ### `NumRng.ndUniform`
 
 ```up
@@ -2936,6 +5435,67 @@ Parameters:
 
 Returns: NdArray populated with standard normal draws.
 
+### `NumRng.uniformParallel`
+
+```up
+func NumRng.uniformParallel(shape: List<int>, lo: float = 0.0, hi: float = 1.0, workers: int = 4) -> NdArray
+```
+
+Fill a new NdArray with uniform random floats in parallel across upflow workers using deterministic chunk seeds.
+
+Parameters:
+- `shape`: Output array dimensions.
+- `lo`: Lower bound (inclusive, default 0.0).
+- `hi`: Upper bound (exclusive, default 1.0).
+- `workers`: Number of parallel upflow workers (default 4).
+
+Returns: NdArray populated deterministically in parallel.
+
+### `NumRng.normalParallel`
+
+```up
+func NumRng.normalParallel(shape: List<int>, mean: float = 0.0, std: float = 1.0, workers: int = 4) -> NdArray
+```
+
+Fill a new NdArray with normal random floats in parallel across upflow workers using deterministic chunk seeds.
+
+Parameters:
+- `shape`: Output array dimensions.
+- `mean`: Distribution mean (default 0.0).
+- `std`: Distribution standard deviation (default 1.0).
+- `workers`: Number of parallel upflow workers (default 4).
+
+Returns: NdArray populated deterministically in parallel.
+
+### `NumRng.choice`
+
+```up
+func NumRng.choice(a: NdArray, size: int, replace: bool = true, weights: List<float> = []) -> NdArray
+```
+
+Draw random samples from a 1D array with or without replacement and optional probability weights.
+
+Parameters:
+- `a`: Source NdArray (flattened).
+- `size`: Number of samples to draw.
+- `replace`: When true, sample with replacement (default true).
+- `weights`: Optional non-negative probability weights matching a.size (empty for uniform).
+
+Returns: 1D NdArray of sampled elements.
+
+### `NumRng.shuffle`
+
+```up
+func NumRng.shuffle(a: NdArray) -> NdArray
+```
+
+Return a randomly shuffled copy of an NdArray along its flat or leading axis.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: New NdArray with shuffled elements along axis 0.
+
 ### `NumRng.permutation`
 
 ```up
@@ -2948,6 +5508,24 @@ Parameters:
 - `n`: Length of the permutation.
 
 Returns: Shuffled List<int> containing each index in [0, n) once.
+
+### `defaultRng`
+
+```up
+func defaultRng(seed: int = 0) -> NumRng
+```
+
+Construct a new deterministic random Generator seeded with the given 64-bit integer, matching NumPy default_rng.
+
+Parameters:
+- `seed`: 64-bit integer seed (default 0).
+
+Returns: Initialized NumRng generator instance.
+
+```up
+rng = defaultRng(42)
+samples = rng.standardNormal([4])
+```
 
 <a id="calculus"></a>
 ## Calculus and ODE Solvers
@@ -3058,7 +5636,7 @@ Returns: Definite integral approximation.
 ### `simpson`
 
 ```up
-func simpson(f: (float) -> float,
+func simpson(f: (float) -> float, a: float, b: float, n: int) -> float
 ```
 
 Integrate a scalar function f over [a, b] using composite Simpson's 1/3 rule.
@@ -3074,7 +5652,7 @@ Returns: Definite integral approximation.
 ### `quadAdaptiveRec`
 
 ```up
-func quadAdaptiveRec(f: (float) -> float,
+func quadAdaptiveRec(f: (float) -> float, a: float, b: float, fa: float, fm: float, fb: float, whole: float, tol: float, depth: int) -> float
 ```
 
 Recursive adaptive Simpson quadrature worker with Richardson extrapolation.
@@ -3095,7 +5673,7 @@ Returns: Refined integral estimate on [a, b].
 ### `quadAdaptive`
 
 ```up
-func quadAdaptive(f: (float) -> float,
+func quadAdaptive(f: (float) -> float, a: float, b: float, tol: float) -> float
 ```
 
 Integrate a scalar function f over [a, b] using adaptive Simpson quadrature.
@@ -3115,7 +5693,7 @@ area = quadAdaptive((x: float) -> float => math.sin(x), 0.0, 3.14159265, 1e-9)
 ### `odeRk4`
 
 ```up
-func odeRk4(f: (float, float) -> float,
+func odeRk4(f: (float, float) -> float, y0: float, t0: float, t1: float, steps: int) -> NdArray
 ```
 
 Solve a scalar first-order ODE dy/dt = f(t, y) via classical 4th-order Runge-Kutta (RK4).
@@ -3136,7 +5714,7 @@ traj = odeRk4((t: float, y: float) -> float => y, 1.0, 0.0, 1.0, 100)
 ### `rootBisect`
 
 ```up
-func rootBisect(f: (float) -> float,
+func rootBisect(f: (float) -> float, a: float, b: float, tol: float, maxIter: int) -> float
 ```
 
 Find a scalar root of f(x) = 0 on a sign-changing bracket [a, b] by bisection.
@@ -3153,7 +5731,7 @@ Returns: Approximate root location.
 ### `rootNewton`
 
 ```up
-func rootNewton(f: (float) -> float,
+func rootNewton(f: (float) -> float, df: (float) -> float, x0: float, tol: float, maxIter: int) -> float
 ```
 
 Find a scalar root of f(x) = 0 starting at x0 via Newton-Raphson iteration.
@@ -3170,7 +5748,7 @@ Returns: Approximate root location.
 ### `minimizeGradDescent`
 
 ```up
-func minimizeGradDescent(f: (List<float>) -> float,
+func minimizeGradDescent(f: (List<float>) -> float, x0: List<float>, lr: float, maxIter: int) -> List<float>
 ```
 
 Minimize a multivariate objective f(x) via central-difference gradient descent.
@@ -3278,7 +5856,7 @@ Returns: Interpolated scalar value at xq.
 ### `rootBrentq`
 
 ```up
-func rootBrentq(f: (float) -> float,
+func rootBrentq(f: (float) -> float, a: float, b: float, tol: float, maxIter: int) -> float
 ```
 
 Find a scalar root of f(x) = 0 on [a, b] using Brent's method (inverse quadratic interpolation + secant + bisection). Guarantees bracketed convergence while achieving superlinear speed on smooth functions.
@@ -3299,7 +5877,7 @@ r = rootBrentq((x: float) -> float => x * x - 2.0, 1.0, 2.0, 1e-12, 100)
 ### `minimizeNelderMead`
 
 ```up
-func minimizeNelderMead(f: (List<float>) -> float,
+func minimizeNelderMead(f: (List<float>) -> float, x0: List<float>, tol: float, maxIter: int) -> List<float>
 ```
 
 Minimize a multivariate objective f(x) without derivatives via the Nelder-Mead downhill simplex algorithm.
@@ -3315,6 +5893,33 @@ Returns: Optimized parameter vector.
 ```up
 opt = minimizeNelderMead((p: List<float>) -> float => (p[0] - 2.0)*(p[0] - 2.0) + (p[1] + 1.0)*(p[1] + 1.0), [0.0, 0.0], 1e-8, 500)
 ```
+
+### `trapezoid`
+
+```up
+func trapezoid(y: NdArray, x: NdArray) -> float
+```
+
+NumPy 2.0 alias for trapezoidal numerical integration trapz(y, x).
+
+Parameters:
+- `y`: Sampled integrand values NdArray.
+- `x`: Sampled grid coordinate NdArray matching y.size.
+
+Returns: Approximate definite integral.
+
+### `polyroots`
+
+```up
+func polyroots(coeffs: NdArray) -> NdArray
+```
+
+Compute the real roots of a polynomial in descending powers via companion matrix QR iteration, matching NumPy roots.
+
+Parameters:
+- `coeffs`: Polynomial coefficients [c_n, ..., c_1, c_0] with c_n != 0.
+
+Returns: 1D NdArray of real roots.
 
 <a id="sparse"></a>
 ## Sparse Matrices
@@ -3444,10 +6049,51 @@ rhs = ndOnes([4])
 x = csrCgSolve(spMat, rhs, 1e-10, 500)
 ```
 
+### `NdArray.toCsr`
+
+```up
+func NdArray.toCsr(tol: float = 1e-12) -> CsrMatrix
+```
+
+Convert this dense 2D NdArray into a Compressed Sparse Row matrix, dropping entries with |v| <= tol.
+
+Parameters:
+- `tol`: Zero-drop threshold (default 1e-12).
+
+Returns: CsrMatrix representation.
+
+### `CsrMatrix.matvec`
+
+```up
+func CsrMatrix.matvec(x: NdArray) -> NdArray
+```
+
+Fluent sparse matrix-vector product alias calling this.spmv(x).
+
+Parameters:
+- `x`: Input 1D vector NdArray.
+
+Returns: Product vector NdArray.
+
+### `CsrMatrix.solveCg`
+
+```up
+func CsrMatrix.solveCg(b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray
+```
+
+Fluent Conjugate Gradient solver calling csrCgSolve(this, b, tol, maxIter).
+
+Parameters:
+- `b`: Right-hand side vector NdArray.
+- `tol`: Residual tolerance (default 1e-10).
+- `maxIter`: Maximum CG iterations (default 500).
+
+Returns: Solution vector NdArray.
+
 <a id="io"></a>
 ## NumPy and CSV I/O
 
-Binary NumPy .npy (v1.0/v2.0, <f8 and <f4) encoder/decoder and 2D CSV reader/writer.
+Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers.
 
 ### `npyEncode`
 
@@ -3550,3 +6196,1334 @@ Returns: Loaded 2D float64 NdArray.
 _ = csvSave("table.csv", ndMat(2, 2, [1.0, 2.0, 3.0, 4.0]))
 m = csvLoad("table.csv")
 ```
+
+### `npzCrc32`
+
+```up
+func npzCrc32(data: Bytes) -> int
+```
+
+Compute IEEE 802.3 CRC-32 checksum over a Bytes buffer for standard ZIP / .npz archives.
+
+Parameters:
+- `data`: Bytes buffer to checksum.
+
+Returns: Unsigned 32-bit CRC-32 value stored in int.
+
+### `npzPushU16`
+
+```up
+func npzPushU16(buf: List<int>, v: int) -> nil
+```
+
+Append a 16-bit little-endian unsigned integer to a List<int> byte buffer.
+
+Parameters:
+- `buf`: Target byte list.
+- `v`: Unsigned 16-bit integer.
+
+### `npzPushU32`
+
+```up
+func npzPushU32(buf: List<int>, v: int) -> nil
+```
+
+Append a 32-bit little-endian unsigned integer to a List<int> byte buffer.
+
+Parameters:
+- `buf`: Target byte list.
+- `v`: Unsigned 32-bit integer.
+
+### `npzReadU16`
+
+```up
+func npzReadU16(data: Bytes, off: int) -> int
+```
+
+Read a 16-bit little-endian unsigned integer from a Bytes buffer.
+
+Parameters:
+- `data`: Source Bytes buffer.
+- `off`: Byte offset.
+
+Returns: Decoded integer.
+
+### `npzReadU32`
+
+```up
+func npzReadU32(data: Bytes, off: int) -> int
+```
+
+Read a 32-bit little-endian unsigned integer from a Bytes buffer.
+
+Parameters:
+- `data`: Source Bytes buffer.
+- `off`: Byte offset.
+
+Returns: Decoded integer.
+
+### `NpzArchive`
+
+```up
+class NpzArchive
+```
+
+In-memory container holding named NdArrays decoded from a NumPy .npz archive.
+
+Fields:
+- `names: List<str>`
+- `arrays: List<NdArray>`
+
+### `NpzArchive.init`
+
+```up
+func NpzArchive.init(names: List<str>, arrays: List<NdArray>) -> NpzArchive
+```
+
+Initialize an NpzArchive from parallel name and NdArray lists.
+
+Parameters:
+- `names`: Entry names (without .npy suffix).
+- `arrays`: Matching NdArray instances.
+
+### `NpzArchive.get`
+
+```up
+func NpzArchive.get(name: str) -> NdArray
+```
+
+Look up an NdArray by entry name, throwing if not found.
+
+Parameters:
+- `name`: Array key name.
+
+Returns: Matching NdArray.
+
+### `NpzArchive.has`
+
+```up
+func NpzArchive.has(name: str) -> bool
+```
+
+Return true if this archive contains an array with the given name.
+
+Parameters:
+- `name`: Array key name.
+
+Returns: True if present.
+
+### `npzEncode`
+
+```up
+func npzEncode(names: List<str>, arrays: List<NdArray>) -> Bytes
+```
+
+Encode multiple named NdArrays into a standard uncompressed NumPy .npz ZIP archive Bytes buffer.
+
+Parameters:
+- `names`: List of array names (".npy" is appended automatically in ZIP entries).
+- `arrays`: Matching list of NdArrays.
+
+Returns: Raw ZIP archive Bytes readable by NumPy numpy.load and npzDecode.
+
+### `npzDecode`
+
+```up
+func npzDecode(raw: Bytes) -> NpzArchive
+```
+
+Decode an uncompressed NumPy .npz ZIP archive Bytes buffer into an NpzArchive.
+
+Parameters:
+- `raw`: Raw Bytes of an uncompressed .npz archive.
+
+Returns: NpzArchive containing all decoded NdArrays.
+
+### `npzSave`
+
+```up
+func npzSave(path: str, names: List<str>, arrays: List<NdArray>) -> int
+```
+
+Save multiple named NdArrays to a standard .npz archive file on disk, matching NumPy savez.
+
+Parameters:
+- `path`: Destination .npz file path.
+- `names`: List of array names.
+- `arrays`: Matching list of NdArrays.
+
+Returns: Number of bytes written to disk.
+
+### `npzLoad`
+
+```up
+func npzLoad(path: str) -> NpzArchive
+```
+
+Load a standard .npz archive file from disk into an NpzArchive, matching NumPy load for .npz files.
+
+Parameters:
+- `path`: Source .npz file path.
+
+Returns: Decoded NpzArchive.
+
+### `savetxt`
+
+```up
+func savetxt(path: str, a: NdArray, delimiter: str = ",", precision: int = 6) -> int
+```
+
+Save a 1D or 2D NdArray to a delimited text file (CSV/TSV), matching NumPy savetxt.
+
+Parameters:
+- `path`: Destination file path.
+- `a`: Input 1D or 2D NdArray.
+- `delimiter`: Column separator (default ",").
+- `precision`: Decimal digits per entry (default 6).
+
+Returns: Number of bytes written.
+
+### `loadtxt`
+
+```up
+func loadtxt(path: str, delimiter: str = ",") -> NdArray
+```
+
+Load a delimited numeric text file (CSV/TSV) into a 2D NdArray, matching NumPy loadtxt.
+
+Parameters:
+- `path`: Source text file path.
+- `delimiter`: Column separator (default ",").
+
+Returns: Loaded 2D float64 NdArray.
+
+### `NdArray.saveNpy`
+
+```up
+func NdArray.saveNpy(path: str) -> int
+```
+
+Fluent .npy save receiver calling npySave(path, this).
+
+Parameters:
+- `path`: Destination .npy file path.
+
+Returns: Number of bytes written.
+
+### `NdArray.saveCsv`
+
+```up
+func NdArray.saveCsv(path: str) -> int
+```
+
+Fluent .csv save receiver calling csvSave(path, this).
+
+Parameters:
+- `path`: Destination .csv file path.
+
+Returns: Number of bytes written.
+
+<a id="lazy"></a>
+## Lazy Kernel Fusion and upflow Parallelism
+
+Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls.
+
+### `LazyStage`
+
+```up
+class LazyStage
+```
+
+Single fused operation stage stored inside a LazyArray pipeline.
+
+Fields:
+- `op: int`
+- `s1: float`
+- `s2: float`
+- `otherData: List<float>`
+- `otherLen: int`
+- `hasOther: bool`
+- `hasFn: bool`
+
+### `LazyStage.init`
+
+```up
+func LazyStage.init(op: int, s1: float, s2: float, otherData: List<float>, hasOther: bool, hasFn: bool, fnVal: (float) -> float) -> LazyStage
+```
+
+Initialize a LazyStage with operation code, scalar parameters, optional array operand, and optional lambda.
+
+Parameters:
+- `op`: Numeric operation code.
+- `s1`: Primary scalar parameter.
+- `s2`: Secondary scalar parameter (upper bound for clip).
+- `otherData`: Flattened backing buffer of secondary array operand.
+- `hasOther`: True when this stage reads from otherData.
+- `hasFn`: True when this stage invokes fnVal.
+- `fnVal`: Elementwise transform lambda used when hasFn is true.
+
+### `lazyTanh`
+
+```up
+func lazyTanh(x: float) -> float
+```
+
+Numerically stable scalar hyperbolic tangent for fused lazy evaluation.
+
+Parameters:
+- `x`: Input float64.
+
+Returns: tanh(x) in [-1.0, 1.0].
+
+### `lazyIdentity`
+
+```up
+func lazyIdentity(x: float) -> float
+```
+
+Identity lambda used as placeholder for non-closure LazyStage instances.
+
+Parameters:
+- `x`: Input float.
+
+Returns: Unchanged x.
+
+### `parElemChunkPtr`
+
+```up
+func parElemChunkPtr(inPtr: Ptr, outPtr: Ptr, start: int, stop: int, opCode: int, scalar: float, bPtr: Ptr) -> int
+```
+
+Worker routine evaluating a parallel fused affine+activation chunk directly on shared CMem pointers.
+
+Parameters:
+- `inPtr`: Raw pointer to source float64 array.
+- `outPtr`: Raw pointer to destination float64 array.
+- `start`: Inclusive start index.
+- `stop`: Exclusive end index.
+- `opCode`: Operation code: 0 scale, 1 relu, 2 add-array, 3 mul-array.
+- `scalar`: Scalar parameter for scale op.
+- `bPtr`: Secondary array pointer for binary ops.
+
+Returns: Number of elements processed.
+
+### `parSumChunkPtr`
+
+```up
+func parSumChunkPtr(inPtr: Ptr, start: int, stop: int) -> float
+```
+
+Worker routine computing a partial sum over [start, stop) on a shared CMem float64 buffer.
+
+Parameters:
+- `inPtr`: Raw pointer to source float64 array.
+- `start`: Inclusive start index.
+- `stop`: Exclusive end index.
+
+Returns: Partial sum of elements in [start, stop).
+
+### `lazyFusedSumChunkPtr`
+
+```up
+func lazyFusedSumChunkPtr(inPtr: Ptr, opsPtr: Ptr, s1Ptr: Ptr, s2Ptr: Ptr, numStages: int, start: int, stop: int) -> float
+```
+
+Worker routine executing a fused scalar/unary LazyArray pipeline chunk [start, stop) and returning its partial sum.
+
+Parameters:
+- `inPtr`: Raw pointer to source float64 array.
+- `opsPtr`: Raw pointer to op codes array (stored as float64).
+- `s1Ptr`: Raw pointer to s1 float64 parameters.
+- `s2Ptr`: Raw pointer to s2 float64 parameters.
+- `numStages`: Number of fused stages.
+- `start`: Inclusive start index.
+- `stop`: Exclusive end index.
+
+Returns: Partial sum of fused values in [start, stop).
+
+### `lazyFusedChunkPtr`
+
+```up
+func lazyFusedChunkPtr(inPtr: Ptr, outPtr: Ptr, opsPtr: Ptr, s1Ptr: Ptr, s2Ptr: Ptr, numStages: int, start: int, stop: int) -> int
+```
+
+Worker routine executing a fused scalar/unary LazyArray pipeline chunk [start, stop) on shared CMem pointers.
+
+Parameters:
+- `inPtr`: Raw pointer to source float64 array.
+- `outPtr`: Raw pointer to output float64 array.
+- `opsPtr`: Raw pointer to int64 op codes array (stored as float64).
+- `s1Ptr`: Raw pointer to s1 float64 parameters.
+- `s2Ptr`: Raw pointer to s2 float64 parameters.
+- `numStages`: Number of fused stages.
+- `start`: Inclusive start index.
+- `stop`: Exclusive end index.
+
+Returns: Number of elements evaluated.
+
+### `LazyArray`
+
+```up
+class LazyArray
+```
+
+Zero-allocation deferred expression pipeline fusing elementwise, broadcast, and reduction stages into one loop.
+
+Fields:
+- `base: NdArray`
+- `stages: List<LazyStage>`
+- `workers: int`
+
+### `LazyArray.init`
+
+```up
+func LazyArray.init(base: NdArray, stages: List<LazyStage>, workers: int) -> LazyArray
+```
+
+Initialize a LazyArray wrapping a contiguous source NdArray, stage list, and worker count.
+
+Parameters:
+- `base`: Source NdArray.
+- `stages`: Sequence of fused LazyStage descriptors.
+- `workers`: Number of upflow workers (1 for single-threaded).
+
+### `LazyArray.pushStage`
+
+```up
+func LazyArray.pushStage(st: LazyStage) -> LazyArray
+```
+
+Internal helper appending a new stage and returning a new LazyArray.
+
+Parameters:
+- `st`: LazyStage to append.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.parallel`
+
+```up
+func LazyArray.parallel(workers: int = 4) -> LazyArray
+```
+
+Configure the upflow parallel worker count for fused evaluation.
+
+Parameters:
+- `workers`: Number of parallel upflow workers (default 4).
+
+Returns: LazyArray configured for parallel execution.
+
+### `LazyArray.add`
+
+```up
+func LazyArray.add(other: NdArray) -> LazyArray
+```
+
+Fuse elementwise addition with another NdArray (supports same-size, scalar, or trailing-row broadcast).
+
+Parameters:
+- `other`: Right NdArray operand.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.sub`
+
+```up
+func LazyArray.sub(other: NdArray) -> LazyArray
+```
+
+Fuse elementwise subtraction with another NdArray.
+
+Parameters:
+- `other`: Right NdArray operand.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.mul`
+
+```up
+func LazyArray.mul(other: NdArray) -> LazyArray
+```
+
+Fuse elementwise multiplication with another NdArray.
+
+Parameters:
+- `other`: Right NdArray operand.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.div`
+
+```up
+func LazyArray.div(other: NdArray) -> LazyArray
+```
+
+Fuse elementwise division by another NdArray.
+
+Parameters:
+- `other`: Divisor NdArray operand.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.addScalar`
+
+```up
+func LazyArray.addScalar(s: float) -> LazyArray
+```
+
+Fuse scalar addition x + s.
+
+Parameters:
+- `s`: Scalar addend.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.subScalar`
+
+```up
+func LazyArray.subScalar(s: float) -> LazyArray
+```
+
+Fuse scalar subtraction x - s.
+
+Parameters:
+- `s`: Scalar subtrahend.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.mulScalar`
+
+```up
+func LazyArray.mulScalar(s: float) -> LazyArray
+```
+
+Fuse scalar multiplication x * s.
+
+Parameters:
+- `s`: Scalar multiplier.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.divScalar`
+
+```up
+func LazyArray.divScalar(s: float) -> LazyArray
+```
+
+Fuse scalar division x / s.
+
+Parameters:
+- `s`: Scalar divisor.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.powScalar`
+
+```up
+func LazyArray.powScalar(p: float) -> LazyArray
+```
+
+Fuse scalar power pow(x, p).
+
+Parameters:
+- `p`: Scalar exponent.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.clip`
+
+```up
+func LazyArray.clip(lo: float, hi: float) -> LazyArray
+```
+
+Fuse clamping to [lo, hi].
+
+Parameters:
+- `lo`: Minimum allowed value.
+- `hi`: Maximum allowed value.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.relu`
+
+```up
+func LazyArray.relu() -> LazyArray
+```
+
+Fuse ReLU activation max(0.0, x).
+
+Returns: Extended LazyArray.
+
+### `LazyArray.abs`
+
+```up
+func LazyArray.abs() -> LazyArray
+```
+
+Fuse elementwise absolute value |x|.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.neg`
+
+```up
+func LazyArray.neg() -> LazyArray
+```
+
+Fuse unary negation -x.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.exp`
+
+```up
+func LazyArray.exp() -> LazyArray
+```
+
+Fuse exponential exp(x).
+
+Returns: Extended LazyArray.
+
+### `LazyArray.log`
+
+```up
+func LazyArray.log() -> LazyArray
+```
+
+Fuse natural logarithm log(x).
+
+Returns: Extended LazyArray.
+
+### `LazyArray.sqrt`
+
+```up
+func LazyArray.sqrt() -> LazyArray
+```
+
+Fuse square root sqrt(x).
+
+Returns: Extended LazyArray.
+
+### `LazyArray.sin`
+
+```up
+func LazyArray.sin() -> LazyArray
+```
+
+Fuse sine sin(x).
+
+Returns: Extended LazyArray.
+
+### `LazyArray.cos`
+
+```up
+func LazyArray.cos() -> LazyArray
+```
+
+Fuse cosine cos(x).
+
+Returns: Extended LazyArray.
+
+### `LazyArray.tanh`
+
+```up
+func LazyArray.tanh() -> LazyArray
+```
+
+Fuse hyperbolic tangent tanh(x).
+
+Returns: Extended LazyArray.
+
+### `LazyArray.sigmoid`
+
+```up
+func LazyArray.sigmoid() -> LazyArray
+```
+
+Fuse logistic sigmoid 1 / (1 + exp(-x)).
+
+Returns: Extended LazyArray.
+
+### `LazyArray.map`
+
+```up
+func LazyArray.map(f: (float) -> float) -> LazyArray
+```
+
+Fuse an arbitrary trailing block lambda (float) -> float into the single evaluation loop.
+
+Parameters:
+- `f`: Element transform lambda.
+
+Returns: Extended LazyArray.
+
+### `LazyArray.evalAt`
+
+```up
+func LazyArray.evalAt(i: int) -> float
+```
+
+Evaluate a single element at flat index i through every fused stage without allocations.
+
+Parameters:
+- `i`: Flat element index.
+
+Returns: Final fused float64 value at index i.
+
+### `LazyArray.eval`
+
+```up
+func LazyArray.eval() -> NdArray
+```
+
+Materialize the fused pipeline into a single NdArray with zero intermediate allocations. Uses upflow parallel chunk evaluation when workers > 1 and all stages are pure scalar/unary ops.
+
+Returns: Materialized NdArray.
+
+### `LazyArray.toNdArray`
+
+```up
+func LazyArray.toNdArray() -> NdArray
+```
+
+Alias for eval(), materializing the fused pipeline into an NdArray.
+
+Returns: Materialized NdArray.
+
+### `LazyArray.sum`
+
+```up
+func LazyArray.sum() -> float
+```
+
+Compute the sum of the fused pipeline in a single loop with zero NdArray allocations. Automatically parallelizes across upflow workers when .parallel(workers) is configured.
+
+Returns: Scalar sum.
+
+### `LazyArray.mean`
+
+```up
+func LazyArray.mean() -> float
+```
+
+Compute the arithmetic mean of the fused pipeline with zero NdArray allocations.
+
+Returns: Scalar mean.
+
+### `LazyArray.min`
+
+```up
+func LazyArray.min() -> float
+```
+
+Compute the minimum value of the fused pipeline with zero NdArray allocations.
+
+Returns: Minimum scalar value.
+
+### `LazyArray.max`
+
+```up
+func LazyArray.max() -> float
+```
+
+Compute the maximum value of the fused pipeline with zero NdArray allocations.
+
+Returns: Maximum scalar value.
+
+### `LazyArray.norm`
+
+```up
+func LazyArray.norm() -> float
+```
+
+Compute the Euclidean L2 norm of the fused pipeline with zero NdArray allocations.
+
+Returns: Scalar L2 norm.
+
+### `LazyArray.dot`
+
+```up
+func LazyArray.dot(other: NdArray) -> float
+```
+
+Compute the dot product of the fused pipeline with another NdArray with zero intermediate allocations.
+
+Parameters:
+- `other`: Right NdArray matching base.size.
+
+Returns: Scalar dot product.
+
+### `ParallelArray`
+
+```up
+class ParallelArray
+```
+
+Parallel execution handle on an NdArray powered by upflow OS-threaded workers.
+
+Fields:
+- `arr: NdArray`
+- `workers: int`
+
+### `ParallelArray.init`
+
+```up
+func ParallelArray.init(arr: NdArray, workers: int) -> ParallelArray
+```
+
+Initialize a ParallelArray handle with target array and worker count.
+
+Parameters:
+- `arr`: Source NdArray.
+- `workers`: Number of upflow workers.
+
+### `ParallelArray.lazy`
+
+```up
+func ParallelArray.lazy() -> LazyArray
+```
+
+Start a parallel zero-allocation LazyArray pipeline using this worker count.
+
+Returns: LazyArray configured with this.workers.
+
+### `ParallelArray.matmul`
+
+```up
+func ParallelArray.matmul(other: NdArray) -> NdArray
+```
+
+Perform multi-threaded 2D matrix multiplication across upflow workers.
+
+Parameters:
+- `other`: Right 2D matrix NdArray.
+
+Returns: Product 2D NdArray.
+
+### `ParallelArray.fftRows`
+
+```up
+func ParallelArray.fftRows() -> ComplexMat
+```
+
+Perform parallel row-wise 1D FFTs across a 2D signal batch via upflow workers.
+
+Returns: ComplexMat of per-row spectra.
+
+### `ParallelArray.sum`
+
+```up
+func ParallelArray.sum() -> float
+```
+
+Compute the total sum across parallel upflow worker chunks.
+
+Returns: Scalar sum.
+
+### `ParallelArray.mean`
+
+```up
+func ParallelArray.mean() -> float
+```
+
+Compute the arithmetic mean across parallel upflow worker chunks.
+
+Returns: Scalar mean.
+
+### `ParallelArray.scale`
+
+```up
+func ParallelArray.scale(s: float) -> NdArray
+```
+
+Scale all elements by scalar s in parallel across upflow workers.
+
+Parameters:
+- `s`: Scalar multiplier.
+
+Returns: Scaled NdArray.
+
+### `ParallelArray.relu`
+
+```up
+func ParallelArray.relu() -> NdArray
+```
+
+Apply ReLU activation in parallel across upflow workers.
+
+Returns: Activated NdArray.
+
+### `ParallelArray.add`
+
+```up
+func ParallelArray.add(other: NdArray) -> NdArray
+```
+
+Add two equal-size NdArrays elementwise in parallel across upflow workers.
+
+Parameters:
+- `other`: Right NdArray operand matching this.arr.size.
+
+Returns: Sum NdArray.
+
+### `ParallelArray.mul`
+
+```up
+func ParallelArray.mul(other: NdArray) -> NdArray
+```
+
+Multiply two equal-size NdArrays elementwise in parallel across upflow workers.
+
+Parameters:
+- `other`: Right NdArray operand matching this.arr.size.
+
+Returns: Product NdArray.
+
+### `NdArray.lazy`
+
+```up
+func NdArray.lazy() -> LazyArray
+```
+
+Enter a zero-allocation fused lazy expression pipeline on this NdArray.
+
+Returns: LazyArray wrapping this NdArray.
+
+```up
+res = [1.0, -2.0, 3.0].toNdArray().lazy().mulScalar(2.0).clip(-1.0, 5.0).relu().eval()
+```
+
+### `NdArray.parallel`
+
+```up
+func NdArray.parallel(workers: int = 4) -> ParallelArray
+```
+
+Enter an upflow multi-threaded parallel execution scope on this NdArray.
+
+Parameters:
+- `workers`: Number of parallel OS worker threads (default 4).
+
+Returns: ParallelArray handle.
+
+```up
+c = ndEye(32).parallel(4).matmul(ndOnes([32, 32]))
+```
+
+<a id="stream"></a>
+## Reactive Numeric Streams
+
+Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts.
+
+### `StreamCollector`
+
+```up
+class StreamCollector
+```
+
+Sink that collects emitted float64 values from a NumStream into a list or NdArray.
+
+Fields:
+- `values: List<float>`
+
+### `StreamCollector.init`
+
+```up
+func StreamCollector.init() -> StreamCollector
+```
+
+Initialize an empty StreamCollector.
+
+### `StreamCollector.count`
+
+```up
+func StreamCollector.count() -> int
+```
+
+Return the number of collected stream events.
+
+Returns: Count of emitted values.
+
+### `StreamCollector.toNdArray`
+
+```up
+func StreamCollector.toNdArray() -> NdArray
+```
+
+Convert collected stream values into a 1D NdArray.
+
+Returns: 1D NdArray containing all collected samples.
+
+### `NumStream`
+
+```up
+class NumStream
+```
+
+Composable reactive numeric stream supporting filter, map, rolling mean/std, EMA, z-score, and threshold detection.
+
+### `NumStream.init`
+
+```up
+func NumStream.init() -> NumStream
+```
+
+Initialize a new NumStream with no attached listeners.
+
+### `NumStream.emit`
+
+```up
+func NumStream.emit(v: float) -> nil
+```
+
+Push a new numeric sample into this stream, notifying all downstream subscribers synchronously.
+
+Parameters:
+- `v`: Incoming float64 sample.
+
+### `NumStream.subscribe`
+
+```up
+func NumStream.subscribe(cb: (float) -> nil) -> NumStream
+```
+
+Subscribe a trailing block callback invoked on every emitted sample.
+
+Parameters:
+- `cb`: Subscriber callback (float) -> nil.
+
+Returns: This NumStream for chaining.
+
+### `NumStream.collect`
+
+```up
+func NumStream.collect() -> StreamCollector
+```
+
+Attach a StreamCollector sink to capture every emitted value.
+
+Returns: StreamCollector receiving all future values from this stream.
+
+### `NumStream.filter`
+
+```up
+func NumStream.filter(pred: (float) -> bool) -> NumStream
+```
+
+Derive a downstream NumStream that emits only values satisfying the predicate block.
+
+Parameters:
+- `pred`: Filter predicate (float) -> bool.
+
+Returns: Filtered NumStream.
+
+### `NumStream.map`
+
+```up
+func NumStream.map(f: (float) -> float) -> NumStream
+```
+
+Derive a downstream NumStream transforming each emitted value via a mapping block.
+
+Parameters:
+- `f`: Mapping transform (float) -> float.
+
+Returns: Mapped NumStream.
+
+### `NumStream.rollingMean`
+
+```up
+func NumStream.rollingMean(window: int) -> NumStream
+```
+
+Derive a downstream NumStream emitting the sliding-window arithmetic mean over the last window samples.
+
+Parameters:
+- `window`: Positive sliding window length.
+
+Returns: Rolling-mean NumStream.
+
+### `NumStream.rollingStd`
+
+```up
+func NumStream.rollingStd(window: int) -> NumStream
+```
+
+Derive a downstream NumStream emitting the sliding-window population standard deviation.
+
+Parameters:
+- `window`: Positive sliding window length.
+
+Returns: Rolling-std NumStream.
+
+### `NumStream.ema`
+
+```up
+func NumStream.ema(alpha: float) -> NumStream
+```
+
+Derive a downstream NumStream computing the Exponential Moving Average with smoothing factor alpha in (0, 1].
+
+Parameters:
+- `alpha`: Smoothing weight for the newest observation.
+
+Returns: EMA NumStream.
+
+### `NumStream.zscore`
+
+```up
+func NumStream.zscore(window: int) -> NumStream
+```
+
+Derive a downstream NumStream emitting the live rolling z-score (x - mean) / std over the trailing window.
+
+Parameters:
+- `window`: Positive sliding window length.
+
+Returns: Rolling z-score NumStream (emits 0.0 when window std is 0).
+
+### `NumStream.threshold`
+
+```up
+func NumStream.threshold(limit: float) -> NumStream
+```
+
+Derive a downstream NumStream emitting only samples whose magnitude exceeds limit (|x| > limit).
+
+Parameters:
+- `limit`: Non-negative threshold magnitude.
+
+Returns: Threshold-alert NumStream.
+
+### `WatchValue`
+
+```up
+class WatchValue
+```
+
+Reactive watched float64 signal mirroring up's watch / .stream() / .subscribe() pattern.
+
+Fields:
+- `val: float`
+- `outStream: NumStream`
+
+### `WatchValue.init`
+
+```up
+func WatchValue.init(initVal: float) -> WatchValue
+```
+
+Initialize a WatchValue with an initial numeric value.
+
+Parameters:
+- `initVal`: Initial float64 value.
+
+### `WatchValue.get`
+
+```up
+func WatchValue.get() -> float
+```
+
+Read the current value of this watched signal.
+
+Returns: Current float64 value.
+
+### `WatchValue.set`
+
+```up
+func WatchValue.set(nextVal: float) -> nil
+```
+
+Update the watched value and notify all change subscribers and downstream .stream() pipelines.
+
+Parameters:
+- `nextVal`: New float64 value.
+
+### `WatchValue.feed`
+
+```up
+func WatchValue.feed(samples: NdArray) -> nil
+```
+
+Push a sequence of values from an NdArray into this reactive signal in order.
+
+Parameters:
+- `samples`: NdArray of observations to feed through the reactive pipeline.
+
+### `WatchValue.subscribe`
+
+```up
+func WatchValue.subscribe(cb: (float, float) -> nil) -> nil
+```
+
+Subscribe to (oldVal, newVal) transitions on this watched signal.
+
+Parameters:
+- `cb`: Callback receiving (oldValue, newValue).
+
+### `WatchValue.subscriberCount`
+
+```up
+func WatchValue.subscriberCount() -> int
+```
+
+Return the number of direct change subscribers attached to this watched signal.
+
+Returns: Subscriber count.
+
+### `WatchValue.unsubscribeAll`
+
+```up
+func WatchValue.unsubscribeAll() -> nil
+```
+
+Remove all direct change subscribers from this watched signal.
+
+### `WatchValue.stream`
+
+```up
+func WatchValue.stream() -> NumStream
+```
+
+Access the composable NumStream fed by every update to this watched signal.
+
+Returns: Downstream NumStream.
+
+### `watchValue`
+
+```up
+func watchValue(initVal: float = 0.0) -> WatchValue
+```
+
+Construct a new reactive watched float64 signal with the given initial value.
+
+Parameters:
+- `initVal`: Starting scalar value (default 0.0).
+
+Returns: Initialized WatchValue signal.
+
+```up
+sensor = watchValue(0.0)
+alerts = sensor.stream().ema(0.5).threshold(2.0).collect()
+sensor.feed([1.0, 2.0, 5.0].toNdArray())
+```
+
+### `ArrayStream`
+
+```up
+class ArrayStream
+```
+
+Reactive stream emitting transformed NdArray frames.
+
+### `ArrayStream.init`
+
+```up
+func ArrayStream.init() -> ArrayStream
+```
+
+Initialize an empty ArrayStream.
+
+### `ArrayStream.emit`
+
+```up
+func ArrayStream.emit(frame: NdArray) -> nil
+```
+
+Emit an NdArray frame to all attached subscribers.
+
+Parameters:
+- `frame`: Incoming NdArray snapshot.
+
+### `ArrayStream.map`
+
+```up
+func ArrayStream.map(f: (NdArray) -> NdArray) -> ArrayStream
+```
+
+Derive a downstream ArrayStream transforming each incoming NdArray frame.
+
+Parameters:
+- `f`: Frame transform (NdArray) -> NdArray.
+
+Returns: Transformed ArrayStream.
+
+### `ArrayStream.subscribe`
+
+```up
+func ArrayStream.subscribe(cb: (NdArray) -> nil) -> ArrayStream
+```
+
+Subscribe a callback invoked on every emitted NdArray frame.
+
+Parameters:
+- `cb`: Subscriber callback (NdArray) -> nil.
+
+Returns: This ArrayStream.
+
+### `WatchArray`
+
+```up
+class WatchArray
+```
+
+Reactive watched NdArray container emitting snapshots into an ArrayStream on every update.
+
+Fields:
+- `current: NdArray`
+- `outStream: ArrayStream`
+
+### `WatchArray.init`
+
+```up
+func WatchArray.init(initArr: NdArray) -> WatchArray
+```
+
+Initialize a WatchArray with an initial NdArray snapshot.
+
+Parameters:
+- `initArr`: Initial NdArray.
+
+### `WatchArray.get`
+
+```up
+func WatchArray.get() -> NdArray
+```
+
+Return the latest NdArray snapshot.
+
+Returns: Current NdArray.
+
+### `WatchArray.set`
+
+```up
+func WatchArray.set(nextArr: NdArray) -> nil
+```
+
+Replace the current NdArray snapshot and emit it downstream.
+
+Parameters:
+- `nextArr`: Updated NdArray.
+
+### `WatchArray.stream`
+
+```up
+func WatchArray.stream() -> ArrayStream
+```
+
+Access the composable ArrayStream fed by updates to this WatchArray.
+
+Returns: Downstream ArrayStream.
+
+### `watchArray`
+
+```up
+func watchArray(initArr: NdArray) -> WatchArray
+```
+
+Construct a new reactive WatchArray initialized with the given NdArray.
+
+Parameters:
+- `initArr`: Starting NdArray snapshot.
+
+Returns: Initialized WatchArray.
