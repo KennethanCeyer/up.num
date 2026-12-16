@@ -505,8 +505,9 @@ class NumRng {
     ## @param weights Optional non-negative probability weights matching a.size (empty for uniform).
     ## @return 1D NdArray of sampled elements.
     func choice(a: NdArray, size: int, replace: bool = true, weights: List<float> = []) -> NdArray {
-        c = a.flatten()
-        n = c.size
+        src = a.flatten()
+        srcData = src.data
+        n = src.size
         if n == 0 || size < 0 { throw Error("choice requires non-empty array and non-negative size") }
         if !replace && size > n { throw Error("cannot take a larger sample than population without replacement") }
         hasWeights = len(weights) > 0
@@ -515,12 +516,12 @@ class NumRng {
         if !hasWeights {
             if replace {
                 for i in range(size) {
-                    out[i] = c.data[this.randint(0, n)]
+                    out[i] = srcData[this.randint(0, n)]
                 }
             } else {
                 perm = this.permutation(n)
                 for i in range(size) {
-                    out[i] = c.data[perm[i]]
+                    out[i] = srcData[perm[i]]
                 }
             }
             return NdArray([size], out)
@@ -541,7 +542,7 @@ class NumRng {
                     break
                 }
             }
-            out[i] = c.data[picked]
+            out[i] = srcData[picked]
             if !replace { remW[picked] = 0.0 }
         }
         return NdArray([size], out)
@@ -552,26 +553,35 @@ class NumRng {
     ## @param a Input NdArray.
     ## @return New NdArray with shuffled elements along axis 0.
     func shuffle(a: NdArray) -> NdArray {
-        c = a.toContiguous()
-        if len(c.shape) <= 1 {
-            n = c.size
-            perm = this.permutation(n)
-            out = listFill(n, 0.0)
-            for i in range(n) { out[i] = c.data[perm[i]] }
-            return NdArray(c.shape, out)
+        src = a.toContiguous()
+        srcData = src.data
+        sz = src.size
+        if len(src.shape) <= 1 {
+            perm = this.permutation(sz)
+            out = listFill(sz, 0.0)
+            i = 0
+            while i < sz {
+                out[i] = srcData[perm[i]]
+                i += 1
+            }
+            return NdArray(src.shape.clone(), out)
         }
-        rows = c.shape[0]
-        rowSize = c.size / rows
+        rows = src.shape[0]
+        rowSize = sz / rows
         perm = this.permutation(rows)
-        out = listFill(c.size, 0.0)
-        for r in range(rows) {
+        out = listFill(sz, 0.0)
+        r = 0
+        while r < rows {
             srcBase = perm[r] * rowSize
             dstBase = r * rowSize
-            for k in range(rowSize) {
-                out[dstBase + k] = c.data[srcBase + k]
+            k = 0
+            while k < rowSize {
+                out[dstBase + k] = srcData[srcBase + k]
+                k += 1
             }
+            r += 1
         }
-        return NdArray(c.shape, out)
+        return NdArray(src.shape.clone(), out)
     }
 
     ## Generate a random Fisher-Yates permutation of integers 0 through n - 1.
