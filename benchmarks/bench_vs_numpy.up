@@ -1,0 +1,206 @@
+# Head-to-head numerical benchmark suite for up.num vs NumPy (compiled with `up build -O3`).
+# Emits machine-readable lines:
+#   METRIC <id> <median_ms> <checksum>
+
+import time
+import math
+import mod
+
+func medianMs(samplesUs: List<int>) -> float {
+    n = len(samplesUs)
+    s = samplesUs.clone()
+    for i in range(n) {
+        for j in range(i + 1, n) {
+            if s[j] < s[i] {
+                t = s[i]; s[i] = s[j]; s[j] = t
+            }
+        }
+    }
+    if (n & 1) == 1 { return float(s[n / 2]) / 1000.0 }
+    return float(s[n / 2 - 1] + s[n / 2]) / 2000.0
+}
+
+func emitMetric(id: str, ms: float, chk: float) {
+    print("METRIC", id, formatFloat(ms, 4), formatFloat(chk, 6))
+}
+
+func main() {
+    print("BACKEND", blasBackend())
+    rng = NumRng(42)
+    a128 = rng.ndRandn([128, 128]); b128 = rng.ndRandn([128, 128])
+    a256 = rng.ndRandn([256, 256]); b256 = rng.ndRandn([256, 256])
+    a512 = rng.ndRandn([512, 512]); b512 = rng.ndRandn([512, 512])
+    lu256 = ndAdd(a256, ndMulScalar(ndEye(256), 20.0))
+    rhs256 = rng.ndRandn([256])
+    spd256 = ndAdd(ndMatmul(a256.transpose2D(), a256), ndMulScalar(ndEye(256), 10.0))
+    qr128 = rng.ndRandn([128, 128])
+    svd64 = rng.ndRandn([64, 64])
+    sym64 = ndAdd(svd64, svd64.transpose2D())
+    sig16k = rng.ndRandn([16384])
+    sig65k = rng.ndRandn([65536])
+    img64 = rng.ndRandn([64, 64])
+    img256 = rng.ndRandn([256, 256])
+    v1mA = rng.ndRandn([1000000])
+    v1mB = rng.ndRandn([1000000])
+    m500k = rng.ndRandn([500, 1000])
+    bias500k = rng.ndRandn([1, 1000])
+    s100k = rng.ndRandn([100000])
+    mat1024 = rng.ndRandn([1024, 1024])
+    vec1024 = rng.ndRandn([1024])
+
+    for _ in range(3) { _ = ndMatmul(a128, b128) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(11) {
+        t0 = time.nowUs(); c = ndMatmul(a128, b128); ts.push(time.nowUs() - t0); chk = c.data[0]
+    }
+    emitMetric("gemm_128", medianMs(ts), chk)
+
+    for _ in range(3) { _ = ndMatmul(a256, b256) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(9) {
+        t0 = time.nowUs(); c = ndMatmul(a256, b256); ts.push(time.nowUs() - t0); chk = c.data[0]
+    }
+    emitMetric("gemm_256", medianMs(ts), chk)
+
+    for _ in range(2) { _ = ndMatmul(a512, b512) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(5) {
+        t0 = time.nowUs(); c = ndMatmul(a512, b512); ts.push(time.nowUs() - t0); chk = c.data[0]
+    }
+    emitMetric("gemm_512", medianMs(ts), chk)
+
+    for _ in range(3) { _ = linalgSolve(lu256, rhs256) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(9) {
+        t0 = time.nowUs(); x = linalgSolve(lu256, rhs256); ts.push(time.nowUs() - t0); chk = x.data[0]
+    }
+    emitMetric("lu_solve_256", medianMs(ts), chk)
+
+    for _ in range(2) { _ = linalgInv(lu256) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(7) {
+        t0 = time.nowUs(); x = linalgInv(lu256); ts.push(time.nowUs() - t0); chk = x.data[0]
+    }
+    emitMetric("inv_256", medianMs(ts), chk)
+
+    for _ in range(3) { _ = linalgDet(lu256) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(9) {
+        t0 = time.nowUs(); d = linalgDet(lu256); ts.push(time.nowUs() - t0); chk = 1.0
+    }
+    emitMetric("det_256", medianMs(ts), chk)
+
+    for _ in range(3) { _ = cholesky(spd256) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(9) {
+        t0 = time.nowUs(); l = cholesky(spd256); ts.push(time.nowUs() - t0); chk = l.data[0]
+    }
+    emitMetric("cholesky_256", medianMs(ts), chk)
+
+    for _ in range(3) { _ = qrDecomp(qr128) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(9) {
+        t0 = time.nowUs(); qr = qrDecomp(qr128); ts.push(time.nowUs() - t0); chk = qr.r.data[0]
+    }
+    emitMetric("qr_128", medianMs(ts), chk)
+
+    for _ in range(2) { _ = svd(svd64) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(7) {
+        t0 = time.nowUs(); sv = svd(svd64); ts.push(time.nowUs() - t0); chk = sv.s.data[0]
+    }
+    emitMetric("svd_64", medianMs(ts), chk)
+
+    for _ in range(2) { _ = eigh(sym64) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(7) {
+        t0 = time.nowUs(); eg = eigh(sym64); ts.push(time.nowUs() - t0); chk = eg.values.data[0]
+    }
+    emitMetric("eigh_64", medianMs(ts), chk)
+
+    for _ in range(3) { _ = ndMatvec(mat1024, vec1024) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(11) {
+        t0 = time.nowUs(); mv = ndMatvec(mat1024, vec1024); ts.push(time.nowUs() - t0); chk = mv.data[0]
+    }
+    emitMetric("matvec_1024", medianMs(ts), chk)
+
+    for _ in range(3) { _ = ndDot(v1mA, v1mB) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(11) {
+        t0 = time.nowUs(); chk = ndDot(v1mA, v1mB); ts.push(time.nowUs() - t0)
+    }
+    emitMetric("dot_1m", medianMs(ts), chk)
+
+    for _ in range(3) { _ = ndSum(v1mA) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(11) {
+        t0 = time.nowUs(); chk = ndSum(v1mA); ts.push(time.nowUs() - t0)
+    }
+    emitMetric("sum_1m", medianMs(ts), chk)
+
+    for _ in range(3) { _ = m500k.lazy().add(bias500k).sum() }
+    ts = List<int>(); chk = 0.0
+    for _ in range(11) {
+        t0 = time.nowUs(); chk = m500k.lazy().add(bias500k).sum(); ts.push(time.nowUs() - t0)
+    }
+    emitMetric("bcast_add_sum_500k", medianMs(ts), chk)
+
+    for _ in range(3) { _ = v1mA.lazy().subScalar(0.1).mulScalar(1.25).add(v1mB).clip(-2.0, 2.0).relu().sum() }
+    ts = List<int>(); chk = 0.0
+    for _ in range(9) {
+        t0 = time.nowUs()
+        chk = v1mA.lazy().subScalar(0.1).mulScalar(1.25).add(v1mB).clip(-2.0, 2.0).relu().sum()
+        ts.push(time.nowUs() - t0)
+    }
+    emitMetric("chain_5op_1m", medianMs(ts), chk)
+
+    for _ in range(3) { _ = fft(sig16k) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(11) {
+        t0 = time.nowUs(); sp = fft(sig16k); ts.push(time.nowUs() - t0); chk = sp.re[0]
+    }
+    emitMetric("fft_16k", medianMs(ts), chk)
+
+    for _ in range(2) { _ = fft(sig65k) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(9) {
+        t0 = time.nowUs(); sp = fft(sig65k); ts.push(time.nowUs() - t0); chk = sp.re[0]
+    }
+    emitMetric("fft_65k", medianMs(ts), chk)
+
+    for _ in range(2) { _ = rfft(sig65k) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(9) {
+        t0 = time.nowUs(); sp = rfft(sig65k); ts.push(time.nowUs() - t0); chk = sp.re[0]
+    }
+    emitMetric("rfft_65k", medianMs(ts), chk)
+
+    for _ in range(3) { _ = fft2(img64) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(11) {
+        t0 = time.nowUs(); sp = fft2(img64); ts.push(time.nowUs() - t0); chk = sp.re.data[0]
+    }
+    emitMetric("fft2_64", medianMs(ts), chk)
+
+    for _ in range(2) { _ = fft2(img256) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(7) {
+        t0 = time.nowUs(); sp = fft2(img256); ts.push(time.nowUs() - t0); chk = sp.re.data[0]
+    }
+    emitMetric("fft2_256", medianMs(ts), chk)
+
+    for _ in range(2) { _ = ndSort(s100k) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(7) {
+        t0 = time.nowUs(); so = ndSort(s100k); ts.push(time.nowUs() - t0); chk = so.data[0]
+    }
+    emitMetric("sort_100k", medianMs(ts), chk)
+
+    for _ in range(2) { _ = rng.ndRandn([1000000]) }
+    ts = List<int>(); chk = 0.0
+    for _ in range(7) {
+        t0 = time.nowUs(); rn = rng.ndRandn([1000000]); ts.push(time.nowUs() - t0); chk = rn.data[0]
+    }
+    emitMetric("rng_normal_1m", medianMs(ts), chk)
+}

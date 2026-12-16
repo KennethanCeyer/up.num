@@ -39,10 +39,16 @@ const MODULE_META = [
     summary: "Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms."
   },
   {
+    id: "blas",
+    file: "blas.up",
+    title: "Runtime BLAS/LAPACK Acceleration",
+    summary: "Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback."
+  },
+  {
     id: "linalg",
     file: "linalg.up",
     title: "Linear Algebra",
-    summary: "Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, QR, Jacobi eigendecomposition, SVD, and solvers."
+    summary: "Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers."
   },
   {
     id: "fft",
@@ -177,6 +183,10 @@ function parseModule(meta) {
 
     if (trimmed.startsWith("##")) {
       docBuffer.push(raw);
+      continue;
+    }
+
+    if (trimmed.startsWith("@")) {
       continue;
     }
 

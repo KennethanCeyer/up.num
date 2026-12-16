@@ -116,6 +116,76 @@ func rngNormalChunkPtr(outPtr: Ptr, start: int, stop: int, mean: float, std: flo
     return stop - start
 }
 
+## Handle the ~1.48% Ziggurat wedge/tail rejection exact fallback for Marsaglia-Tsang normal sampling.
+##
+## @param iz Initial Ziggurat layer index in [0, 255].
+## @param hz Signed 32-bit integer draw.
+## @param kn 256-entry Ziggurat integer threshold table.
+## @param wn 256-entry Ziggurat width scale table.
+## @param fn 256-entry Ziggurat density table.
+## @param st 4-element mutable Xoshiro256** state list [s0, s1, s2, s3].
+## @return Exact standard normal sample N(0, 1).
+func rngZigReject(iz: int, hz: int, kn: List<int>, wn: List<float>, fn: List<float>, st: List<int>) -> float {
+    s0 = st[0]; s1 = st[1]; s2 = st[2]; s3 = st[3]
+    r = 3.6541528853610088
+    invR = 1.0 / r
+    mask7 = 127
+    mask45 = (1 << 45) - 1
+    curIz = iz
+    curHz = hz
+    while true {
+        if curIz == 0 {
+            xTail = 0.0
+            yTail = 0.0
+            while true {
+                x5a = s1 * 5
+                r1 = ((x5a << 7) | ((x5a >> 57) & mask7)) * 9
+                t1 = s1 << 17
+                s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t1
+                s3 = (s3 << 45) | ((s3 >> 19) & mask45)
+                u1 = float(((r1 >> 11) & 9007199254740991) + 1) / 9007199254740993.0
+                x5b = s1 * 5
+                r2 = ((x5b << 7) | ((x5b >> 57) & mask7)) * 9
+                t2 = s1 << 17
+                s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t2
+                s3 = (s3 << 45) | ((s3 >> 19) & mask45)
+                u2 = float(((r2 >> 11) & 9007199254740991) + 1) / 9007199254740993.0
+                xTail = -math.log(u1) * invR
+                yTail = -math.log(u2)
+                if yTail + yTail >= xTail * xTail { break }
+            }
+            st[0] = s0; st[1] = s1; st[2] = s2; st[3] = s3
+            if curHz > 0 { return r + xTail }
+            return -(r + xTail)
+        }
+        x = float(curHz) * wn[curIz]
+        x5c = s1 * 5
+        r3 = ((x5c << 7) | ((x5c >> 57) & mask7)) * 9
+        t3 = s1 << 17
+        s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t3
+        s3 = (s3 << 45) | ((s3 >> 19) & mask45)
+        u3 = float((r3 >> 11) & 9007199254740991) / 9007199254740992.0
+        if fn[curIz] + u3 * (fn[curIz - 1] - fn[curIz]) < math.exp(-0.5 * x * x) {
+            st[0] = s0; st[1] = s1; st[2] = s2; st[3] = s3
+            return x
+        }
+        x5 = s1 * 5
+        res = ((x5 << 7) | ((x5 >> 57) & mask7)) * 9
+        t = s1 << 17
+        s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t
+        s3 = (s3 << 45) | ((s3 >> 19) & mask45)
+        curIz = res & 255
+        curHz = res >> 32
+        ahz = curHz
+        if ahz < 0 { ahz = -ahz }
+        if ahz < kn[curIz] {
+            st[0] = s0; st[1] = s1; st[2] = s2; st[3] = s3
+            return float(curHz) * wn[curIz]
+        }
+    }
+    return 0.0
+}
+
 ## Deterministic Xoshiro256** pseudo-random number generator with full NumPy Generator distribution parity.
 class NumRng {
     s0: int
@@ -124,6 +194,10 @@ class NumRng {
     s3: int
     hasSpare: bool
     spare: float
+    zigReady: bool
+    zigKn: List<int>
+    zigWn: List<float>
+    zigFn: List<float>
 
     ## Initialize a new NumRng seeded through SplitMix64 expansion.
     ##
@@ -136,6 +210,42 @@ class NumRng {
         this.s3 = splitMix64Next(st)
         this.hasSpare = false
         this.spare = 0.0
+        this.zigReady = false
+        this.zigKn = List<int>()
+        this.zigWn = List<float>()
+        this.zigFn = List<float>()
+    }
+
+    ## Lazily build and cache the 256-entry Marsaglia-Tsang Ziggurat tables on this generator.
+    func ensureZiggurat() {
+        if this.zigReady { return }
+        m1 = 2147483648.0
+        dn = 3.6541528853610088
+        tn = 3.6541528853610088
+        vn = 0.00492867323399
+        q = vn / math.exp(-0.5 * dn * dn)
+        kn = listFill(256, 0)
+        wn = listFill(256, 0.0)
+        fn = listFill(256, 0.0)
+        kn[0] = int((dn / q) * m1)
+        kn[1] = 0
+        wn[0] = q / m1
+        wn[255] = dn / m1
+        fn[0] = 1.0
+        fn[255] = math.exp(-0.5 * dn * dn)
+        i = 254
+        while i >= 1 {
+            dn = sqrt(-2.0 * math.log(vn / dn + math.exp(-0.5 * dn * dn)))
+            kn[i + 1] = int((dn / tn) * m1)
+            tn = dn
+            fn[i] = math.exp(-0.5 * dn * dn)
+            wn[i] = dn / m1
+            i -= 1
+        }
+        this.zigKn = kn
+        this.zigWn = wn
+        this.zigFn = fn
+        this.zigReady = true
     }
 
     ## Generate the next 64-bit signed integer from the Xoshiro256** engine.
@@ -401,7 +511,7 @@ class NumRng {
         return NdArray([n, d], out)
     }
 
-    ## Fill a new NdArray with uniform random floats in [lo, hi).
+    ## Fill a new NdArray with uniform random floats in [lo, hi) using a zero-call hoisted Xoshiro256** loop.
     ##
     ## @param shape Output array dimensions.
     ## @param lo Lower bound (inclusive).
@@ -410,18 +520,80 @@ class NumRng {
     func ndUniform(shape: List<int>, lo: float, hi: float) -> NdArray {
         sz = ndComputeSize(shape)
         out = listFill(sz, 0.0)
-        for i in range(sz) { out[i] = this.uniform(lo, hi) }
+        s0 = this.s0; s1 = this.s1; s2 = this.s2; s3 = this.s3
+        span = hi - lo
+        inv53 = 1.0 / 9007199254740992.0
+        mask7 = 127
+        mask45 = (1 << 45) - 1
+        for i in range(sz) {
+            x5 = s1 * 5
+            res = ((x5 << 7) | ((x5 >> 57) & mask7)) * 9
+            t = s1 << 17
+            s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t
+            s3 = (s3 << 45) | ((s3 >> 19) & mask45)
+            u = (res >> 11) & 9007199254740991
+            out[i] = lo + span * (float(u) * inv53)
+        }
+        this.s0 = s0; this.s1 = s1; this.s2 = s2; this.s3 = s3
         return NdArray(shape, out)
     }
 
-    ## Fill a new NdArray with standard normal N(0, 1) draws.
+    ## Fill a new NdArray with standard normal N(0, 1) draws via exact 256-layer Marsaglia-Tsang Ziggurat.
     ##
     ## @param shape Output array dimensions.
     ## @return NdArray populated with standard normal draws.
     func ndRandn(shape: List<int>) -> NdArray {
         sz = ndComputeSize(shape)
         out = listFill(sz, 0.0)
-        for i in range(sz) { out[i] = this.normal(0.0, 1.0) }
+        if sz == 0 { return NdArray(shape, out) }
+        this.ensureZiggurat()
+        kn = this.zigKn
+        wn = this.zigWn
+        fn = this.zigFn
+        s0 = this.s0; s1 = this.s1; s2 = this.s2; s3 = this.s3
+        mask7 = 127
+        mask45 = (1 << 45) - 1
+        cap = (sz >> 4) + 256
+        badIdx = listFill(cap, 0)
+        badIz = listFill(cap, 0)
+        badHz = listFill(cap, 0)
+        nbad = 0
+        # Pass 1: 98.5% fast path with ZERO function calls (full list hoisting + zero scope overhead)
+        for idx in range(sz) {
+            x5 = s1 * 5
+            res = ((x5 << 7) | ((x5 >> 57) & mask7)) * 9
+            t = s1 << 17
+            s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t
+            s3 = (s3 << 45) | ((s3 >> 19) & mask45)
+            iz = res & 255
+            hz = res >> 32
+            ahz = hz
+            if ahz < 0 { ahz = -ahz }
+            if ahz < kn[iz] {
+                out[idx] = float(hz) * wn[iz]
+            } else {
+                if nbad < cap {
+                    badIdx[nbad] = idx
+                    badIz[nbad] = iz
+                    badHz[nbad] = hz
+                    nbad += 1
+                } else {
+                    out[idx] = 1e300
+                }
+            }
+        }
+        st = [s0, s1, s2, s3]
+        for k in range(nbad) {
+            out[badIdx[k]] = rngZigReject(badIz[k], badHz[k], kn, wn, fn, st)
+        }
+        if nbad >= cap {
+            for idx in range(sz) {
+                if out[idx] > 1e200 {
+                    out[idx] = rngZigReject(0, 1, kn, wn, fn, st)
+                }
+            }
+        }
+        this.s0 = st[0]; this.s1 = st[1]; this.s2 = st[2]; this.s3 = st[3]
         return NdArray(shape, out)
     }
 

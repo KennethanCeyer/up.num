@@ -2,6 +2,7 @@
 
 import ndarray
 import ops
+import blas
 import linalg
 import fft
 import random

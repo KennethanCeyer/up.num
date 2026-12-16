@@ -85,84 +85,104 @@ func fftNextPow2(n: int) -> int {
     return p
 }
 
-## Compute an in-place iterative radix-2 Cooley-Tukey FFT or inverse FFT.
+## Run in-place radix-2 DIT butterfly stages on already bit-reversed complex buffers.
 ##
-## Uses single-pass bit-reversal copy, multiplication-free stages 2 and 4, and
-## precomputed per-stage twiddle tables to enable vectorization of inner butterflies.
+## Fuses stages 1 and 2 (size=4) into a single pass and specializes stage 3 (size=8)
+## with compile-time constants to eliminate twiddle table reads on the smallest stages.
 ##
-## @param reIn Input real components (length must be a power of 2).
-## @param imIn Input imaginary components (same length as reIn).
+## @param re Bit-reversed real component buffer of power-of-2 length n.
+## @param im Bit-reversed imaginary component buffer of power-of-2 length n.
+## @param n Power-of-2 transform length.
 ## @param inverse When true, computes the inverse transform scaled by 1/n.
-## @return Transformed ComplexVec.
-func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec {
-    n = len(reIn)
-    if n <= 1 { return ComplexVec(reIn.clone(), imIn.clone()) }
-    re = listFill(n, 0.0)
-    im = listFill(n, 0.0)
-    # Single-pass bit-reversal copy
-    j = 0
-    re[0] = reIn[0]
-    im[0] = imIn[0]
-    for i in range(1, n) {
-        bit = n >> 1
-        while (j & bit) != 0 {
-            j = j ^ bit
-            bit = bit >> 1
-        }
-        j = j ^ bit
-        re[j] = reIn[i]
-        im[j] = imIn[i]
-    }
-    # Stage 1 (size = 2): trivial twiddle w = 1
-    i = 0
-    while i < n {
-        uRe = re[i]
-        uIm = im[i]
-        vRe = re[i + 1]
-        vIm = im[i + 1]
-        re[i] = uRe + vRe
-        im[i] = uIm + vIm
-        re[i + 1] = uRe - vRe
-        im[i + 1] = uIm - vIm
-        i += 2
-    }
+func fftRadix2Stages(re: List<float>, im: List<float>, n: int, inverse: bool) {
+    if n <= 1 { return }
     if n >= 4 {
-        # Stage 2 (size = 4): trivial twiddles w0 = 1, w1 = +/- i
         i = 0
         if inverse {
             while i < n {
-                u0Re = re[i]; u0Im = im[i]
-                v0Re = re[i + 2]; v0Im = im[i + 2]
-                re[i] = u0Re + v0Re; im[i] = u0Im + v0Im
-                re[i + 2] = u0Re - v0Re; im[i + 2] = u0Im - v0Im
-                u1Re = re[i + 1]; u1Im = im[i + 1]
-                v1Re = re[i + 3]; v1Im = im[i + 3]
-                # (0 + 1i) * (v1Re + i v1Im) = -v1Im + i v1Re
-                re[i + 1] = u1Re - v1Im; im[i + 1] = u1Im + v1Re
-                re[i + 3] = u1Re + v1Im; im[i + 3] = u1Im - v1Re
+                r0 = re[i]; i0 = im[i]
+                r1 = re[i + 1]; i1 = im[i + 1]
+                r2 = re[i + 2]; i2 = im[i + 2]
+                r3 = re[i + 3]; i3 = im[i + 3]
+                t0r = r0 + r1; t0i = i0 + i1
+                t1r = r0 - r1; t1i = i0 - i1
+                t2r = r2 + r3; t2i = i2 + i3
+                t3r = r2 - r3; t3i = i2 - i3
+                re[i] = t0r + t2r; im[i] = t0i + t2i
+                re[i + 1] = t1r - t3i; im[i + 1] = t1i + t3r
+                re[i + 2] = t0r - t2r; im[i + 2] = t0i - t2i
+                re[i + 3] = t1r + t3i; im[i + 3] = t1i - t3r
                 i += 4
             }
         } else {
             while i < n {
-                u0Re = re[i]; u0Im = im[i]
-                v0Re = re[i + 2]; v0Im = im[i + 2]
-                re[i] = u0Re + v0Re; im[i] = u0Im + v0Im
-                re[i + 2] = u0Re - v0Re; im[i + 2] = u0Im - v0Im
-                u1Re = re[i + 1]; u1Im = im[i + 1]
-                v1Re = re[i + 3]; v1Im = im[i + 3]
-                # (0 - 1i) * (v1Re + i v1Im) = v1Im - i v1Re
-                re[i + 1] = u1Re + v1Im; im[i + 1] = u1Im - v1Re
-                re[i + 3] = u1Re - v1Im; im[i + 3] = u1Im + v1Re
+                r0 = re[i]; i0 = im[i]
+                r1 = re[i + 1]; i1 = im[i + 1]
+                r2 = re[i + 2]; i2 = im[i + 2]
+                r3 = re[i + 3]; i3 = im[i + 3]
+                t0r = r0 + r1; t0i = i0 + i1
+                t1r = r0 - r1; t1i = i0 - i1
+                t2r = r2 + r3; t2i = i2 + i3
+                t3r = r2 - r3; t3i = i2 - i3
+                re[i] = t0r + t2r; im[i] = t0i + t2i
+                re[i + 1] = t1r + t3i; im[i + 1] = t1i - t3r
+                re[i + 2] = t0r - t2r; im[i + 2] = t0i - t2i
+                re[i + 3] = t1r - t3i; im[i + 3] = t1i + t3r
                 i += 4
             }
         }
+    } else {
+        r0 = re[0]; i0 = im[0]; r1 = re[1]; i1 = im[1]
+        re[0] = r0 + r1; im[0] = i0 + i1
+        re[1] = r0 - r1; im[1] = i0 - i1
     }
     if n >= 8 {
+        s2 = 0.70710678118654752440
+        i = 0
+        if inverse {
+            while i < n {
+                u0r = re[i]; u0i = im[i]; v0r = re[i + 4]; v0i = im[i + 4]
+                re[i] = u0r + v0r; im[i] = u0i + v0i
+                re[i + 4] = u0r - v0r; im[i + 4] = u0i - v0i
+                u1r = re[i + 1]; u1i = im[i + 1]; v1r = re[i + 5]; v1i = im[i + 5]
+                t1r = s2 * (v1r - v1i); t1i = s2 * (v1r + v1i)
+                re[i + 1] = u1r + t1r; im[i + 1] = u1i + t1i
+                re[i + 5] = u1r - t1r; im[i + 5] = u1i - t1i
+                u2r = re[i + 2]; u2i = im[i + 2]; v2r = re[i + 6]; v2i = im[i + 6]
+                re[i + 2] = u2r - v2i; im[i + 2] = u2i + v2r
+                re[i + 6] = u2r + v2i; im[i + 6] = u2i - v2r
+                u3r = re[i + 3]; u3i = im[i + 3]; v3r = re[i + 7]; v3i = im[i + 7]
+                t3r = -s2 * (v3r + v3i); t3i = s2 * (v3r - v3i)
+                re[i + 3] = u3r + t3r; im[i + 3] = u3i + t3i
+                re[i + 7] = u3r - t3r; im[i + 7] = u3i - t3i
+                i += 8
+            }
+        } else {
+            while i < n {
+                u0r = re[i]; u0i = im[i]; v0r = re[i + 4]; v0i = im[i + 4]
+                re[i] = u0r + v0r; im[i] = u0i + v0i
+                re[i + 4] = u0r - v0r; im[i + 4] = u0i - v0i
+                u1r = re[i + 1]; u1i = im[i + 1]; v1r = re[i + 5]; v1i = im[i + 5]
+                t1r = s2 * (v1r + v1i); t1i = s2 * (v1i - v1r)
+                re[i + 1] = u1r + t1r; im[i + 1] = u1i + t1i
+                re[i + 5] = u1r - t1r; im[i + 5] = u1i - t1i
+                u2r = re[i + 2]; u2i = im[i + 2]; v2r = re[i + 6]; v2i = im[i + 6]
+                re[i + 2] = u2r + v2i; im[i + 2] = u2i - v2r
+                re[i + 6] = u2r - v2i; im[i + 6] = u2i + v2r
+                u3r = re[i + 3]; u3i = im[i + 3]; v3r = re[i + 7]; v3i = im[i + 7]
+                t3r = s2 * (v3i - v3r); t3i = -s2 * (v3r + v3i)
+                re[i + 3] = u3r + t3r; im[i + 3] = u3i + t3i
+                re[i + 7] = u3r - t3r; im[i + 7] = u3i - t3i
+                i += 8
+            }
+        }
+    }
+    if n >= 16 {
         sgn = -2.0 * NUM_PI
         if inverse { sgn = 2.0 * NUM_PI }
         twRe = listFill(n >> 1, 0.0)
         twIm = listFill(n >> 1, 0.0)
-        size = 8
+        size = 16
         while size <= n {
             half = size >> 1
             ang = sgn / float(size)
@@ -206,7 +226,117 @@ func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVe
             im[k] *= invN
         }
     }
+}
+
+## Compute an in-place iterative radix-2 Cooley-Tukey FFT or inverse FFT.
+##
+## Uses single-pass bit-reversal copy, fused multiplication-free stages 2, 4, and 8,
+## and precomputed per-stage twiddle tables to enable vectorization of inner butterflies.
+##
+## @param reIn Input real components (length must be a power of 2).
+## @param imIn Input imaginary components (same length as reIn).
+## @param inverse When true, computes the inverse transform scaled by 1/n.
+## @return Transformed ComplexVec.
+func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec {
+    n = len(reIn)
+    if n <= 1 { return ComplexVec(reIn.clone(), imIn.clone()) }
+    re = listFill(n, 0.0)
+    im = listFill(n, 0.0)
+    j = 0
+    re[0] = reIn[0]
+    im[0] = imIn[0]
+    for i in range(1, n) {
+        bit = n >> 1
+        while (j & bit) != 0 {
+            j = j ^ bit
+            bit = bit >> 1
+        }
+        j = j ^ bit
+        re[j] = reIn[i]
+        im[j] = imIn[i]
+    }
+    fftRadix2Stages(re, im, n, inverse)
     return ComplexVec(re, im)
+}
+
+## Compute a power-of-2 real-input FFT via a single-pass bit-reversed N/2-point complex transform.
+##
+## Cuts butterfly count and working memory in half compared to zero-padded complex FFT.
+##
+## @param src Real input float64 list of power-of-2 length n >= 4.
+## @param fullOut When true, mirrors Hermitian conjugates to produce all n bins; when false, returns n/2 + 1 bins.
+## @return ComplexVec spectrum.
+func fftRealPacked(src: List<float>, fullOut: bool) -> ComplexVec {
+    n = len(src)
+    half = n >> 1
+    re = listFill(half, 0.0)
+    im = listFill(half, 0.0)
+    j = 0
+    re[0] = src[0]
+    im[0] = src[1]
+    for i in range(1, half) {
+        bit = half >> 1
+        while (j & bit) != 0 {
+            j = j ^ bit
+            bit = bit >> 1
+        }
+        j = j ^ bit
+        re[j] = src[i << 1]
+        im[j] = src[(i << 1) + 1]
+    }
+    fftRadix2Stages(re, im, half, false)
+    outLen = half + 1
+    if fullOut { outLen = n }
+    outRe = listFill(outLen, 0.0)
+    outIm = listFill(outLen, 0.0)
+    outRe[0] = re[0] + im[0]
+    outRe[half] = re[0] - im[0]
+    ang = -2.0 * NUM_PI / float(n)
+    wsr = math.cos(ang)
+    wsi = math.sin(ang)
+    wr = wsr
+    wi = wsi
+    lim = (half >> 1) + 1
+    if fullOut {
+        for k in range(1, lim) {
+            nk = half - k
+            zkr = re[k]; zki = im[k]
+            znr = re[nk]; zni = im[nk]
+            er = 0.5 * (zkr + znr)
+            ei = 0.5 * (zki - zni)
+            or2 = 0.5 * (zki + zni)
+            oi2 = 0.5 * (znr - zkr)
+            tr = wr * or2 - wi * oi2
+            ti = wr * oi2 + wi * or2
+            fkRe = er + tr; fkIm = ei + ti
+            fnkRe = er - tr; fnkIm = ti - ei
+            outRe[k] = fkRe; outIm[k] = fkIm
+            outRe[n - k] = fkRe; outIm[n - k] = -fkIm
+            outRe[nk] = fnkRe; outIm[nk] = fnkIm
+            outRe[n - nk] = fnkRe; outIm[n - nk] = -fnkIm
+            nwr = wr * wsr - wi * wsi
+            wi = wr * wsi + wi * wsr
+            wr = nwr
+        }
+    } else {
+        for k in range(1, lim) {
+            nk = half - k
+            zkr = re[k]; zki = im[k]
+            znr = re[nk]; zni = im[nk]
+            er = 0.5 * (zkr + znr)
+            ei = 0.5 * (zki - zni)
+            or2 = 0.5 * (zki + zni)
+            oi2 = 0.5 * (znr - zkr)
+            tr = wr * or2 - wi * oi2
+            ti = wr * oi2 + wi * or2
+            outRe[k] = er + tr; outIm[k] = ei + ti
+            outRe[nk] = er - tr; outIm[nk] = ti - ei
+            nwr = wr * wsr - wi * wsi
+            wi = wr * wsi + wi * wsr
+            wr = nwr
+        }
+    }
+    return ComplexVec(outRe, outIm)
 }
 
 ## Compute a direct O(n^2) Discrete Fourier Transform for arbitrary non-power-of-2 lengths.
@@ -253,6 +383,7 @@ func dftDirect(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVe
 func fft(x: NdArray) -> ComplexVec {
     flat = x.asContiguous()
     n = flat.size
+    if n >= 4 && fftIsPow2(n) { return fftRealPacked(flat.data, true) }
     im = listFill(n, 0.0)
     if fftIsPow2(n) { return fftRadix2(flat.data, im, false) }
     return dftDirect(flat.data, im, false)
@@ -270,10 +401,15 @@ func ifft(spec: ComplexVec) -> ComplexVec {
 
 ## Compute the one-sided real FFT returning the first n/2 + 1 non-negative frequency bins.
 ##
+## Uses an N/2-point real-packed transform for power-of-2 inputs to halve FLOPs and memory.
+##
 ## @param x Real input NdArray.
 ## @return Half-spectrum ComplexVec of length x.size / 2 + 1.
 func rfft(x: NdArray) -> ComplexVec {
-    full = fft(x)
+    flat = x.asContiguous()
+    n = flat.size
+    if n >= 4 && fftIsPow2(n) { return fftRealPacked(flat.data, false) }
+    full = fft(flat)
     half = full.len() / 2 + 1
     re = listFill(half, 0.0)
     im = listFill(half, 0.0)
@@ -480,9 +616,118 @@ class ComplexMat {
     }
 }
 
+## Precompute bit-reversal permutation table for power-of-2 length n.
+##
+## @param n Power-of-2 transform length.
+## @return Bit-reversed index list of length n.
+func fftBitRevTable(n: int) -> List<int> {
+    br = listFill(n, 0)
+    j = 0
+    for i in range(1, n) {
+        bit = n >> 1
+        while (j & bit) != 0 { j = j ^ bit; bit = bit >> 1 }
+        j = j ^ bit
+        br[i] = j
+    }
+    return br
+}
+
+## Precompute packed forward twiddle cosine and sine tables for stages >= 16 of length n.
+##
+## @param n Power-of-2 transform length.
+## @return Two-element list [twRe, twIm].
+func fftForwardTwiddles(n: int) -> List<List<float>> {
+    twRe = listFill(n, 0.0)
+    twIm = listFill(n, 0.0)
+    size = 16
+    twOff = 0
+    while size <= n {
+        half = size >> 1
+        ang = -2.0 * NUM_PI / float(size)
+        wsr = math.cos(ang); wsi = math.sin(ang)
+        wr = 1.0; wi = 0.0
+        for k in range(half) {
+            twRe[twOff + k] = wr; twIm[twOff + k] = wi
+            nwr = wr * wsr - wi * wsi
+            wi = wr * wsi + wi * wsr
+            wr = nwr
+        }
+        twOff += half
+        size = size << 1
+    }
+    return [twRe, twIm]
+}
+
+## Run in-place forward radix-2 stages on bit-reversed buffers using precomputed twiddle tables.
+##
+## @param re Bit-reversed real buffer of length n.
+## @param im Bit-reversed imaginary buffer of length n.
+## @param n Power-of-2 transform length.
+## @param twRe Precomputed twiddle cosines from fftForwardTwiddles.
+## @param twIm Precomputed twiddle sines from fftForwardTwiddles.
+func fftStagesPrecomp(re: List<float>, im: List<float>, n: int, twRe: List<float>, twIm: List<float>) {
+    if n >= 4 {
+        i = 0
+        while i < n {
+            r0 = re[i]; i0 = im[i]; r1 = re[i + 1]; i1 = im[i + 1]
+            r2 = re[i + 2]; i2 = im[i + 2]; r3 = re[i + 3]; i3 = im[i + 3]
+            t0r = r0 + r1; t0i = i0 + i1; t1r = r0 - r1; t1i = i0 - i1
+            t2r = r2 + r3; t2i = i2 + i3; t3r = r2 - r3; t3i = i2 - i3
+            re[i] = t0r + t2r; im[i] = t0i + t2i
+            re[i + 1] = t1r + t3i; im[i + 1] = t1i - t3r
+            re[i + 2] = t0r - t2r; im[i + 2] = t0i - t2i
+            re[i + 3] = t1r - t3i; im[i + 3] = t1i + t3r
+            i += 4
+        }
+    } else if n == 2 {
+        r0 = re[0]; i0 = im[0]; r1 = re[1]; i1 = im[1]
+        re[0] = r0 + r1; im[0] = i0 + i1
+        re[1] = r0 - r1; im[1] = i0 - i1
+    }
+    if n >= 8 {
+        s2 = 0.70710678118654752440
+        i = 0
+        while i < n {
+            u0r = re[i]; u0i = im[i]; v0r = re[i + 4]; v0i = im[i + 4]
+            re[i] = u0r + v0r; im[i] = u0i + v0i; re[i + 4] = u0r - v0r; im[i + 4] = u0i - v0i
+            u1r = re[i + 1]; u1i = im[i + 1]; v1r = re[i + 5]; v1i = im[i + 5]
+            t1r = s2 * (v1r + v1i); t1i = s2 * (v1i - v1r)
+            re[i + 1] = u1r + t1r; im[i + 1] = u1i + t1i; re[i + 5] = u1r - t1r; im[i + 5] = u1i - t1i
+            u2r = re[i + 2]; u2i = im[i + 2]; v2r = re[i + 6]; v2i = im[i + 6]
+            re[i + 2] = u2r + v2i; im[i + 2] = u2i - v2r; re[i + 6] = u2r - v2i; im[i + 6] = u2i + v2r
+            u3r = re[i + 3]; u3i = im[i + 3]; v3r = re[i + 7]; v3i = im[i + 7]
+            t3r = s2 * (v3i - v3r); t3i = -s2 * (v3r + v3i)
+            re[i + 3] = u3r + t3r; im[i + 3] = u3i + t3i; re[i + 7] = u3r - t3r; im[i + 7] = u3i - t3i
+            i += 8
+        }
+    }
+    size = 16
+    twOff = 0
+    while size <= n {
+        half = size >> 1
+        i = 0
+        while i < n {
+            iHalf = i + half
+            for k in range(half) {
+                wRe2 = twRe[twOff + k]; wIm2 = twIm[twOff + k]
+                uRe = re[i + k]; uIm = im[i + k]
+                vr = re[iHalf + k]; vi = im[iHalf + k]
+                tRe = wRe2 * vr - wIm2 * vi
+                tIm = wRe2 * vi + wIm2 * vr
+                re[i + k] = uRe + tRe; im[i + k] = uIm + tIm
+                re[iHalf + k] = uRe - tRe; im[iHalf + k] = uIm - tIm
+            }
+            i += size
+        }
+        twOff += half
+        size = size << 1
+    }
+}
+
 ## Compute the separable 2D forward Discrete Fourier Transform of a real 2D matrix.
 ##
-## Applies 1D transforms along every row followed by every column.
+## Uses precomputed twiddle/bit-reversal tables, N/2 real-packed row transforms, and
+## Hermitian-conjugate column mirroring for power-of-2 shapes >= 4x4.
 ##
 ## @param a Input 2D real NdArray of shape [rows, cols].
 ## @return ComplexMat frequency spectrum of shape [rows, cols].
@@ -491,9 +736,82 @@ class ComplexMat {
 ##   spec2d = fft2(ndOnes([16, 16]))
 func fft2(a: NdArray) -> ComplexMat {
     if a.ndim() != 2 { throw Error("fft2 requires a 2D array") }
-    src = a.toContiguous()
+    src = a.asContiguous()
     r = src.shape[0]
     c = src.shape[1]
+    if r >= 4 && c >= 4 && fftIsPow2(r) && fftIsPow2(c) {
+        sd = src.data
+        outRe = listFill(r * c, 0.0)
+        outIm = listFill(r * c, 0.0)
+        halfC = c >> 1
+        twC = fftForwardTwiddles(halfC)
+        twCRe = twC[0]; twCIm = twC[1]
+        brC = fftBitRevTable(halfC)
+        angC = -2.0 * NUM_PI / float(c)
+        wsrC = math.cos(angC); wsiC = math.sin(angC)
+        uTwRe = listFill(halfC, 0.0)
+        uTwIm = listFill(halfC, 0.0)
+        wr = wsrC; wi = wsiC
+        limC = (halfC >> 1) + 1
+        for k in range(1, limC) {
+            uTwRe[k] = wr; uTwIm[k] = wi
+            nwr = wr * wsrC - wi * wsiC
+            wi = wr * wsiC + wi * wsrC
+            wr = nwr
+        }
+        bRe = listFill(halfC, 0.0)
+        bIm = listFill(halfC, 0.0)
+        for i in range(r) {
+            base = i * c
+            for k in range(halfC) {
+                j = brC[k]
+                bRe[j] = sd[base + (k << 1)]
+                bIm[j] = sd[base + (k << 1) + 1]
+            }
+            fftStagesPrecomp(bRe, bIm, halfC, twCRe, twCIm)
+            outRe[base] = bRe[0] + bIm[0]
+            outRe[base + halfC] = bRe[0] - bIm[0]
+            for k in range(1, limC) {
+                nk = halfC - k
+                zkr = bRe[k]; zki = bIm[k]; znr = bRe[nk]; zni = bIm[nk]
+                er = 0.5 * (zkr + znr); ei = 0.5 * (zki - zni)
+                or2 = 0.5 * (zki + zni); oi2 = 0.5 * (znr - zkr)
+                tr = uTwRe[k] * or2 - uTwIm[k] * oi2
+                ti = uTwRe[k] * oi2 + uTwIm[k] * or2
+                fkRe = er + tr; fkIm = ei + ti
+                fnkRe = er - tr; fnkIm = ti - ei
+                outRe[base + k] = fkRe; outIm[base + k] = fkIm
+                outRe[base + c - k] = fkRe; outIm[base + c - k] = -fkIm
+                outRe[base + nk] = fnkRe; outIm[base + nk] = fnkIm
+                outRe[base + c - nk] = fnkRe; outIm[base + c - nk] = -fnkIm
+            }
+        }
+        twR = fftForwardTwiddles(r)
+        twRRe = twR[0]; twRIm = twR[1]
+        brR = fftBitRevTable(r)
+        cRe = listFill(r, 0.0)
+        cIm = listFill(r, 0.0)
+        for j in range(halfC + 1) {
+            for i in range(r) {
+                ri = brR[i]
+                idx = i * c + j
+                cRe[ri] = outRe[idx]; cIm[ri] = outIm[idx]
+            }
+            fftStagesPrecomp(cRe, cIm, r, twRRe, twRIm)
+            for i in range(r) {
+                outRe[i * c + j] = cRe[i]; outIm[i * c + j] = cIm[i]
+            }
+            if j > 0 && j < halfC {
+                mj = c - j
+                outRe[mj] = cRe[0]; outIm[mj] = -cIm[0]
+                for i in range(1, r) {
+                    outRe[(r - i) * c + mj] = cRe[i]
+                    outIm[(r - i) * c + mj] = -cIm[i]
+                }
+            }
+        }
+        return ComplexMat(r, c, NdArray([r, c], outRe), NdArray([r, c], outIm))
+    }
     rowRe = listFill(r * c, 0.0)
     rowIm = listFill(r * c, 0.0)
     zeroCol = listFill(c, 0.0)

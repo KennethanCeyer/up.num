@@ -1,0 +1,242 @@
+# up.num: Optional zero-dependency runtime native BLAS/LAPACK accelerator (Accelerate, OpenBLAS, MKL, BLIS)
+
+import c
+import os
+import NdArray from ndarray
+
+## External LP64 CBLAS double-precision GEMM binding (cblas_dgemm).
+@c.extern(lib = "up_num_blas", sym = "cblas_dgemm")
+func extCblasDgemm(order: int32, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: float64, cBuf: Ptr, ldc: int32) -> nil
+
+## External ILP64 scipy-openblas64 double-precision GEMM binding (scipy_cblas_dgemm64_).
+@c.extern(lib = "up_num_blas", sym = "scipy_cblas_dgemm64_")
+func extScipyDgemm64(order: int32, ta: int32, tb: int32, m: int64, n: int64, k: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64, beta: float64, cBuf: Ptr, ldc: int64) -> nil
+
+## External LP64 LAPACK linear system solver binding (dgesv_).
+@c.extern(lib = "up_num_blas", sym = "dgesv_")
+func extLapackDgesv(n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
+
+## External ILP64 scipy-openblas64 LAPACK linear system solver binding (scipy_dgesv_64_).
+@c.extern(lib = "up_num_blas", sym = "scipy_dgesv_64_")
+func extScipyDgesv64(n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
+
+## External LP64 LAPACK Cholesky factorization binding (dpotrf_).
+@c.extern(lib = "up_num_blas", sym = "dpotrf_")
+func extLapackDpotrf(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
+
+## External ILP64 scipy-openblas64 LAPACK Cholesky factorization binding (scipy_dpotrf_64_).
+@c.extern(lib = "up_num_blas", sym = "scipy_dpotrf_64_")
+func extScipyDpotrf64(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
+
+## External LP64 LAPACK LU factorization binding (dgetrf_).
+@c.extern(lib = "up_num_blas", sym = "dgetrf_")
+func extLapackDgetrf(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> nil
+
+## External LP64 LAPACK LU-based matrix inversion binding (dgetri_).
+@c.extern(lib = "up_num_blas", sym = "dgetri_")
+func extLapackDgetri(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+
+## External ILP64 scipy-openblas64 LAPACK LU factorization binding (scipy_dgetrf_64_).
+@c.extern(lib = "up_num_blas", sym = "scipy_dgetrf_64_")
+func extScipyDgetrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> nil
+
+## External ILP64 scipy-openblas64 LAPACK LU-based matrix inversion binding (scipy_dgetri_64_).
+@c.extern(lib = "up_num_blas", sym = "scipy_dgetri_64_")
+func extScipyDgetri64(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+
+## Copy a contiguous float64 list into a raw CMem pointer buffer.
+##
+## @param src Source List<float>.
+## @param dst Destination Ptr with at least len(src) * 8 bytes.
+func blasPackF64(src: List<float>, dst: Ptr) {
+    n = len(src)
+    for i in range(n) { dst.writeF64(i * 8, src[i]) }
+}
+
+## Copy a row-major square float64 matrix into column-major layout inside a raw CMem buffer.
+##
+## @param src Row-major flattened n x n list.
+## @param n Matrix dimension.
+## @param dst Destination Ptr with at least n * n * 8 bytes.
+func blasPackColMajor(src: List<float>, n: int, dst: Ptr) {
+    for i in range(n) {
+        ib = i * n
+        for j in range(n) { dst.writeF64((j * n + i) * 8, src[ib + j]) }
+    }
+}
+
+## Copy n float64 elements out of a raw CMem pointer into a newly allocated List<float>.
+##
+## @param src Source Ptr.
+## @param n Number of float64 elements.
+## @return Newly populated List<float>.
+func blasUnpackF64(src: Ptr, n: int) -> List<float> {
+    out = listFill(n, 0.0)
+    outLen = len(out)
+    for i in range(outLen) { out[i] = src.readF64(i * 8) }
+    return out
+}
+
+## Register optional LAPACK routine flags for an already-loaded BLAS library alias.
+##
+## @param is64 True for ILP64 scipy-openblas64 symbols, false for standard LP64 LAPACK symbols.
+func blasProbeLapackFlags(is64: bool) {
+    sSolve = "dgesv_"; sChol = "dpotrf_"; sInv = "dgetri_"
+    if is64 { sSolve = "scipy_dgesv_64_"; sChol = "scipy_dpotrf_64_"; sInv = "scipy_dgetri_64_" }
+    if c.hasSym("up_num_blas", sSolve) { c.setGlobal(241, c.null().offset(1)) }
+    if c.hasSym("up_num_blas", sChol) { c.setGlobal(242, c.null().offset(1)) }
+    if c.hasSym("up_num_blas", sInv) { c.setGlobal(243, c.null().offset(1)) }
+}
+
+## Probe and cache optional high-performance system BLAS/LAPACK libraries at runtime without compile-time dependencies.
+##
+## Honors UP_NUM_NO_BLAS=1 to force pure-up execution and UP_NUM_BLAS_LIB=/path/to/lib for custom OpenBLAS/MKL/Accelerate paths.
+##
+## @return Mode code: 2 for LP64 CBLAS/LAPACK, 3 for ILP64 scipy-openblas64, or 1 for pure-up fallback.
+func blasProbeMode() -> int {
+    cached = c.getGlobal(240).addr()
+    if cached != 0 { return cached }
+    if os.env("UP_NUM_NO_BLAS") == "1" {
+        c.setGlobal(240, c.null().offset(1))
+        return 1
+    }
+    custom = os.env("UP_NUM_BLAS_LIB")
+    if custom != "" {
+        spec = "@reg:up_num_blas=" + custom
+        if c.hasSym(spec, "cblas_dgemm") {
+            c.setGlobal(240, c.null().offset(2)); blasProbeLapackFlags(false); return 2
+        }
+        if c.hasSym(spec, "scipy_cblas_dgemm64_") {
+            c.setGlobal(240, c.null().offset(3)); blasProbeLapackFlags(true); return 3
+        }
+    }
+    cands = [
+        "/System/Library/Frameworks/Accelerate.framework/Accelerate",
+        "libopenblas.so.0", "libopenblas.so", "libmkl_rt.so", "libblis.so",
+        "libopenblas.dll", "openblas.dll", "mkl_rt.dll"
+    ]
+    for i in range(len(cands)) {
+        if c.hasSym("@reg:up_num_blas=" + cands[i], "cblas_dgemm") {
+            c.setGlobal(240, c.null().offset(2)); blasProbeLapackFlags(false); return 2
+        }
+    }
+    c.setGlobal(240, c.null().offset(1))
+    return 1
+}
+
+## Reset the cached BLAS runtime probe state (useful after changing UP_NUM_NO_BLAS or UP_NUM_BLAS_LIB).
+func blasResetProbe() {
+    c.setGlobal(240, c.null()); c.setGlobal(241, c.null()); c.setGlobal(242, c.null()); c.setGlobal(243, c.null())
+}
+
+## Return true when a high-performance native BLAS backend (Accelerate, OpenBLAS, MKL, or BLIS) is active.
+##
+## @return True if native CBLAS acceleration is available.
+func blasIsAvailable() -> bool => blasProbeMode() >= 2
+
+## Return the active linear-algebra execution backend name ("cblas", "cblas64", or "pure-up").
+##
+## @return Backend identifier string.
+func blasBackend() -> str {
+    m = blasProbeMode()
+    if m == 2 { return "cblas" }
+    if m == 3 { return "cblas64" }
+    return "pure-up"
+}
+
+## Execute contiguous float64 matrix multiplication C = A * B through the probed native CBLAS library.
+##
+## @param a Contiguous 2D matrix [m, k].
+## @param b Contiguous 2D matrix [k, n].
+## @return Product 2D NdArray [m, n].
+func blasMatmul(a: NdArray, b: NdArray) -> NdArray {
+    mode = blasProbeMode()
+    m = a.shape[0]; k = a.shape[1]; n = b.shape[1]
+    memA = c.alloc(m * k * 8); memB = c.alloc(k * n * 8); memC = c.alloc(m * n * 8)
+    pa = memA.ptr(); pb = memB.ptr(); pc = memC.ptr()
+    blasPackF64(a.data, pa); blasPackF64(b.data, pb)
+    if mode == 2 { extCblasDgemm(101, 111, 111, m, n, k, 1.0, pa, k, pb, n, 0.0, pc, n) }
+    else { extScipyDgemm64(101, 111, 111, m, n, k, 1.0, pa, k, pb, n, 0.0, pc, n) }
+    return NdArray([m, n], blasUnpackF64(pc, m * n))
+}
+
+## Solve a square linear system A * x = b via native LAPACK dgesv_ when available.
+##
+## @param a Contiguous square 2D matrix [n, n].
+## @param b Contiguous 1D RHS vector [n].
+## @return Solution vector NdArray [n] (or empty NdArray when LAPACK symbol is unavailable).
+func blasSolve(a: NdArray, b: NdArray) -> NdArray {
+    mode = blasProbeMode()
+    if c.getGlobal(241).addr() == 0 { return NdArray([0], List<float>()) }
+    n = a.shape[0]
+    memA = c.alloc(n * n * 8); memB = c.alloc(n * 8)
+    pa = memA.ptr(); pb = memB.ptr()
+    blasPackColMajor(a.data, n, pa); blasPackF64(b.data, pb)
+    info = 0
+    if mode == 2 {
+        memN = c.alloc(16); memPiv = c.alloc(n * 4); pn = memN.ptr()
+        pn.writeI32(0, n); pn.writeI32(4, 1); pn.writeI32(8, 0)
+        extLapackDgesv(pn, pn.offset(4), pa, pn, memPiv.ptr(), pb, pn, pn.offset(8))
+        info = pn.readI32(8)
+    } else {
+        memN = c.alloc(24); memPiv = c.alloc(n * 8); pn = memN.ptr()
+        pn.writeI64(0, n); pn.writeI64(8, 1); pn.writeI64(16, 0)
+        extScipyDgesv64(pn, pn.offset(8), pa, pn, memPiv.ptr(), pb, pn, pn.offset(16))
+        info = pn.readI64(16)
+    }
+    if info != 0 { throw Error("singular matrix in linalgSolve") }
+    return NdArray([n], blasUnpackF64(pb, n))
+}
+
+## Compute lower-triangular Cholesky factor L (A = L * L^T) via native LAPACK dpotrf_ when available.
+##
+## @param a Contiguous square SPD 2D matrix [n, n].
+## @return Lower-triangular NdArray [n, n] (or empty NdArray when LAPACK symbol is unavailable).
+func blasCholesky(a: NdArray) -> NdArray {
+    mode = blasProbeMode()
+    if c.getGlobal(242).addr() == 0 { return NdArray([0], List<float>()) }
+    n = a.shape[0]
+    memA = c.alloc(n * n * 8); pa = memA.ptr(); blasPackF64(a.data, pa)
+    memU = c.alloc(8); pu = memU.ptr(); pu.writeI8(0, 85); pu.writeI8(1, 0)
+    info = 0
+    if mode == 2 {
+        memN = c.alloc(16); pn = memN.ptr(); pn.writeI32(0, n); pn.writeI32(4, 0)
+        extLapackDpotrf(pu, pn, pa, pn, pn.offset(4)); info = pn.readI32(4)
+    } else {
+        memN = c.alloc(16); pn = memN.ptr(); pn.writeI64(0, n); pn.writeI64(8, 0)
+        extScipyDpotrf64(pu, pn, pa, pn, pn.offset(8)); info = pn.readI64(8)
+    }
+    if info != 0 { throw Error("matrix is not symmetric positive definite") }
+    out = listFill(n * n, 0.0)
+    for i in range(n) {
+        ib = i * n
+        for j in range(i + 1) { out[ib + j] = pa.readF64((ib + j) * 8) }
+    }
+    return NdArray([n, n], out)
+}
+
+## Compute exact square matrix inverse A^-1 via native LAPACK dgetrf_ + dgetri_ when available.
+##
+## @param a Contiguous nonsingular square 2D matrix [n, n].
+## @return Inverse 2D NdArray [n, n] (or empty NdArray when LAPACK symbols are unavailable).
+func blasInv(a: NdArray) -> NdArray {
+    mode = blasProbeMode()
+    if c.getGlobal(243).addr() == 0 { return NdArray([0], List<float>()) }
+    n = a.shape[0]; lwork = n * 64
+    memA = c.alloc(n * n * 8); pa = memA.ptr(); blasPackF64(a.data, pa)
+    memW = c.alloc(lwork * 8); pw = memW.ptr()
+    info = 0
+    if mode == 2 {
+        memN = c.alloc(16); memPiv = c.alloc(n * 4); pn = memN.ptr()
+        pn.writeI32(0, n); pn.writeI32(4, lwork); pn.writeI32(8, 0)
+        extLapackDgetrf(pn, pn, pa, pn, memPiv.ptr(), pn.offset(8)); info = pn.readI32(8)
+        if info == 0 { extLapackDgetri(pn, pa, pn, memPiv.ptr(), pw, pn.offset(4), pn.offset(8)); info = pn.readI32(8) }
+    } else {
+        memN = c.alloc(24); memPiv = c.alloc(n * 8); pn = memN.ptr()
+        pn.writeI64(0, n); pn.writeI64(8, lwork); pn.writeI64(16, 0)
+        extScipyDgetrf64(pn, pn, pa, pn, memPiv.ptr(), pn.offset(16)); info = pn.readI64(16)
+        if info == 0 { extScipyDgetri64(pn, pa, pn, memPiv.ptr(), pw, pn.offset(8), pn.offset(16)); info = pn.readI64(16) }
+    }
+    if info != 0 { throw Error("singular matrix in linalgInv") }
+    return NdArray([n, n], blasUnpackF64(pa, n * n))
+}

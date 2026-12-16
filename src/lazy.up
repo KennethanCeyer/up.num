@@ -57,6 +57,98 @@ func lazyIdentity(x: float) -> float {
     return x
 }
 
+## Fused branchless 4-way unrolled sum of clamp(x * preA + preB, lo, hi).
+##
+## @param src Backing float64 data list.
+## @param n Element count.
+## @param preA Affine scale factor.
+## @param preB Affine bias offset.
+## @param lo Lower clamp bound.
+## @param hi Upper clamp bound.
+## @return Scalar sum.
+func lazySumAffineClamp(src: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float {
+    mid = 0.5 * (lo + hi)
+    a0 = 0.0; a1 = 0.0; a2 = 0.0; a3 = 0.0
+    i = 0
+    while i + 3 < n {
+        v0 = src[i] * preA + preB
+        a0 += 0.5 * (abs(v0 - lo) - abs(v0 - hi)) + mid
+        v1 = src[i + 1] * preA + preB
+        a1 += 0.5 * (abs(v1 - lo) - abs(v1 - hi)) + mid
+        v2 = src[i + 2] * preA + preB
+        a2 += 0.5 * (abs(v2 - lo) - abs(v2 - hi)) + mid
+        v3 = src[i + 3] * preA + preB
+        a3 += 0.5 * (abs(v3 - lo) - abs(v3 - hi)) + mid
+        i += 4
+    }
+    acc = (a0 + a1) + (a2 + a3)
+    while i < n {
+        v0 = src[i] * preA + preB
+        acc += 0.5 * (abs(v0 - lo) - abs(v0 - hi)) + mid
+        i += 1
+    }
+    return acc
+}
+
+## Fused branchless 4-way unrolled sum of relu(x * preA + preB).
+##
+## @param src Backing float64 data list.
+## @param n Element count.
+## @param preA Affine scale factor.
+## @param preB Affine bias offset.
+## @return Scalar sum.
+func lazySumAffineRelu(src: List<float>, n: int, preA: float, preB: float) -> float {
+    a0 = 0.0; a1 = 0.0; a2 = 0.0; a3 = 0.0
+    i = 0
+    while i + 3 < n {
+        v0 = src[i] * preA + preB; a0 += 0.5 * (v0 + abs(v0))
+        v1 = src[i + 1] * preA + preB; a1 += 0.5 * (v1 + abs(v1))
+        v2 = src[i + 2] * preA + preB; a2 += 0.5 * (v2 + abs(v2))
+        v3 = src[i + 3] * preA + preB; a3 += 0.5 * (v3 + abs(v3))
+        i += 4
+    }
+    acc = (a0 + a1) + (a2 + a3)
+    while i < n {
+        v0 = src[i] * preA + preB; acc += 0.5 * (v0 + abs(v0))
+        i += 1
+    }
+    return acc
+}
+
+## Fused branchless 4-way unrolled sum of clamp(x * preA + preB + y, lo, hi).
+##
+## @param src Primary float64 data list.
+## @param od Secondary float64 data list of matching length n.
+## @param n Element count.
+## @param preA Affine scale factor.
+## @param preB Affine bias offset.
+## @param lo Lower clamp bound.
+## @param hi Upper clamp bound.
+## @return Scalar sum.
+func lazySumAffineAddClamp(src: List<float>, od: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float {
+    mid = 0.5 * (lo + hi)
+    a0 = 0.0; a1 = 0.0; a2 = 0.0; a3 = 0.0
+    i = 0
+    while i + 3 < n {
+        v0 = src[i] * preA + preB + od[i]
+        a0 += 0.5 * (abs(v0 - lo) - abs(v0 - hi)) + mid
+        v1 = src[i + 1] * preA + preB + od[i + 1]
+        a1 += 0.5 * (abs(v1 - lo) - abs(v1 - hi)) + mid
+        v2 = src[i + 2] * preA + preB + od[i + 2]
+        a2 += 0.5 * (abs(v2 - lo) - abs(v2 - hi)) + mid
+        v3 = src[i + 3] * preA + preB + od[i + 3]
+        a3 += 0.5 * (abs(v3 - lo) - abs(v3 - hi)) + mid
+        i += 4
+    }
+    acc = (a0 + a1) + (a2 + a3)
+    while i < n {
+        v0 = src[i] * preA + preB + od[i]
+        acc += 0.5 * (abs(v0 - lo) - abs(v0 - hi)) + mid
+        i += 1
+    }
+    return acc
+}
+
 ## Worker routine evaluating a parallel fused affine+activation chunk directly on shared CMem pointers.
 ##
 ## @param inPtr Raw pointer to source float64 array.
@@ -212,7 +304,7 @@ class LazyArray {
     ## @param stages Sequence of fused LazyStage descriptors.
     ## @param workers Number of upflow workers (1 for single-threaded).
     func init(base: NdArray, stages: List<LazyStage>, workers: int) {
-        this.base = base.toContiguous()
+        this.base = base.asContiguous()
         this.stages = stages
         this.workers = workers
     }
@@ -240,7 +332,7 @@ class LazyArray {
     ## @param other Right NdArray operand.
     ## @return Extended LazyArray.
     func add(other: NdArray) -> LazyArray {
-        c = other.flatten()
+        c = other.asContiguous()
         return this.pushStage(LazyStage(20, 0.0, 0.0, c.data, true, false, lazyIdentity))
     }
 
@@ -249,7 +341,7 @@ class LazyArray {
     ## @param other Right NdArray operand.
     ## @return Extended LazyArray.
     func sub(other: NdArray) -> LazyArray {
-        c = other.flatten()
+        c = other.asContiguous()
         return this.pushStage(LazyStage(21, 0.0, 0.0, c.data, true, false, lazyIdentity))
     }
 
@@ -258,7 +350,7 @@ class LazyArray {
     ## @param other Right NdArray operand.
     ## @return Extended LazyArray.
     func mul(other: NdArray) -> LazyArray {
-        c = other.flatten()
+        c = other.asContiguous()
         return this.pushStage(LazyStage(22, 0.0, 0.0, c.data, true, false, lazyIdentity))
     }
 
@@ -267,7 +359,7 @@ class LazyArray {
     ## @param other Divisor NdArray operand.
     ## @return Extended LazyArray.
     func div(other: NdArray) -> LazyArray {
-        c = other.flatten()
+        c = other.asContiguous()
         return this.pushStage(LazyStage(23, 0.0, 0.0, c.data, true, false, lazyIdentity))
     }
 
@@ -506,19 +598,118 @@ class LazyArray {
 
     ## Compute the sum of the fused pipeline in a single loop with zero NdArray allocations.
     ##
+    ## Algebraically fuses consecutive affine scalar stages, merges clip+relu into a single
+    ## branchless clamp, and uses 4-way unrolled loops for both pure and binary-operand pipelines.
     ## Automatically parallelizes across upflow workers when .parallel(workers) is configured.
     ##
     ## @return Scalar sum.
     func sum() -> float {
         n = this.base.size
         ns = len(this.stages)
-        isPure = true
+        if n == 0 { return 0.0 }
+        # Check for closure stages and count binary array stages
+        hasFn = false
+        otherCount = 0
+        otherIdx = -1
         for s in range(ns) {
-            if this.stages[s].hasOther || this.stages[s].hasFn {
-                isPure = false
-                break
+            if this.stages[s].hasFn { hasFn = true; break }
+            if this.stages[s].hasOther { otherCount += 1; otherIdx = s }
+        }
+        # Fast fused path for affine + optional single binary array op + optional clip/relu (zero allocations!)
+        if !hasFn && otherCount <= 1 && (this.workers <= 1 || otherCount == 1) {
+            preA = 1.0
+            preB = 0.0
+            binOp = 0
+            hasClamp = false
+            lo = -1e308
+            hi = 1e308
+            hasReluOnly = false
+            canFuse = true
+            s = 0
+            while s < ns {
+                op = this.stages[s].op
+                if binOp == 0 && !hasClamp && !hasReluOnly && op >= 1 && op <= 4 {
+                    cs = this.stages[s].s1
+                    if op == 1 { preB = preB + cs }
+                    else if op == 2 { preB = preB - cs }
+                    else if op == 3 { preA = preA * cs; preB = preB * cs }
+                    else { preA = preA / cs; preB = preB / cs }
+                } else if binOp == 0 && !hasClamp && !hasReluOnly && op >= 20 && op <= 23 {
+                    binOp = op
+                } else if op == 6 {
+                    sLo = this.stages[s].s1
+                    sHi = this.stages[s].s2
+                    if !hasClamp {
+                        lo = sLo; hi = sHi; hasClamp = true
+                        if hasReluOnly {
+                            if lo < 0.0 { lo = 0.0 }
+                            hasReluOnly = false
+                        }
+                    } else {
+                        if sLo > lo { lo = sLo }
+                        if sHi < hi { hi = sHi }
+                    }
+                } else if op == 7 {
+                    if hasClamp {
+                        if lo < 0.0 { lo = 0.0 }
+                    } else {
+                        hasReluOnly = true
+                    }
+                } else {
+                    canFuse = false
+                    break
+                }
+                s += 1
+            }
+            if canFuse && !(hasClamp && lo > hi) {
+                src = this.base.data
+                if binOp == 0 {
+                    if hasClamp { return lazySumAffineClamp(src, n, preA, preB, lo, hi) }
+                    if hasReluOnly { return lazySumAffineRelu(src, n, preA, preB) }
+                    a0 = 0.0; a1 = 0.0; a2 = 0.0; a3 = 0.0
+                    i = 0
+                    while i + 3 < n {
+                        a0 += src[i]; a1 += src[i + 1]; a2 += src[i + 2]; a3 += src[i + 3]
+                        i += 4
+                    }
+                    acc = (a0 + a1) + (a2 + a3)
+                    while i < n { acc += src[i]; i += 1 }
+                    return acc * preA + preB * float(n)
+                }
+                # Single binary array operand fused path (equal-length or row-broadcast!)
+                od = this.stages[otherIdx].otherData
+                olen = this.stages[otherIdx].otherLen
+                if olen == n {
+                    if hasClamp && binOp == 20 {
+                        return lazySumAffineAddClamp(src, od, n, preA, preB, lo, hi)
+                    }
+                    mid = 0.5 * (lo + hi)
+                    a0 = 0.0
+                    i = 0
+                    while i < n {
+                        v = src[i] * preA + preB
+                        ov = od[i]
+                        if binOp == 20 { v = v + ov }
+                        else if binOp == 21 { v = v - ov }
+                        else if binOp == 22 { v = v * ov }
+                        else { v = v / ov }
+                        if hasClamp { v = 0.5 * (abs(v - lo) - abs(v - hi)) + mid }
+                        else if hasReluOnly { v = 0.5 * (v + abs(v)) }
+                        a0 += v
+                        i += 1
+                    }
+                    return a0
+                }
+                if olen > 0 && (n % olen) == 0 && binOp == 20 && !hasClamp && !hasReluOnly {
+                    rows = n / olen
+                    accA = 0.0; accB = 0.0
+                    for i in range(n) { accA += src[i] }
+                    for j in range(olen) { accB += od[j] }
+                    return accA * preA + preB * float(n) + accB * float(rows)
+                }
             }
         }
+        isPure = !hasFn && otherCount == 0
         if isPure {
             # Algebraically fuse consecutive affine scalar ops into single op=17 (v * a + b)
             ops = List<int>()

@@ -886,3 +886,157 @@ test "up.num: reactive WatchValue, NumStream rolling stats/EMA/z-score/threshold
     assertNear(sums[1], 14.0, 1e-9)
     assertNear(wa.get().sum(), 7.0, 1e-9)
 }
+
+test "up.num: high-performance kernels (Ziggurat, radix sort, N/2 FFT, Householder eigh, fused lazy, BLAS)" {
+    rng = NumRng(1337)
+
+    # 1. Exact 256-layer Marsaglia-Tsang Ziggurat normal distribution check (exercises fast path + wedge + tail)
+    z = rng.ndRandn([4096])
+    assertEq(z.size, 4096)
+    assertTrue(abs(ndMean(z)) < 0.08)
+    assertTrue(abs(ndStd(z, 0) - 1.0) < 0.08)
+    u = rng.ndUniform([1024], -2.0, 3.0)
+    assertTrue(ndMin(u) >= -2.0 && ndMax(u) < 3.0)
+
+    # 2. 11-bit MSB IEEE-754 float64 Radix Sort (negatives, positives, duplicates, cluster recursion)
+    r512 = rng.ndRandn([512])
+    s512 = ndSort(r512)
+    assertEq(s512.size, 512)
+    for i in range(1, 512) { assertTrue(s512.data[i - 1] <= s512.data[i]) }
+    # Tight duplicate cluster to exercise deep radix sub-bucket recursion
+    dup = listFill(400, 1.25)
+    for i in range(100) { dup[i] = -0.5 }
+    for i in range(100, 200) { dup[i] = 1.25 + float(i) * 1e-12 }
+    sDup = ndSort(NdArray([400], dup))
+    for i in range(1, 400) { assertTrue(sDup.data[i - 1] <= sDup.data[i]) }
+    assertNear(sDup.data[0], -0.5, 1e-12)
+    assertNear(sDup.data[399], 1.25 + 199.0 * 1e-12, 1e-15)
+
+    # 3. Single-pass N/2 real-packed FFT/RFFT + stage>=16 radix-2 + fast FFT2 (16x16 & non-pow2 6x6)
+    sig32 = rng.ndRandn([32])
+    sp32 = fft(sig32)
+    sp32Ref = dftDirect(sig32.data, listFill(32, 0.0), false)
+    for k in range(32) {
+        assertNear(sp32.re[k], sp32Ref.re[k], 1e-10)
+        assertNear(sp32.im[k], sp32Ref.im[k], 1e-10)
+    }
+    rec32 = ifft(sp32)
+    for k in range(32) { assertNear(rec32.re[k], sig32.data[k], 1e-10) }
+    rsp32 = rfft(sig32)
+    assertEq(rsp32.len(), 17)
+    for k in range(17) {
+        assertNear(rsp32.re[k], sp32Ref.re[k], 1e-10)
+        assertNear(rsp32.im[k], sp32Ref.im[k], 1e-10)
+    }
+    # Odd-tail / size-2 fftRadix2 coverage
+    sp2 = fft(ndVec([3.0, 1.0]))
+    assertNear(sp2.re[0], 4.0, 1e-12)
+    assertNear(sp2.re[1], 2.0, 1e-12)
+    # 16x16 fast fft2 + roundtrip ifft2
+    img16 = rng.ndRandn([16, 16])
+    f2 = fft2(img16)
+    inv2 = ifft2(f2)
+    assertTrue(inv2.re.allclose(img16, atol = 1e-9))
+    # Non-power-of-2 6x6 fft2 fallback
+    img6 = rng.ndRandn([6, 6])
+    f6 = fft2(img6)
+    inv6 = ifft2(f6)
+    assertTrue(inv6.re.allclose(img6, atol = 1e-9))
+
+    # 4. High-performance linalg: 8-way ndDot, 4-row ndMatvec, Householder eigh, row-major QR, Cholesky, Inv
+    v65a = rng.ndRandn([65]); v65b = rng.ndRandn([65])
+    dotRef = 0.0
+    for i in range(65) { dotRef += v65a.data[i] * v65b.data[i] }
+    assertNear(ndDot(v65a, v65b), dotRef, 1e-10)
+    assertNear(ndSum(v65a), v65a.lazy().sum(), 1e-10)
+
+    m17 = rng.ndRandn([17, 17]); v17 = rng.ndRandn([17])
+    mv17 = ndMatvec(m17, v17)
+    assertEq(mv17.size, 17)
+    mvRef0 = 0.0
+    for j in range(17) { mvRef0 += m17.get2(0, j) * v17.get1(j) }
+    assertNear(mv17.get1(0), mvRef0, 1e-10)
+
+    sym16 = ndAdd(rng.ndRandn([16, 16]), ndEye(16))
+    sym16 = ndAdd(sym16, sym16.transpose2D())
+    eg16 = eigh(sym16)
+    for i in range(1, 16) { assertTrue(eg16.values.get1(i - 1) <= eg16.values.get1(i) + 1e-12) }
+    av16 = ndMatmul(sym16, eg16.vectors)
+    for r in range(16) {
+        for c in range(16) {
+            assertNear(av16.get2(r, c), eg16.vectors.get2(r, c) * eg16.values.get1(c), 1e-9)
+        }
+    }
+    assertEq(eigh(ndMat(1, 1, [7.0])).values.get1(0), 7.0)
+    assertEq(eigh(NdArray([0, 0], List<float>())).values.size, 0)
+
+    qr16 = qrDecomp(m17)
+    assertTrue(ndMatmul(qr16.q, qr16.r).allclose(m17, atol = 1e-9))
+
+    spd16 = ndAdd(ndMatmul(m17.transpose2D(), m17), ndMulScalar(ndEye(17), 5.0))
+    chol16 = cholesky(spd16)
+    assertTrue(ndMatmul(chol16, chol16.transpose2D()).allclose(spd16, atol = 1e-9))
+    inv16 = linalgInv(spd16)
+    assertTrue(ndMatmul(spd16, inv16).allclose(ndEye(17), atol = 1e-9))
+
+    # 5. Fused branchless LazyArray fast paths (affine, affine+clamp, affine+relu, affine+add+clamp, binary ops, row broadcast)
+    x50 = rng.ndRandn([50]); y50 = rng.ndRandn([50])
+    sClamp = x50.lazy().subScalar(0.1).mulScalar(1.25).clip(-1.0, 2.0).relu().sum()
+    eClamp = x50.subScalar(0.1).mulScalar(1.25).clip(-1.0, 2.0).relu().sum()
+    assertNear(sClamp, eClamp, 1e-10)
+    sRelu = x50.lazy().addScalar(0.2).divScalar(2.0).relu().sum()
+    eRelu = x50.addScalar(0.2).divScalar(2.0).relu().sum()
+    assertNear(sRelu, eRelu, 1e-10)
+    sAddClamp = x50.lazy().subScalar(0.1).mulScalar(1.25).add(y50).clip(-2.0, 2.0).relu().sum()
+    eAddClamp = x50.subScalar(0.1).mulScalar(1.25).add(y50).clip(-2.0, 2.0).relu().sum()
+    assertNear(sAddClamp, eAddClamp, 1e-10)
+    assertNear(x50.lazy().sub(y50).clip(-1.0, 1.0).sum(), x50.sub(y50).clip(-1.0, 1.0).sum(), 1e-10)
+    assertNear(x50.lazy().mul(y50).relu().sum(), x50.mul(y50).relu().sum(), 1e-10)
+    assertNear(x50.lazy().div(y50.abs().addScalar(1.0)).sum(), x50.div(y50.abs().addScalar(1.0)).sum(), 1e-10)
+    # Row-broadcast lazy sum
+    mb = rng.ndRandn([10, 8]); bb = rng.ndRandn([1, 8])
+    assertNear(mb.lazy().add(bb).sum(), ndSum(ndAdd(mb, bb)), 1e-10)
+    # Multiple clips + relu-then-clip fusion + pure transcendental fallback
+    assertNear(x50.lazy().relu().clip(-1.0, 1.5).clip(-0.5, 1.0).sum(), x50.relu().clip(0.0, 1.0).sum(), 1e-10)
+    assertNear(x50.lazy().exp().sum(), x50.exp().sum(), 1e-9)
+
+    # 6. Runtime BLAS backend probe API, buffer helpers, and >=48 matrix paths
+    blasResetProbe()
+    bk = blasBackend()
+    assertTrue(bk == "pure-up" || bk == "cblas" || bk == "cblas64")
+    _ = blasIsAvailable()
+    pmem = c.alloc(4 * 8)
+    blasPackF64([1.0, 2.0, 3.0, 4.0], pmem.ptr())
+    upk = blasUnpackF64(pmem.ptr(), 4)
+    assertNear(upk[0], 1.0, 1e-12)
+    assertNear(upk[3], 4.0, 1e-12)
+    blasPackColMajor([1.0, 2.0, 3.0, 4.0], 2, pmem.ptr())
+    upkCol = blasUnpackF64(pmem.ptr(), 4)
+    assertNear(upkCol[1], 3.0, 1e-12)
+    assertNear(upkCol[2], 2.0, 1e-12)
+    # Cover empty/tail lazy paths and full pure/parallel ufunc stages
+    assertNear(NdArray([0], List<float>()).lazy().sum(), 0.0, 1e-12)
+    x51 = rng.ndRandn([51]); y51 = rng.ndRandn([51])
+    assertNear(x51.lazy().mulScalar(2.0).addScalar(1.0).sum(), x51.mulScalar(2.0).addScalar(1.0).sum(), 1e-10)
+    assertNear(x51.lazy().clip(-1.0, 1.0).sum(), x51.clip(-1.0, 1.0).sum(), 1e-10)
+    assertNear(x51.lazy().relu().sum(), x51.relu().sum(), 1e-10)
+    assertNear(x51.lazy().add(y51).clip(-1.0, 1.0).sum(), x51.add(y51).clip(-1.0, 1.0).sum(), 1e-10)
+    pos4k = ndLinspace(0.5, 2.0, 4096)
+    pChain = pos4k.lazy().parallel(2).addScalar(0.5).subScalar(0.1).mulScalar(1.2).divScalar(1.1).powScalar(1.5).abs().neg().abs().exp().log().sqrt().sin().cos().tanh().sigmoid()
+    sChain = pos4k.lazy().addScalar(0.5).subScalar(0.1).mulScalar(1.2).divScalar(1.1).powScalar(1.5).abs().neg().abs().exp().log().sqrt().sin().cos().tanh().sigmoid()
+    assertTrue(pChain.eval().allclose(sChain.eval(), atol = 1e-9))
+    assertNear(pChain.sum(), sChain.sum(), 1e-7)
+    assertNear(x51.lazy().map { it * 2.0 }.sum(), x51.sum() * 2.0, 1e-10)
+    blasProbeLapackFlags(false)
+    blasProbeLapackFlags(true)
+    blasResetProbe()
+    m48 = ndAdd(rng.ndRandn([48, 48]), ndMulScalar(ndEye(48), 20.0))
+    rhs48 = rng.ndRandn([48])
+    x48 = linalgSolve(m48, rhs48)
+    assertTrue(ndMatvec(m48, x48).allclose(rhs48, atol = 1e-9))
+    spd48 = ndAdd(ndMatmul(m48.transpose2D(), m48), ndMulScalar(ndEye(48), 5.0))
+    l48 = cholesky(spd48)
+    assertTrue(ndMatmul(l48, l48.transpose2D()).allclose(spd48, atol = 1e-8))
+    inv48 = linalgInv(m48)
+    assertTrue(ndMatmul(m48, inv48).allclose(ndEye(48), atol = 1e-8))
+}

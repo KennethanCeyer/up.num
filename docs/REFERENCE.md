@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 567 exported symbols across 11 modules.
+Complete API reference for `up.num` covering 601 exported symbols across 12 modules.
 
 ## Modules
 
@@ -8,14 +8,15 @@ Complete API reference for `up.num` covering 567 exported symbols across 11 modu
 | --- | --- | ---: | --- |
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
 | [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 98 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
-| [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 165 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
-| [Linear Algebra](#linalg) | `src/linalg.up` | 71 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, QR, Jacobi eigendecomposition, SVD, and solvers. |
-| [FFT and Spectral Analysis](#fft) | `src/fft.up` | 49 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
-| [Random Number Generation](#random) | `src/random.up` | 32 | Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
+| [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 167 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
+| [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 22 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
+| [Linear Algebra](#linalg) | `src/linalg.up` | 71 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
+| [FFT and Spectral Analysis](#fft) | `src/fft.up` | 54 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
+| [Random Number Generation](#random) | `src/random.up` | 34 | Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
 | [Calculus and ODE Solvers](#calculus) | `src/calculus.up` | 24 | Polynomial fitting, discrete gradients, trapezoidal and adaptive Simpson quadrature, RK4 ODE integration, root finding, and optimization. |
 | [Sparse Matrices](#sparse) | `src/sparse.up` | 12 | Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, and Conjugate Gradient solver. |
 | [NumPy and CSV I/O](#io) | `src/io.up` | 23 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
-| [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 55 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
+| [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 58 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
 | [Reactive Numeric Streams](#stream) | `src/stream.up` | 37 | Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts. |
 
 <a id="mod"></a>
@@ -2184,13 +2185,42 @@ Parameters:
 
 Returns: Scalar L2 norm.
 
+### `ndSortInsertKeys`
+
+```up
+func ndSortInsertKeys(arr: List<int>, lo: int, hi: int) -> nil
+```
+
+Insertion sort a slice [lo, hi) of order-preserving 64-bit IEEE-754 float keys in place.
+
+Parameters:
+- `arr`: Mutable list of flipped 64-bit integer float keys.
+- `lo`: Inclusive start index.
+- `hi`: Exclusive end index.
+
+### `ndRadixPass11`
+
+```up
+func ndRadixPass11(src: List<int>, dst: List<int>, lo: int, hi: int, shift: int, cnt: List<int>) -> nil
+```
+
+Perform an 11-bit MSB radix scatter pass on [lo, hi) followed by insertion sort on sub-buckets.
+
+Parameters:
+- `src`: Source buffer of flipped 64-bit integer float keys.
+- `dst`: Destination buffer of flipped 64-bit integer float keys.
+- `lo`: Inclusive start index.
+- `hi`: Exclusive end index.
+- `shift`: Bit shift for the 11-bit radix key.
+- `cnt`: Reusable 2048-entry bucket counter array.
+
 ### `ndSortCopy`
 
 ```up
 func ndSortCopy(vals: List<float>) -> List<float>
 ```
 
-Return an ascending sorted copy of a List<float>.
+Return an ascending sorted copy of a List<float> using 2-pass 11-bit IEEE-754 MSB radix sort for large arrays.
 
 Parameters:
 - `vals`: Input list of floats.
@@ -3492,10 +3522,237 @@ Parameters:
 
 Returns: Mask NdArray matching a.shape with 1.0 where element is in testElements.
 
+<a id="blas"></a>
+## Runtime BLAS/LAPACK Acceleration
+
+Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback.
+
+### `extCblasDgemm`
+
+```up
+func extCblasDgemm(order: int32, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: float64, cBuf: Ptr, ldc: int32) -> nil
+```
+
+External LP64 CBLAS double-precision GEMM binding (cblas_dgemm).
+
+### `extScipyDgemm64`
+
+```up
+func extScipyDgemm64(order: int32, ta: int32, tb: int32, m: int64, n: int64, k: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64, beta: float64, cBuf: Ptr, ldc: int64) -> nil
+```
+
+External ILP64 scipy-openblas64 double-precision GEMM binding (scipy_cblas_dgemm64_).
+
+### `extLapackDgesv`
+
+```up
+func extLapackDgesv(n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
+```
+
+External LP64 LAPACK linear system solver binding (dgesv_).
+
+### `extScipyDgesv64`
+
+```up
+func extScipyDgesv64(n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
+```
+
+External ILP64 scipy-openblas64 LAPACK linear system solver binding (scipy_dgesv_64_).
+
+### `extLapackDpotrf`
+
+```up
+func extLapackDpotrf(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
+```
+
+External LP64 LAPACK Cholesky factorization binding (dpotrf_).
+
+### `extScipyDpotrf64`
+
+```up
+func extScipyDpotrf64(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
+```
+
+External ILP64 scipy-openblas64 LAPACK Cholesky factorization binding (scipy_dpotrf_64_).
+
+### `extLapackDgetrf`
+
+```up
+func extLapackDgetrf(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> nil
+```
+
+External LP64 LAPACK LU factorization binding (dgetrf_).
+
+### `extLapackDgetri`
+
+```up
+func extLapackDgetri(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+```
+
+External LP64 LAPACK LU-based matrix inversion binding (dgetri_).
+
+### `extScipyDgetrf64`
+
+```up
+func extScipyDgetrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> nil
+```
+
+External ILP64 scipy-openblas64 LAPACK LU factorization binding (scipy_dgetrf_64_).
+
+### `extScipyDgetri64`
+
+```up
+func extScipyDgetri64(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+```
+
+External ILP64 scipy-openblas64 LAPACK LU-based matrix inversion binding (scipy_dgetri_64_).
+
+### `blasPackF64`
+
+```up
+func blasPackF64(src: List<float>, dst: Ptr) -> nil
+```
+
+Copy a contiguous float64 list into a raw CMem pointer buffer.
+
+Parameters:
+- `src`: Source List<float>.
+- `dst`: Destination Ptr with at least len(src) * 8 bytes.
+
+### `blasPackColMajor`
+
+```up
+func blasPackColMajor(src: List<float>, n: int, dst: Ptr) -> nil
+```
+
+Copy a row-major square float64 matrix into column-major layout inside a raw CMem buffer.
+
+Parameters:
+- `src`: Row-major flattened n x n list.
+- `n`: Matrix dimension.
+- `dst`: Destination Ptr with at least n * n * 8 bytes.
+
+### `blasUnpackF64`
+
+```up
+func blasUnpackF64(src: Ptr, n: int) -> List<float>
+```
+
+Copy n float64 elements out of a raw CMem pointer into a newly allocated List<float>.
+
+Parameters:
+- `src`: Source Ptr.
+- `n`: Number of float64 elements.
+
+Returns: Newly populated List<float>.
+
+### `blasProbeLapackFlags`
+
+```up
+func blasProbeLapackFlags(is64: bool) -> nil
+```
+
+Register optional LAPACK routine flags for an already-loaded BLAS library alias.
+
+Parameters:
+- `is64`: True for ILP64 scipy-openblas64 symbols, false for standard LP64 LAPACK symbols.
+
+### `blasProbeMode`
+
+```up
+func blasProbeMode() -> int
+```
+
+Probe and cache optional high-performance system BLAS/LAPACK libraries at runtime without compile-time dependencies. Honors UP_NUM_NO_BLAS=1 to force pure-up execution and UP_NUM_BLAS_LIB=/path/to/lib for custom OpenBLAS/MKL/Accelerate paths.
+
+Returns: Mode code: 2 for LP64 CBLAS/LAPACK, 3 for ILP64 scipy-openblas64, or 1 for pure-up fallback.
+
+### `blasResetProbe`
+
+```up
+func blasResetProbe() -> nil
+```
+
+Reset the cached BLAS runtime probe state (useful after changing UP_NUM_NO_BLAS or UP_NUM_BLAS_LIB).
+
+### `blasIsAvailable`
+
+```up
+func blasIsAvailable() -> bool
+```
+
+Return true when a high-performance native BLAS backend (Accelerate, OpenBLAS, MKL, or BLIS) is active.
+
+Returns: True if native CBLAS acceleration is available.
+
+### `blasBackend`
+
+```up
+func blasBackend() -> str
+```
+
+Return the active linear-algebra execution backend name ("cblas", "cblas64", or "pure-up").
+
+Returns: Backend identifier string.
+
+### `blasMatmul`
+
+```up
+func blasMatmul(a: NdArray, b: NdArray) -> NdArray
+```
+
+Execute contiguous float64 matrix multiplication C = A * B through the probed native CBLAS library.
+
+Parameters:
+- `a`: Contiguous 2D matrix [m, k].
+- `b`: Contiguous 2D matrix [k, n].
+
+Returns: Product 2D NdArray [m, n].
+
+### `blasSolve`
+
+```up
+func blasSolve(a: NdArray, b: NdArray) -> NdArray
+```
+
+Solve a square linear system A * x = b via native LAPACK dgesv_ when available.
+
+Parameters:
+- `a`: Contiguous square 2D matrix [n, n].
+- `b`: Contiguous 1D RHS vector [n].
+
+Returns: Solution vector NdArray [n] (or empty NdArray when LAPACK symbol is unavailable).
+
+### `blasCholesky`
+
+```up
+func blasCholesky(a: NdArray) -> NdArray
+```
+
+Compute lower-triangular Cholesky factor L (A = L * L^T) via native LAPACK dpotrf_ when available.
+
+Parameters:
+- `a`: Contiguous square SPD 2D matrix [n, n].
+
+Returns: Lower-triangular NdArray [n, n] (or empty NdArray when LAPACK symbol is unavailable).
+
+### `blasInv`
+
+```up
+func blasInv(a: NdArray) -> NdArray
+```
+
+Compute exact square matrix inverse A^-1 via native LAPACK dgetrf_ + dgetri_ when available.
+
+Parameters:
+- `a`: Contiguous nonsingular square 2D matrix [n, n].
+
+Returns: Inverse 2D NdArray [n, n] (or empty NdArray when LAPACK symbols are unavailable).
+
 <a id="linalg"></a>
 ## Linear Algebra
 
-Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, QR, Jacobi eigendecomposition, SVD, and solvers.
+Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers.
 
 ### `ndDot`
 
@@ -3503,7 +3760,7 @@ Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, QR, Jacobi 
 func ndDot(a: NdArray, b: NdArray) -> float
 ```
 
-Compute the 4-way unrolled inner (dot) product of two equal-length arrays.
+Compute the 8-way unrolled inner (dot) product of two equal-length arrays with zero copy on contiguous inputs.
 
 Parameters:
 - `a`: First input NdArray (flattened).
@@ -3531,7 +3788,7 @@ Returns: 2D NdArray of shape [m, n].
 func ndMatvec(a: NdArray, x: NdArray) -> NdArray
 ```
 
-Multiply a 2D matrix A [m, k] by a vector x [k].
+Multiply a 2D matrix A [m, k] by a vector x [k] using zero-copy 4-row x 4-column unrolling.
 
 Parameters:
 - `a`: 2D matrix NdArray of shape [m, k].
@@ -3697,7 +3954,7 @@ x = linalgSolve(a, b)
 func linalgInv(a: NdArray) -> NdArray
 ```
 
-Compute the exact matrix inverse A^-1 by solving A * X = I via LU factorization.
+Compute the exact matrix inverse A^-1 by solving A * X = I via row-major simultaneous triangular solves.
 
 Parameters:
 - `a`: Nonsingular square 2D matrix [n, n].
@@ -3710,7 +3967,7 @@ Returns: Inverse matrix of shape [n, n].
 func cholesky(a: NdArray) -> NdArray
 ```
 
-Compute the lower-triangular Cholesky factor L satisfying A = L * L^T for a symmetric positive definite matrix.
+Compute the lower-triangular Cholesky factor L satisfying A = L * L^T via right-looking row-contiguous updates.
 
 Parameters:
 - `a`: Square symmetric positive definite 2D matrix [n, n].
@@ -3747,7 +4004,7 @@ Parameters:
 func qrDecomp(a: NdArray) -> QrResult
 ```
 
-Compute the full Householder QR decomposition A = Q * R of an m x n matrix.
+Compute the full Householder QR decomposition A = Q * R using stride-1 row-major reflector updates.
 
 Parameters:
 - `a`: Input 2D matrix of shape [m, n].
@@ -3798,7 +4055,7 @@ Parameters:
 func eigh(a: NdArray) -> EighResult
 ```
 
-Compute all eigenvalues and eigenvectors of a real symmetric matrix using cyclic Jacobi rotations.
+Compute all eigenvalues and eigenvectors of a real symmetric matrix via Householder tridiagonalization and implicit Wilkinson QL.
 
 Parameters:
 - `a`: Square symmetric 2D matrix [n, n].
@@ -4547,13 +4804,27 @@ Parameters:
 
 Returns: Power-of-2 integer >= n.
 
+### `fftRadix2Stages`
+
+```up
+func fftRadix2Stages(re: List<float>, im: List<float>, n: int, inverse: bool) -> nil
+```
+
+Run in-place radix-2 DIT butterfly stages on already bit-reversed complex buffers. Fuses stages 1 and 2 (size=4) into a single pass and specializes stage 3 (size=8) with compile-time constants to eliminate twiddle table reads on the smallest stages.
+
+Parameters:
+- `re`: Bit-reversed real component buffer of power-of-2 length n.
+- `im`: Bit-reversed imaginary component buffer of power-of-2 length n.
+- `n`: Power-of-2 transform length.
+- `inverse`: When true, computes the inverse transform scaled by 1/n.
+
 ### `fftRadix2`
 
 ```up
 func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec
 ```
 
-Compute an in-place iterative radix-2 Cooley-Tukey FFT or inverse FFT. Uses single-pass bit-reversal copy, multiplication-free stages 2 and 4, and precomputed per-stage twiddle tables to enable vectorization of inner butterflies.
+Compute an in-place iterative radix-2 Cooley-Tukey FFT or inverse FFT. Uses single-pass bit-reversal copy, fused multiplication-free stages 2, 4, and 8, and precomputed per-stage twiddle tables to enable vectorization of inner butterflies.
 
 Parameters:
 - `reIn`: Input real components (length must be a power of 2).
@@ -4561,6 +4832,20 @@ Parameters:
 - `inverse`: When true, computes the inverse transform scaled by 1/n.
 
 Returns: Transformed ComplexVec.
+
+### `fftRealPacked`
+
+```up
+func fftRealPacked(src: List<float>, fullOut: bool) -> ComplexVec
+```
+
+Compute a power-of-2 real-input FFT via a single-pass bit-reversed N/2-point complex transform. Cuts butterfly count and working memory in half compared to zero-padded complex FFT.
+
+Parameters:
+- `src`: Real input float64 list of power-of-2 length n >= 4.
+- `fullOut`: When true, mirrors Hermitian conjugates to produce all n bins; when false, returns n/2 + 1 bins.
+
+Returns: ComplexVec spectrum.
 
 ### `dftDirect`
 
@@ -4613,7 +4898,7 @@ Returns: Reconstructed time-domain ComplexVec.
 func rfft(x: NdArray) -> ComplexVec
 ```
 
-Compute the one-sided real FFT returning the first n/2 + 1 non-negative frequency bins.
+Compute the one-sided real FFT returning the first n/2 + 1 non-negative frequency bins. Uses an N/2-point real-packed transform for power-of-2 inputs to halve FLOPs and memory.
 
 Parameters:
 - `x`: Real input NdArray.
@@ -4796,13 +5081,54 @@ Compute the 2D elementwise magnitude matrix sqrt(re^2 + im^2).
 
 Returns: 2D NdArray of shape [rows, cols].
 
+### `fftBitRevTable`
+
+```up
+func fftBitRevTable(n: int) -> List<int>
+```
+
+Precompute bit-reversal permutation table for power-of-2 length n.
+
+Parameters:
+- `n`: Power-of-2 transform length.
+
+Returns: Bit-reversed index list of length n.
+
+### `fftForwardTwiddles`
+
+```up
+func fftForwardTwiddles(n: int) -> List<List<float>>
+```
+
+Precompute packed forward twiddle cosine and sine tables for stages >= 16 of length n.
+
+Parameters:
+- `n`: Power-of-2 transform length.
+
+Returns: Two-element list [twRe, twIm].
+
+### `fftStagesPrecomp`
+
+```up
+func fftStagesPrecomp(re: List<float>, im: List<float>, n: int, twRe: List<float>, twIm: List<float>) -> nil
+```
+
+Run in-place forward radix-2 stages on bit-reversed buffers using precomputed twiddle tables.
+
+Parameters:
+- `re`: Bit-reversed real buffer of length n.
+- `im`: Bit-reversed imaginary buffer of length n.
+- `n`: Power-of-2 transform length.
+- `twRe`: Precomputed twiddle cosines from fftForwardTwiddles.
+- `twIm`: Precomputed twiddle sines from fftForwardTwiddles.
+
 ### `fft2`
 
 ```up
 func fft2(a: NdArray) -> ComplexMat
 ```
 
-Compute the separable 2D forward Discrete Fourier Transform of a real 2D matrix. Applies 1D transforms along every row followed by every column.
+Compute the separable 2D forward Discrete Fourier Transform of a real 2D matrix. Uses precomputed twiddle/bit-reversal tables, N/2 real-packed row transforms, and Hermitian-conjugate column mirroring for power-of-2 shapes >= 4x4.
 
 Parameters:
 - `a`: Input 2D real NdArray of shape [rows, cols].
@@ -5166,6 +5492,24 @@ Parameters:
 
 Returns: Number of samples generated.
 
+### `rngZigReject`
+
+```up
+func rngZigReject(iz: int, hz: int, kn: List<int>, wn: List<float>, fn: List<float>, st: List<int>) -> float
+```
+
+Handle the ~1.48% Ziggurat wedge/tail rejection exact fallback for Marsaglia-Tsang normal sampling.
+
+Parameters:
+- `iz`: Initial Ziggurat layer index in [0, 255].
+- `hz`: Signed 32-bit integer draw.
+- `kn`: 256-entry Ziggurat integer threshold table.
+- `wn`: 256-entry Ziggurat width scale table.
+- `fn`: 256-entry Ziggurat density table.
+- `st`: 4-element mutable Xoshiro256** state list [s0, s1, s2, s3].
+
+Returns: Exact standard normal sample N(0, 1).
+
 ### `NumRng`
 
 ```up
@@ -5181,6 +5525,10 @@ Fields:
 - `s3: int`
 - `hasSpare: bool`
 - `spare: float`
+- `zigReady: bool`
+- `zigKn: List<int>`
+- `zigWn: List<float>`
+- `zigFn: List<float>`
 
 ### `NumRng.init`
 
@@ -5192,6 +5540,14 @@ Initialize a new NumRng seeded through SplitMix64 expansion.
 
 Parameters:
 - `seed`: 64-bit integer seed for reproducible sampling.
+
+### `NumRng.ensureZiggurat`
+
+```up
+func NumRng.ensureZiggurat() -> nil
+```
+
+Lazily build and cache the 256-entry Marsaglia-Tsang Ziggurat tables on this generator.
 
 ### `NumRng.nextInt64`
 
@@ -5426,7 +5782,7 @@ Returns: 2D NdArray of shape [n, d].
 func NumRng.ndUniform(shape: List<int>, lo: float, hi: float) -> NdArray
 ```
 
-Fill a new NdArray with uniform random floats in [lo, hi).
+Fill a new NdArray with uniform random floats in [lo, hi) using a zero-call hoisted Xoshiro256** loop.
 
 Parameters:
 - `shape`: Output array dimensions.
@@ -5441,7 +5797,7 @@ Returns: NdArray populated with uniform draws.
 func NumRng.ndRandn(shape: List<int>) -> NdArray
 ```
 
-Fill a new NdArray with standard normal N(0, 1) draws.
+Fill a new NdArray with standard normal N(0, 1) draws via exact 256-layer Marsaglia-Tsang Ziggurat.
 
 Parameters:
 - `shape`: Output array dimensions.
@@ -6501,6 +6857,59 @@ Parameters:
 
 Returns: Unchanged x.
 
+### `lazySumAffineClamp`
+
+```up
+func lazySumAffineClamp(src: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float
+```
+
+Fused branchless 4-way unrolled sum of clamp(x * preA + preB, lo, hi).
+
+Parameters:
+- `src`: Backing float64 data list.
+- `n`: Element count.
+- `preA`: Affine scale factor.
+- `preB`: Affine bias offset.
+- `lo`: Lower clamp bound.
+- `hi`: Upper clamp bound.
+
+Returns: Scalar sum.
+
+### `lazySumAffineRelu`
+
+```up
+func lazySumAffineRelu(src: List<float>, n: int, preA: float, preB: float) -> float
+```
+
+Fused branchless 4-way unrolled sum of relu(x * preA + preB).
+
+Parameters:
+- `src`: Backing float64 data list.
+- `n`: Element count.
+- `preA`: Affine scale factor.
+- `preB`: Affine bias offset.
+
+Returns: Scalar sum.
+
+### `lazySumAffineAddClamp`
+
+```up
+func lazySumAffineAddClamp(src: List<float>, od: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float
+```
+
+Fused branchless 4-way unrolled sum of clamp(x * preA + preB + y, lo, hi).
+
+Parameters:
+- `src`: Primary float64 data list.
+- `od`: Secondary float64 data list of matching length n.
+- `n`: Element count.
+- `preA`: Affine scale factor.
+- `preB`: Affine bias offset.
+- `lo`: Lower clamp bound.
+- `hi`: Upper clamp bound.
+
+Returns: Scalar sum.
+
 ### `parElemChunkPtr`
 
 ```up
@@ -6909,7 +7318,7 @@ Returns: Materialized NdArray.
 func LazyArray.sum() -> float
 ```
 
-Compute the sum of the fused pipeline in a single loop with zero NdArray allocations. Automatically parallelizes across upflow workers when .parallel(workers) is configured.
+Compute the sum of the fused pipeline in a single loop with zero NdArray allocations. Algebraically fuses consecutive affine scalar stages, merges clip+relu into a single branchless clamp, and uses 4-way unrolled loops for both pure and binary-operand pipelines. Automatically parallelizes across upflow workers when .parallel(workers) is configured.
 
 Returns: Scalar sum.
 

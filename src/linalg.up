@@ -3,32 +3,35 @@
 import math
 import c
 import NdArray, ndZeros, ndEye from ndarray
+import blasIsAvailable, blasMatmul, blasSolve, blasCholesky, blasInv from blas
 
-## Compute the 4-way unrolled inner (dot) product of two equal-length arrays.
+## Compute the 8-way unrolled inner (dot) product of two equal-length arrays with zero copy on contiguous inputs.
 ##
 ## @param a First input NdArray (flattened).
 ## @param b Second input NdArray (flattened, matching a.size).
 ## @return Scalar inner product sum(a_i * b_i).
 func ndDot(a: NdArray, b: NdArray) -> float {
-    aa = a.flatten()
-    bb = b.flatten()
+    aa = a.asContiguous()
+    bb = b.asContiguous()
     if aa.size != bb.size { throw Error("ndDot length mismatch") }
     ad = aa.data
     bd = bb.data
     n = aa.size
-    acc0 = 0.0
-    acc1 = 0.0
-    acc2 = 0.0
-    acc3 = 0.0
+    a0 = 0.0; a1 = 0.0; a2 = 0.0; a3 = 0.0
+    a4 = 0.0; a5 = 0.0; a6 = 0.0; a7 = 0.0
     i = 0
-    while i + 3 < n {
-        acc0 += ad[i] * bd[i]
-        acc1 += ad[i + 1] * bd[i + 1]
-        acc2 += ad[i + 2] * bd[i + 2]
-        acc3 += ad[i + 3] * bd[i + 3]
-        i += 4
+    while i + 7 < n {
+        a0 += ad[i] * bd[i]
+        a1 += ad[i + 1] * bd[i + 1]
+        a2 += ad[i + 2] * bd[i + 2]
+        a3 += ad[i + 3] * bd[i + 3]
+        a4 += ad[i + 4] * bd[i + 4]
+        a5 += ad[i + 5] * bd[i + 5]
+        a6 += ad[i + 6] * bd[i + 6]
+        a7 += ad[i + 7] * bd[i + 7]
+        i += 8
     }
-    acc = (acc0 + acc1) + (acc2 + acc3)
+    acc = ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7))
     while i < n {
         acc += ad[i] * bd[i]
         i += 1
@@ -57,26 +60,48 @@ func ndOuter(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([m, n], out)
 }
 
-## Multiply a 2D matrix A [m, k] by a vector x [k].
+## Multiply a 2D matrix A [m, k] by a vector x [k] using zero-copy 4-row x 4-column unrolling.
 ##
 ## @param a 2D matrix NdArray of shape [m, k].
 ## @param x Input vector NdArray of length k.
 ## @return Result vector NdArray of shape [m].
 func ndMatvec(a: NdArray, x: NdArray) -> NdArray {
     if len(a.shape) != 2 { throw Error("ndMatvec requires 2D matrix") }
-    aa = a.toContiguous()
-    xx = x.flatten()
+    aa = a.asContiguous()
+    xx = x.asContiguous()
     m = aa.shape[0]
     k = aa.shape[1]
     if xx.size != k { throw Error("ndMatvec dimension mismatch") }
     out = listFill(m, 0.0)
     ad = aa.data
     xd = xx.data
-    for i in range(m) {
+    i = 0
+    while i + 3 < m {
+        b0 = i * k; b1 = b0 + k; b2 = b1 + k; b3 = b2 + k
+        s0 = 0.0; s1 = 0.0; s2 = 0.0; s3 = 0.0
+        p = 0
+        while p + 3 < k {
+            x0 = xd[p]; x1 = xd[p + 1]; x2 = xd[p + 2]; x3 = xd[p + 3]
+            s0 += ad[b0 + p] * x0 + ad[b0 + p + 1] * x1 + ad[b0 + p + 2] * x2 + ad[b0 + p + 3] * x3
+            s1 += ad[b1 + p] * x0 + ad[b1 + p + 1] * x1 + ad[b1 + p + 2] * x2 + ad[b1 + p + 3] * x3
+            s2 += ad[b2 + p] * x0 + ad[b2 + p + 1] * x1 + ad[b2 + p + 2] * x2 + ad[b2 + p + 3] * x3
+            s3 += ad[b3 + p] * x0 + ad[b3 + p + 1] * x1 + ad[b3 + p + 2] * x2 + ad[b3 + p + 3] * x3
+            p += 4
+        }
+        while p < k {
+            x0 = xd[p]
+            s0 += ad[b0 + p] * x0; s1 += ad[b1 + p] * x0; s2 += ad[b2 + p] * x0; s3 += ad[b3 + p] * x0
+            p += 1
+        }
+        out[i] = s0; out[i + 1] = s1; out[i + 2] = s2; out[i + 3] = s3
+        i += 4
+    }
+    while i < m {
         base = i * k
         acc = 0.0
         for p in range(k) { acc += ad[base + p] * xd[p] }
         out[i] = acc
+        i += 1
     }
     return NdArray([m], out)
 }
@@ -137,6 +162,9 @@ func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
     n = b.shape[1]
     aa = a.asContiguous()
     bb = b.asContiguous()
+    if m * k * n >= 32000000 && blasIsAvailable() {
+        return blasMatmul(aa, bb)
+    }
     ad = aa.data
     bd = bb.data
     out = listFill(m * n, 0.0)
@@ -388,13 +416,29 @@ func luDecomp(a: NdArray) -> LuResult {
             }
         }
         invDiag = 1.0 / d[kBase + k]
-        for i in range(k + 1, n) {
+        i = k + 1
+        while i + 1 < n {
+            r0 = i * n
+            r1 = r0 + n
+            l0 = d[r0 + k] * invDiag
+            l1 = d[r1 + k] * invDiag
+            d[r0 + k] = l0
+            d[r1 + k] = l1
+            for j in range(k + 1, n) {
+                dk = d[kBase + j]
+                d[r0 + j] = d[r0 + j] - l0 * dk
+                d[r1 + j] = d[r1 + j] - l1 * dk
+            }
+            i += 2
+        }
+        while i < n {
             r0 = i * n
             lik = d[r0 + k] * invDiag
             d[r0 + k] = lik
             for j in range(k + 1, n) {
-                d[r0 + j] -= lik * d[kBase + j]
+                d[r0 + j] = d[r0 + j] - lik * d[kBase + j]
             }
+            i += 1
         }
     }
     return LuResult(lu, piv, sgn)
@@ -427,6 +471,13 @@ func linalgDet(a: NdArray) -> float {
 ##   b = ndVec([5.0, 4.0])
 ##   x = linalgSolve(a, b)
 func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
+    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 128 && blasIsAvailable() {
+        aa = a.asContiguous()
+        bb0 = b.asContiguous()
+        if bb0.size != a.shape[0] { throw Error("linalgSolve RHS dimension mismatch") }
+        bres = blasSolve(aa, bb0)
+        if bres.size == a.shape[0] { return bres }
+    }
     res = luDecomp(a)
     n = a.shape[0]
     lu = res.lu.data
@@ -450,36 +501,69 @@ func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([n], x)
 }
 
-## Compute the exact matrix inverse A^-1 by solving A * X = I via LU factorization.
+## Compute the exact matrix inverse A^-1 by solving A * X = I via row-major simultaneous triangular solves.
 ##
 ## @param a Nonsingular square 2D matrix [n, n].
 ## @return Inverse matrix of shape [n, n].
 func linalgInv(a: NdArray) -> NdArray {
+    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 128 && blasIsAvailable() {
+        bres = blasInv(a.asContiguous())
+        if bres.size == a.shape[0] * a.shape[0] { return bres }
+    }
     res = luDecomp(a)
     n = a.shape[0]
     lu = res.lu.data
     piv = res.piv
-    inv = listFill(n * n, 0.0)
-    for col in range(n) {
-        y = listFill(n, 0.0)
-        for i in range(n) {
-            s = 0.0
-            if piv[i] == col { s = 1.0 }
-            for j in range(i) { s -= lu[i * n + j] * y[j] }
-            y[i] = s
+    x = listFill(n * n, 0.0)
+    for i in range(n) { x[i * n + piv[i]] = 1.0 }
+    # Forward substitution L * Y = P across all n RHS columns contiguously
+    for k in range(n) {
+        kBase = k * n
+        i = k + 1
+        while i + 1 < n {
+            r0 = i * n; r1 = r0 + n
+            l0 = lu[r0 + k]; l1 = lu[r1 + k]
+            for j in range(n) {
+                xk = x[kBase + j]
+                x[r0 + j] = x[r0 + j] - l0 * xk
+                x[r1 + j] = x[r1 + j] - l1 * xk
+            }
+            i += 2
         }
-        i = n - 1
-        while i >= 0 {
-            s = y[i]
-            for j in range(i + 1, n) { s -= lu[i * n + j] * inv[j * n + col] }
-            inv[i * n + col] = s / lu[i * n + i]
-            i -= 1
+        while i < n {
+            r0 = i * n; l0 = lu[r0 + k]
+            for j in range(n) { x[r0 + j] = x[r0 + j] - l0 * x[kBase + j] }
+            i += 1
         }
     }
-    return NdArray([n, n], inv)
+    # Backward substitution U * X = Y across all n RHS columns contiguously
+    k = n - 1
+    while k >= 0 {
+        kBase = k * n
+        invD = 1.0 / lu[kBase + k]
+        for j in range(n) { x[kBase + j] = x[kBase + j] * invD }
+        i = 0
+        while i + 1 < k {
+            r0 = i * n; r1 = r0 + n
+            u0 = lu[r0 + k]; u1 = lu[r1 + k]
+            for j in range(n) {
+                xk = x[kBase + j]
+                x[r0 + j] = x[r0 + j] - u0 * xk
+                x[r1 + j] = x[r1 + j] - u1 * xk
+            }
+            i += 2
+        }
+        while i < k {
+            r0 = i * n; u0 = lu[r0 + k]
+            for j in range(n) { x[r0 + j] = x[r0 + j] - u0 * x[kBase + j] }
+            i += 1
+        }
+        k -= 1
+    }
+    return NdArray([n, n], x)
 }
 
-## Compute the lower-triangular Cholesky factor L satisfying A = L * L^T for a symmetric positive definite matrix.
+## Compute the lower-triangular Cholesky factor L satisfying A = L * L^T via right-looking row-contiguous updates.
 ##
 ## @param a Square symmetric positive definite 2D matrix [n, n].
 ## @return Lower-triangular matrix L of shape [n, n].
@@ -488,21 +572,43 @@ func cholesky(a: NdArray) -> NdArray {
         throw Error("cholesky requires square SPD matrix")
     }
     n = a.shape[0]
-    aa = a.toContiguous()
-    l = listFill(n * n, 0.0)
-    for i in range(n) {
-        for j in range(i + 1) {
-            s = aa.data[i * n + j]
-            for k in range(j) { s -= l[i * n + k] * l[j * n + k] }
-            if i == j {
-                if s <= 0.0 { throw Error("matrix is not symmetric positive definite") }
-                l[i * n + j] = sqrt(s)
-            } else {
-                l[i * n + j] = s / l[j * n + j]
+    if n >= 128 && blasIsAvailable() {
+        bres = blasCholesky(a.asContiguous())
+        if bres.size == n * n { return bres }
+    }
+    u = a.toContiguous().data
+    for k in range(n) {
+        kBase = k * n
+        diag = u[kBase + k]
+        if diag <= 0.0 { throw Error("matrix is not symmetric positive definite") }
+        sd = sqrt(diag)
+        invSd = 1.0 / sd
+        u[kBase + k] = sd
+        for j in range(k + 1, n) { u[kBase + j] = u[kBase + j] * invSd }
+        i = k + 1
+        while i + 1 < n {
+            r0 = i * n; r1 = r0 + n
+            c0 = u[kBase + i]; c1 = u[kBase + i + 1]
+            u[r0 + i] = u[r0 + i] - c0 * c0
+            for j in range(i + 1, n) {
+                ukj = u[kBase + j]
+                u[r0 + j] = u[r0 + j] - c0 * ukj
+                u[r1 + j] = u[r1 + j] - c1 * ukj
             }
+            i += 2
+        }
+        while i < n {
+            r0 = i * n; c0 = u[kBase + i]
+            for j in range(i, n) { u[r0 + j] = u[r0 + j] - c0 * u[kBase + j] }
+            i += 1
         }
     }
-    return NdArray([n, n], l)
+    out = listFill(n * n, 0.0)
+    for j in range(n) {
+        jb = j * n
+        for i in range(j, n) { out[i * n + j] = u[jb + i] }
+    }
+    return NdArray([n, n], out)
 }
 
 ## Result container for Householder QR decomposition A = Q * R.
@@ -520,7 +626,7 @@ class QrResult {
     }
 }
 
-## Compute the full Householder QR decomposition A = Q * R of an m x n matrix.
+## Compute the full Householder QR decomposition A = Q * R using stride-1 row-major reflector updates.
 ##
 ## @param a Input 2D matrix of shape [m, n].
 ## @return QrResult containing orthogonal Q [m, m] and upper-triangular R [m, n].
@@ -528,44 +634,62 @@ func qrDecomp(a: NdArray) -> QrResult {
     if len(a.shape) != 2 { throw Error("qrDecomp requires 2D matrix") }
     m = a.shape[0]
     n = a.shape[1]
-    r = a.toContiguous()
-    q = ndEye(m)
+    r = a.toContiguous().data
+    qt = listFill(m * m, 0.0)
+    for i in range(m) { qt[i * m + i] = 1.0 }
     lim = m
     if n < lim { lim = n }
+    wR = listFill(n, 0.0)
+    wQ = listFill(m, 0.0)
+    v = listFill(m, 0.0)
     for k in range(lim) {
-        normX = 0.0
+        normSq = 0.0
         for i in range(k, m) {
-            v = r.data[i * n + k]
-            normX += v * v
+            val = r[i * n + k]
+            v[i] = val
+            normSq += val * val
         }
-        normX = sqrt(normX)
+        normX = sqrt(normSq)
         if normX < 1e-15 { continue }
-        x0 = r.data[k * n + k]
+        x0 = v[k]
         alpha = -normX
         if x0 < 0.0 { alpha = normX }
-        v = listFill(m - k, 0.0)
-        v[0] = x0 - alpha
-        for i in range(k + 1, m) { v[i - k] = r.data[i * n + k] }
-        vNormSq = 0.0
-        for i in range(len(v)) { vNormSq += v[i] * v[i] }
+        v0 = x0 - alpha
+        v[k] = v0
+        vNormSq = normSq - x0 * x0 + v0 * v0
         if vNormSq < 1e-30 { continue }
         beta = 2.0 / vNormSq
-        # Apply H = I - beta v v^T to R[:, k:]
-        for j in range(k, n) {
-            dot = 0.0
-            for i in range(k, m) { dot += v[i - k] * r.data[i * n + j] }
-            sc = beta * dot
-            for i in range(k, m) { r.data[i * n + j] -= sc * v[i - k] }
+        for j in range(k, n) { wR[j] = 0.0 }
+        for i in range(k, m) {
+            vi = v[i]
+            base = i * n
+            for j in range(k, n) { wR[j] = wR[j] + vi * r[base + j] }
         }
-        # Accumulate Q = Q * H
-        for i in range(m) {
-            dot = 0.0
-            for j in range(k, m) { dot += q.data[i * m + j] * v[j - k] }
-            sc = beta * dot
-            for j in range(k, m) { q.data[i * m + j] -= sc * v[j - k] }
+        for j in range(k, n) { wR[j] = wR[j] * beta }
+        for i in range(k, m) {
+            vi = v[i]
+            base = i * n
+            for j in range(k, n) { r[base + j] = r[base + j] - vi * wR[j] }
+        }
+        for j in range(m) { wQ[j] = 0.0 }
+        for i in range(k, m) {
+            vi = v[i]
+            base = i * m
+            for j in range(m) { wQ[j] = wQ[j] + vi * qt[base + j] }
+        }
+        for j in range(m) { wQ[j] = wQ[j] * beta }
+        for i in range(k, m) {
+            vi = v[i]
+            base = i * m
+            for j in range(m) { qt[base + j] = qt[base + j] - vi * wQ[j] }
         }
     }
-    return QrResult(q, r)
+    qOut = listFill(m * m, 0.0)
+    for i in range(m) {
+        base = i * m
+        for j in range(m) { qOut[j * m + i] = qt[base + j] }
+    }
+    return QrResult(NdArray([m, m], qOut), NdArray([m, n], r))
 }
 
 ## Solve a linear least-squares problem min ||A * x - b||_2 via QR factorization.
@@ -606,7 +730,7 @@ class EighResult {
     }
 }
 
-## Compute all eigenvalues and eigenvectors of a real symmetric matrix using cyclic Jacobi rotations.
+## Compute all eigenvalues and eigenvectors of a real symmetric matrix via Householder tridiagonalization and implicit Wilkinson QL.
 ##
 ## @param a Square symmetric 2D matrix [n, n].
 ## @return EighResult with eigenvalues sorted ascending and matching eigenvector columns.
@@ -615,68 +739,156 @@ func eigh(a: NdArray) -> EighResult {
         throw Error("eigh requires a square symmetric matrix")
     }
     n = a.shape[0]
-    d = a.toContiguous()
-    v = ndEye(n)
-    # Cyclic Jacobi rotations
-    for sweep in range(60) {
-        offNorm = 0.0
-        for p in range(n) {
-            for q in range(p + 1, n) {
-                apq = d.data[p * n + q]
-                offNorm += apq * apq
-            }
-        }
-        if sqrt(offNorm) < 1e-13 { break }
-        for p in range(n) {
-            for q in range(p + 1, n) {
-                apq = d.data[p * n + q]
-                if abs(apq) < 1e-15 { continue }
-                app = d.data[p * n + p]
-                aqq = d.data[q * n + q]
-                tau = (aqq - app) / (2.0 * apq)
-                t = 1.0 / (abs(tau) + sqrt(1.0 + tau * tau))
-                if tau < 0.0 { t = -t }
-                c = 1.0 / sqrt(1.0 + t * t)
-                s = t * c
-                d.data[p * n + p] = app - t * apq
-                d.data[q * n + q] = aqq + t * apq
-                d.data[p * n + q] = 0.0
-                d.data[q * n + p] = 0.0
-                for r in range(n) {
-                    if r != p && r != q {
-                        arp = d.data[r * n + p]
-                        arq = d.data[r * n + q]
-                        nrp = c * arp - s * arq
-                        nrq = s * arp + c * arq
-                        d.data[r * n + p] = nrp; d.data[p * n + r] = nrp
-                        d.data[r * n + q] = nrq; d.data[q * n + r] = nrq
+    if n == 0 { return EighResult(NdArray([0], List<float>()), NdArray([0, 0], List<float>())) }
+    if n == 1 { return EighResult(NdArray([1], [a.get2(0, 0)]), NdArray([1, 1], [1.0])) }
+    z = a.toContiguous().data
+    d = listFill(n, 0.0)
+    e = listFill(n, 0.0)
+    # Householder tridiagonalization (TRED2)
+    i = n - 1
+    while i > 0 {
+        l = i - 1
+        h = 0.0
+        scale = 0.0
+        ib = i * n
+        if l > 0 {
+            for k in range(l + 1) { scale += abs(z[ib + k]) }
+            if scale == 0.0 {
+                e[i] = z[ib + l]
+            } else {
+                invS = 1.0 / scale
+                for k in range(l + 1) {
+                    vk = z[ib + k] * invS
+                    z[ib + k] = vk
+                    h += vk * vk
+                }
+                f = z[ib + l]
+                g = sqrt(h)
+                if f >= 0.0 { g = -g }
+                e[i] = scale * g
+                h = h - f * g
+                z[ib + l] = f - g
+                fAcc = 0.0
+                for j in range(l + 1) {
+                    jb = j * n
+                    z[jb + i] = z[ib + j] / h
+                    gSum = 0.0
+                    for k in range(j + 1) { gSum += z[jb + k] * z[ib + k] }
+                    for k in range(j + 1, l + 1) { gSum += z[k * n + j] * z[ib + k] }
+                    e[j] = gSum / h
+                    fAcc += e[j] * z[ib + j]
+                }
+                hh = fAcc / (h + h)
+                for j in range(l + 1) {
+                    fj = z[ib + j]
+                    gj = e[j] - hh * fj
+                    e[j] = gj
+                    jb = j * n
+                    for k in range(j + 1) {
+                        z[jb + k] = z[jb + k] - (fj * e[k] + gj * z[ib + k])
                     }
-                    vrp = v.data[r * n + p]
-                    vrq = v.data[r * n + q]
-                    v.data[r * n + p] = c * vrp - s * vrq
-                    v.data[r * n + q] = s * vrp + c * vrq
                 }
             }
+        } else {
+            e[i] = z[ib + l]
+        }
+        d[i] = h
+        i -= 1
+    }
+    d[0] = 0.0
+    e[0] = 0.0
+    for i in range(n) {
+        ib = i * n
+        if d[i] != 0.0 {
+            for j in range(i) {
+                g = 0.0
+                for k in range(i) { g += z[ib + k] * z[k * n + j] }
+                for k in range(i) { z[k * n + j] = z[k * n + j] - g * z[k * n + i] }
+            }
+        }
+        d[i] = z[ib + i]
+        z[ib + i] = 1.0
+        for j in range(i) {
+            z[ib + j] = 0.0
+            z[j * n + i] = 0.0
         }
     }
-    vals = listFill(n, 0.0)
-    for i in range(n) { vals[i] = d.data[i * n + i] }
-    # Sort eigenvalues ascending (and permute eigenvector columns)
+    for i in range(1, n) { e[i - 1] = e[i] }
+    e[n - 1] = 0.0
+    # Transpose Q -> Q^T so Givens rotations operate contiguously along rows
+    qt = listFill(n * n, 0.0)
+    for i in range(n) {
+        ib = i * n
+        for j in range(n) { qt[j * n + i] = z[ib + j] }
+    }
+    # Implicit QL algorithm with Wilkinson shift (TQL2)
+    for l in range(n) {
+        iter = 0
+        while true {
+            m = l
+            while m < n - 1 {
+                if abs(e[m]) <= 1e-15 * (abs(d[m]) + abs(d[m + 1])) { break }
+                m += 1
+            }
+            if m == l { break }
+            iter += 1
+            if iter > 60 { break }
+            g = (d[l + 1] - d[l]) / (2.0 * e[l])
+            r = sqrt(g * g + 1.0)
+            if g < 0.0 { g = d[m] - d[l] + e[l] / (g - r) }
+            else { g = d[m] - d[l] + e[l] / (g + r) }
+            s = 1.0; c = 1.0; p = 0.0
+            i = m - 1
+            while i >= l {
+                f = s * e[i]
+                b = c * e[i]
+                r = sqrt(f * f + g * g)
+                e[i + 1] = r
+                if r == 0.0 {
+                    d[i + 1] = d[i + 1] - p
+                    e[m] = 0.0
+                    break
+                }
+                s = f / r
+                c = g / r
+                g = d[i + 1] - p
+                r2 = (d[i] - g) * s + 2.0 * c * b
+                p = s * r2
+                d[i + 1] = g + p
+                g = c * r2 - b
+                b0 = i * n; b1 = b0 + n
+                for k in range(n) {
+                    vk = qt[b0 + k]
+                    vk1 = qt[b1 + k]
+                    qt[b1 + k] = s * vk + c * vk1
+                    qt[b0 + k] = c * vk - s * vk1
+                }
+                i -= 1
+            }
+            if r == 0.0 && i >= l { continue }
+            d[l] = d[l] - p
+            e[l] = g
+            e[m] = 0.0
+        }
+    }
+    order = listFill(n, 0)
+    for i in range(n) { order[i] = i }
     for i in range(n) {
         best = i
         for j in range(i + 1, n) {
-            if vals[j] < vals[best] { best = j }
+            if d[j] < d[best] { best = j }
         }
         if best != i {
-            tv = vals[i]; vals[i] = vals[best]; vals[best] = tv
-            for r in range(n) {
-                t2 = v.data[r * n + i]
-                v.data[r * n + i] = v.data[r * n + best]
-                v.data[r * n + best] = t2
-            }
+            tv = d[i]; d[i] = d[best]; d[best] = tv
+            to = order[i]; order[i] = order[best]; order[best] = to
         }
     }
-    return EighResult(NdArray([n], vals), v)
+    vecs = listFill(n * n, 0.0)
+    for j in range(n) {
+        srcB = order[j] * n
+        for i in range(n) { vecs[i * n + j] = qt[srcB + i] }
+    }
+    return EighResult(NdArray([n], d), NdArray([n, n], vecs))
 }
 
 ## Result container for thin Singular Value Decomposition A = U * diag(s) * V^T.

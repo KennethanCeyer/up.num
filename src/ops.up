@@ -1,6 +1,7 @@
 # up.num: Broadcasting arithmetic, transcendental ufuncs, reductions, and statistics
 
 import math
+import c
 import NdArray, ndBroadcastShape, ndBroadcastTo, ndShapesEqual, ndZeros, ndComputeSize from ndarray
 
 ## Apply a binary arithmetic operation between a contiguous 2D matrix [m, n] and a 1D row vector [n].
@@ -652,19 +653,15 @@ func ndSum(a: NdArray) -> float {
     c = a.asContiguous()
     d = c.data
     n = c.size
-    s0 = 0.0
-    s1 = 0.0
-    s2 = 0.0
-    s3 = 0.0
+    s0 = 0.0; s1 = 0.0; s2 = 0.0; s3 = 0.0
+    s4 = 0.0; s5 = 0.0; s6 = 0.0; s7 = 0.0
     i = 0
-    while i + 3 < n {
-        s0 += d[i]
-        s1 += d[i + 1]
-        s2 += d[i + 2]
-        s3 += d[i + 3]
-        i += 4
+    while i + 7 < n {
+        s0 += d[i]; s1 += d[i + 1]; s2 += d[i + 2]; s3 += d[i + 3]
+        s4 += d[i + 4]; s5 += d[i + 5]; s6 += d[i + 6]; s7 += d[i + 7]
+        i += 8
     }
-    s = (s0 + s1) + (s2 + s3)
+    s = ((s0 + s1) + (s2 + s3)) + ((s4 + s5) + (s6 + s7))
     while i < n {
         s += d[i]
         i += 1
@@ -865,13 +862,128 @@ func ndNorm(a: NdArray) -> float {
     return sqrt(s)
 }
 
-## Return an ascending sorted copy of a List<float>.
+## Insertion sort a slice [lo, hi) of order-preserving 64-bit IEEE-754 float keys in place.
+##
+## @param arr Mutable list of flipped 64-bit integer float keys.
+## @param lo Inclusive start index.
+## @param hi Exclusive end index.
+func ndSortInsertKeys(arr: List<int>, lo: int, hi: int) {
+    for i in range(lo + 1, hi) {
+        key = arr[i]
+        j = i - 1
+        while j >= lo && arr[j] > key {
+            arr[j + 1] = arr[j]
+            j -= 1
+        }
+        arr[j + 1] = key
+    }
+}
+
+## Perform an 11-bit MSB radix scatter pass on [lo, hi) followed by insertion sort on sub-buckets.
+##
+## @param src Source buffer of flipped 64-bit integer float keys.
+## @param dst Destination buffer of flipped 64-bit integer float keys.
+## @param lo Inclusive start index.
+## @param hi Exclusive end index.
+## @param shift Bit shift for the 11-bit radix key.
+## @param cnt Reusable 2048-entry bucket counter array.
+func ndRadixPass11(src: List<int>, dst: List<int>, lo: int, hi: int, shift: int, cnt: List<int>) {
+    for b in range(2048) { cnt[b] = 0 }
+    for i in range(lo, hi) {
+        b = (src[i] >> shift) & 2047
+        cnt[b] = cnt[b] + 1
+    }
+    off = lo
+    for b in range(2048) {
+        cv = cnt[b]
+        cnt[b] = off
+        off += cv
+    }
+    for i in range(lo, hi) {
+        k = src[i]
+        b = (k >> shift) & 2047
+        p = cnt[b]
+        cnt[b] = p + 1
+        dst[p] = k
+    }
+    prev = lo
+    for b in range(2048) {
+        end = cnt[b]
+        sz = end - prev
+        if sz > 1 {
+            if sz <= 64 || shift < 11 {
+                ndSortInsertKeys(dst, prev, end)
+            } else {
+                for i in range(prev, end) { src[i] = dst[i] }
+                ndRadixPass11(src, dst, prev, end, shift - 11, cnt)
+            }
+        }
+        prev = end
+    }
+}
+
+## Return an ascending sorted copy of a List<float> using 2-pass 11-bit IEEE-754 MSB radix sort for large arrays.
 ##
 ## @param vals Input list of floats.
 ## @return New sorted List<float>.
 func ndSortCopy(vals: List<float>) -> List<float> {
-    out = vals.clone()
-    out.sort()
+    n = len(vals)
+    if n < 256 {
+        out = vals.clone()
+        out.sort()
+        return out
+    }
+    mem = c.alloc(n * 8)
+    pm = mem.ptr()
+    keys = listFill(n, 0)
+    tmp = listFill(n, 0)
+    signBit = -9223372036854775807 - 1
+    for i in range(n) { pm.writeF64(i * 8, vals[i]) }
+    cnt1 = listFill(2048, 0)
+    for i in range(n) {
+        u = pm.readI64(i * 8)
+        k = 0
+        if u < 0 { k = ~u } else { k = u ^ signBit }
+        keys[i] = k
+        b = (k >> 53) & 2047
+        cnt1[b] = cnt1[b] + 1
+    }
+    starts = listFill(2048, 0)
+    off = 0
+    for b in range(2048) {
+        starts[b] = off
+        cv = cnt1[b]
+        cnt1[b] = off
+        off += cv
+    }
+    for i in range(n) {
+        k = keys[i]
+        b = (k >> 53) & 2047
+        p = cnt1[b]
+        cnt1[b] = p + 1
+        tmp[p] = k
+    }
+    cnt2 = listFill(2048, 0)
+    for b in range(2048) {
+        lo = starts[b]
+        hi = cnt1[b]
+        sz = hi - lo
+        if sz == 0 { continue }
+        if sz <= 32 {
+            for i in range(lo, hi) { keys[i] = tmp[i] }
+            if sz > 1 { ndSortInsertKeys(keys, lo, hi) }
+        } else {
+            ndRadixPass11(tmp, keys, lo, hi, 42, cnt2)
+        }
+    }
+    for i in range(n) {
+        k = keys[i]
+        u = 0
+        if k >= 0 { u = ~k } else { u = k ^ signBit }
+        pm.writeI64(i * 8, u)
+    }
+    out = listFill(n, 0.0)
+    for i in range(n) { out[i] = pm.readF64(i * 8) }
     return out
 }
 
@@ -1403,11 +1515,8 @@ func NdArray.cumprod() -> NdArray => ndCumprod(this)
 ## @param a Input NdArray.
 ## @return Sorted 1D NdArray.
 func ndSort(a: NdArray) -> NdArray {
-    c = a.flatten()
-    order = ndArgsort(c)
-    out = listFill(c.size, 0.0)
-    for i in range(c.size) { out[i] = c.data[order[i]] }
-    return NdArray([c.size], out)
+    c = a.asContiguous()
+    return NdArray([c.size], ndSortCopy(c.data))
 }
 
 ## Fluent ascending sort wrapper calling ndSort(this).
