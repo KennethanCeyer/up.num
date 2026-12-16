@@ -1,0 +1,136 @@
+# up.num: Binary NumPy .npy (v1.0) and CSV/TSV array serialization
+
+import file
+import bytes
+import NdArray, ndComputeSize from ndarray
+
+func npyEncode(a: NdArray) -> Bytes {
+    c = a.toContiguous()
+    shBuf = StrBuf()
+    shBuf.append("(")
+    for i in range(len(c.shape)) {
+        shBuf.append(str(c.shape[i]))
+        if len(c.shape) == 1 || i + 1 < len(c.shape) {
+            shBuf.append(", ")
+        }
+    }
+    shBuf.append(")")
+    hdr = "{'descr': '<f8', 'fortran_order': False, 'shape': " + shBuf.str() + ", }"
+    # Pad header so (10 + hdrLen) is divisible by 64 and ends with '\n'
+    padLen = 64 - ((10 + len(hdr) + 1) % 64)
+    if padLen == 64 { padLen = 0 }
+    fullHdr = hdr + " ".repeat(padLen) + "\n"
+    hLen = len(fullHdr)
+    dataBytes = c.size * 8
+    out = bytes.alloc(10 + hLen + dataBytes)
+    _ = out.set(0, 147) # 0x93
+    _ = out.set(1, 78)  # N
+    _ = out.set(2, 85)  # U
+    _ = out.set(3, 77)  # M
+    _ = out.set(4, 80)  # P
+    _ = out.set(5, 89)  # Y
+    _ = out.set(6, 1)   # major 1
+    _ = out.set(7, 0)   # minor 0
+    _ = out.writeU16Le(8, hLen)
+    hBytes = bytes.fromStr(fullHdr)
+    _ = out.copyFrom(10, hBytes, 0, hLen)
+    p = out.ptr().offset(10 + hLen)
+    for i in range(c.size) {
+        p.writeF64(i * 8, c.data[i])
+    }
+    return out
+}
+
+func npyDecode(buf: Bytes) -> NdArray {
+    if buf.len() < 10 { throw Error("npyDecode: buffer too short") }
+    if buf.get(0) != 147 || buf.get(1) != 78 || buf.get(2) != 85 || buf.get(3) != 77 || buf.get(4) != 80 || buf.get(5) != 89 {
+        throw Error("npyDecode: invalid NPY magic header")
+    }
+    major = buf.get(6)
+    hLen = 0
+    dataOff = 0
+    if major == 1 {
+        hLen = buf.readU16Le(8)
+        dataOff = 10 + hLen
+    } else {
+        hLen = buf.readU32Le(8)
+        dataOff = 12 + hLen
+    }
+    if dataOff > buf.len() { throw Error("npyDecode: truncated NPY header") }
+    hdr = buf.slice(dataOff - hLen, dataOff).toStr()
+    isF32 = hdr.contains("<f4")
+    isF64 = hdr.contains("<f8")
+    if !isF32 && !isF64 { throw Error("npyDecode: only <f8 and <f4 dtypes are supported") }
+    # Parse shape tuple between '(' and ')'
+    lp = hdr.indexOf("(")
+    rp = hdr.indexOf(")")
+    if lp < 0 || rp <= lp { throw Error("npyDecode: missing shape tuple") }
+    shapeStr = hdr.slice(lp + 1, rp).trim()
+    shape = List<int>()
+    if shapeStr != "" {
+        parts = shapeStr.split(",")
+        for i in range(len(parts)) {
+            t = parts[i].trim()
+            if t != "" { shape.push(t.toInt()) }
+        }
+    }
+    if len(shape) == 0 { shape.push(1) }
+    sz = ndComputeSize(shape)
+    out = listFill(sz, 0.0)
+    p = buf.ptr().offset(dataOff)
+    if isF64 {
+        if dataOff + sz * 8 > buf.len() { throw Error("npyDecode: truncated f64 payload") }
+        for i in range(sz) { out[i] = p.readF64(i * 8) }
+    } else {
+        if dataOff + sz * 4 > buf.len() { throw Error("npyDecode: truncated f32 payload") }
+        for i in range(sz) { out[i] = p.readF32(i * 4) }
+    }
+    return NdArray(shape, out)
+}
+
+func npySave(path: str, a: NdArray) -> int {
+    return file.writeBytes(path, npyEncode(a))
+}
+
+func npyLoad(path: str) -> NdArray {
+    return npyDecode(file.readBytes(path))
+}
+
+func csvSave(path: str, a: NdArray) -> int {
+    if len(a.shape) != 2 { throw Error("csvSave requires a 2D array") }
+    c = a.toContiguous()
+    sb = StrBuf()
+    r = c.shape[0]
+    cols = c.shape[1]
+    for i in range(r) {
+        for j in range(cols) {
+            if j > 0 { sb.append(",") }
+            sb.append(str(c.data[i * cols + j]))
+        }
+        sb.append("\n")
+    }
+    return file.writeAll(path, sb.str())
+}
+
+func csvLoad(path: str) -> NdArray {
+    raw = file.readAll(path).trim()
+    if raw == "" { return NdArray([0, 0], List<float>()) }
+    lines = raw.split("\n")
+    rows = List<List<float>>()
+    cols = 0
+    for i in range(len(lines)) {
+        ln = lines[i].trim()
+        if ln == "" { continue }
+        parts = ln.split(",")
+        row = List<float>()
+        for j in range(len(parts)) { row.push(parts[j].trim().toFloat()) }
+        if cols == 0 { cols = len(row) }
+        rows.push(row)
+    }
+    r = len(rows)
+    out = listFill(r * cols, 0.0)
+    for i in range(r) {
+        for j in range(cols) { out[i * cols + j] = rows[i][j] }
+    }
+    return NdArray([r, cols], out)
+}

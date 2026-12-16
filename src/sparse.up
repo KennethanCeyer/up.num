@@ -1,0 +1,133 @@
+# up.num: Compressed Sparse Row (CSR) matrices and Conjugate Gradient sparse solver
+
+import NdArray from ndarray
+import ndDot from linalg
+
+class CsrMatrix {
+    rows: int
+    cols: int
+    values: List<float>
+    colIdx: List<int>
+    rowPtr: List<int>
+
+    func init(rows: int, cols: int, values: List<float>, colIdx: List<int>, rowPtr: List<int>) {
+        this.rows = rows
+        this.cols = cols
+        this.values = values
+        this.colIdx = colIdx
+        this.rowPtr = rowPtr
+    }
+
+    func nnz() -> int {
+        return len(this.values)
+    }
+
+    func density() -> float {
+        tot = this.rows * this.cols
+        if tot == 0 { return 0.0 }
+        return float(len(this.values)) / float(tot)
+    }
+
+    func toDense() -> NdArray {
+        out = listFill(this.rows * this.cols, 0.0)
+        for r in range(this.rows) {
+            st = this.rowPtr[r]
+            en = this.rowPtr[r + 1]
+            for k in range(st, en) {
+                out[r * this.cols + this.colIdx[k]] = this.values[k]
+            }
+        }
+        return NdArray([this.rows, this.cols], out)
+    }
+
+    func spmv(x: NdArray) -> NdArray {
+        xx = x.flatten()
+        if xx.size != this.cols { throw Error("CsrMatrix.spmv dimension mismatch") }
+        out = listFill(this.rows, 0.0)
+        for r in range(this.rows) {
+            st = this.rowPtr[r]
+            en = this.rowPtr[r + 1]
+            acc = 0.0
+            for k in range(st, en) {
+                acc += this.values[k] * xx.data[this.colIdx[k]]
+            }
+            out[r] = acc
+        }
+        return NdArray([this.rows], out)
+    }
+
+    func transpose() -> CsrMatrix {
+        counts = listFill(this.cols, 0)
+        for k in range(len(this.colIdx)) {
+            counts[this.colIdx[k]] += 1
+        }
+        newRp = listFill(this.cols + 1, 0)
+        for c in range(this.cols) {
+            newRp[c + 1] = newRp[c] + counts[c]
+        }
+        nnz = len(this.values)
+        newVals = listFill(nnz, 0.0)
+        newCols = listFill(nnz, 0)
+        nextPos = newRp.clone()
+        for r in range(this.rows) {
+            for k in range(this.rowPtr[r], this.rowPtr[r + 1]) {
+                c = this.colIdx[k]
+                dst = nextPos[c]
+                newCols[dst] = r
+                newVals[dst] = this.values[k]
+                nextPos[c] = dst + 1
+            }
+        }
+        return CsrMatrix(this.cols, this.rows, newVals, newCols, newRp)
+    }
+}
+
+func csrFromDense(a: NdArray, tol: float) -> CsrMatrix {
+    if len(a.shape) != 2 { throw Error("csrFromDense requires 2D matrix") }
+    r = a.shape[0]
+    c = a.shape[1]
+    aa = a.toContiguous()
+    vals = List<float>()
+    cidx = List<int>()
+    rptr = listFill(r + 1, 0)
+    for i in range(r) {
+        for j in range(c) {
+            v = aa.data[i * c + j]
+            if abs(v) > tol {
+                vals.push(v)
+                cidx.push(j)
+            }
+        }
+        rptr[i + 1] = len(vals)
+    }
+    return CsrMatrix(r, c, vals, cidx, rptr)
+}
+
+func csrCgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray {
+    n = a.rows
+    bb = b.flatten()
+    x = listFill(n, 0.0)
+    r = bb.data.clone()
+    p = r.clone()
+    rsOld = 0.0
+    for i in range(n) { rsOld += r[i] * r[i] }
+    if sqrt(rsOld) <= tol { return NdArray([n], x) }
+    for iter in range(maxIter) {
+        ap = a.spmv(NdArray([n], p))
+        pAp = 0.0
+        for i in range(n) { pAp += p[i] * ap.data[i] }
+        if abs(pAp) < 1e-30 { break }
+        alpha = rsOld / pAp
+        rsNew = 0.0
+        for i in range(n) {
+            x[i] += alpha * p[i]
+            r[i] -= alpha * ap.data[i]
+            rsNew += r[i] * r[i]
+        }
+        if sqrt(rsNew) <= tol { break }
+        beta = rsNew / rsOld
+        for i in range(n) { p[i] = r[i] + beta * p[i] }
+        rsOld = rsNew
+    }
+    return NdArray([n], x)
+}

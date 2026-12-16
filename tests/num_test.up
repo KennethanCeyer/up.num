@@ -1,0 +1,345 @@
+# Comprehensive test suite for up.num (>= 95% line coverage across all modules)
+
+import file
+import os
+import math
+import mod
+
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 6), formatFloat(b, 6))
+    }
+}
+
+test "up.num: ndarray creation, views, reshaping, slicing, broadcast, concat, stack" {
+    assertEq(upNumVersion(), "0.1.0")
+    z = ndZeros([2, 3])
+    assertEq(z.ndim(), 2)
+    assertEq(z.rows(), 2)
+    assertEq(z.cols(), 3)
+    assertEq(z.size, 6)
+    assertTrue(z.isContiguous())
+    assertTrue(z.toStr().contains("NdArray(shape=[2, 3]"))
+
+    o = ndOnes([2, 2])
+    assertNear(o.trace(), 2.0, 1e-9)
+    f = ndFull([3], 4.5)
+    assertNear(f.get1(-1), 4.5, 1e-9)
+    f.set1(0, 1.5)
+    assertNear(f.get1(0), 1.5, 1e-9)
+
+    ar = ndArange(0.0, 5.0, 1.0)
+    assertEq(ar.size, 5)
+    assertNear(ar.at([4]), 4.0, 1e-9)
+    arRev = ndArange(3.0, 0.0, -1.0)
+    assertEq(arRev.size, 3)
+
+    ls = ndLinspace(0.0, 10.0, 5)
+    assertNear(ls.get1(2), 5.0, 1e-9)
+    assertEq(ndLinspace(1.0, 2.0, 1).size, 1)
+    assertEq(ndLinspace(1.0, 2.0, 0).size, 0)
+    lgs = ndLogspace(0.0, 2.0, 3, 10.0)
+    assertNear(lgs.get1(2), 100.0, 1e-9)
+
+    e = ndEye(3)
+    assertNear(e.get2(1, 1), 1.0, 1e-9)
+    assertNear(e.get2(0, 2), 0.0, 1e-9)
+    e.set2(0, 2, 7.0)
+    assertNear(e.get2(0, 2), 7.0, 1e-9)
+    d = ndDiag([2.0, 3.0, 4.0])
+    assertNear(d.trace(), 9.0, 1e-9)
+    assertNear(d.diag().get1(1), 3.0, 1e-9)
+    assertNear(ndVec([1.0, 2.0]).diag().get2(1, 1), 2.0, 1e-9)
+
+    m = ndFrom2D([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+    assertEq(m.rows(), 2)
+    assertEq(m.cols(), 3)
+    m.set([1, 2], 9.0)
+    assertNear(m.at([-1, -1]), 9.0, 1e-9)
+    rsh = m.reshape([3, -1])
+    assertEq(rsh.rows(), 3)
+    assertEq(rsh.cols(), 2)
+    assertEq(m.flatten().size, 6)
+    assertEq(ndZeros([1, 3, 1]).squeeze().shape[0], 3)
+    assertEq(ndVec([1.0, 2.0]).unsqueeze(0).shape[0], 1)
+    assertEq(ndVec([1.0, 2.0]).unsqueeze(-1).shape[1], 1)
+
+    mt = m.T()
+    assertEq(mt.rows(), 3)
+    assertEq(mt.cols(), 2)
+    assertNear(mt.get2(2, 1), 9.0, 1e-9)
+    assertEq(ndVec([1.0, 2.0]).T().size, 2)
+
+    t3 = ndArange(0.0, 24.0, 1.0).reshape([2, 3, 4])
+    t3p = t3.T()
+    assertEq(t3p.shape[0], 4)
+    assertEq(t3p.shape[2], 2)
+    sl = m.sliceAxis0(1, 2)
+    assertEq(sl.rows(), 1)
+    assertNear(sl.get2(0, 0), 4.0, 1e-9)
+
+    bc = ndBroadcastTo(ndMat(1, 3, [1.0, 2.0, 3.0]), [2, 3])
+    assertNear(bc.get2(1, 2), 3.0, 1e-9)
+    cat0 = ndVstack(ndOnes([1, 2]), ndZeros([1, 2]))
+    assertEq(cat0.rows(), 2)
+    cat1 = ndHstack(ndOnes([2, 1]), ndZeros([2, 1]))
+    assertEq(cat1.cols(), 2)
+    assertEq(ndHstack(ndVec([1.0]), ndVec([2.0])).size, 2)
+    st = ndStack([ndVec([1.0, 2.0]), ndVec([3.0, 4.0])])
+    assertEq(st.rows(), 2)
+    tk = ndTake(ndVec([10.0, 20.0, 30.0]), [2, 0, -1])
+    assertNear(tk.get1(0), 30.0, 1e-9)
+    tl = ndTile(ndVec([1.0, 2.0]), 3)
+    assertEq(tl.size, 6)
+    pd = ndPad1D(ndVec([5.0, 6.0]), 1, 2, 0.0)
+    assertEq(pd.size, 5)
+    wh = ndWhere(ndVec([1.0, 0.0, 1.0]), ndVec([10.0, 20.0, 30.0]), ndVec([-1.0, -2.0, -3.0]))
+    assertNear(wh.get1(1), -2.0, 1e-9)
+}
+
+test "up.num: broadcasting ops, ufuncs, comparisons, reductions, and statistics" {
+    a = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    b = ndVec([10.0, 20.0, 30.0])
+    c = a.add(b)
+    assertNear(c.get2(0, 0), 11.0, 1e-9)
+    assertNear(c.get2(1, 2), 36.0, 1e-9)
+    assertNear(a.sub(b).get2(0, 0), -9.0, 1e-9)
+    assertNear(a.mul(b).get2(1, 1), 100.0, 1e-9)
+    assertNear(c.div(b).get2(0, 0), 1.1, 1e-9)
+    assertNear(ndPow(ndVec([2.0, 3.0]), ndVec([3.0, 2.0])).get1(0), 8.0, 1e-9)
+    assertNear(ndAddScalar(a, 1.0).get2(0, 0), 2.0, 1e-9)
+    assertNear(ndSubScalar(a, 1.0).get2(0, 0), 0.0, 1e-9)
+    assertNear(a.scale(2.0).get2(1, 2), 12.0, 1e-9)
+    assertNear(ndDivScalar(a, 2.0).get2(0, 1), 1.0, 1e-9)
+    assertNear(ndPowScalar(ndVec([3.0]), 2.0).get1(0), 9.0, 1e-9)
+    assertNear(ndFma(ndVec([2.0]), ndVec([3.0]), ndVec([4.0])).get1(0), 10.0, 1e-9)
+    assertNear(ndNeg(ndVec([5.0])).get1(0), -5.0, 1e-9)
+    assertNear(ndAbs(ndVec([-5.0])).get1(0), 5.0, 1e-9)
+    assertNear(ndClip(ndVec([-2.0, 0.5, 5.0]), 0.0, 1.0).get1(2), 1.0, 1e-9)
+
+    v = ndVec([0.0, 1.0, 2.0])
+    assertNear(ndExp(v).get1(0), 1.0, 1e-9)
+    assertNear(ndLog(ndExp(v)).get1(2), 2.0, 1e-9)
+    assertNear(ndLog2(ndVec([8.0])).get1(0), 3.0, 1e-9)
+    assertNear(ndLog10(ndVec([1000.0])).get1(0), 3.0, 1e-9)
+    assertNear(ndSqrt(ndVec([9.0])).get1(0), 3.0, 1e-9)
+    assertNear(ndSin(ndVec([0.0])).get1(0), 0.0, 1e-9)
+    assertNear(ndCos(ndVec([0.0])).get1(0), 1.0, 1e-9)
+    assertNear(ndTan(ndVec([0.0])).get1(0), 0.0, 1e-9)
+    assertNear(ndTanh(ndVec([0.0, 30.0, -30.0])).get1(1), 1.0, 1e-9)
+    assertNear(ndSinh(ndVec([0.0])).get1(0), 0.0, 1e-9)
+    assertNear(ndCosh(ndVec([0.0])).get1(0), 1.0, 1e-9)
+    assertNear(ndErf(ndVec([0.0, 1.0, -1.0])).get1(1), 0.84270079, 1e-5)
+    assertNear(ndVec([0.0, -2.0]).sigmoid().get1(0), 0.5, 1e-9)
+    assertNear(ndVec([-3.0, 4.0]).relu().get1(0), 0.0, 1e-9)
+    assertNear(ndSoftplus(ndVec([0.0, 30.0])).get1(0), math.log(2.0), 1e-9)
+    assertNear(ndFloor(ndVec([1.9])).get1(0), 1.0, 1e-9)
+    assertNear(ndCeil(ndVec([1.1])).get1(0), 2.0, 1e-9)
+    assertNear(ndRound(ndVec([1.6])).get1(0), 2.0, 1e-9)
+    assertNear(ndSign(ndVec([-2.0, 0.0, 3.0])).get1(2), 1.0, 1e-9)
+
+    sm = ndVec([1.0, 2.0, 3.0]).softmax()
+    assertNear(sm.sum(), 1.0, 1e-9)
+
+    assertTrue(ndAll(ndEq(ndVec([1.0, 2.0]), ndVec([1.0, 2.0]))))
+    assertTrue(ndAny(ndGt(ndVec([1.0, 5.0]), ndVec([2.0, 2.0]))))
+    assertTrue(ndAll(ndGe(ndVec([2.0, 3.0]), ndVec([2.0, 2.0]))))
+    assertTrue(ndAll(ndLt(ndVec([1.0, 2.0]), ndVec([2.0, 3.0]))))
+    assertTrue(ndAll(ndLe(ndVec([2.0, 2.0]), ndVec([2.0, 3.0]))))
+    assertTrue(ndAllClose(ndVec([1.0, 2.0]), ndVec([1.0 + 1e-7, 2.0]), 1e-6, 1e-5))
+
+    s = ndVec([1.0, 2.0, 3.0, 4.0, 5.0])
+    assertNear(s.sum(), 15.0, 1e-9)
+    assertNear(ndProd(s), 120.0, 1e-9)
+    assertNear(s.mean(), 3.0, 1e-9)
+    assertNear(ndVar(s, 0), 2.0, 1e-9)
+    assertNear(s.std(), sqrt(2.0), 1e-9)
+    assertNear(ndMin(s), 1.0, 1e-9)
+    assertNear(ndMax(s), 5.0, 1e-9)
+    assertEq(ndArgmin(s), 0)
+    assertEq(ndArgmax(s), 4)
+    assertNear(ndSumAxis(a, 0).get1(0), 5.0, 1e-9)
+    assertNear(ndMeanAxis(a, 1).get1(0), 2.0, 1e-9)
+    assertNear(ndCumsum(s).get1(4), 15.0, 1e-9)
+    assertNear(ndCumprod(s).get1(3), 24.0, 1e-9)
+    assertNear(ndVec([3.0, 4.0]).norm(), 5.0, 1e-9)
+    assertNear(ndMedian(s), 3.0, 1e-9)
+    assertNear(ndPercentile(s, 25.0), 2.0, 1e-9)
+    assertNear(ndCorrcoef(s, s.scale(2.0)), 1.0, 1e-9)
+    hist = ndHistogram(s, 5)
+    assertEq(len(hist.counts), 5)
+    assertEq(hist.counts[0], 1)
+}
+
+test "up.num: linear algebra GEMM, parallel GEMM, BMM, LU, Cholesky, QR, Eigh, SVD, pinv" {
+    a = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    b = ndMat(3, 2, [7.0, 8.0, 9.0, 10.0, 11.0, 12.0])
+    c = a.matmul(b)
+    assertNear(c.get2(0, 0), 58.0, 1e-9)
+    assertNear(c.get2(1, 1), 154.0, 1e-9)
+
+    assertNear(ndVec([1.0, 2.0, 3.0]).dot(ndVec([4.0, 5.0, 6.0])), 32.0, 1e-9)
+    out = ndOuter(ndVec([1.0, 2.0]), ndVec([3.0, 4.0]))
+    assertNear(out.get2(1, 1), 8.0, 1e-9)
+    assertNear(ndMatmul(ndVec([1.0, 2.0]), ndVec([3.0, 4.0])).get1(0), 11.0, 1e-9)
+    assertNear(ndMatmul(ndEye(2), ndVec([5.0, 7.0])).get1(1), 7.0, 1e-9)
+
+    # Parallel GEMM on 32x32
+    rng = NumRng(42)
+    m1 = rng.ndRandn([32, 24])
+    m2 = rng.ndRandn([24, 20])
+    seq = ndMatmul(m1, m2)
+    par = ndMatmulPar(m1, m2, 4)
+    assertTrue(ndAllClose(seq, par, 1e-9, 1e-9))
+
+    # BMM & Kron
+    ba = ndOnes([2, 2, 3])
+    bb = ndOnes([2, 3, 2])
+    bc = ndBmm(ba, bb)
+    assertNear(bc.at([1, 1, 1]), 3.0, 1e-9)
+    kr = ndKron(ndEye(2), ndOnes([2, 2]))
+    assertEq(kr.rows(), 4)
+    assertNear(kr.get2(0, 1), 1.0, 1e-9)
+
+    # LU, solve, inv, det
+    sq = ndMat(3, 3, [2.0, 1.0, 1.0, 4.0, -6.0, 0.0, -2.0, 7.0, 2.0])
+    rhs = ndVec([5.0, -2.0, 9.0])
+    sol = linalgSolve(sq, rhs)
+    assertTrue(ndAllClose(ndMatvec(sq, sol), rhs, 1e-9, 1e-9))
+    invSq = linalgInv(sq)
+    assertTrue(ndAllClose(ndMatmul(sq, invSq), ndEye(3), 1e-9, 1e-9))
+    assertNear(linalgDet(sq), -16.0, 1e-9)
+    assertNear(linalgDet(ndZeros([2, 2])), 0.0, 1e-9)
+
+    # Cholesky on SPD matrix
+    spd = ndMat(3, 3, [4.0, 12.0, -16.0, 12.0, 37.0, -43.0, -16.0, -43.0, 98.0])
+    l = cholesky(spd)
+    assertTrue(ndAllClose(ndMatmul(l, l.T()), spd, 1e-9, 1e-9))
+
+    # QR & lstsq
+    qr = qrDecomp(sq)
+    assertTrue(ndAllClose(ndMatmul(qr.q, qr.r), sq, 1e-9, 1e-9))
+    assertTrue(ndAllClose(ndMatmul(qr.q.T(), qr.q), ndEye(3), 1e-9, 1e-9))
+    lsSol = linalgLstsq(sq, rhs)
+    assertTrue(ndAllClose(lsSol, sol, 1e-8, 1e-8))
+
+    # Symmetric eigendecomposition
+    sym = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 3.0, 1.0, 0.0, 1.0, 2.0])
+    eg = eigh(sym)
+    rebuilt = ndMatmul(ndMatmul(eg.vectors, eg.values.diag()), eg.vectors.T())
+    assertTrue(ndAllClose(rebuilt, sym, 1e-8, 1e-8))
+
+    # SVD (tall & wide), pinv, rank, cond, normFrob
+    sv = svd(a.T())
+    rec = ndMatmul(ndMatmul(sv.u, sv.s.diag()), sv.vt)
+    assertTrue(ndAllClose(rec, a.T(), 1e-8, 1e-8))
+    svWide = svd(a)
+    recW = ndMatmul(ndMatmul(svWide.u, svWide.s.diag()), svWide.vt)
+    assertTrue(ndAllClose(recW, a, 1e-8, 1e-8))
+
+    pi = linalgPinv(sq, 1e-12)
+    assertTrue(ndAllClose(ndMatmul(sq, pi), ndEye(3), 1e-8, 1e-8))
+    assertEq(linalgMatrixRank(sq, 1e-9), 3)
+    assertTrue(linalgCond(ndEye(3)) < 1.001)
+    assertNear(linalgNormFrob(ndEye(4)), 2.0, 1e-9)
+}
+
+test "up.num: FFT, IFFT, RFFT, convolution, RNG, calculus, ODE, sparse, and NPY/CSV I/O" {
+    # Radix-2 FFT + IFFT roundtrip
+    sig = ndVec([1.0, 2.0, 3.0, 4.0, 4.0, 3.0, 2.0, 1.0])
+    spec = fft(sig)
+    assertEq(spec.len(), 8)
+    assertNear(spec.magnitude().get1(0), 20.0, 1e-9)
+    _ = spec.phase()
+    _ = spec.imag()
+    rec = ifft(spec).real()
+    assertTrue(ndAllClose(rec, sig, 1e-9, 1e-9))
+
+    # Non-power-of-two DFT + RFFT/IRFFT
+    sig5 = ndVec([1.0, 0.0, -1.0, 0.0, 2.0])
+    assertTrue(ndAllClose(ifft(fft(sig5)).real(), sig5, 1e-9, 1e-9))
+    rs = rfft(sig)
+    assertEq(rs.len(), 5)
+    assertTrue(ndAllClose(irfft(rs, 8), sig, 1e-9, 1e-9))
+    assertEq(fftNextPow2(5), 8)
+    assertEq(fftFreq(8, 0.125).size, 8)
+    assertEq(fftShift(sig).size, 8)
+
+    conv = ndConvolve1D(ndVec([1.0, 2.0, 3.0]), ndVec([0.5, 1.0]))
+    assertEq(conv.size, 4)
+    assertNear(conv.get1(1), 2.0, 1e-9)
+    corr = ndCorrelate1D(ndVec([1.0, 2.0, 3.0]), ndVec([1.0, 0.5]))
+    assertNear(corr.get1(1), 2.0, 1e-9)
+
+    # RNG distributions
+    rng = NumRng(12345)
+    u = rng.ndUniform([100], 0.0, 1.0)
+    assertTrue(ndMin(u) >= 0.0 && ndMax(u) <= 1.0)
+    assertTrue(rng.exponential(2.0) > 0.0)
+    assertTrue(rng.bernoulli(0.5) >= 0.0)
+    assertTrue(rng.poisson(4.0) >= 0)
+    assertTrue(rng.gamma(0.5, 1.0) > 0.0)
+    assertTrue(rng.gamma(2.5, 1.0) > 0.0)
+    bv = rng.beta(2.0, 3.0)
+    assertTrue(bv >= 0.0 && bv <= 1.0)
+    perm = rng.permutation(10)
+    assertEq(len(perm), 10)
+
+    # Polynomials, integration, ODE, root finding, optimization, interpolation
+    xs = ndLinspace(0.0, 4.0, 9)
+    ys = ndVec(listFill(9, 0.0))
+    for i in range(9) {
+        x = xs.get1(i)
+        ys.set1(i, 2.0 * x * x - 3.0 * x + 1.0)
+    }
+    pf = polyfit(xs, ys, 2)
+    assertNear(pf[0], 2.0, 1e-6)
+    assertNear(pf[1], -3.0, 1e-6)
+    assertNear(pf[2], 1.0, 1e-6)
+    assertNear(polyval(pf, 3.0), 10.0, 1e-6)
+    assertNear(polyder(pf)[0], 4.0, 1e-6)
+    assertNear(polyint([2.0, 1.0], 5.0)[2], 5.0, 1e-6)
+
+    assertEq(ndDiff(xs).size, 8)
+    assertNear(ndGradient(ys, 0.5).get1(4), 5.0, 1e-6)
+    assertNear(trapz(ndLinspace(0.0, 2.0, 101), ndLinspace(0.0, 2.0, 101)), 2.0, 1e-4)
+    assertNear(simpson((x: float) => x * x, 0.0, 3.0, 20), 9.0, 1e-6)
+    assertNear(quadAdaptive((x: float) => math.sin(x), 0.0, NUM_PI, 1e-7), 2.0, 1e-6)
+
+    ode = odeRk4((t: float, y: float) => y, 1.0, 0.0, 1.0, 100)
+    assertNear(ode.get1(100), math.exp(1.0), 1e-5)
+
+    r1 = rootBisect((x: float) => x * x - 2.0, 1.0, 2.0, 1e-9, 100)
+    assertNear(r1, sqrt(2.0), 1e-7)
+    r2 = rootNewton((x: float) => x * x - 2.0, (x: float) => 2.0 * x, 1.5, 1e-10, 50)
+    assertNear(r2, sqrt(2.0), 1e-8)
+
+    optX = minimizeGradDescent((v: List<float>) => (v[0] - 3.0) * (v[0] - 3.0) + (v[1] + 2.0) * (v[1] + 2.0), [0.0, 0.0], 0.1, 200)
+    assertNear(optX[0], 3.0, 1e-4)
+    assertNear(optX[1], -2.0, 1e-4)
+
+    assertNear(interp1dLinear(ndVec([0.0, 1.0, 2.0]), ndVec([0.0, 10.0, 30.0]), 1.5), 20.0, 1e-9)
+
+    # Sparse CSR + Conjugate Gradient
+    spd = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 3.0, 1.0, 0.0, 1.0, 2.0])
+    csr = csrFromDense(spd, 1e-12)
+    assertEq(csr.nnz(), 7)
+    assertTrue(csr.density() > 0.7)
+    assertTrue(ndAllClose(csr.toDense(), spd, 1e-9, 1e-9))
+    assertTrue(ndAllClose(csr.transpose().toDense(), spd, 1e-9, 1e-9))
+    cgSol = csrCgSolve(csr, ndVec([1.0, 2.0, 3.0]), 1e-9, 50)
+    assertTrue(ndAllClose(csr.spmv(cgSol), ndVec([1.0, 2.0, 3.0]), 1e-7, 1e-7))
+
+    # .npy and CSV roundtrip
+    tmpNpy = file.tempDir() + "/up_num_test_" + str(os.pid()) + ".npy"
+    tmpCsv = file.tempDir() + "/up_num_test_" + str(os.pid()) + ".csv"
+    mat = ndMat(2, 3, [1.5, -2.25, 3.75, 4.0, 5.5, 6.125])
+    assertTrue(npySave(tmpNpy, mat) > 0)
+    loadedNpy = npyLoad(tmpNpy)
+    assertTrue(ndAllClose(loadedNpy, mat, 1e-12, 1e-12))
+    assertTrue(csvSave(tmpCsv, mat) > 0)
+    loadedCsv = csvLoad(tmpCsv)
+    assertTrue(ndAllClose(loadedCsv, mat, 1e-9, 1e-9))
+    file.remove(tmpNpy)
+    file.remove(tmpCsv)
+}

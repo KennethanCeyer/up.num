@@ -1,0 +1,589 @@
+# up.num: Broadcasting arithmetic, transcendental ufuncs, reductions, and statistics
+
+import math
+import NdArray, ndBroadcastShape, ndBroadcastTo, ndShapesEqual, ndZeros, ndComputeSize from ndarray
+
+func ndFastPair(a: NdArray, b: NdArray, op: int) -> NdArray {
+    if ndShapesEqual(a.shape, b.shape) && a.isContiguous() && b.isContiguous() {
+        n = a.size
+        out = listFill(n, 0.0)
+        ad = a.data
+        bd = b.data
+        if op == 0 {
+            for i in range(n) { out[i] = ad[i] + bd[i] }
+        } else if op == 1 {
+            for i in range(n) { out[i] = ad[i] - bd[i] }
+        } else if op == 2 {
+            for i in range(n) { out[i] = ad[i] * bd[i] }
+        } else if op == 3 {
+            for i in range(n) { out[i] = ad[i] / bd[i] }
+        } else {
+            for i in range(n) { out[i] = pow(ad[i], bd[i]) }
+        }
+        return NdArray(a.shape, out)
+    }
+    sh = ndBroadcastShape(a.shape, b.shape)
+    aa = ndBroadcastTo(a, sh)
+    bb = ndBroadcastTo(b, sh)
+    return ndFastPair(aa, bb, op)
+}
+
+func ndAdd(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 0) }
+func ndSub(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 1) }
+func ndMul(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 2) }
+func ndDiv(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 3) }
+func ndPow(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 4) }
+
+func ndAddScalar(a: NdArray, s: float) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = c.data[i] + s }
+    return NdArray(c.shape, out)
+}
+
+func ndSubScalar(a: NdArray, s: float) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = c.data[i] - s }
+    return NdArray(c.shape, out)
+}
+
+func ndMulScalar(a: NdArray, s: float) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = c.data[i] * s }
+    return NdArray(c.shape, out)
+}
+
+func ndDivScalar(a: NdArray, s: float) -> NdArray {
+    return ndMulScalar(a, 1.0 / s)
+}
+
+func ndPowScalar(a: NdArray, p: float) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = pow(c.data[i], p) }
+    return NdArray(c.shape, out)
+}
+
+func ndFma(a: NdArray, b: NdArray, c: NdArray) -> NdArray {
+    sh = ndBroadcastShape(ndBroadcastShape(a.shape, b.shape), c.shape)
+    aa = ndBroadcastTo(a, sh)
+    bb = ndBroadcastTo(b, sh)
+    cc = ndBroadcastTo(c, sh)
+    out = listFill(aa.size, 0.0)
+    for i in range(aa.size) { out[i] = aa.data[i] * bb.data[i] + cc.data[i] }
+    return NdArray(sh, out)
+}
+
+func ndNeg(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = -c.data[i] }
+    return NdArray(c.shape, out)
+}
+
+func ndAbs(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = abs(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+func ndClip(a: NdArray, lo: float, hi: float) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        v = c.data[i]
+        if v < lo { v = lo } else if v > hi { v = hi }
+        out[i] = v
+    }
+    return NdArray(c.shape, out)
+}
+
+func ndExp(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = math.exp(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+func ndLog(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = math.log(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+func ndLog2(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    invLn2 = 1.4426950408889634
+    for i in range(c.size) { out[i] = math.log(c.data[i]) * invLn2 }
+    return NdArray(c.shape, out)
+}
+
+func ndLog10(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    invLn10 = 0.4342944819032518
+    for i in range(c.size) { out[i] = math.log(c.data[i]) * invLn10 }
+    return NdArray(c.shape, out)
+}
+
+func ndSqrt(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = sqrt(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+func ndSin(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = math.sin(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+func ndCos(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = math.cos(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+func ndTan(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = math.tan(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+func ndTanh(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        x = c.data[i]
+        if x > 20.0 { out[i] = 1.0 }
+        else if x < -20.0 { out[i] = -1.0 }
+        else {
+            e2 = math.exp(2.0 * x)
+            out[i] = (e2 - 1.0) / (e2 + 1.0)
+        }
+    }
+    return NdArray(c.shape, out)
+}
+
+func ndSinh(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        x = c.data[i]
+        out[i] = 0.5 * (math.exp(x) - math.exp(-x))
+    }
+    return NdArray(c.shape, out)
+}
+
+func ndCosh(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        x = c.data[i]
+        out[i] = 0.5 * (math.exp(x) + math.exp(-x))
+    }
+    return NdArray(c.shape, out)
+}
+
+func ndErfScalar(x: float) -> float {
+    # Abramowitz & Stegun 7.1.26 (max error < 1.5e-7)
+    sgn = 1.0
+    ax = x
+    if ax < 0.0 { sgn = -1.0; ax = -ax }
+    t = 1.0 / (1.0 + 0.3275911 * ax)
+    y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * math.exp(-ax * ax)
+    return sgn * y
+}
+
+func ndErf(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = ndErfScalar(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+func ndSigmoid(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        x = c.data[i]
+        if x >= 0.0 {
+            out[i] = 1.0 / (1.0 + math.exp(-x))
+        } else {
+            ex = math.exp(x)
+            out[i] = ex / (1.0 + ex)
+        }
+    }
+    return NdArray(c.shape, out)
+}
+
+func ndRelu(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        v = c.data[i]
+        if v > 0.0 { out[i] = v }
+    }
+    return NdArray(c.shape, out)
+}
+
+func ndSoftplus(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        x = c.data[i]
+        if x > 20.0 { out[i] = x }
+        else { out[i] = math.log(1.0 + math.exp(x)) }
+    }
+    return NdArray(c.shape, out)
+}
+
+func ndFloor(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = floor(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+func ndCeil(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = ceil(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+func ndRound(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = round(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+func ndSign(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        v = c.data[i]
+        if v > 0.0 { out[i] = 1.0 }
+        else if v < 0.0 { out[i] = -1.0 }
+    }
+    return NdArray(c.shape, out)
+}
+
+func ndSoftmax(a: NdArray) -> NdArray {
+    c = a.toContiguous()
+    if c.size == 0 { return c }
+    # Apply along last axis
+    lastDim = c.shape[len(c.shape) - 1]
+    outer = c.size / lastDim
+    out = listFill(c.size, 0.0)
+    for o in range(outer) {
+        base = o * lastDim
+        mx = c.data[base]
+        for j in range(1, lastDim) {
+            if c.data[base + j] > mx { mx = c.data[base + j] }
+        }
+        s = 0.0
+        for j in range(lastDim) {
+            e = math.exp(c.data[base + j] - mx)
+            out[base + j] = e
+            s += e
+        }
+        invS = 1.0 / s
+        for j in range(lastDim) { out[base + j] *= invS }
+    }
+    return NdArray(c.shape, out)
+}
+
+func ndCmp(a: NdArray, b: NdArray, kind: int) -> NdArray {
+    sh = ndBroadcastShape(a.shape, b.shape)
+    aa = ndBroadcastTo(a, sh)
+    bb = ndBroadcastTo(b, sh)
+    out = listFill(aa.size, 0.0)
+    for i in range(aa.size) {
+        x = aa.data[i]
+        y = bb.data[i]
+        ok = false
+        if kind == 0 { ok = x == y }
+        else if kind == 1 { ok = x > y }
+        else if kind == 2 { ok = x >= y }
+        else if kind == 3 { ok = x < y }
+        else { ok = x <= y }
+        if ok { out[i] = 1.0 }
+    }
+    return NdArray(sh, out)
+}
+
+func ndEq(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 0) }
+func ndGt(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 1) }
+func ndGe(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 2) }
+func ndLt(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 3) }
+func ndLe(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 4) }
+
+func ndAllClose(a: NdArray, b: NdArray, atol: float, rtol: float) -> bool {
+    if !ndShapesEqual(a.shape, b.shape) { return false }
+    aa = a.toContiguous()
+    bb = b.toContiguous()
+    for i in range(aa.size) {
+        diff = abs(aa.data[i] - bb.data[i])
+        tol = atol + rtol * abs(bb.data[i])
+        if diff > tol { return false }
+    }
+    return true
+}
+
+func ndAny(a: NdArray) -> bool {
+    c = a.toContiguous()
+    for i in range(c.size) { if c.data[i] != 0.0 { return true } }
+    return false
+}
+
+func ndAll(a: NdArray) -> bool {
+    c = a.toContiguous()
+    for i in range(c.size) { if c.data[i] == 0.0 { return false } }
+    return true
+}
+
+func ndSum(a: NdArray) -> float {
+    c = a.toContiguous()
+    s = 0.0
+    for i in range(c.size) { s += c.data[i] }
+    return s
+}
+
+func ndProd(a: NdArray) -> float {
+    c = a.toContiguous()
+    p = 1.0
+    for i in range(c.size) { p *= c.data[i] }
+    return p
+}
+
+func ndMean(a: NdArray) -> float {
+    if a.size == 0 { return 0.0 }
+    return ndSum(a) / float(a.size)
+}
+
+func ndVar(a: NdArray, ddof: int) -> float {
+    n = a.size
+    if n <= ddof { return 0.0 }
+    c = a.toContiguous()
+    mu = ndMean(c)
+    acc = 0.0
+    for i in range(n) {
+        d = c.data[i] - mu
+        acc += d * d
+    }
+    return acc / float(n - ddof)
+}
+
+func ndStd(a: NdArray, ddof: int) -> float {
+    return sqrt(ndVar(a, ddof))
+}
+
+func ndMin(a: NdArray) -> float {
+    if a.size == 0 { throw Error("ndMin on empty array") }
+    c = a.toContiguous()
+    m = c.data[0]
+    for i in range(1, c.size) {
+        if c.data[i] < m { m = c.data[i] }
+    }
+    return m
+}
+
+func ndMax(a: NdArray) -> float {
+    if a.size == 0 { throw Error("ndMax on empty array") }
+    c = a.toContiguous()
+    m = c.data[0]
+    for i in range(1, c.size) {
+        if c.data[i] > m { m = c.data[i] }
+    }
+    return m
+}
+
+func ndArgmin(a: NdArray) -> int {
+    if a.size == 0 { throw Error("ndArgmin on empty array") }
+    c = a.toContiguous()
+    best = 0
+    mv = c.data[0]
+    for i in range(1, c.size) {
+        if c.data[i] < mv { mv = c.data[i]; best = i }
+    }
+    return best
+}
+
+func ndArgmax(a: NdArray) -> int {
+    if a.size == 0 { throw Error("ndArgmax on empty array") }
+    c = a.toContiguous()
+    best = 0
+    mv = c.data[0]
+    for i in range(1, c.size) {
+        if c.data[i] > mv { mv = c.data[i]; best = i }
+    }
+    return best
+}
+
+func ndSumAxis(a: NdArray, axis: int) -> NdArray {
+    c = a.toContiguous()
+    nd = len(c.shape)
+    ax = axis
+    if ax < 0 { ax += nd }
+    if ax < 0 || ax >= nd { throw Error("ndSumAxis axis out of bounds") }
+    outShape = List<int>()
+    for d in range(nd) {
+        if d != ax { outShape.push(c.shape[d]) }
+    }
+    if len(outShape) == 0 { outShape.push(1) }
+    outer = 1
+    for d in range(ax) { outer *= c.shape[d] }
+    axLen = c.shape[ax]
+    inner = 1
+    for d in range(ax + 1, nd) { inner *= c.shape[d] }
+    out = listFill(outer * inner, 0.0)
+    for o in range(outer) {
+        for k in range(axLen) {
+            srcBase = (o * axLen + k) * inner
+            dstBase = o * inner
+            for j in range(inner) {
+                out[dstBase + j] += c.data[srcBase + j]
+            }
+        }
+    }
+    return NdArray(outShape, out)
+}
+
+func ndMeanAxis(a: NdArray, axis: int) -> NdArray {
+    nd = len(a.shape)
+    ax = axis
+    if ax < 0 { ax += nd }
+    s = ndSumAxis(a, ax)
+    return ndMulScalar(s, 1.0 / float(a.shape[ax]))
+}
+
+func ndCumsum(a: NdArray) -> NdArray {
+    c = a.flatten()
+    out = listFill(c.size, 0.0)
+    acc = 0.0
+    for i in range(c.size) {
+        acc += c.data[i]
+        out[i] = acc
+    }
+    return NdArray([c.size], out)
+}
+
+func ndCumprod(a: NdArray) -> NdArray {
+    c = a.flatten()
+    out = listFill(c.size, 0.0)
+    acc = 1.0
+    for i in range(c.size) {
+        acc *= c.data[i]
+        out[i] = acc
+    }
+    return NdArray([c.size], out)
+}
+
+func ndNorm(a: NdArray) -> float {
+    c = a.toContiguous()
+    s = 0.0
+    for i in range(c.size) { s += c.data[i] * c.data[i] }
+    return sqrt(s)
+}
+
+func ndSortCopy(vals: List<float>) -> List<float> {
+    out = vals.clone()
+    out.sort()
+    return out
+}
+
+func ndQuantile(a: NdArray, q: float) -> float {
+    if a.size == 0 { throw Error("ndQuantile on empty array") }
+    sv = ndSortCopy(a.toContiguous().data)
+    n = len(sv)
+    if q <= 0.0 { return sv[0] }
+    if q >= 1.0 { return sv[n - 1] }
+    pos = q * float(n - 1)
+    lo = int(floor(pos))
+    hi = lo + 1
+    if hi >= n { return sv[n - 1] }
+    frac = pos - float(lo)
+    return sv[lo] * (1.0 - frac) + sv[hi] * frac
+}
+
+func ndPercentile(a: NdArray, p: float) -> float {
+    return ndQuantile(a, p / 100.0)
+}
+
+func ndMedian(a: NdArray) -> float {
+    return ndQuantile(a, 0.5)
+}
+
+func ndCov(x: NdArray, y: NdArray) -> float {
+    xx = x.flatten()
+    yy = y.flatten()
+    n = xx.size
+    if n != yy.size || n < 2 { throw Error("ndCov requires equal length >= 2") }
+    mx = ndMean(xx)
+    my = ndMean(yy)
+    acc = 0.0
+    for i in range(n) { acc += (xx.data[i] - mx) * (yy.data[i] - my) }
+    return acc / float(n - 1)
+}
+
+func ndCorrcoef(x: NdArray, y: NdArray) -> float {
+    sx = ndStd(x, 1)
+    sy = ndStd(y, 1)
+    if sx == 0.0 || sy == 0.0 { return 0.0 }
+    return ndCov(x, y) / (sx * sy)
+}
+
+class HistogramResult {
+    counts: List<int>
+    edges: List<float>
+
+    func init(c: List<int>, e: List<float>) {
+        this.counts = c
+        this.edges = e
+    }
+}
+
+func ndHistogram(a: NdArray, bins: int) -> HistogramResult {
+    if bins <= 0 || a.size == 0 { throw Error("ndHistogram requires bins > 0 and non-empty array") }
+    c = a.toContiguous()
+    lo = ndMin(c)
+    hi = ndMax(c)
+    if hi <= lo { hi = lo + 1.0 }
+    counts = listFill(bins, 0)
+    edges = listFill(bins + 1, 0.0)
+    step = (hi - lo) / float(bins)
+    for i in range(bins + 1) { edges[i] = lo + step * float(i) }
+    edges[bins] = hi
+    for i in range(c.size) {
+        idx = int(floor((c.data[i] - lo) / step))
+        if idx < 0 { idx = 0 }
+        if idx >= bins { idx = bins - 1 }
+        counts[idx] += 1
+    }
+    return HistogramResult(counts, edges)
+}
+
+# Fluent receiver methods on NdArray for expressive chaining
+func NdArray.add(other: NdArray) -> NdArray => ndAdd(this, other)
+func NdArray.sub(other: NdArray) -> NdArray => ndSub(this, other)
+func NdArray.mul(other: NdArray) -> NdArray => ndMul(this, other)
+func NdArray.div(other: NdArray) -> NdArray => ndDiv(this, other)
+func NdArray.scale(s: float) -> NdArray => ndMulScalar(this, s)
+func NdArray.sum() -> float => ndSum(this)
+func NdArray.mean() -> float => ndMean(this)
+func NdArray.std() -> float => ndStd(this, 0)
+func NdArray.norm() -> float => ndNorm(this)
+func NdArray.relu() -> NdArray => ndRelu(this)
+func NdArray.sigmoid() -> NdArray => ndSigmoid(this)
+func NdArray.softmax() -> NdArray => ndSoftmax(this)

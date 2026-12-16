@@ -1,0 +1,230 @@
+# up.num: 1D/2D Cooley-Tukey FFT, IFFT, RFFT, convolution, and spectral utilities
+
+import math
+import NdArray from ndarray
+
+const NUM_PI: float = 3.14159265358979323846
+
+class ComplexVec {
+    re: List<float>
+    im: List<float>
+
+    func init(re: List<float>, im: List<float>) {
+        this.re = re
+        this.im = im
+    }
+
+    func len() -> int {
+        return len(this.re)
+    }
+
+    func magnitude() -> NdArray {
+        n = len(this.re)
+        out = listFill(n, 0.0)
+        for i in range(n) {
+            out[i] = sqrt(this.re[i] * this.re[i] + this.im[i] * this.im[i])
+        }
+        return NdArray([n], out)
+    }
+
+    func phase() -> NdArray {
+        n = len(this.re)
+        out = listFill(n, 0.0)
+        for i in range(n) {
+            out[i] = math.atan2(this.im[i], this.re[i])
+        }
+        return NdArray([n], out)
+    }
+
+    func real() -> NdArray {
+        return NdArray([len(this.re)], this.re.clone())
+    }
+
+    func imag() -> NdArray {
+        return NdArray([len(this.im)], this.im.clone())
+    }
+}
+
+func fftIsPow2(n: int) -> bool {
+    return n > 0 && (n & (n - 1)) == 0
+}
+
+func fftNextPow2(n: int) -> int {
+    p = 1
+    while p < n { p = p << 1 }
+    return p
+}
+
+func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec {
+    n = len(reIn)
+    re = reIn.clone()
+    im = imIn.clone()
+    if n <= 1 { return ComplexVec(re, im) }
+    # Bit-reversal permutation
+    j = 0
+    for i in range(1, n) {
+        bit = n >> 1
+        while (j & bit) != 0 {
+            j = j ^ bit
+            bit = bit >> 1
+        }
+        j = j ^ bit
+        if i < j {
+            tr = re[i]; re[i] = re[j]; re[j] = tr
+            ti = im[i]; im[i] = im[j]; im[j] = ti
+        }
+    }
+    sgn = -2.0 * NUM_PI
+    if inverse { sgn = 2.0 * NUM_PI }
+    size = 2
+    while size <= n {
+        half = size >> 1
+        ang = sgn / float(size)
+        wLenRe = math.cos(ang)
+        wLenIm = math.sin(ang)
+        i = 0
+        while i < n {
+            wRe = 1.0
+            wIm = 0.0
+            for k in range(half) {
+                uRe = re[i + k]
+                uIm = im[i + k]
+                vr = re[i + k + half]
+                vi = im[i + k + half]
+                tRe = wRe * vr - wIm * vi
+                tIm = wRe * vi + wIm * vr
+                re[i + k] = uRe + tRe
+                im[i + k] = uIm + tIm
+                re[i + k + half] = uRe - tRe
+                im[i + k + half] = uIm - tIm
+                nwRe = wRe * wLenRe - wIm * wLenIm
+                wIm = wRe * wLenIm + wIm * wLenRe
+                wRe = nwRe
+            }
+            i += size
+        }
+        size = size << 1
+    }
+    if inverse {
+        invN = 1.0 / float(n)
+        for i in range(n) {
+            re[i] *= invN
+            im[i] *= invN
+        }
+    }
+    return ComplexVec(re, im)
+}
+
+func dftDirect(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec {
+    n = len(reIn)
+    re = listFill(n, 0.0)
+    im = listFill(n, 0.0)
+    sgn = -2.0 * NUM_PI / float(n)
+    if inverse { sgn = 2.0 * NUM_PI / float(n) }
+    for k in range(n) {
+        sr = 0.0
+        si = 0.0
+        for t in range(n) {
+            ang = sgn * float(k * t)
+            c = math.cos(ang)
+            s = math.sin(ang)
+            sr += reIn[t] * c - imIn[t] * s
+            si += reIn[t] * s + imIn[t] * c
+        }
+        if inverse {
+            sr /= float(n)
+            si /= float(n)
+        }
+        re[k] = sr
+        im[k] = si
+    }
+    return ComplexVec(re, im)
+}
+
+func fft(x: NdArray) -> ComplexVec {
+    flat = x.flatten()
+    n = flat.size
+    im = listFill(n, 0.0)
+    if fftIsPow2(n) { return fftRadix2(flat.data, im, false) }
+    return dftDirect(flat.data, im, false)
+}
+
+func ifft(spec: ComplexVec) -> ComplexVec {
+    n = spec.len()
+    if fftIsPow2(n) { return fftRadix2(spec.re, spec.im, true) }
+    return dftDirect(spec.re, spec.im, true)
+}
+
+func rfft(x: NdArray) -> ComplexVec {
+    full = fft(x)
+    half = full.len() / 2 + 1
+    re = listFill(half, 0.0)
+    im = listFill(half, 0.0)
+    for i in range(half) {
+        re[i] = full.re[i]
+        im[i] = full.im[i]
+    }
+    return ComplexVec(re, im)
+}
+
+func irfft(spec: ComplexVec, n: int) -> NdArray {
+    re = listFill(n, 0.0)
+    im = listFill(n, 0.0)
+    m = spec.len()
+    for i in range(m) {
+        if i < n { re[i] = spec.re[i]; im[i] = spec.im[i] }
+    }
+    for i in range(1, m) {
+        j = n - i
+        if j > 0 && j < n {
+            re[j] = spec.re[i]
+            im[j] = -spec.im[i]
+        }
+    }
+    out = ifft(ComplexVec(re, im))
+    return out.real()
+}
+
+func fftFreq(n: int, sampleSpacing: float) -> NdArray {
+    out = listFill(n, 0.0)
+    scale = 1.0 / (float(n) * sampleSpacing)
+    mid = (n + 1) / 2
+    for i in range(mid) { out[i] = float(i) * scale }
+    for i in range(mid, n) { out[i] = float(i - n) * scale }
+    return NdArray([n], out)
+}
+
+func fftShift(a: NdArray) -> NdArray {
+    c = a.flatten()
+    n = c.size
+    shift = n / 2
+    out = listFill(n, 0.0)
+    for i in range(n) {
+        out[(i + shift) % n] = c.data[i]
+    }
+    return NdArray([n], out)
+}
+
+func ndConvolve1D(a: NdArray, b: NdArray) -> NdArray {
+    aa = a.flatten()
+    bb = b.flatten()
+    na = aa.size
+    nb = bb.size
+    outLen = na + nb - 1
+    if outLen <= 0 { return NdArray([0], List<float>()) }
+    out = listFill(outLen, 0.0)
+    for i in range(na) {
+        ai = aa.data[i]
+        for j in range(nb) {
+            out[i + j] += ai * bb.data[j]
+        }
+    }
+    return NdArray([outLen], out)
+}
+
+func ndCorrelate1D(a: NdArray, b: NdArray) -> NdArray {
+    bb = b.flatten()
+    rev = listFill(bb.size, 0.0)
+    for i in range(bb.size) { rev[i] = bb.data[bb.size - 1 - i] }
+    return ndConvolve1D(a, NdArray([bb.size], rev))
+}

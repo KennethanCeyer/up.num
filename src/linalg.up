@@ -1,0 +1,603 @@
+# up.num: Cache-blocked & parallel linear algebra, decompositions (LU, QR, Cholesky, Eigh, SVD), and solvers
+
+import math
+import c
+import NdArray, ndZeros, ndEye from ndarray
+
+func ndDot(a: NdArray, b: NdArray) -> float {
+    aa = a.flatten()
+    bb = b.flatten()
+    if aa.size != bb.size { throw Error("ndDot length mismatch") }
+    ad = aa.data
+    bd = bb.data
+    n = aa.size
+    acc0 = 0.0
+    acc1 = 0.0
+    acc2 = 0.0
+    acc3 = 0.0
+    i = 0
+    while i + 3 < n {
+        acc0 += ad[i] * bd[i]
+        acc1 += ad[i + 1] * bd[i + 1]
+        acc2 += ad[i + 2] * bd[i + 2]
+        acc3 += ad[i + 3] * bd[i + 3]
+        i += 4
+    }
+    acc = (acc0 + acc1) + (acc2 + acc3)
+    while i < n {
+        acc += ad[i] * bd[i]
+        i += 1
+    }
+    return acc
+}
+
+func ndOuter(a: NdArray, b: NdArray) -> NdArray {
+    aa = a.flatten()
+    bb = b.flatten()
+    m = aa.size
+    n = bb.size
+    out = listFill(m * n, 0.0)
+    for i in range(m) {
+        ai = aa.data[i]
+        base = i * n
+        for j in range(n) {
+            out[base + j] = ai * bb.data[j]
+        }
+    }
+    return NdArray([m, n], out)
+}
+
+func ndMatvec(a: NdArray, x: NdArray) -> NdArray {
+    if len(a.shape) != 2 { throw Error("ndMatvec requires 2D matrix") }
+    aa = a.toContiguous()
+    xx = x.flatten()
+    m = aa.shape[0]
+    k = aa.shape[1]
+    if xx.size != k { throw Error("ndMatvec dimension mismatch") }
+    out = listFill(m, 0.0)
+    ad = aa.data
+    xd = xx.data
+    for i in range(m) {
+        base = i * k
+        acc = 0.0
+        for p in range(k) { acc += ad[base + p] * xd[p] }
+        out[i] = acc
+    }
+    return NdArray([m], out)
+}
+
+func ndGemmStripPtr(pa: Ptr, pb: Ptr, pc: Ptr, r0: int, r1: int, k: int, n: int) -> int {
+    # Zero-copy multi-threaded cache-friendly i-p-j GEMM strip on shared CMem buffers
+    for i in range(r0, r1) {
+        aBase = i * k
+        cBase = i * n
+        for p in range(k) {
+            aip = pa.readF64((aBase + p) * 8)
+            if aip == 0.0 { continue }
+            bBase = p * n
+            for j in range(n) {
+                co = (cBase + j) * 8
+                pc.writeF64(co, pc.readF64(co) + aip * pb.readF64((bBase + j) * 8))
+            }
+        }
+    }
+    return r1 - r0
+}
+
+func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
+    if len(a.shape) == 1 && len(b.shape) == 1 {
+        return NdArray([1], [ndDot(a, b)])
+    }
+    if len(a.shape) == 2 && len(b.shape) == 1 {
+        return ndMatvec(a, b)
+    }
+    if len(a.shape) != 2 || len(b.shape) != 2 {
+        throw Error("ndMatmul requires 1D or 2D arrays")
+    }
+    m = a.shape[0]
+    k = a.shape[1]
+    if b.shape[0] != k { throw Error("ndMatmul inner dimension mismatch") }
+    n = b.shape[1]
+    aa = a.toContiguous()
+    bb = b.toContiguous()
+    out = listFill(m * n, 0.0)
+    ad = aa.data
+    bd = bb.data
+    # Cache-blocked i-p-j GEMM (block size 32)
+    bs = 32
+    ib = 0
+    while ib < m {
+        iEnd = ib + bs
+        if iEnd > m { iEnd = m }
+        pb = 0
+        while pb < k {
+            pEnd = pb + bs
+            if pEnd > k { pEnd = k }
+            for i in range(ib, iEnd) {
+                aBase = i * k
+                cBase = i * n
+                for p in range(pb, pEnd) {
+                    aip = ad[aBase + p]
+                    if aip == 0.0 { continue }
+                    bBase = p * n
+                    j = 0
+                    while j + 3 < n {
+                        out[cBase + j] += aip * bd[bBase + j]
+                        out[cBase + j + 1] += aip * bd[bBase + j + 1]
+                        out[cBase + j + 2] += aip * bd[bBase + j + 2]
+                        out[cBase + j + 3] += aip * bd[bBase + j + 3]
+                        j += 4
+                    }
+                    while j < n {
+                        out[cBase + j] += aip * bd[bBase + j]
+                        j += 1
+                    }
+                }
+            }
+            pb += bs
+        }
+        ib += bs
+    }
+    return NdArray([m, n], out)
+}
+
+func ndMatmulPar(a: NdArray, b: NdArray, workers: int) -> NdArray {
+    if len(a.shape) != 2 || len(b.shape) != 2 {
+        return ndMatmul(a, b)
+    }
+    m = a.shape[0]
+    k = a.shape[1]
+    if b.shape[0] != k { throw Error("ndMatmulPar inner dimension mismatch") }
+    n = b.shape[1]
+    w = workers
+    if w <= 1 || m < 16 { return ndMatmul(a, b) }
+    if w > m { w = m }
+    aa = a.toContiguous()
+    bb = b.toContiguous()
+    memA = c.alloc(m * k * 8)
+    memB = c.alloc(k * n * 8)
+    memC = c.alloc(m * n * 8)
+    pa = memA.ptr()
+    pb = memB.ptr()
+    pc = memC.ptr()
+    for i in range(m * k) { pa.writeF64(i * 8, aa.data[i]) }
+    for i in range(k * n) { pb.writeF64(i * 8, bb.data[i]) }
+    for i in range(m * n) { pc.writeF64(i * 8, 0.0) }
+    flows = List<UpFlow<int>>()
+    chunk = (m + w - 1) / w
+    r0 = 0
+    while r0 < m {
+        r1 = r0 + chunk
+        if r1 > m { r1 = m }
+        flows.push(up ndGemmStripPtr(pa, pb, pc, r0, r1, k, n))
+        r0 = r1
+    }
+    for fi in range(len(flows)) {
+        _ = down flows[fi]
+    }
+    out = listFill(m * n, 0.0)
+    for i in range(m * n) { out[i] = pc.readF64(i * 8) }
+    return NdArray([m, n], out)
+}
+
+func ndBmm(a: NdArray, b: NdArray) -> NdArray {
+    if len(a.shape) != 3 || len(b.shape) != 3 { throw Error("ndBmm requires 3D tensors [B, M, K] and [B, K, N]") }
+    batch = a.shape[0]
+    m = a.shape[1]
+    k = a.shape[2]
+    if b.shape[0] != batch || b.shape[1] != k { throw Error("ndBmm shape mismatch") }
+    n = b.shape[2]
+    aa = a.toContiguous()
+    bb = b.toContiguous()
+    out = listFill(batch * m * n, 0.0)
+    for bi in range(batch) {
+        aOff = bi * m * k
+        bOff = bi * k * n
+        cOff = bi * m * n
+        for i in range(m) {
+            for p in range(k) {
+                aip = aa.data[aOff + i * k + p]
+                for j in range(n) {
+                    out[cOff + i * n + j] += aip * bb.data[bOff + p * n + j]
+                }
+            }
+        }
+    }
+    return NdArray([batch, m, n], out)
+}
+
+func ndKron(a: NdArray, b: NdArray) -> NdArray {
+    if len(a.shape) != 2 || len(b.shape) != 2 { throw Error("ndKron requires 2D arrays") }
+    m1 = a.shape[0]; n1 = a.shape[1]
+    m2 = b.shape[0]; n2 = b.shape[1]
+    out = listFill(m1 * m2 * n1 * n2, 0.0)
+    cols = n1 * n2
+    for i1 in range(m1) {
+        for j1 in range(n1) {
+            av = a.get2(i1, j1)
+            for i2 in range(m2) {
+                r = i1 * m2 + i2
+                for j2 in range(n2) {
+                    out[r * cols + j1 * n2 + j2] = av * b.get2(i2, j2)
+                }
+            }
+        }
+    }
+    return NdArray([m1 * m2, n1 * n2], out)
+}
+
+class LuResult {
+    lu: NdArray
+    piv: List<int>
+    sign: float
+
+    func init(lu: NdArray, piv: List<int>, sign: float) {
+        this.lu = lu
+        this.piv = piv
+        this.sign = sign
+    }
+}
+
+func luDecomp(a: NdArray) -> LuResult {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("luDecomp requires a square 2D matrix")
+    }
+    n = a.shape[0]
+    lu = a.toContiguous()
+    piv = listFill(n, 0)
+    for i in range(n) { piv[i] = i }
+    sgn = 1.0
+    for k in range(n) {
+        pRow = k
+        maxVal = abs(lu.data[k * n + k])
+        for i in range(k + 1, n) {
+            v = abs(lu.data[i * n + k])
+            if v > maxVal { maxVal = v; pRow = i }
+        }
+        if maxVal < 1e-15 { throw Error("singular matrix in luDecomp") }
+        if pRow != k {
+            tmpP = piv[k]; piv[k] = piv[pRow]; piv[pRow] = tmpP
+            sgn = -sgn
+            for j in range(n) {
+                t = lu.data[k * n + j]
+                lu.data[k * n + j] = lu.data[pRow * n + j]
+                lu.data[pRow * n + j] = t
+            }
+        }
+        diag = lu.data[k * n + k]
+        for i in range(k + 1, n) {
+            lu.data[i * n + k] /= diag
+            lik = lu.data[i * n + k]
+            for j in range(k + 1, n) {
+                lu.data[i * n + j] -= lik * lu.data[k * n + j]
+            }
+        }
+    }
+    return LuResult(lu, piv, sgn)
+}
+
+func linalgDet(a: NdArray) -> float {
+    try {
+        res = luDecomp(a)
+        n = a.shape[0]
+        d = res.sign
+        for i in range(n) { d *= res.lu.data[i * n + i] }
+        return d
+    } catch e {
+        return 0.0
+    }
+}
+
+func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
+    res = luDecomp(a)
+    n = a.shape[0]
+    lu = res.lu.data
+    piv = res.piv
+    bb = b.flatten()
+    if bb.size != n { throw Error("linalgSolve RHS dimension mismatch") }
+    y = listFill(n, 0.0)
+    for i in range(n) {
+        s = bb.data[piv[i]]
+        for j in range(i) { s -= lu[i * n + j] * y[j] }
+        y[i] = s
+    }
+    x = listFill(n, 0.0)
+    i = n - 1
+    while i >= 0 {
+        s = y[i]
+        for j in range(i + 1, n) { s -= lu[i * n + j] * x[j] }
+        x[i] = s / lu[i * n + i]
+        i -= 1
+    }
+    return NdArray([n], x)
+}
+
+func linalgInv(a: NdArray) -> NdArray {
+    res = luDecomp(a)
+    n = a.shape[0]
+    lu = res.lu.data
+    piv = res.piv
+    inv = listFill(n * n, 0.0)
+    for col in range(n) {
+        y = listFill(n, 0.0)
+        for i in range(n) {
+            s = 0.0
+            if piv[i] == col { s = 1.0 }
+            for j in range(i) { s -= lu[i * n + j] * y[j] }
+            y[i] = s
+        }
+        i = n - 1
+        while i >= 0 {
+            s = y[i]
+            for j in range(i + 1, n) { s -= lu[i * n + j] * inv[j * n + col] }
+            inv[i * n + col] = s / lu[i * n + i]
+            i -= 1
+        }
+    }
+    return NdArray([n, n], inv)
+}
+
+func cholesky(a: NdArray) -> NdArray {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("cholesky requires square SPD matrix")
+    }
+    n = a.shape[0]
+    aa = a.toContiguous()
+    l = listFill(n * n, 0.0)
+    for i in range(n) {
+        for j in range(i + 1) {
+            s = aa.data[i * n + j]
+            for k in range(j) { s -= l[i * n + k] * l[j * n + k] }
+            if i == j {
+                if s <= 0.0 { throw Error("matrix is not symmetric positive definite") }
+                l[i * n + j] = sqrt(s)
+            } else {
+                l[i * n + j] = s / l[j * n + j]
+            }
+        }
+    }
+    return NdArray([n, n], l)
+}
+
+class QrResult {
+    q: NdArray
+    r: NdArray
+
+    func init(q: NdArray, r: NdArray) {
+        this.q = q
+        this.r = r
+    }
+}
+
+func qrDecomp(a: NdArray) -> QrResult {
+    if len(a.shape) != 2 { throw Error("qrDecomp requires 2D matrix") }
+    m = a.shape[0]
+    n = a.shape[1]
+    r = a.toContiguous()
+    q = ndEye(m)
+    lim = m
+    if n < lim { lim = n }
+    for k in range(lim) {
+        normX = 0.0
+        for i in range(k, m) {
+            v = r.data[i * n + k]
+            normX += v * v
+        }
+        normX = sqrt(normX)
+        if normX < 1e-15 { continue }
+        x0 = r.data[k * n + k]
+        alpha = -normX
+        if x0 < 0.0 { alpha = normX }
+        v = listFill(m - k, 0.0)
+        v[0] = x0 - alpha
+        for i in range(k + 1, m) { v[i - k] = r.data[i * n + k] }
+        vNormSq = 0.0
+        for i in range(len(v)) { vNormSq += v[i] * v[i] }
+        if vNormSq < 1e-30 { continue }
+        beta = 2.0 / vNormSq
+        # Apply H = I - beta v v^T to R[:, k:]
+        for j in range(k, n) {
+            dot = 0.0
+            for i in range(k, m) { dot += v[i - k] * r.data[i * n + j] }
+            sc = beta * dot
+            for i in range(k, m) { r.data[i * n + j] -= sc * v[i - k] }
+        }
+        # Accumulate Q = Q * H
+        for i in range(m) {
+            dot = 0.0
+            for j in range(k, m) { dot += q.data[i * m + j] * v[j - k] }
+            sc = beta * dot
+            for j in range(k, m) { q.data[i * m + j] -= sc * v[j - k] }
+        }
+    }
+    return QrResult(q, r)
+}
+
+func linalgLstsq(a: NdArray, b: NdArray) -> NdArray {
+    qr = qrDecomp(a)
+    m = a.shape[0]
+    n = a.shape[1]
+    qt = qr.q.transpose2D()
+    qtb = ndMatvec(qt, b)
+    x = listFill(n, 0.0)
+    i = n - 1
+    while i >= 0 {
+        s = qtb.data[i]
+        for j in range(i + 1, n) { s -= qr.r.data[i * n + j] * x[j] }
+        diag = qr.r.data[i * n + i]
+        if abs(diag) > 1e-14 { x[i] = s / diag }
+        i -= 1
+    }
+    return NdArray([n], x)
+}
+
+class EighResult {
+    values: NdArray
+    vectors: NdArray
+
+    func init(vals: NdArray, vecs: NdArray) {
+        this.values = vals
+        this.vectors = vecs
+    }
+}
+
+func eigh(a: NdArray) -> EighResult {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("eigh requires a square symmetric matrix")
+    }
+    n = a.shape[0]
+    d = a.toContiguous()
+    v = ndEye(n)
+    # Cyclic Jacobi rotations
+    for sweep in range(60) {
+        offNorm = 0.0
+        for p in range(n) {
+            for q in range(p + 1, n) {
+                apq = d.data[p * n + q]
+                offNorm += apq * apq
+            }
+        }
+        if sqrt(offNorm) < 1e-13 { break }
+        for p in range(n) {
+            for q in range(p + 1, n) {
+                apq = d.data[p * n + q]
+                if abs(apq) < 1e-15 { continue }
+                app = d.data[p * n + p]
+                aqq = d.data[q * n + q]
+                tau = (aqq - app) / (2.0 * apq)
+                t = 1.0 / (abs(tau) + sqrt(1.0 + tau * tau))
+                if tau < 0.0 { t = -t }
+                c = 1.0 / sqrt(1.0 + t * t)
+                s = t * c
+                d.data[p * n + p] = app - t * apq
+                d.data[q * n + q] = aqq + t * apq
+                d.data[p * n + q] = 0.0
+                d.data[q * n + p] = 0.0
+                for r in range(n) {
+                    if r != p && r != q {
+                        arp = d.data[r * n + p]
+                        arq = d.data[r * n + q]
+                        nrp = c * arp - s * arq
+                        nrq = s * arp + c * arq
+                        d.data[r * n + p] = nrp; d.data[p * n + r] = nrp
+                        d.data[r * n + q] = nrq; d.data[q * n + r] = nrq
+                    }
+                    vrp = v.data[r * n + p]
+                    vrq = v.data[r * n + q]
+                    v.data[r * n + p] = c * vrp - s * vrq
+                    v.data[r * n + q] = s * vrp + c * vrq
+                }
+            }
+        }
+    }
+    vals = listFill(n, 0.0)
+    for i in range(n) { vals[i] = d.data[i * n + i] }
+    # Sort eigenvalues ascending (and permute eigenvector columns)
+    for i in range(n) {
+        best = i
+        for j in range(i + 1, n) {
+            if vals[j] < vals[best] { best = j }
+        }
+        if best != i {
+            tv = vals[i]; vals[i] = vals[best]; vals[best] = tv
+            for r in range(n) {
+                t2 = v.data[r * n + i]
+                v.data[r * n + i] = v.data[r * n + best]
+                v.data[r * n + best] = t2
+            }
+        }
+    }
+    return EighResult(NdArray([n], vals), v)
+}
+
+class SvdResult {
+    u: NdArray
+    s: NdArray
+    vt: NdArray
+
+    func init(u: NdArray, s: NdArray, vt: NdArray) {
+        this.u = u
+        this.s = s
+        this.vt = vt
+    }
+}
+
+func svd(a: NdArray) -> SvdResult {
+    if len(a.shape) != 2 { throw Error("svd requires 2D matrix") }
+    m = a.shape[0]
+    n = a.shape[1]
+    # Compute via eigendecomposition of A^T A (when m >= n) or A A^T (when m < n)
+    if m >= n {
+        at = a.transpose2D()
+        ata = ndMatmul(at, a)
+        eg = eigh(ata)
+        sVals = listFill(n, 0.0)
+        vMat = listFill(n * n, 0.0)
+        uMat = listFill(m * n, 0.0)
+        for k in range(n) {
+            srcCol = n - 1 - k
+            ev = eg.values.data[srcCol]
+            sv = 0.0
+            if ev > 0.0 { sv = sqrt(ev) }
+            sVals[k] = sv
+            for r in range(n) { vMat[r * n + k] = eg.vectors.data[r * n + srcCol] }
+        }
+        av = ndMatmul(a, NdArray([n, n], vMat))
+        for k in range(n) {
+            sv = sVals[k]
+            if sv > 1e-12 {
+                invS = 1.0 / sv
+                for r in range(m) { uMat[r * n + k] = av.data[r * n + k] * invS }
+            }
+        }
+        vt = NdArray([n, n], vMat).transpose2D()
+        return SvdResult(NdArray([m, n], uMat), NdArray([n], sVals), vt)
+    }
+    resT = svd(a.transpose2D())
+    return SvdResult(resT.vt.transpose2D(), resT.s, resT.u.transpose2D())
+}
+
+func linalgPinv(a: NdArray, rcond: float) -> NdArray {
+    res = svd(a)
+    k = res.s.size
+    maxS = 0.0
+    for i in range(k) {
+        if res.s.data[i] > maxS { maxS = res.s.data[i] }
+    }
+    cut = maxS * rcond
+    sInv = listFill(k * k, 0.0)
+    for i in range(k) {
+        if res.s.data[i] > cut { sInv[i * k + i] = 1.0 / res.s.data[i] }
+    }
+    v = res.vt.transpose2D()
+    ut = res.u.transpose2D()
+    return ndMatmul(ndMatmul(v, NdArray([k, k], sInv)), ut)
+}
+
+func linalgMatrixRank(a: NdArray, tol: float) -> int {
+    res = svd(a)
+    r = 0
+    for i in range(res.s.size) {
+        if res.s.data[i] > tol { r += 1 }
+    }
+    return r
+}
+
+func linalgCond(a: NdArray) -> float {
+    res = svd(a)
+    k = res.s.size
+    if k == 0 { return 0.0 }
+    mn = res.s.data[k - 1]
+    if mn <= 1e-15 { return 1e15 }
+    return res.s.data[0] / mn
+}
+
+func linalgNormFrob(a: NdArray) -> float {
+    c = a.toContiguous()
+    acc = 0.0
+    for i in range(c.size) { acc += c.data[i] * c.data[i] }
+    return sqrt(acc)
+}
+
+func NdArray.matmul(other: NdArray) -> NdArray => ndMatmul(this, other)
+func NdArray.dot(other: NdArray) -> float => ndDot(this, other)

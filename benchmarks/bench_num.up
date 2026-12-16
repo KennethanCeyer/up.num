@@ -1,0 +1,37 @@
+import time
+import os
+import mod
+
+func main() {
+    rng = NumRng(42)
+    a = rng.ndRandn([128, 128])
+    b = rng.ndRandn([128, 128])
+    rhs = rng.ndRandn([128])
+    sig = rng.ndRandn([4096])
+    v1 = rng.ndRandn([100000])
+    v2 = rng.ndRandn([100000])
+
+    t0 = time.nowUs()
+    c = ndMatmul(a, b)
+    for i in range(4) { c = ndMatmul(a, b) }
+    t1 = time.nowUs()
+    cp = ndMatmulPar(a, b, 2)
+    for i in range(4) { cp = ndMatmulPar(a, b, 2) }
+    t2 = time.nowUs()
+    sol = linalgSolve(a, rhs)
+    for i in range(9) { sol = linalgSolve(a, rhs) }
+    t3 = time.nowUs()
+    sp = fft(sig)
+    for i in range(19) { sp = fft(sig) }
+    t4 = time.nowUs()
+    r = ndFma(v1, v2, v1)
+    for i in range(9) { r = ndFma(v1, v2, v1) }
+    t5 = time.nowUs()
+    rss = float(os.rssBytes()) / (1024.0 * 1024.0)
+    print("UP_NUM_GEMM128_MS", formatFloat(float(t1 - t0) / 5000.0, 2))
+    print("UP_NUM_GEMM128_PAR_MS", formatFloat(float(t2 - t1) / 5000.0, 2))
+    print("UP_NUM_SOLVE128_MS", formatFloat(float(t3 - t2) / 10000.0, 2))
+    print("UP_NUM_FFT4096_MS", formatFloat(float(t4 - t3) / 20000.0, 3))
+    print("UP_NUM_FMA100K_MS", formatFloat(float(t5 - t4) / 10000.0, 3))
+    print("UP_NUM_RSS_MB", formatFloat(rss, 1), "CHK", int(c.get2(0, 0) + cp.get2(0, 0) + sol.get1(0) + sp.re[0] + r.get1(0)))
+}

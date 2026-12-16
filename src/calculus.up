@@ -1,0 +1,213 @@
+# up.num: Polynomials, numerical integration, differentiation, ODE solvers, root finding, optimization, interpolation
+
+import math
+import NdArray from ndarray
+import linalgLstsq, linalgSolve from linalg
+
+func polyval(coeffs: List<float>, x: float) -> float {
+    # Coeffs in descending powers: c[0]*x^(n-1) + ... + c[n-1]
+    acc = 0.0
+    for i in range(len(coeffs)) {
+        acc = acc * x + coeffs[i]
+    }
+    return acc
+}
+
+func polyfit(x: NdArray, y: NdArray, deg: int) -> List<float> {
+    xx = x.flatten()
+    yy = y.flatten()
+    n = xx.size
+    m = deg + 1
+    if n < m { throw Error("polyfit requires at least deg + 1 points") }
+    v = listFill(n * m, 0.0)
+    for i in range(n) {
+        p = 1.0
+        j = deg
+        while j >= 0 {
+            v[i * m + j] = p
+            p *= xx.data[i]
+            j -= 1
+        }
+    }
+    sol = linalgLstsq(NdArray([n, m], v), yy)
+    return sol.data
+}
+
+func polyder(coeffs: List<float>) -> List<float> {
+    n = len(coeffs)
+    if n <= 1 { return [0.0] }
+    out = listFill(n - 1, 0.0)
+    for i in range(n - 1) {
+        out[i] = coeffs[i] * float(n - 1 - i)
+    }
+    return out
+}
+
+func polyint(coeffs: List<float>, c0: float) -> List<float> {
+    n = len(coeffs)
+    out = listFill(n + 1, 0.0)
+    for i in range(n) {
+        out[i] = coeffs[i] / float(n - i)
+    }
+    out[n] = c0
+    return out
+}
+
+func ndDiff(a: NdArray) -> NdArray {
+    c = a.flatten()
+    if c.size <= 1 { return NdArray([0], List<float>()) }
+    out = listFill(c.size - 1, 0.0)
+    for i in range(c.size - 1) {
+        out[i] = c.data[i + 1] - c.data[i]
+    }
+    return NdArray([c.size - 1], out)
+}
+
+func ndGradient(y: NdArray, dx: float) -> NdArray {
+    c = y.flatten()
+    n = c.size
+    if n < 2 { throw Error("ndGradient requires at least 2 points") }
+    out = listFill(n, 0.0)
+    out[0] = (c.data[1] - c.data[0]) / dx
+    out[n - 1] = (c.data[n - 1] - c.data[n - 2]) / dx
+    inv2dx = 0.5 / dx
+    for i in range(1, n - 1) {
+        out[i] = (c.data[i + 1] - c.data[i - 1]) * inv2dx
+    }
+    return NdArray([n], out)
+}
+
+func trapz(y: NdArray, x: NdArray) -> float {
+    yy = y.flatten()
+    xx = x.flatten()
+    if yy.size != xx.size || yy.size < 2 { throw Error("trapz requires matching arrays of len >= 2") }
+    acc = 0.0
+    for i in range(yy.size - 1) {
+        acc += 0.5 * (yy.data[i] + yy.data[i + 1]) * (xx.data[i + 1] - xx.data[i])
+    }
+    return acc
+}
+
+func simpson(f: (float) -> float, a: float, b: float, n: int) -> float {
+    steps = n
+    if steps < 2 { steps = 2 }
+    if steps % 2 != 0 { steps += 1 }
+    h = (b - a) / float(steps)
+    acc = f(a) + f(b)
+    for i in range(1, steps) {
+        xi = a + h * float(i)
+        if i % 2 == 0 { acc += 2.0 * f(xi) } else { acc += 4.0 * f(xi) }
+    }
+    return acc * h / 3.0
+}
+
+func quadAdaptiveRec(f: (float) -> float, a: float, b: float, fa: float, fm: float, fb: float, whole: float, tol: float, depth: int) -> float {
+    m = 0.5 * (a + b)
+    lm = 0.5 * (a + m)
+    rm = 0.5 * (m + b)
+    flm = f(lm)
+    frm = f(rm)
+    left = (m - a) / 6.0 * (fa + 4.0 * flm + fm)
+    right = (b - m) / 6.0 * (fm + 4.0 * frm + fb)
+    delta = left + right - whole
+    if depth <= 0 || abs(delta) <= 15.0 * tol {
+        return left + right + delta / 15.0
+    }
+    return quadAdaptiveRec(f, a, m, fa, flm, fm, left, tol * 0.5, depth - 1) +
+           quadAdaptiveRec(f, m, b, fm, frm, fb, right, tol * 0.5, depth - 1)
+}
+
+func quadAdaptive(f: (float) -> float, a: float, b: float, tol: float) -> float {
+    m = 0.5 * (a + b)
+    fa = f(a)
+    fm = f(m)
+    fb = f(b)
+    whole = (b - a) / 6.0 * (fa + 4.0 * fm + fb)
+    return quadAdaptiveRec(f, a, b, fa, fm, fb, whole, tol, 16)
+}
+
+func odeRk4(f: (float, float) -> float, y0: float, t0: float, t1: float, steps: int) -> NdArray {
+    h = (t1 - t0) / float(steps)
+    out = listFill(steps + 1, 0.0)
+    y = y0
+    t = t0
+    out[0] = y
+    for i in range(steps) {
+        k1 = f(t, y)
+        k2 = f(t + 0.5 * h, y + 0.5 * h * k1)
+        k3 = f(t + 0.5 * h, y + 0.5 * h * k2)
+        k4 = f(t + h, y + h * k3)
+        y += (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        t += h
+        out[i + 1] = y
+    }
+    return NdArray([steps + 1], out)
+}
+
+func rootBisect(f: (float) -> float, a: float, b: float, tol: float, maxIter: int) -> float {
+    lo = a
+    hi = b
+    flo = f(lo)
+    fhi = f(hi)
+    if flo * fhi > 0.0 { throw Error("rootBisect requires opposite signs at endpoints") }
+    for i in range(maxIter) {
+        mid = 0.5 * (lo + hi)
+        fm = f(mid)
+        if abs(fm) <= tol || abs(hi - lo) <= tol { return mid }
+        if flo * fm <= 0.0 { hi = mid; fhi = fm } else { lo = mid; flo = fm }
+    }
+    return 0.5 * (lo + hi)
+}
+
+func rootNewton(f: (float) -> float, df: (float) -> float, x0: float, tol: float, maxIter: int) -> float {
+    x = x0
+    for i in range(maxIter) {
+        fx = f(x)
+        if abs(fx) <= tol { return x }
+        dfx = df(x)
+        if abs(dfx) < 1e-15 { break }
+        x -= fx / dfx
+    }
+    return x
+}
+
+func minimizeGradDescent(f: (List<float>) -> float, x0: List<float>, lr: float, maxIter: int) -> List<float> {
+    x = x0.clone()
+    n = len(x)
+    eps = 1e-6
+    for iter in range(maxIter) {
+        gNorm = 0.0
+        g = listFill(n, 0.0)
+        for i in range(n) {
+            orig = x[i]
+            x[i] = orig + eps
+            fp = f(x)
+            x[i] = orig - eps
+            fm = f(x)
+            x[i] = orig
+            gi = (fp - fm) / (2.0 * eps)
+            g[i] = gi
+            gNorm += gi * gi
+        }
+        if sqrt(gNorm) < 1e-7 { break }
+        for i in range(n) { x[i] -= lr * g[i] }
+    }
+    return x
+}
+
+func interp1dLinear(xs: NdArray, ys: NdArray, xq: float) -> float {
+    xx = xs.flatten()
+    yy = ys.flatten()
+    n = xx.size
+    if n != yy.size || n < 2 { throw Error("interp1dLinear requires matching arrays of len >= 2") }
+    if xq <= xx.data[0] { return yy.data[0] }
+    if xq >= xx.data[n - 1] { return yy.data[n - 1] }
+    lo = 0
+    hi = n - 1
+    while hi - lo > 1 {
+        mid = (lo + hi) / 2
+        if xx.data[mid] <= xq { lo = mid } else { hi = mid }
+    }
+    t = (xq - xx.data[lo]) / (xx.data[hi] - xx.data[lo])
+    return yy.data[lo] * (1.0 - t) + yy.data[hi] * t
+}

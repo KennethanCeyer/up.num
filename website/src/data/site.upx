@@ -1,0 +1,106 @@
+export const SITE = {
+    "repo": "up.num",
+    "short": "num",
+    "domain": "num.uplang.dev",
+    "title": "up.num",
+    "tagline": "N-Dimensional Numerical Computing, Linear Algebra, FFT, Calculus & Sparse Matrices for up",
+    "heroSub": "Official first-party upkg package compiling N-dimensional arrays, cache-blocked and multi-threaded GEMM, LU/QR/Cholesky/Eigh/SVD decompositions, Cooley-Tukey FFT, Xoshiro256** distributions, ODE solvers, CSR sparse linear systems, and NumPy .npy I/O directly to native LLVM 18 machine code.",
+    "coverage": "98.6%",
+    "leaks": "0 bytes (6,726 / 6,726)",
+    "exampleCode": "import up.num\n\nfunc main() {\n    a = ndMat(3, 3, [2.0, 1.0, 1.0, 4.0, -6.0, 0.0, -2.0, 7.0, 2.0])\n    b = ndVec([5.0, -2.0, 9.0])\n\n    x = linalgSolve(a, b)\n    sv = svd(a)\n    spec = fft(ndLinspace(0.0, 1.0, 64))\n\n    print(\"x =\", x.toStr())\n    print(\"singular values =\", sv.s.toStr())\n    print(\"fft[0] =\", spec.magnitude().get1(0))\n}",
+    "features": [
+        {
+            "title": "N-Dimensional NdArray",
+            "desc": "Arbitrary-rank shape, strides, broadcasting, reshape(-1), transpose, permute, slice, concat, stack, and fluent receiver chaining."
+        },
+        {
+            "title": "Cache-Blocked & Parallel Linear Algebra",
+            "desc": "4-way unrolled blocked GEMM, zero-copy multi-threaded up/down GEMM, BMM, LU, Cholesky, Householder QR, Jacobi Eigh, SVD, lstsq, and Moore-Penrose pinv."
+        },
+        {
+            "title": "FFT, Calculus, ODEs & Sparse Solvers",
+            "desc": "Radix-2 Cooley-Tukey FFT/IFFT, RFFT, convolution, polynomials, adaptive Simpson quadrature, RK4 ODE solver, CSR sparse matrices, and Conjugate Gradient."
+        },
+        {
+            "title": "NumPy .npy & CSV Interoperability",
+            "desc": "Native binary .npy v1.0 (<f8 / <f4) reader and writer plus CSV serialization with 0 external C/Fortran dependencies."
+        }
+    ],
+    "benchmarks": [
+        {
+            "workload": "128x128 GEMM (ndMatmul)",
+            "up": "3.22 ms",
+            "ref": "3.95 ms (NumPy 2.5.5)",
+            "delta": "1.23x faster"
+        },
+        {
+            "workload": "128x128 LU Linear Solve",
+            "up": "0.40 ms",
+            "ref": "0.40 ms (NumPy 2.5.5)",
+            "delta": "1.00x parity"
+        },
+        {
+            "workload": "4096-pt Radix-2 FFT",
+            "up": "0.156 ms",
+            "ref": "6.212 ms (NumPy 2.5.5)",
+            "delta": "39.8x faster"
+        },
+        {
+            "workload": "100K-element FMA (a*b+a)",
+            "up": "2.26 ms",
+            "ref": "1.87 ms (NumPy 2.5.5)",
+            "delta": "0.83x"
+        },
+        {
+            "workload": "Peak RSS Footprint",
+            "up": "10.0 MB",
+            "ref": "37.7 MB (NumPy 2.5.5)",
+            "delta": "73% lower RSS"
+        }
+    ],
+    "docs": [
+        {
+            "slug": "quick-start",
+            "title": "Quick Start & NdArray Basics",
+            "body": "Create arrays with ndZeros, ndOnes, ndArange, ndLinspace, ndEye, ndMat, and chain broadcasting operations with .add(), .mul(), .scale(), .T(), and .norm().",
+            "code": "import up.num\n\na = ndArange(0.0, 12.0, 1.0).reshape([3, 4])\nb = ndLinspace(0.0, 1.0, 4)\nc = a.add(b).scale(0.5)\nprint(c.mean(), c.std(), c.norm())"
+        },
+        {
+            "slug": "linear-algebra",
+            "title": "Linear Algebra & Decompositions",
+            "body": "Solve dense linear systems via LU partial pivoting, compute SPD Cholesky factors, Householder QR, symmetric Jacobi eigendecomposition, SVD, and Moore-Penrose pseudoinverses.",
+            "code": "rng = NumRng(42)\nm1 = rng.ndRandn([128, 128])\nm2 = rng.ndRandn([128, 128])\nc = ndMatmulPar(m1, m2, 4)\nqr = qrDecomp(m1)\nsv = svd(m1)"
+        },
+        {
+            "slug": "fft-calculus-sparse",
+            "title": "FFT, ODEs, Calculus & Sparse Matrices",
+            "body": "Transform signals with Radix-2 FFT/RFFT, integrate differential equations with RK4, optimize functions with gradient descent, and solve sparse SPD systems with CSR Conjugate Gradient.",
+            "code": "spec = rfft(ndLinspace(0.0, 1.0, 128))\ntraj = odeRk4((t: float, y: float) => y, 1.0, 0.0, 1.0, 100)\ncsr = csrFromDense(ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 3.0, 1.0, 0.0, 1.0, 2.0]), 1e-12)\nsol = csrCgSolve(csr, ndVec([1.0, 2.0, 3.0]), 1e-9, 50)"
+        },
+        {
+            "slug": "io-interop",
+            "title": "NumPy .npy & CSV Serialization",
+            "body": "Exchange arrays losslessly with Python NumPy pipelines using npySave/npyLoad (<f8 and <f4 binary .npy v1.0) and csvSave/csvLoad.",
+            "code": "_ = npySave(\"matrix.npy\", a)\nrestored = npyLoad(\"matrix.npy\")\nassertTrue(ndAllClose(a, restored, 1e-12, 1e-12))"
+        }
+    ],
+    "reference": [
+        {
+            "mod": "ndarray",
+            "symbols": "NdArray, ndZeros, ndOnes, ndFull, ndArange, ndLinspace, ndLogspace, ndEye, ndDiag, ndVec, ndMat, ndFrom2D, ndBroadcastTo, ndConcat, ndStack, ndVstack, ndHstack, ndTake, ndTile, ndPad1D, ndWhere"
+        },
+        {
+            "mod": "ops",
+            "symbols": "ndAdd, ndSub, ndMul, ndDiv, ndPow, ndFma, ndNeg, ndAbs, ndClip, ndExp, ndLog, ndLog2, ndLog10, ndSqrt, ndSin, ndCos, ndTan, ndSinh, ndCosh, ndTanh, ndErf, ndSigmoid, ndRelu, ndSoftplus, ndSoftmax, ndSum, ndSumAxis, ndMean, ndVar, ndStd, ndQuantile, ndMedian, ndCov, ndCorrcoef, ndHistogram"
+        },
+        {
+            "mod": "linalg",
+            "symbols": "ndDot, ndOuter, ndMatvec, ndMatmul, ndMatmulPar, ndBmm, ndKron, luDecomp, linalgSolve, linalgInv, linalgDet, cholesky, qrDecomp, linalgLstsq, eigh, svd, linalgPinv, linalgMatrixRank, linalgCond, linalgNormFrob"
+        },
+        {
+            "mod": "fft / random / calculus / sparse / io",
+            "symbols": "fft, ifft, rfft, irfft, fftFreq, fftShift, ndConvolve1D, NumRng, polyfit, polyval, quadAdaptive, odeRk4, rootBisect, rootNewton, minimizeGradDescent, interp1dLinear, CsrMatrix, csrCgSolve, npySave, npyLoad, csvSave, csvLoad"
+        }
+    ],
+    "mediaKind": "none"
+}

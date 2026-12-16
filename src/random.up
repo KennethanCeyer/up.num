@@ -1,0 +1,151 @@
+# up.num: Deterministic Xoshiro256** PRNG and probability distributions
+
+import math
+import NdArray, ndComputeSize from ndarray
+
+func splitMix64Next(state: List<int>) -> int {
+    z = state[0] + 7046029254386353131
+    state[0] = z
+    z = (z ^ (z >> 30)) * (-4658895280553007687)
+    z = (z ^ (z >> 27)) * (-7723592293110705685)
+    return z ^ (z >> 31)
+}
+
+class NumRng {
+    s0: int
+    s1: int
+    s2: int
+    s3: int
+    hasSpare: bool
+    spare: float
+
+    func init(seed: int) {
+        st = [seed]
+        this.s0 = splitMix64Next(st)
+        this.s1 = splitMix64Next(st)
+        this.s2 = splitMix64Next(st)
+        this.s3 = splitMix64Next(st)
+        this.hasSpare = false
+        this.spare = 0.0
+    }
+
+    func nextInt64() -> int {
+        res = (this.s1 * 5).rotateLeft(7) * 9
+        t = this.s1 << 17
+        this.s2 = this.s2 ^ this.s0
+        this.s3 = this.s3 ^ this.s1
+        this.s1 = this.s1 ^ this.s2
+        this.s0 = this.s0 ^ this.s3
+        this.s2 = this.s2 ^ t
+        this.s3 = this.s3.rotateLeft(45)
+        return res
+    }
+
+    func nextFloat() -> float {
+        # 53 bits of uniform precision in [0, 1)
+        u = (this.nextInt64() >> 11) & 9007199254740991
+        return float(u) / 9007199254740992.0
+    }
+
+    func uniform(lo: float, hi: float) -> float {
+        return lo + (hi - lo) * this.nextFloat()
+    }
+
+    func randint(lo: int, hi: int) -> int {
+        if hi <= lo { return lo }
+        span = hi - lo
+        v = this.nextInt64() & 9223372036854775807
+        return lo + (v % span)
+    }
+
+    func normal(mean: float, std: float) -> float {
+        if this.hasSpare {
+            this.hasSpare = false
+            return mean + std * this.spare
+        }
+        u1 = this.nextFloat()
+        while u1 <= 1e-15 { u1 = this.nextFloat() }
+        u2 = this.nextFloat()
+        mag = sqrt(-2.0 * math.log(u1))
+        ang = 6.28318530717958647692 * u2
+        this.spare = mag * math.sin(ang)
+        this.hasSpare = true
+        return mean + std * mag * math.cos(ang)
+    }
+
+    func exponential(rate: float) -> float {
+        u = this.nextFloat()
+        while u <= 1e-15 { u = this.nextFloat() }
+        return -math.log(u) / rate
+    }
+
+    func bernoulli(p: float) -> float {
+        if this.nextFloat() < p { return 1.0 }
+        return 0.0
+    }
+
+    func poisson(lam: float) -> int {
+        l = math.exp(-lam)
+        k = 0
+        p = 1.0
+        while p > l {
+            k += 1
+            p *= this.nextFloat()
+        }
+        return k - 1
+    }
+
+    func gamma(shape: float, scale: float) -> float {
+        # Marsaglia and Tsang method
+        if shape < 1.0 {
+            u = this.nextFloat()
+            while u <= 1e-15 { u = this.nextFloat() }
+            return this.gamma(shape + 1.0, scale) * pow(u, 1.0 / shape)
+        }
+        d = shape - 1.0 / 3.0
+        c = 1.0 / sqrt(9.0 * d)
+        for iter in range(1000) {
+            x = this.normal(0.0, 1.0)
+            v = 1.0 + c * x
+            if v <= 0.0 { continue }
+            v = v * v * v
+            u = this.nextFloat()
+            if u < 1.0 - 0.0331 * x * x * x * x { return d * v * scale }
+            if math.log(u) < 0.5 * x * x + d * (1.0 - v + math.log(v)) { return d * v * scale }
+        }
+        return d * scale
+    }
+
+    func beta(a: float, b: float) -> float {
+        x = this.gamma(a, 1.0)
+        y = this.gamma(b, 1.0)
+        if x + y == 0.0 { return 0.5 }
+        return x / (x + y)
+    }
+
+    func ndUniform(shape: List<int>, lo: float, hi: float) -> NdArray {
+        sz = ndComputeSize(shape)
+        out = listFill(sz, 0.0)
+        for i in range(sz) { out[i] = this.uniform(lo, hi) }
+        return NdArray(shape, out)
+    }
+
+    func ndRandn(shape: List<int>) -> NdArray {
+        sz = ndComputeSize(shape)
+        out = listFill(sz, 0.0)
+        for i in range(sz) { out[i] = this.normal(0.0, 1.0) }
+        return NdArray(shape, out)
+    }
+
+    func permutation(n: int) -> List<int> {
+        arr = listFill(n, 0)
+        for i in range(n) { arr[i] = i }
+        i = n - 1
+        while i > 0 {
+            j = this.randint(0, i + 1)
+            tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp
+            i -= 1
+        }
+        return arr
+    }
+}

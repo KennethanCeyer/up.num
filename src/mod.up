@@ -1,0 +1,14 @@
+# up.num: Unified entry point re-exporting N-D arrays, ops, linear algebra, FFT, RNG, calculus, sparse, and I/O
+
+import ndarray
+import ops
+import linalg
+import fft
+import random
+import calculus
+import sparse
+import io
+
+func upNumVersion() -> str {
+    return "0.1.0"
+}

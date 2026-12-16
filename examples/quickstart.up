@@ -1,0 +1,14 @@
+import mod
+
+func main() {
+    a = ndMat(3, 3, [2.0, 1.0, 1.0, 4.0, -6.0, 0.0, -2.0, 7.0, 2.0])
+    b = ndVec([5.0, -2.0, 9.0])
+
+    x = linalgSolve(a, b)
+    sv = svd(a)
+    spec = fft(ndLinspace(0.0, 1.0, 64))
+
+    print("x =", x.toStr())
+    print("singular values =", sv.s.toStr())
+    print("fft[0] =", spec.magnitude().get1(0))
+}
