@@ -89,10 +89,10 @@ up run -O3 main.up
 Expected output:
 
 ```text
-solve x = [0.166667, 0.333333, 1.333333]
+solve x = NdArray(shape=[3], data=[0.2222, 0.1111, 1.4444])
 dominant lambda = 4.7321
 peak bin = 6
-spline(1.5) = 2.2500 sqrt(2) = 1.414214
+spline(1.5) = 2.2000 sqrt(2) = 1.414214
 ```
 
 ### Troubleshooting

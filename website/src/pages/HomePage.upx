@@ -12,7 +12,7 @@ const SHOWCASE_TABS = [
         icon: "ri-grid-line",
         title: "Solve, QR, and SVD",
         summary: "Cache-blocked 32x32 GEMM, parallel multi-threaded matmul, LU pivoting, Cholesky, Householder QR, Jacobi Eigh, and thin SVD.",
-        code: "import mod\n\na = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 4.0, 1.0, 0.0, 1.0, 3.0])\nb = ndVec([5.0, 6.0, 4.0])\nx = linalgSolve(a, b)\nres = svd(a)\nprint(\"solution:\", x.toStr())\nprint(\"cond:\", formatFloat(linalgCond(a), 3))"
+        code: "import mod\n\nfunc main() {\n    a = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 4.0, 1.0, 0.0, 1.0, 3.0])\n    b = ndVec([5.0, 6.0, 4.0])\n    x = linalgSolve(a, b)\n    res = svd(a)\n    print(\"solution:\", x.toStr())\n    print(\"cond:\", formatFloat(linalgCond(a), 3), \"s0:\", formatFloat(res.s.get1(0), 3))\n}"
     },
     {
         id: "fft",
@@ -20,7 +20,7 @@ const SHOWCASE_TABS = [
         icon: "ri-pulse-line",
         title: "Cooley-Tukey FFT and RFFT",
         summary: "Iterative radix-2 FFT and inverse FFT with split real/imaginary ComplexVec lanes, frequency bin grids, and 1D convolution.",
-        code: "import mod\n\nn = 4096\nt = ndLinspace(0.0, 1.0, n)\nsig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 64.0))\nmag = rfft(sig).magnitude()\nprint(\"peak bin:\", ndArgmax(mag))"
+        code: "import mod\n\nfunc main() {\n    n = 4096\n    t = ndLinspace(0.0, 1.0, n)\n    sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 64.0))\n    mag = rfft(sig).magnitude()\n    print(\"peak bin:\", ndArgmax(mag))\n}"
     },
     {
         id: "ode",
@@ -28,7 +28,7 @@ const SHOWCASE_TABS = [
         icon: "ri-line-chart-line",
         title: "Adaptive Quadrature and RK4",
         summary: "Polynomial fitting, discrete gradients, adaptive Simpson integration, 4th order Runge-Kutta ODE integration, and root solvers.",
-        code: "import mod\n\narea = quadAdaptive((x: float) -> float => math.sin(x), 0.0, NUM_PI, 1e-10)\ntraj = odeRk4((t: float, y: float) -> float => -0.5 * y, 1.0, 0.0, 4.0, 200)\nprint(\"area:\", formatFloat(area, 6), \"y(4):\", formatFloat(traj.get1(200), 6))"
+        code: "import math\nimport mod\n\nfunc main() {\n    area = quadAdaptive((x: float) => math.sin(x), 0.0, NUM_PI, 1e-10)\n    traj = odeRk4((t: float, y: float) => -0.5 * y, 1.0, 0.0, 4.0, 200)\n    print(\"area:\", formatFloat(area, 6), \"y(4):\", formatFloat(traj.get1(200), 6))\n}"
     },
     {
         id: "sparse",
@@ -36,7 +36,7 @@ const SHOWCASE_TABS = [
         icon: "ri-database-2-line",
         title: "CSR Conjugate Gradient and NumPy I/O",
         summary: "Store sparse operators in Compressed Sparse Row format, solve SPD systems with Conjugate Gradient, and save standard .npy files.",
-        code: "import mod\n\nsp = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)\nsol = csrCgSolve(sp, ndOnes([4]), 1e-10, 200)\n_ = npySave(\"solution.npy\", sol)"
+        code: "import mod\n\nfunc main() {\n    sp = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)\n    sol = csrCgSolve(sp, ndOnes([4]), 1e-10, 200)\n    _ = npySave(\"solution.npy\", sol)\n    print(\"nnz:\", sp.nnz(), \"x[0]:\", formatFloat(sol.get1(0), 4))\n}"
     }
 ]
 

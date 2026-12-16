@@ -825,6 +825,7 @@ func ndPad2D(a: NdArray, padTop: int, padBottom: int, padLeft: int, padRight: in
 ## @return 1D NdArray containing the selected elements in row-major order.
 ##
 ## Example:
+##   x = ndVec([-2.0, 4.5, 0.0, 9.1])
 ##   positives = ndMaskSelect(x, ndGt(x, ndFull(x.shape, 0.0)))
 func ndMaskSelect(a: NdArray, mask: NdArray) -> NdArray {
     aa = a.flatten()

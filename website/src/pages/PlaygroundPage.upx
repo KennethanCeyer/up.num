@@ -337,14 +337,16 @@ export func PlaygroundPage() {
         "import math",
         "import mod",
         "",
-        "n = 64",
-        "t = ndLinspace(0.0, 1.0, n)",
+        "func main() {",
+        "    n = 64",
+        "    t = ndLinspace(0.0, 1.0, n)",
         f2 > 0
-            ? "sig = ndAdd(ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f1.toFixed(1) + ")), ndMulScalar(ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f2.toFixed(1) + ")), 0.55))"
-            : "sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f1.toFixed(1) + "))",
-        "win = " + winFnName,
-        "psd = rfftPower(ndMul(sig, win))",
-        "print(\"peak bin =\", ndArgmax(psd))"
+            ? "    sig = ndAdd(ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f1.toFixed(1) + ")), ndMulScalar(ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f2.toFixed(1) + ")), 0.55))"
+            : "    sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f1.toFixed(1) + "))",
+        "    win = " + winFnName,
+        "    psd = rfftPower(ndMul(sig, win))",
+        "    print(\"peak bin =\", ndArgmax(psd))",
+        "}"
     ].join("\n")
 
     // Compute Matrix & SVD Lab
@@ -370,12 +372,14 @@ export func PlaygroundPage() {
     const matrixCode = [
         "import mod",
         "",
-        "a = ndMat(2, 2, [" + a00.toFixed(1) + ", " + a01.toFixed(1) + ", " + a10.toFixed(1) + ", " + a11.toFixed(1) + "])",
-        "b = ndVec([1.0, 1.0])",
-        "x = linalgSolve(a, b)",
-        "res = svd(a)",
-        "print(\"det =\", linalgDet(a), \"cond =\", linalgCond(a))",
-        "print(\"singular values =\", res.s.toStr(), \"x =\", x.toStr())"
+        "func main() {",
+        "    a = ndMat(2, 2, [" + a00.toFixed(1) + ", " + a01.toFixed(1) + ", " + a10.toFixed(1) + ", " + a11.toFixed(1) + "])",
+        "    b = ndVec([1.0, 1.0])",
+        "    x = linalgSolve(a, b)",
+        "    res = svd(a)",
+        "    print(\"det =\", linalgDet(a), \"cond =\", linalgCond(a))",
+        "    print(\"singular values =\", res.s.toStr(), \"x =\", x.toStr())",
+        "}"
     ].join("\n")
 
     // Compute ODE & Polyfit Lab
@@ -414,26 +418,32 @@ export func PlaygroundPage() {
             "import math",
             "import mod",
             "",
-            "xs = ndLinspace(-1.0, 1.0, 18)",
-            "ys = ndAdd(ndSin(ndMulScalar(xs, 2.4)), ndMulScalar(ndMul(xs, xs), 0.25))",
-            "coeffs = polyfit(xs, ys, " + polyDeg + ")",
-            "print(\"p(0.5) =\", formatFloat(polyval(coeffs, 0.5), 5))"
+            "func main() {",
+            "    xs = ndLinspace(-1.0, 1.0, 18)",
+            "    ys = ndAdd(ndSin(ndMulScalar(xs, 2.4)), ndMulScalar(ndMul(xs, xs), 0.25))",
+            "    coeffs = polyfit(xs, ys, " + polyDeg + ")",
+            "    print(\"p(0.5) =\", formatFloat(polyval(coeffs, 0.5), 5))",
+            "}"
         ].join("\n")
         : simMode === "lotka"
             ? [
                 "import mod",
                 "",
-                "# Coupled RK4 Lotka-Volterra predator-prey update",
-                "prey = odeRk4((t: float, y: float) -> float => 1.1 * y - " + Math.max(0.2, dampVal).toFixed(2) + " * y * 0.8, 1.6, 0.0, 12.0, 100)",
-                "print(\"prey(12.0) =\", formatFloat(prey.get1(100), 4))"
+                "func main() {",
+                "    # Coupled RK4 Lotka-Volterra predator-prey update",
+                "    prey = odeRk4((t: float, y: float) => 1.1 * y - " + Math.max(0.2, dampVal).toFixed(2) + " * y * 0.8, 1.6, 0.0, 12.0, 100)",
+                "    print(\"prey(12.0) =\", formatFloat(prey.get1(100), 4))",
+                "}"
             ].join("\n")
             : [
                 "import math",
                 "import mod",
                 "",
-                "# Damped harmonic envelope via odeRk4 (zeta = " + dampVal.toFixed(2) + ")",
-                "env = odeRk4((t: float, y: float) -> float => -" + (dampVal * 2.4).toFixed(2) + " * y, 1.0, 0.0, 10.0, 80)",
-                "print(\"envelope(10.0) =\", formatFloat(env.get1(80), 5))"
+                "func main() {",
+                "    # Damped harmonic envelope via odeRk4 (zeta = " + dampVal.toFixed(2) + ")",
+                "    env = odeRk4((t: float, y: float) => -" + (dampVal * 2.4).toFixed(2) + " * y, 1.0, 0.0, 10.0, 80)",
+                "    print(\"envelope(10.0) =\", formatFloat(env.get1(80), 5))",
+                "}"
             ].join("\n")
 
     return <div className="num-page">

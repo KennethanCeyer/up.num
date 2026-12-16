@@ -430,6 +430,7 @@ func windowBlackman(n: int) -> NdArray {
 ## @return 1D NdArray of length x.size / 2 + 1 containing spectral power per bin.
 ##
 ## Example:
+##   signal = ndLinspace(0.0, 1.0, 64)
 ##   power = rfftPower(signal)
 func rfftPower(x: NdArray) -> NdArray {
     flat = x.flatten()

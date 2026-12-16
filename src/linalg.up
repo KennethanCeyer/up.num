@@ -423,6 +423,8 @@ func linalgDet(a: NdArray) -> float {
 ## @return Solution vector x of shape [n].
 ##
 ## Example:
+##   a = ndMat(2, 2, [4.0, 1.0, 1.0, 3.0])
+##   b = ndVec([5.0, 4.0])
 ##   x = linalgSolve(a, b)
 func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
     res = luDecomp(a)

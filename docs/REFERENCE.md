@@ -736,6 +736,7 @@ Parameters:
 Returns: 1D NdArray containing the selected elements in row-major order.
 
 ```up
+x = ndVec([-2.0, 4.5, 0.0, 9.1])
 positives = ndMaskSelect(x, ndGt(x, ndFull(x.shape, 0.0)))
 ```
 
@@ -2023,6 +2024,8 @@ Parameters:
 Returns: Solution vector x of shape [n].
 
 ```up
+a = ndMat(2, 2, [4.0, 1.0, 1.0, 3.0])
+b = ndVec([5.0, 4.0])
 x = linalgSolve(a, b)
 ```
 
@@ -2659,6 +2662,7 @@ Parameters:
 Returns: 1D NdArray of length x.size / 2 + 1 containing spectral power per bin.
 
 ```up
+signal = ndLinspace(0.0, 1.0, 64)
 power = rfftPower(signal)
 ```
 
@@ -3435,6 +3439,8 @@ Parameters:
 Returns: Approximate solution vector x of shape [n].
 
 ```up
+spMat = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)
+rhs = ndOnes([4])
 x = csrCgSolve(spMat, rhs, 1e-10, 500)
 ```
 
@@ -3505,6 +3511,7 @@ Parameters:
 Returns: Loaded float64 NdArray.
 
 ```up
+_ = npySave("weights.npy", ndEye(4))
 w = npyLoad("weights.npy")
 ```
 
@@ -3540,5 +3547,6 @@ Parameters:
 Returns: Loaded 2D float64 NdArray.
 
 ```up
+_ = csvSave("table.csv", ndMat(2, 2, [1.0, 2.0, 3.0, 4.0]))
 m = csvLoad("table.csv")
 ```

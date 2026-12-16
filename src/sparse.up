@@ -144,6 +144,8 @@ func csrFromDense(a: NdArray, tol: float) -> CsrMatrix {
 ## @return Approximate solution vector x of shape [n].
 ##
 ## Example:
+##   spMat = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)
+##   rhs = ndOnes([4])
 ##   x = csrCgSolve(spMat, rhs, 1e-10, 500)
 func csrCgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray {
     n = a.rows

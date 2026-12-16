@@ -117,6 +117,7 @@ func npySave(path: str, a: NdArray) -> int {
 ## @return Loaded float64 NdArray.
 ##
 ## Example:
+##   _ = npySave("weights.npy", ndEye(4))
 ##   w = npyLoad("weights.npy")
 func npyLoad(path: str) -> NdArray {
     return npyDecode(file.readBytes(path))
@@ -152,6 +153,7 @@ func csvSave(path: str, a: NdArray) -> int {
 ## @return Loaded 2D float64 NdArray.
 ##
 ## Example:
+##   _ = csvSave("table.csv", ndMat(2, 2, [1.0, 2.0, 3.0, 4.0]))
 ##   m = csvLoad("table.csv")
 func csvLoad(path: str) -> NdArray {
     raw = file.readAll(path).trim()

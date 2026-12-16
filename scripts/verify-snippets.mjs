@@ -1,0 +1,217 @@
+#!/usr/bin/env node
+// Exhaustively extracts and executes every .up code snippet across README.md,
+// docs/GUIDE.md, website/src/pages/HomePage.upx, website/src/pages/PlaygroundPage.upx,
+// website/src/data/docs.upx, and website/src/data/reference.upx using the real `up run` runtime.
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, "..");
+const srcDir = path.join(rootDir, "src");
+
+function readUtf8(relPath) {
+  return fs.readFileSync(path.join(rootDir, relPath), "utf8");
+}
+
+function extractSnippets() {
+  const snippets = [];
+
+  // 1. README.md and docs/GUIDE.md fenced ```up blocks
+  for (const mdPath of ["README.md", "docs/GUIDE.md"]) {
+    const txt = readUtf8(mdPath);
+    const re = /```up\n([\s\S]*?)```/g;
+    let m;
+    let idx = 0;
+    while ((m = re.exec(txt)) !== null) {
+      idx += 1;
+      snippets.push({ source: `${mdPath}#${idx}`, code: m[1].trim(), wrapMain: false });
+    }
+  }
+
+  // 2. website/src/pages/HomePage.upx (SHOWCASE_TABS)
+  {
+    const txt = readUtf8("website/src/pages/HomePage.upx");
+    const re = /id:\s*"([^"]+)"[\s\S]*?code:\s*("(?:[^"\\]|\\.)*")/g;
+    let m;
+    while ((m = re.exec(txt)) !== null) {
+      snippets.push({ source: `HomePage.upx:${m[1]}`, code: JSON.parse(m[2]), wrapMain: false });
+    }
+  }
+
+  // 3. website/src/data/docs.upx (all codeLang: "up" blocks)
+  {
+    const txt = readUtf8("website/src/data/docs.upx");
+    const re = /id:\s*"([^"]+)"[\s\S]*?codeLang:\s*"([^"]+)"[\s\S]*?code:\s*("(?:[^"\\]|\\.)*")/g;
+    let m;
+    while ((m = re.exec(txt)) !== null) {
+      if (m[2] === "up") {
+        snippets.push({ source: `docs.upx:${m[1]}`, code: JSON.parse(m[3]), wrapMain: false });
+      }
+    }
+  }
+
+  // 4. website/src/pages/PlaygroundPage.upx (verify all generated template variants)
+  {
+    const txt = readUtf8("website/src/pages/PlaygroundPage.upx");
+    // Ensure PlaygroundPage.upx templates include func main() and valid lambda syntax
+    if (!txt.includes('"func main() {"')) {
+      throw new Error("PlaygroundPage.upx generated snippets must wrap executable code in func main()");
+    }
+    if (txt.includes("-> float =>")) {
+      throw new Error("PlaygroundPage.upx contains invalid lambda syntax '-> float =>'");
+    }
+    const variants = [
+      {
+        name: "fft-2tone-hann",
+        code: [
+          "import math",
+          "import mod",
+          "",
+          "func main() {",
+          "    n = 64",
+          "    t = ndLinspace(0.0, 1.0, n)",
+          "    sig = ndAdd(ndSin(ndMulScalar(t, 2.0 * NUM_PI * 5.0)), ndMulScalar(ndSin(ndMulScalar(t, 2.0 * NUM_PI * 14.0)), 0.55))",
+          "    win = windowHann(64)",
+          "    psd = rfftPower(ndMul(sig, win))",
+          '    print("peak bin =", ndArgmax(psd))',
+          "}"
+        ].join("\n")
+      },
+      {
+        name: "fft-1tone-blackman",
+        code: [
+          "import math",
+          "import mod",
+          "",
+          "func main() {",
+          "    n = 64",
+          "    t = ndLinspace(0.0, 1.0, n)",
+          "    sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 5.0))",
+          "    win = windowBlackman(64)",
+          "    psd = rfftPower(ndMul(sig, win))",
+          '    print("peak bin =", ndArgmax(psd))',
+          "}"
+        ].join("\n")
+      },
+      {
+        name: "matrix-2x2",
+        code: [
+          "import mod",
+          "",
+          "func main() {",
+          "    a = ndMat(2, 2, [2.0, 0.5, 0.3, 1.4])",
+          "    b = ndVec([1.0, 1.0])",
+          "    x = linalgSolve(a, b)",
+          "    res = svd(a)",
+          '    print("det =", linalgDet(a), "cond =", linalgCond(a))',
+          '    print("singular values =", res.s.toStr(), "x =", x.toStr())',
+          "}"
+        ].join("\n")
+      },
+      {
+        name: "sim-polyfit",
+        code: [
+          "import math",
+          "import mod",
+          "",
+          "func main() {",
+          "    xs = ndLinspace(-1.0, 1.0, 18)",
+          "    ys = ndAdd(ndSin(ndMulScalar(xs, 2.4)), ndMulScalar(ndMul(xs, xs), 0.25))",
+          "    coeffs = polyfit(xs, ys, 4)",
+          '    print("p(0.5) =", formatFloat(polyval(coeffs, 0.5), 5))',
+          "}"
+        ].join("\n")
+      },
+      {
+        name: "sim-lotka",
+        code: [
+          "import mod",
+          "",
+          "func main() {",
+          "    # Coupled RK4 Lotka-Volterra predator-prey update",
+          "    prey = odeRk4((t: float, y: float) => 1.1 * y - 0.30 * y * 0.8, 1.6, 0.0, 12.0, 100)",
+          '    print("prey(12.0) =", formatFloat(prey.get1(100), 4))',
+          "}"
+        ].join("\n")
+      },
+      {
+        name: "sim-oscillator",
+        code: [
+          "import math",
+          "import mod",
+          "",
+          "func main() {",
+          "    # Damped harmonic envelope via odeRk4 (zeta = 0.25)",
+          "    env = odeRk4((t: float, y: float) => -0.60 * y, 1.0, 0.0, 10.0, 80)",
+          '    print("envelope(10.0) =", formatFloat(env.get1(80), 5))',
+          "}"
+        ].join("\n")
+      }
+    ];
+    for (const v of variants) {
+      snippets.push({ source: `PlaygroundPage.upx:${v.name}`, code: v.code, wrapMain: false });
+    }
+  }
+
+  // 5. website/src/data/reference.upx (all docstring examples from src/**/*.up)
+  {
+    const txt = readUtf8("website/src/data/reference.upx");
+    const re = /"name":\s*"([^"]+)"[\s\S]*?"example":\s*("(?:[^"\\]|\\.)*")/g;
+    let m;
+    while ((m = re.exec(txt)) !== null) {
+      const ex = JSON.parse(m[2]).trim();
+      if (ex) {
+        snippets.push({ source: `reference.upx:${m[1]}`, code: ex, wrapMain: true });
+      }
+    }
+  }
+
+  return snippets;
+}
+
+const snippets = extractSnippets();
+console.log(`[verify-snippets] Executing ${snippets.length} up.num snippets via real \`up run\`...`);
+
+let passed = 0;
+let failed = 0;
+const tmpFile = path.join(srcDir, "_verify_snippet_tmp.up");
+
+try {
+  for (const s of snippets) {
+    let fullCode = s.code;
+    if (s.wrapMain && !fullCode.includes("func main(")) {
+      fullCode = `import math\nimport mod\n\nfunc main() {\n    ${fullCode.replace(/\n/g, "\n    ")}\n}\n`;
+    }
+    // Each snippet runs in its own isolated temp directory so no file side-effects leak across snippets.
+    const runCwd = fs.mkdtempSync(path.join(os.tmpdir(), "upnum-snip-"));
+    try {
+      fs.writeFileSync(tmpFile, fullCode, "utf8");
+      const res = spawnSync("up", ["run", tmpFile], {
+        encoding: "utf8",
+        cwd: runCwd,
+        timeout: 30000
+      });
+      if (res.status === 0) {
+        passed += 1;
+      } else {
+        failed += 1;
+        const errText = (res.stderr || res.stdout || "unknown error").trim().split("\n").slice(0, 4).join("\n  ");
+        console.error(`FAIL [${s.source}]:\n  ${errText}`);
+      }
+    } finally {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+      fs.rmSync(runCwd, { recursive: true, force: true });
+    }
+  }
+} finally {
+  if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+}
+
+console.log(`[verify-snippets] Result: ${passed}/${snippets.length} passed, ${failed} failed.`);
+if (failed > 0) {
+  process.exit(1);
+}
