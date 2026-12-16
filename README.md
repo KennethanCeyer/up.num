@@ -17,7 +17,7 @@
 ![up.num demo](./docs/assets/demo_dark.svg#gh-dark-mode-only)
 ![up.num demo](./docs/assets/demo_light.svg#gh-light-mode-only)
 
-`up.num` provides 252 pure-up numerical computing APIs compiled ahead of time through LLVM 18 (`-O3`) with deterministic memory cleanup and zero external C or Fortran runtime dependencies. Browse the interactive documentation, Numerical Lab, and benchmarks at [num.uplang.dev](https://num.uplang.dev).
+`up.num` provides 254 pure-up numerical computing APIs compiled ahead of time through LLVM 18 (`-O3`) with deterministic memory cleanup and zero external C or Fortran runtime dependencies. Browse the interactive documentation, Numerical Lab, and benchmarks at [num.uplang.dev](https://num.uplang.dev).
 
 ## Installation
 
@@ -155,29 +155,22 @@ The matrix below compares `up.num` against NumPy, SciPy, and Rust `nalgebra` acr
 
 ## Benchmarks
 
-All numbers below were measured on `Intel(R) Xeon(R) CPU @ 2.20GHz` (4 logical cores, Linux x86_64) comparing `up build -O3` against a matching single-file C `-O3 -lm` baseline (`Clang 18`). Run `node benchmarks/run.mjs` to reproduce on your own hardware.
+All numbers below are median timings measured on `Intel(R) Xeon(R) CPU @ 2.20GHz` (4 logical cores, Linux x86_64) comparing `up.num` (`up build -O3`, LLVM 18) against identical deterministic float64 implementations in C++20 (`clang++ -O3 -march=native`), Rust (`rustc -C opt-level=3 -C target-cpu=native`), Go (`go build`), and Java 21 (JIT warmed HotSpot C2). Every workload verifies numerical checksums across all 5 languages within `1e-4` relative tolerance. Run `node benchmarks/compare/run_compare.mjs` to reproduce on your hardware.
 
-| Workload | Input Size | `up.num` (`-O3`) | C (`-O3`) | Throughput |
-| :--- | :--- | ---: | ---: | ---: |
-| GEMM 128x128 | 128x128 | 2.861 ms | 0.431 ms | 1.466 GFLOP/s |
-| GEMM 256x256 | 256x256 | 23.701 ms | 4.580 ms | 1.416 GFLOP/s |
-| GEMM 512x512 | 512x512 | 189.074 ms | 40.848 ms | 1.420 GFLOP/s |
-| LU Solve 128x128 | 128x128 | 0.311 ms | 0.264 ms | 4.496 GFLOP/s |
-| LU Solve 256x256 | 256x256 | 1.750 ms | 1.674 ms | 6.391 GFLOP/s |
-| Thin SVD 64x64 | 64x64 | 12.478 ms | 5.673 ms | 0.084 GFLOP/s |
-| 1D FFT 4096 | 4096 pts | 0.153 ms | 0.106 ms | 26.789 Mpts/s |
-| 1D FFT 16384 | 16384 pts | 0.775 ms | 0.602 ms | 21.138 Mpts/s |
-| 1D FFT 65536 | 65536 pts | 3.573 ms | 3.344 ms | 18.343 Mpts/s |
-| 2D FFT 64x64 | 64x64 | 0.324 ms | 0.216 ms | 12.624 Mpts/s |
-| CSR CG 1024 | 1024x1024 (3070 nnz) | 0.733 ms | 0.167 ms | 1.396 Melem/s |
-| CSR CG 4096 | 4096x4096 (12286 nnz) | 2.609 ms | 0.457 ms | 1.570 Melem/s |
-| Broadcast + Sum 100k | 200x500 + 1x500 | 1.064 ms | 0.250 ms | 93.994 Melem/s |
-| Broadcast + Sum 500k | 500x1000 + 1x1000 | 15.442 ms | 1.899 ms | 32.379 Melem/s |
+| Workload | `up.num` (`-O3`) | C++20 (`-O3`) | Rust (`opt-3`) | Go | Java 21 | Throughput |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dense GEMM 256x256 | **4.202 ms** | 5.723 ms | 5.078 ms | 25.854 ms | 23.446 ms | 7.985 GFLOP/s |
+| Dense GEMM 512x512 | **35.930 ms** | 39.319 ms | 45.520 ms | 192.387 ms | 196.097 ms | 7.471 GFLOP/s |
+| LU Linear Solve 256x256 | 3.117 ms | 1.961 ms | 2.727 ms | 6.969 ms | 11.956 ms | 3.588 GFLOP/s |
+| 1D Cooley-Tukey FFT 16384 | **0.510 ms** | 0.766 ms | 0.848 ms | 1.036 ms | 2.571 ms | 32.125 Mpts/s |
+| 1D Cooley-Tukey FFT 65536 | **2.859 ms** | 3.362 ms | 4.459 ms | 6.545 ms | 5.115 ms | 22.923 Mpts/s |
+| CSR Sparse CG 4096 | 1.207 ms | 0.775 ms | 1.104 ms | 2.288 ms | 4.863 ms | 3.394 Melem/s |
+| Broadcast Add + Sum 500k | 1.698 ms | 1.521 ms | 1.672 ms | 3.100 ms | 5.879 ms | 294.464 Melem/s |
 
 ## Documentation and Development
 
 - User Guide: [docs/GUIDE.md](./docs/GUIDE.md)
-- Full API Reference (252 symbols, 100 percent docstring coverage): [docs/REFERENCE.md](./docs/REFERENCE.md)
+- Full API Reference (254 symbols, 100 percent docstring coverage): [docs/REFERENCE.md](./docs/REFERENCE.md)
 - Interactive Website and Numerical Lab: [num.uplang.dev](https://num.uplang.dev)
 
 Run tests, coverage, and docstring verification locally:

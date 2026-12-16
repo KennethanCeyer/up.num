@@ -86,17 +86,22 @@ func fftNextPow2(n: int) -> int {
 
 ## Compute an in-place iterative radix-2 Cooley-Tukey FFT or inverse FFT.
 ##
+## Uses single-pass bit-reversal copy, multiplication-free stages 2 and 4, and
+## precomputed per-stage twiddle tables to enable vectorization of inner butterflies.
+##
 ## @param reIn Input real components (length must be a power of 2).
 ## @param imIn Input imaginary components (same length as reIn).
 ## @param inverse When true, computes the inverse transform scaled by 1/n.
 ## @return Transformed ComplexVec.
 func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec {
     n = len(reIn)
-    re = reIn.clone()
-    im = imIn.clone()
-    if n <= 1 { return ComplexVec(re, im) }
-    # Bit-reversal permutation
+    if n <= 1 { return ComplexVec(reIn.clone(), imIn.clone()) }
+    re = listFill(n, 0.0)
+    im = listFill(n, 0.0)
+    # Single-pass bit-reversal copy
     j = 0
+    re[0] = reIn[0]
+    im[0] = imIn[0]
     for i in range(1, n) {
         bit = n >> 1
         while (j & bit) != 0 {
@@ -104,47 +109,100 @@ func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVe
             bit = bit >> 1
         }
         j = j ^ bit
-        if i < j {
-            tr = re[i]; re[i] = re[j]; re[j] = tr
-            ti = im[i]; im[i] = im[j]; im[j] = ti
+        re[j] = reIn[i]
+        im[j] = imIn[i]
+    }
+    # Stage 1 (size = 2): trivial twiddle w = 1
+    i = 0
+    while i < n {
+        uRe = re[i]
+        uIm = im[i]
+        vRe = re[i + 1]
+        vIm = im[i + 1]
+        re[i] = uRe + vRe
+        im[i] = uIm + vIm
+        re[i + 1] = uRe - vRe
+        im[i + 1] = uIm - vIm
+        i += 2
+    }
+    if n >= 4 {
+        # Stage 2 (size = 4): trivial twiddles w0 = 1, w1 = +/- i
+        i = 0
+        if inverse {
+            while i < n {
+                u0Re = re[i]; u0Im = im[i]
+                v0Re = re[i + 2]; v0Im = im[i + 2]
+                re[i] = u0Re + v0Re; im[i] = u0Im + v0Im
+                re[i + 2] = u0Re - v0Re; im[i + 2] = u0Im - v0Im
+                u1Re = re[i + 1]; u1Im = im[i + 1]
+                v1Re = re[i + 3]; v1Im = im[i + 3]
+                # (0 + 1i) * (v1Re + i v1Im) = -v1Im + i v1Re
+                re[i + 1] = u1Re - v1Im; im[i + 1] = u1Im + v1Re
+                re[i + 3] = u1Re + v1Im; im[i + 3] = u1Im - v1Re
+                i += 4
+            }
+        } else {
+            while i < n {
+                u0Re = re[i]; u0Im = im[i]
+                v0Re = re[i + 2]; v0Im = im[i + 2]
+                re[i] = u0Re + v0Re; im[i] = u0Im + v0Im
+                re[i + 2] = u0Re - v0Re; im[i + 2] = u0Im - v0Im
+                u1Re = re[i + 1]; u1Im = im[i + 1]
+                v1Re = re[i + 3]; v1Im = im[i + 3]
+                # (0 - 1i) * (v1Re + i v1Im) = v1Im - i v1Re
+                re[i + 1] = u1Re + v1Im; im[i + 1] = u1Im - v1Re
+                re[i + 3] = u1Re - v1Im; im[i + 3] = u1Im + v1Re
+                i += 4
+            }
         }
     }
-    sgn = -2.0 * NUM_PI
-    if inverse { sgn = 2.0 * NUM_PI }
-    size = 2
-    while size <= n {
-        half = size >> 1
-        ang = sgn / float(size)
-        wLenRe = math.cos(ang)
-        wLenIm = math.sin(ang)
-        i = 0
-        while i < n {
+    if n >= 8 {
+        sgn = -2.0 * NUM_PI
+        if inverse { sgn = 2.0 * NUM_PI }
+        twRe = listFill(n >> 1, 0.0)
+        twIm = listFill(n >> 1, 0.0)
+        size = 8
+        while size <= n {
+            half = size >> 1
+            ang = sgn / float(size)
+            wStepRe = math.cos(ang)
+            wStepIm = math.sin(ang)
             wRe = 1.0
             wIm = 0.0
             for k in range(half) {
-                uRe = re[i + k]
-                uIm = im[i + k]
-                vr = re[i + k + half]
-                vi = im[i + k + half]
-                tRe = wRe * vr - wIm * vi
-                tIm = wRe * vi + wIm * vr
-                re[i + k] = uRe + tRe
-                im[i + k] = uIm + tIm
-                re[i + k + half] = uRe - tRe
-                im[i + k + half] = uIm - tIm
-                nwRe = wRe * wLenRe - wIm * wLenIm
-                wIm = wRe * wLenIm + wIm * wLenRe
+                twRe[k] = wRe
+                twIm[k] = wIm
+                nwRe = wRe * wStepRe - wIm * wStepIm
+                wIm = wRe * wStepIm + wIm * wStepRe
                 wRe = nwRe
             }
-            i += size
+            i = 0
+            while i < n {
+                iHalf = i + half
+                for k in range(half) {
+                    wRe2 = twRe[k]
+                    wIm2 = twIm[k]
+                    uRe = re[i + k]
+                    uIm = im[i + k]
+                    vr = re[iHalf + k]
+                    vi = im[iHalf + k]
+                    tRe = wRe2 * vr - wIm2 * vi
+                    tIm = wRe2 * vi + wIm2 * vr
+                    re[i + k] = uRe + tRe
+                    im[i + k] = uIm + tIm
+                    re[iHalf + k] = uRe - tRe
+                    im[iHalf + k] = uIm - tIm
+                }
+                i += size
+            }
+            size = size << 1
         }
-        size = size << 1
     }
     if inverse {
         invN = 1.0 / float(n)
-        for i in range(n) {
-            re[i] *= invN
-            im[i] *= invN
+        for k in range(n) {
+            re[k] *= invN
+            im[k] *= invN
         }
     }
     return ComplexVec(re, im)
@@ -192,7 +250,7 @@ func dftDirect(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVe
 ## Example:
 ##   spec = fft(ndLinspace(0.0, 1.0, 1024))
 func fft(x: NdArray) -> ComplexVec {
-    flat = x.flatten()
+    flat = x.asContiguous()
     n = flat.size
     im = listFill(n, 0.0)
     if fftIsPow2(n) { return fftRadix2(flat.data, im, false) }

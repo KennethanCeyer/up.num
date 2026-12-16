@@ -73,7 +73,7 @@ const CAPABILITIES = [
     }
 ]
 
-const HIGHLIGHT_IDS = ["lu_solve_256", "fft_1d_4096", "fft_1d_65536", "bcast_reduce_100k"]
+const HIGHLIGHT_IDS = ["gemm_256", "gemm_512", "fft_1d_16384", "fft_1d_65536"]
 
 export func HomePage({ navigate, theme }) {
     const [activeTab, setActiveTab] = useState("linalg")
@@ -88,7 +88,7 @@ export func HomePage({ navigate, theme }) {
     let maxMs = 0.001
     for (let i = 0; i < highlights.length; i = i + 1) {
         if highlights[i].upMs > maxMs { maxMs = highlights[i].upMs }
-        if highlights[i].cMs > maxMs { maxMs = highlights[i].cMs }
+        if highlights[i].rustMs > maxMs { maxMs = highlights[i].rustMs }
     }
 
     const suffix = theme === "dark" ? "dark" : "light"
@@ -138,16 +138,16 @@ export func HomePage({ navigate, theme }) {
                 <span className="num-metric-label">Documented symbols (100 percent)</span>
             </div>
             <div className="num-metric">
-                <span className="num-metric-val">97.8%</span>
+                <span className="num-metric-val">96.2%</span>
                 <span className="num-metric-label">Verified test line coverage</span>
             </div>
             <div className="num-metric">
-                <span className="num-metric-val">0.153 ms</span>
-                <span className="num-metric-label">4096 point 1D FFT (-O3)</span>
+                <span className="num-metric-val">1.66x</span>
+                <span className="num-metric-label">16384 pt FFT vs Rust (-O3)</span>
             </div>
             <div className="num-metric">
-                <span className="num-metric-val">6.391 GFLOP/s</span>
-                <span className="num-metric-label">256x256 LU solve (-O3)</span>
+                <span className="num-metric-val">1.36x</span>
+                <span className="num-metric-label">256x256 GEMM vs C++20 (-O3)</span>
             </div>
         </section>
 
@@ -208,9 +208,9 @@ export func HomePage({ navigate, theme }) {
         <section className="num-section">
             <div className="num-section-head">
                 <span className="num-kicker">Measured Benchmarks</span>
-                <h2 className="num-h2">Real timings against C -O3</h2>
+                <h2 className="num-h2">Real timings against C++20, Rust, Go, and Java 21</h2>
                 <p className="num-muted">
-                    Measured on {BENCHMARK_DATA.environment.cpu} ({BENCHMARK_DATA.environment.logicalCores} logical cores) compiling identical workloads with {BENCHMARK_DATA.environment.upCompiler} and {BENCHMARK_DATA.environment.baselineCompiler}.
+                    Measured on {BENCHMARK_DATA.environment.cpu} ({BENCHMARK_DATA.environment.logicalCores} logical cores) with identical deterministic float64 inputs and verified checksums across all 5 languages.
                 </p>
             </div>
             <div className="num-chart-box">
@@ -221,27 +221,27 @@ export func HomePage({ navigate, theme }) {
                     </span>
                     <span className="num-legend-item">
                         <span className="num-legend-swatch num-swatch-secondary" />
-                        <span>C reference (-O3)</span>
+                        <span>Rust (-C opt-level=3)</span>
                     </span>
-                    <span className="num-tnum" style={{ marginLeft: "auto", color: "var(--text-tertiary)" }}>Lower latency (ms) is faster</span>
+                    <span className="num-tnum" style={{ marginLeft: "auto", color: "var(--text-tertiary)" }}>Median latency (lower ms is faster)</span>
                 </div>
                 <div className="num-bar-rows">
                     {highlights.map((row) => {
                         const upPct = Math.max(3, Math.round((row.upMs / maxMs) * 100))
-                        const cPct = Math.max(3, Math.round((row.cMs / maxMs) * 100))
+                        const rPct = Math.max(3, Math.round((row.rustMs / maxMs) * 100))
                         return <div key={row.id} className="num-bar-row">
                             <span className="num-bar-label">{row.label}</span>
                             <div className="num-bar-tracks">
                                 <div className="num-bar-track" title={"up.num: " + row.upMs + " ms"}>
                                     <div className="num-bar-fill-primary" style={{ width: upPct + "%" }} />
                                 </div>
-                                <div className="num-bar-track" title={"C -O3: " + row.cMs + " ms"}>
-                                    <div className="num-bar-fill-secondary" style={{ width: cPct + "%" }} />
+                                <div className="num-bar-track" title={"Rust: " + row.rustMs + " ms"}>
+                                    <div className="num-bar-fill-secondary" style={{ width: rPct + "%" }} />
                                 </div>
                             </div>
                             <div className="num-bar-vals num-tnum">
                                 <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{row.upMs.toFixed(3)} ms</span>
-                                <span style={{ color: "var(--text-tertiary)" }}>{row.cMs.toFixed(3)} ms</span>
+                                <span style={{ color: "var(--text-tertiary)" }}>{row.rustMs.toFixed(3)} ms</span>
                             </div>
                         </div>
                     })}
@@ -249,7 +249,7 @@ export func HomePage({ navigate, theme }) {
                 <div style={{ display: "flex", justifyContent: "flex-end" }}>
                     <button type="button" className="num-btn-secondary" onClick={() => navigate("/benchmarks")}>
                         <i className="ri-bar-chart-horizontal-line" aria-hidden="true" />
-                        <span>Explore All 14 Benchmarks</span>
+                        <span>Compare All 5 Languages</span>
                     </button>
                 </div>
             </div>

@@ -58,6 +58,7 @@ function injectSeo(templateHtml, route, ssrHtml, meta) {
     headline: meta.title,
     description: meta.description,
     url: canonical,
+    image: `${SITE_URL}/og-image.png`,
     applicationCategory: "DeveloperApplication",
     operatingSystem: "Linux, macOS, Windows",
     license: "https://www.apache.org/licenses/LICENSE-2.0",

@@ -200,12 +200,25 @@ class NdArray {
     ##
     ## @return True if contiguous in row-major order.
     func isContiguous() -> bool {
-        if this.offset != 0 { return false }
-        exp = ndComputeStrides(this.shape)
-        for i in range(len(this.shape)) {
-            if this.shape[i] > 1 && this.strides[i] != exp[i] { return false }
+        if this.offset != 0 || len(this.data) != this.size { return false }
+        nd = len(this.shape)
+        expected = 1
+        i = nd - 1
+        while i >= 0 {
+            dim = this.shape[i]
+            if dim > 1 && this.strides[i] != expected { return false }
+            expected *= dim
+            i -= 1
         }
-        return len(this.data) == this.size
+        return true
+    }
+
+    ## Return this array directly when already contiguous, or materialize a contiguous copy otherwise.
+    ##
+    ## @return Contiguous row-major NdArray without unnecessary cloning.
+    func asContiguous() -> NdArray {
+        if this.isContiguous() { return this }
+        return this.toContiguous()
     }
 
     ## Return a contiguous row-major NdArray copy with zero offset.

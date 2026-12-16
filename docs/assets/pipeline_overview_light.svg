@@ -42,7 +42,7 @@
   <text x="40" y="172" class="t-mono-sm">ndarray.up</text>
   <text x="40" y="192" class="t-desc">strided views, pad, mask</text>
   <rect x="238" y="132" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
-  <text x="250" y="154" class="t-mono-bold">Ufuncs & Stats</text>
+  <text x="250" y="154" class="t-mono-bold">Ufuncs and Stats</text>
   <text x="250" y="172" class="t-mono-sm">ops.up</text>
   <text x="250" y="192" class="t-desc">broadcast, argsort, cov</text>
   <rect x="448" y="132" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
@@ -50,11 +50,11 @@
   <text x="460" y="172" class="t-mono-sm">linalg.up</text>
   <text x="460" y="192" class="t-desc">GEMM, LU, QR, SVD, eig</text>
   <rect x="658" y="132" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
-  <text x="670" y="154" class="t-mono-bold">Spectral & 2D FFT</text>
+  <text x="670" y="154" class="t-mono-bold">Spectral and 2D FFT</text>
   <text x="670" y="172" class="t-mono-sm">fft.up</text>
   <text x="670" y="192" class="t-desc">fft2, windows, PSD</text>
   <rect x="28" y="224" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
-  <text x="40" y="246" class="t-mono-bold">Calculus & Opt</text>
+  <text x="40" y="246" class="t-mono-bold">Calculus and Opt</text>
   <text x="40" y="264" class="t-mono-sm">calculus.up</text>
   <text x="40" y="284" class="t-desc">RK4, splines, Brentq, NM</text>
   <rect x="238" y="224" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
@@ -66,7 +66,7 @@
   <text x="460" y="264" class="t-mono-sm">random.up</text>
   <text x="460" y="284" class="t-desc">SplitMix64, Normal, Gamma</text>
   <rect x="658" y="224" width="194" height="76" rx="4" fill="#fafafa" stroke="#e4e4e7" stroke-width="1" />
-  <text x="670" y="246" class="t-mono-bold">NumPy & CSV I/O</text>
+  <text x="670" y="246" class="t-mono-bold">NumPy and CSV I/O</text>
   <text x="670" y="264" class="t-mono-sm">io.up</text>
   <text x="670" y="284" class="t-desc">binary .npy v1.0, CSV</text>
 </svg>

@@ -1,14 +1,14 @@
 # up.num API Reference
 
-Generated directly from `src/**/*.up` docstrings by `scripts/gen-docs.mjs`. Covers 252 exported symbols across 9 modules with 100 percent docstring coverage.
+Generated directly from `src/**/*.up` docstrings by `scripts/gen-docs.mjs`. Covers 254 exported symbols across 9 modules with 100 percent docstring coverage.
 
 ## Modules
 
 | Module | Source | Symbols | Description |
 | --- | --- | ---: | --- |
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
-| [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 52 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
-| [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 81 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
+| [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 53 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
+| [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 82 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
 | [Linear Algebra](#linalg) | `src/linalg.up` | 36 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, QR, Jacobi eigendecomposition, SVD, and solvers. |
 | [FFT and Spectral Analysis](#fft) | `src/fft.up` | 29 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
 | [Random Number Generation](#random) | `src/random.up` | 16 | Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
@@ -256,6 +256,16 @@ func NdArray.isContiguous() -> bool
 Report whether this array has zero offset and tightly packed C-order strides.
 
 Returns: True if contiguous in row-major order.
+
+### `NdArray.asContiguous`
+
+```up
+func NdArray.asContiguous() -> NdArray
+```
+
+Return this array directly when already contiguous, or materialize a contiguous copy otherwise.
+
+Returns: Contiguous row-major NdArray without unnecessary cloning.
 
 ### `NdArray.toContiguous`
 
@@ -733,6 +743,22 @@ positives = ndMaskSelect(x, ndGt(x, ndFull(x.shape, 0.0)))
 ## Elementwise Ops and Statistics
 
 Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms.
+
+### `ndRowBroadcastPair`
+
+```up
+func ndRowBroadcastPair(mat: NdArray, row: NdArray, op: int, flip: bool) -> NdArray
+```
+
+Apply a binary arithmetic operation between a contiguous 2D matrix [m, n] and a 1D row vector [n].
+
+Parameters:
+- `mat`: Contiguous 2D NdArray of shape [m, n].
+- `row`: Contiguous 1D or [1, n] NdArray of length n.
+- `op`: Operation code: 0 add, 1 sub, 2 mul, 3 div, 4 pow.
+- `flip`: When true, computes row op mat instead of mat op row.
+
+Returns: Result NdArray of shape [m, n].
 
 ### `ndFastPair`
 
@@ -1875,7 +1901,7 @@ Returns: Number of rows processed (r1 - r0).
 func ndMatmul(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Multiply 1D/2D arrays using 32x32 cache-blocked i-p-j GEMM with 4-way inner unrolling.
+Multiply 1D/2D arrays using row-panel 4-way p-unrolled GEMM. Packs B rows into direct-indexed panels and accumulates each output row in a local contiguous buffer so every inner-loop access uses direct loop-variable indexing (0 bounds checks, full LLVM 18 auto-vectorization).
 
 Parameters:
 - `a`: Left operand (1D vector or 2D matrix [m, k]).
@@ -2432,7 +2458,7 @@ Returns: Power-of-2 integer >= n.
 func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec
 ```
 
-Compute an in-place iterative radix-2 Cooley-Tukey FFT or inverse FFT.
+Compute an in-place iterative radix-2 Cooley-Tukey FFT or inverse FFT. Uses single-pass bit-reversal copy, multiplication-free stages 2 and 4, and precomputed per-stage twiddle tables to enable vectorization of inner butterflies.
 
 Parameters:
 - `reIn`: Input real components (length must be a power of 2).

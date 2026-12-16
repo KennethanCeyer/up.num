@@ -2,14 +2,50 @@ import { useMemo, useState } from 'react'
 import { Callout, CodeBlock, SegmentedControl, Tabs } from 'wrapup'
 import { BENCHMARK_DATA } from '../data/benchmarks.upx'
 
+const PEER_OPTIONS = [
+    { value: "cpp", label: "vs C++20" },
+    { value: "rust", label: "vs Rust" },
+    { value: "go", label: "vs Go" },
+    { value: "java", label: "vs Java 21" }
+]
+
 const METRIC_OPTIONS = [
     { value: "latency", label: "Latency (ms)" },
     { value: "throughput", label: "Throughput" },
-    { value: "ratio", label: "Relative Speed" }
+    { value: "speedup", label: "Speedup" }
 ]
+
+func peerLabel(peer) {
+    if peer === "cpp" { return "C++20 (-O3 -march=native)" }
+    if peer === "rust" { return "Rust (-C opt-level=3 -C target-cpu=native)" }
+    if peer === "go" { return "Go (go build)" }
+    return "Java 21 (HotSpot C2 JIT)"
+}
+
+func peerMs(row, peer) {
+    if peer === "cpp" { return row.cppMs }
+    if peer === "rust" { return row.rustMs }
+    if peer === "go" { return row.goMs }
+    return row.javaMs
+}
+
+func peerThroughput(row, peer) {
+    if peer === "cpp" { return row.cppThroughput }
+    if peer === "rust" { return row.rustThroughput }
+    if peer === "go" { return row.goThroughput }
+    return row.javaThroughput
+}
+
+func peerSpeedup(row, peer) {
+    if peer === "cpp" { return row.speedupVsCpp }
+    if peer === "rust" { return row.speedupVsRust }
+    if peer === "go" { return row.speedupVsGo }
+    return row.speedupVsJava
+}
 
 export func BenchmarksPage() {
     const [groupId, setGroupId] = useState("all")
+    const [peer, setPeer] = useState("rust")
     const [metric, setMetric] = useState("latency")
 
     const groupTabs = useMemo(() => {
@@ -31,48 +67,56 @@ export func BenchmarksPage() {
         const r = rows[i]
         if metric === "latency" {
             if r.upMs > maxVal { maxVal = r.upMs }
-            if r.cMs > maxVal { maxVal = r.cMs }
+            const pm = peerMs(r, peer)
+            if pm > maxVal { maxVal = pm }
         } else if metric === "throughput" {
             if r.upThroughput > maxVal { maxVal = r.upThroughput }
-            if r.cThroughput > maxVal { maxVal = r.cThroughput }
+            const pt = peerThroughput(r, peer)
+            if pt > maxVal { maxVal = pt }
         } else {
-            if r.relativeToC > maxVal { maxVal = r.relativeToC }
+            const sp = peerSpeedup(r, peer)
+            if sp > maxVal { maxVal = sp }
             if 1.0 > maxVal { maxVal = 1.0 }
         }
     }
 
     const env = BENCHMARK_DATA.environment
+    const compilers = env.compilers
 
     return <div className="num-page">
         <div className="num-section-head">
-            <span className="num-kicker">Measured Native Performance</span>
+            <span className="num-kicker">Cross-Language Native Benchmarks</span>
             <h1 className="num-h1">Benchmarks</h1>
             <p className="num-lead">
-                Every timing below is measured directly from compiled binaries on the same machine comparing up.num (-O3) against an identical C (-O3) baseline.
+                Every workload runs identical deterministic float64 inputs and algorithms across up.num (-O3), C++20, Rust, Go, and Java 21 on the same machine, verified to match within 1e-4 relative checksum tolerance.
             </p>
         </div>
 
         <section className="num-metrics-strip" style={{ marginBottom: "28px" }}>
             <div className="num-metric">
                 <span className="num-metric-val" style={{ fontSize: "15px" }}>{env.cpu}</span>
-                <span className="num-metric-label">Host CPU ({String(env.logicalCores)} logical cores)</span>
+                <span className="num-metric-label">Host CPU ({String(env.logicalCores)} logical cores, {String(env.memoryGb)} GB RAM)</span>
             </div>
             <div className="num-metric">
-                <span className="num-metric-val" style={{ fontSize: "15px" }}>{env.upCompiler}</span>
-                <span className="num-metric-label">up.num toolchain</span>
+                <span className="num-metric-val" style={{ fontSize: "15px" }}>{compilers.up}</span>
+                <span className="num-metric-label">up.num native compiler</span>
             </div>
             <div className="num-metric">
-                <span className="num-metric-val" style={{ fontSize: "15px" }}>{env.baselineCompiler}</span>
-                <span className="num-metric-label">Reference baseline</span>
+                <span className="num-metric-val" style={{ fontSize: "15px" }}>5 Languages</span>
+                <span className="num-metric-label">up, C++20, Rust, Go, Java 21</span>
             </div>
             <div className="num-metric">
                 <span className="num-metric-val" style={{ fontSize: "15px" }}>{String(env.rssMb)} MB</span>
-                <span className="num-metric-label">Peak resident memory (RSS)</span>
+                <span className="num-metric-label">up.num peak RSS</span>
             </div>
         </section>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
             <Tabs tabs={groupTabs} activeId={groupId} onChange={setGroupId} ariaLabel="Benchmark workload category" />
+        </div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+            <SegmentedControl options={PEER_OPTIONS} value={peer} onChange={setPeer} ariaLabel="Comparison language" />
             <SegmentedControl options={METRIC_OPTIONS} value={metric} onChange={setMetric} ariaLabel="Chart metric" />
         </div>
 
@@ -84,29 +128,29 @@ export func BenchmarksPage() {
                 </span>
                 <span className="num-legend-item">
                     <span className="num-legend-swatch num-swatch-secondary" />
-                    <span>C reference (-O3)</span>
+                    <span>{peerLabel(peer)}</span>
                 </span>
                 <span className="num-tnum" style={{ marginLeft: "auto", color: "var(--text-tertiary)" }}>
-                    {metric === "latency" ? "Lower ms is faster" : (metric === "throughput" ? "Higher throughput is faster" : "Ratio = C_ms / up_ms (1.0x = parity)")}
+                    {metric === "latency" ? "Median latency (lower ms is faster)" : (metric === "throughput" ? "Higher throughput is faster" : "Speedup = peer_ms / up_ms (>1.0x = up.num faster)")}
                 </span>
             </div>
 
             <div className="num-bar-rows">
                 {rows.map((r) => {
                     let v1 = r.upMs
-                    let v2 = r.cMs
+                    let v2 = peerMs(r, peer)
                     let l1 = r.upMs.toFixed(3) + " ms"
-                    let l2 = r.cMs.toFixed(3) + " ms"
+                    let l2 = v2.toFixed(3) + " ms"
                     if metric === "throughput" {
                         v1 = r.upThroughput
-                        v2 = r.cThroughput
+                        v2 = peerThroughput(r, peer)
                         l1 = r.upThroughput.toFixed(2) + " " + r.unit
-                        l2 = r.cThroughput.toFixed(2) + " " + r.unit
-                    } else if metric === "ratio" {
-                        v1 = r.relativeToC
+                        l2 = v2.toFixed(2) + " " + r.unit
+                    } else if metric === "speedup" {
+                        v1 = peerSpeedup(r, peer)
                         v2 = 1.0
-                        l1 = r.relativeToC.toFixed(2) + "x"
-                        l2 = "1.00x (C)"
+                        l1 = v1.toFixed(2) + "x"
+                        l2 = "1.00x (peer)"
                     }
                     const p1 = Math.max(3, Math.round((v1 / maxVal) * 100))
                     const p2 = Math.max(3, Math.round((v2 / maxVal) * 100))
@@ -129,43 +173,70 @@ export func BenchmarksPage() {
             </div>
         </div>
 
+        <div className="num-section-head">
+            <h2 className="num-h2">Median Latency Across All 5 Languages</h2>
+            <p className="num-muted">All timings in milliseconds (lower is faster). Every language verified against identical numerical checksums.</p>
+        </div>
+
         <div className="num-table-wrap" style={{ marginBottom: "28px" }}>
             <table className="num-table">
                 <thead>
                     <tr>
                         <th>Workload</th>
-                        <th>Input Size</th>
-                        <th className="num-right">Warmup / Iters</th>
-                        <th className="num-right">up.num (-O3)</th>
-                        <th className="num-right">C (-O3)</th>
-                        <th className="num-right">up.num Throughput</th>
-                        <th className="num-right">C / up Ratio</th>
+                        <th className="num-right">up.num</th>
+                        <th className="num-right">C++20</th>
+                        <th className="num-right">Rust</th>
+                        <th className="num-right">Go</th>
+                        <th className="num-right">Java 21</th>
+                        <th className="num-right">Throughput</th>
                     </tr>
                 </thead>
                 <tbody>
                     {rows.map((r) => (
                         <tr key={r.id}>
                             <td style={{ fontWeight: 600 }}>{r.label}</td>
-                            <td className="num-tnum">{r.size}</td>
-                            <td className="num-right num-tnum">{String(r.warmup)} / {String(r.iterations)}</td>
                             <td className="num-right num-tnum" style={{ fontWeight: 600 }}>{r.upMs.toFixed(3)} ms</td>
-                            <td className="num-right num-tnum">{r.cMs.toFixed(3)} ms</td>
+                            <td className="num-right num-tnum">{r.cppMs.toFixed(3)} ms</td>
+                            <td className="num-right num-tnum">{r.rustMs.toFixed(3)} ms</td>
+                            <td className="num-right num-tnum">{r.goMs.toFixed(3)} ms</td>
+                            <td className="num-right num-tnum">{r.javaMs.toFixed(3)} ms</td>
                             <td className="num-right num-tnum">{r.upThroughput.toFixed(2)} {r.unit}</td>
-                            <td className="num-right num-tnum">{r.relativeToC.toFixed(2)}x</td>
                         </tr>
                     ))}
                 </tbody>
             </table>
         </div>
 
+        <div className="num-section-head">
+            <h2 className="num-h2">Compiler Versions and Flags</h2>
+        </div>
+
+        <div className="num-table-wrap" style={{ marginBottom: "28px" }}>
+            <table className="num-table">
+                <thead>
+                    <tr>
+                        <th>Language</th>
+                        <th>Compiler and Production Flags</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td style={{ fontWeight: 600 }}>up.num</td><td className="num-tnum">{compilers.up}</td></tr>
+                    <tr><td style={{ fontWeight: 600 }}>C++20</td><td className="num-tnum">{compilers.cpp}</td></tr>
+                    <tr><td style={{ fontWeight: 600 }}>Rust</td><td className="num-tnum">{compilers.rust}</td></tr>
+                    <tr><td style={{ fontWeight: 600 }}>Go</td><td className="num-tnum">{compilers.go}</td></tr>
+                    <tr><td style={{ fontWeight: 600 }}>Java 21</td><td className="num-tnum">{compilers.java}</td></tr>
+                </tbody>
+            </table>
+        </div>
+
         <Callout variant="info" title="Reproduce Locally">
-            Run the benchmark harness in this repository to re-compile both binaries and regenerate benchmarks/results.json on your hardware.
+            Run the multi-language benchmark harness in this repository to re-compile all 5 targets, verify deterministic checksums, and regenerate benchmarks/results.json on your hardware.
         </Callout>
 
         <div style={{ marginTop: "16px" }}>
             <CodeBlock
-                code={"git clone https://github.com/KennethanCeyer/up.num\ncd up.num\nnode benchmarks/run.mjs"}
-                title="Reproduce benchmarks"
+                code={"git clone https://github.com/KennethanCeyer/up.num\ncd up.num\nnode benchmarks/compare/run_compare.mjs"}
+                title="Reproduce 5-language benchmarks"
                 lang="bash"
             />
         </div>

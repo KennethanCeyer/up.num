@@ -3,6 +3,69 @@
 import math
 import NdArray, ndBroadcastShape, ndBroadcastTo, ndShapesEqual, ndZeros, ndComputeSize from ndarray
 
+## Apply a binary arithmetic operation between a contiguous 2D matrix [m, n] and a 1D row vector [n].
+##
+## @param mat Contiguous 2D NdArray of shape [m, n].
+## @param row Contiguous 1D or [1, n] NdArray of length n.
+## @param op Operation code: 0 add, 1 sub, 2 mul, 3 div, 4 pow.
+## @param flip When true, computes row op mat instead of mat op row.
+## @return Result NdArray of shape [m, n].
+func ndRowBroadcastPair(mat: NdArray, row: NdArray, op: int, flip: bool) -> NdArray {
+    m = mat.shape[0]
+    n = mat.shape[1]
+    out = listFill(m * n, 0.0)
+    md = mat.data
+    rd = row.data
+    if op == 0 {
+        for i in range(m) {
+            base = i * n
+            for j in range(n) { out[base + j] = md[base + j] + rd[j] }
+        }
+    } else if op == 1 {
+        if flip {
+            for i in range(m) {
+                base = i * n
+                for j in range(n) { out[base + j] = rd[j] - md[base + j] }
+            }
+        } else {
+            for i in range(m) {
+                base = i * n
+                for j in range(n) { out[base + j] = md[base + j] - rd[j] }
+            }
+        }
+    } else if op == 2 {
+        for i in range(m) {
+            base = i * n
+            for j in range(n) { out[base + j] = md[base + j] * rd[j] }
+        }
+    } else if op == 3 {
+        if flip {
+            for i in range(m) {
+                base = i * n
+                for j in range(n) { out[base + j] = rd[j] / md[base + j] }
+            }
+        } else {
+            for i in range(m) {
+                base = i * n
+                for j in range(n) { out[base + j] = md[base + j] / rd[j] }
+            }
+        }
+    } else {
+        if flip {
+            for i in range(m) {
+                base = i * n
+                for j in range(n) { out[base + j] = pow(rd[j], md[base + j]) }
+            }
+        } else {
+            for i in range(m) {
+                base = i * n
+                for j in range(n) { out[base + j] = pow(md[base + j], rd[j]) }
+            }
+        }
+    }
+    return NdArray(mat.shape, out)
+}
+
 ## Dispatch a binary arithmetic operation across matching contiguous or broadcasted NdArrays.
 ##
 ## @param a Left operand NdArray.
@@ -10,7 +73,9 @@ import NdArray, ndBroadcastShape, ndBroadcastTo, ndShapesEqual, ndZeros, ndCompu
 ## @param op Operation code: 0 add, 1 sub, 2 mul, 3 div, 4 pow.
 ## @return Elementwise result NdArray with broadcasted shape.
 func ndFastPair(a: NdArray, b: NdArray, op: int) -> NdArray {
-    if ndShapesEqual(a.shape, b.shape) && a.isContiguous() && b.isContiguous() {
+    aContig = a.isContiguous()
+    bContig = b.isContiguous()
+    if ndShapesEqual(a.shape, b.shape) && aContig && bContig {
         n = a.size
         out = listFill(n, 0.0)
         ad = a.data
@@ -27,6 +92,18 @@ func ndFastPair(a: NdArray, b: NdArray, op: int) -> NdArray {
             for i in range(n) { out[i] = pow(ad[i], bd[i]) }
         }
         return NdArray(a.shape, out)
+    }
+    if aContig && bContig && len(a.shape) == 2 {
+        n = a.shape[1]
+        if (len(b.shape) == 1 && b.shape[0] == n) || (len(b.shape) == 2 && b.shape[0] == 1 && b.shape[1] == n) {
+            return ndRowBroadcastPair(a, b, op, false)
+        }
+    }
+    if aContig && bContig && len(b.shape) == 2 {
+        n = b.shape[1]
+        if (len(a.shape) == 1 && a.shape[0] == n) || (len(a.shape) == 2 && a.shape[0] == 1 && a.shape[1] == n) {
+            return ndRowBroadcastPair(b, a, op, true)
+        }
     }
     sh = ndBroadcastShape(a.shape, b.shape)
     aa = ndBroadcastTo(a, sh)
@@ -572,9 +649,26 @@ func ndAll(a: NdArray) -> bool {
 ## @param a Input NdArray.
 ## @return Scalar sum.
 func ndSum(a: NdArray) -> float {
-    c = a.toContiguous()
-    s = 0.0
-    for i in range(c.size) { s += c.data[i] }
+    c = a.asContiguous()
+    d = c.data
+    n = c.size
+    s0 = 0.0
+    s1 = 0.0
+    s2 = 0.0
+    s3 = 0.0
+    i = 0
+    while i + 3 < n {
+        s0 += d[i]
+        s1 += d[i + 1]
+        s2 += d[i + 2]
+        s3 += d[i + 3]
+        i += 4
+    }
+    s = (s0 + s1) + (s2 + s3)
+    while i < n {
+        s += d[i]
+        i += 1
+    }
     return s
 }
 

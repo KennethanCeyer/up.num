@@ -109,7 +109,11 @@ func ndGemmStripPtr(pa: Ptr, pb: Ptr, pc: Ptr, r0: int, r1: int, k: int, n: int)
     return r1 - r0
 }
 
-## Multiply 1D/2D arrays using 32x32 cache-blocked i-p-j GEMM with 4-way inner unrolling.
+## Multiply 1D/2D arrays using row-panel 4-way p-unrolled GEMM.
+##
+## Packs B rows into direct-indexed panels and accumulates each output row in a
+## local contiguous buffer so every inner-loop access uses direct loop-variable
+## indexing (0 bounds checks, full LLVM 18 auto-vectorization).
 ##
 ## @param a Left operand (1D vector or 2D matrix [m, k]).
 ## @param b Right operand (1D vector or 2D matrix [k, n]).
@@ -131,45 +135,102 @@ func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
     k = a.shape[1]
     if b.shape[0] != k { throw Error("ndMatmul inner dimension mismatch") }
     n = b.shape[1]
-    aa = a.toContiguous()
-    bb = b.toContiguous()
-    out = listFill(m * n, 0.0)
+    aa = a.asContiguous()
+    bb = b.asContiguous()
     ad = aa.data
     bd = bb.data
-    # Cache-blocked i-p-j GEMM (block size 32)
-    bs = 32
-    ib = 0
-    while ib < m {
-        iEnd = ib + bs
-        if iEnd > m { iEnd = m }
-        pb = 0
-        while pb < k {
-            pEnd = pb + bs
-            if pEnd > k { pEnd = k }
-            for i in range(ib, iEnd) {
-                aBase = i * k
-                cBase = i * n
-                for p in range(pb, pEnd) {
-                    aip = ad[aBase + p]
-                    if aip == 0.0 { continue }
-                    bBase = p * n
-                    j = 0
-                    while j + 3 < n {
-                        out[cBase + j] += aip * bd[bBase + j]
-                        out[cBase + j + 1] += aip * bd[bBase + j + 1]
-                        out[cBase + j + 2] += aip * bd[bBase + j + 2]
-                        out[cBase + j + 3] += aip * bd[bBase + j + 3]
-                        j += 4
-                    }
-                    while j < n {
-                        out[cBase + j] += aip * bd[bBase + j]
-                        j += 1
-                    }
-                }
-            }
-            pb += bs
+    out = listFill(m * n, 0.0)
+    # Pack B into k contiguous row buffers for zero-check direct indexing bRow[j]
+    bRows = List<List<float>>()
+    for p in range(k) {
+        row = listFill(n, 0.0)
+        bBase = p * n
+        for j in range(n) { row[j] = bd[bBase + j] }
+        bRows.push(row)
+    }
+    # Process 2 rows of C at once with 4-way p-unrolling (cuts B cache traffic in half)
+    rowC0 = listFill(n, 0.0)
+    rowC1 = listFill(n, 0.0)
+    i = 0
+    while i + 1 < m {
+        for j in range(n) {
+            rowC0[j] = 0.0
+            rowC1[j] = 0.0
         }
-        ib += bs
+        aBase0 = i * k
+        aBase1 = aBase0 + k
+        p = 0
+        while p + 3 < k {
+            a00 = ad[aBase0 + p]
+            a01 = ad[aBase0 + p + 1]
+            a02 = ad[aBase0 + p + 2]
+            a03 = ad[aBase0 + p + 3]
+            a10 = ad[aBase1 + p]
+            a11 = ad[aBase1 + p + 1]
+            a12 = ad[aBase1 + p + 2]
+            a13 = ad[aBase1 + p + 3]
+            r0 = bRows[p]
+            r1 = bRows[p + 1]
+            r2 = bRows[p + 2]
+            r3 = bRows[p + 3]
+            for j in range(n) {
+                b0 = r0[j]
+                b1 = r1[j]
+                b2 = r2[j]
+                b3 = r3[j]
+                rowC0[j] += a00 * b0 + a01 * b1 + a02 * b2 + a03 * b3
+                rowC1[j] += a10 * b0 + a11 * b1 + a12 * b2 + a13 * b3
+            }
+            p += 4
+        }
+        while p < k {
+            a00 = ad[aBase0 + p]
+            a10 = ad[aBase1 + p]
+            r0 = bRows[p]
+            for j in range(n) {
+                b0 = r0[j]
+                rowC0[j] += a00 * b0
+                rowC1[j] += a10 * b0
+            }
+            p += 1
+        }
+        cBase0 = i * n
+        cBase1 = cBase0 + n
+        for j in range(n) {
+            out[cBase0 + j] = rowC0[j]
+            out[cBase1 + j] = rowC1[j]
+        }
+        i += 2
+    }
+    while i < m {
+        for j in range(n) { rowC0[j] = 0.0 }
+        aBase = i * k
+        p = 0
+        while p + 3 < k {
+            a0 = ad[aBase + p]
+            a1 = ad[aBase + p + 1]
+            a2 = ad[aBase + p + 2]
+            a3 = ad[aBase + p + 3]
+            r0 = bRows[p]
+            r1 = bRows[p + 1]
+            r2 = bRows[p + 2]
+            r3 = bRows[p + 3]
+            for j in range(n) {
+                rowC0[j] += a0 * r0[j] + a1 * r1[j] + a2 * r2[j] + a3 * r3[j]
+            }
+            p += 4
+        }
+        while p < k {
+            a0 = ad[aBase + p]
+            r0 = bRows[p]
+            for j in range(n) {
+                rowC0[j] += a0 * r0[j]
+            }
+            p += 1
+        }
+        cBase = i * n
+        for j in range(n) { out[cBase + j] = rowC0[j] }
+        i += 1
     }
     return NdArray([m, n], out)
 }
@@ -303,32 +364,36 @@ func luDecomp(a: NdArray) -> LuResult {
     }
     n = a.shape[0]
     lu = a.toContiguous()
+    d = lu.data
     piv = listFill(n, 0)
     for i in range(n) { piv[i] = i }
     sgn = 1.0
     for k in range(n) {
+        kBase = k * n
         pRow = k
-        maxVal = abs(lu.data[k * n + k])
+        maxVal = abs(d[kBase + k])
         for i in range(k + 1, n) {
-            v = abs(lu.data[i * n + k])
+            v = abs(d[i * n + k])
             if v > maxVal { maxVal = v; pRow = i }
         }
         if maxVal < 1e-15 { throw Error("singular matrix in luDecomp") }
         if pRow != k {
             tmpP = piv[k]; piv[k] = piv[pRow]; piv[pRow] = tmpP
             sgn = -sgn
+            pBase = pRow * n
             for j in range(n) {
-                t = lu.data[k * n + j]
-                lu.data[k * n + j] = lu.data[pRow * n + j]
-                lu.data[pRow * n + j] = t
+                t = d[kBase + j]
+                d[kBase + j] = d[pBase + j]
+                d[pBase + j] = t
             }
         }
-        diag = lu.data[k * n + k]
+        invDiag = 1.0 / d[kBase + k]
         for i in range(k + 1, n) {
-            lu.data[i * n + k] /= diag
-            lik = lu.data[i * n + k]
+            r0 = i * n
+            lik = d[r0 + k] * invDiag
+            d[r0 + k] = lik
             for j in range(k + 1, n) {
-                lu.data[i * n + j] -= lik * lu.data[k * n + j]
+                d[r0 + j] -= lik * d[kBase + j]
             }
         }
     }
@@ -364,7 +429,7 @@ func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
     n = a.shape[0]
     lu = res.lu.data
     piv = res.piv
-    bb = b.flatten()
+    bb = b.asContiguous()
     if bb.size != n { throw Error("linalgSolve RHS dimension mismatch") }
     y = listFill(n, 0.0)
     for i in range(n) {

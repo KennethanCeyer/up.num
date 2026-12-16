@@ -18,7 +18,8 @@ import { PlaygroundPage } from './pages/PlaygroundPage.upx'
 import { ReferencePage } from './pages/ReferencePage.upx'
 import { BenchmarksPage } from './pages/BenchmarksPage.upx'
 import { NUM_DOC_CHAPTERS, NUM_DOC_GROUPS, findNumDocChapter } from './data/docs.upx'
-import { REFERENCE_ITEMS } from './data/reference.upx'
+import { REFERENCE_ITEMS, REFERENCE_STATS } from './data/reference.upx'
+import { BrandMark } from './components/BrandMark.upx'
 
 const ECOSYSTEM_SITES = [
     { label: "up", href: "https://uplang.dev" },
@@ -36,17 +37,6 @@ const ECOSYSTEM_SITES = [
     { label: "milo", href: "https://milo.uplang.dev" },
     { label: "up.num", href: "https://num.uplang.dev", current: true }
 ]
-
-func NumMark() {
-    return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
-        <path d="M7 4H4.5V20H7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square" />
-        <path d="M17 4H19.5V20H17" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square" />
-        <rect x="8.5" y="7.5" width="2.5" height="2.5" fill="currentColor" />
-        <rect x="13" y="7.5" width="2.5" height="2.5" fill="var(--text-tertiary)" />
-        <rect x="8.5" y="14" width="2.5" height="2.5" fill="var(--text-tertiary)" />
-        <rect x="13" y="14" width="2.5" height="2.5" fill="currentColor" />
-    </svg>
-}
 
 export func getRouteMeta(route) {
     const p = normalizePath(route)
@@ -73,7 +63,7 @@ export func getRouteMeta(route) {
     if p === "/benchmarks" {
         return {
             title: "Benchmarks | up.num",
-            description: "Reproducible native LLVM 18 benchmarks comparing up.num -O3 against C -O3 across GEMM, LU, SVD, FFT, CSR CG, and broadcasting."
+            description: "Reproducible native LLVM 18 benchmarks comparing up.num -O3 against C++20, Rust, Go, and Java 21 across GEMM, LU, FFT, CSR CG, and broadcasting."
         }
     }
     return {
@@ -106,8 +96,8 @@ export func App({ initialPath }) {
             pages: [
                 { id: "pg-home", title: "Home", excerpt: "Overview, live terminal demo, and benchmark highlights.", keywords: "up.num home install quickstart", path: "/", icon: "ri-home-4-line" },
                 { id: "pg-play", title: "Interactive Playground", excerpt: "Explore Matrix SVD, FFT spectra, and RK4 ODE trajectories live.", keywords: "playground matrix svd fft ode rk4", path: "/playground", icon: "ri-sliders-line" },
-                { id: "pg-ref", title: "API Reference", excerpt: "Search all 228 documented up.num symbols across 9 modules.", keywords: "api reference functions classes", path: "/reference", icon: "ri-code-s-slash-line" },
-                { id: "pg-bench", title: "Benchmarks", excerpt: "Measured up.num -O3 vs C -O3 charts and tables.", keywords: "benchmarks gemm fft sparse lu svd", path: "/benchmarks", icon: "ri-bar-chart-horizontal-line" }
+                { id: "pg-ref", title: "API Reference", excerpt: "Search all " + String(REFERENCE_STATS.totalSymbols) + " documented up.num symbols across 9 modules.", keywords: "api reference functions classes", path: "/reference", icon: "ri-code-s-slash-line" },
+                { id: "pg-bench", title: "Benchmarks", excerpt: "Measured up.num -O3 vs C++20, Rust, Go, and Java 21 charts and tables.", keywords: "benchmarks gemm fft sparse lu cpp rust go java", path: "/benchmarks", icon: "ri-bar-chart-horizontal-line" }
             ].concat(refPages),
             chapters: NUM_DOC_CHAPTERS,
             docsBasePath: "/docs"
@@ -188,7 +178,7 @@ export func App({ initialPath }) {
 
     return <div className="app-shell">
         <SiteHeader
-            brand={{ name: "up.num", badge: "v0.1", href: "/", logoNode: <NumMark /> }}
+            brand={{ name: "up.num", badge: "v0.1", href: "/", logoNode: <BrandMark /> }}
             navItems={[
                 { label: "Docs", href: "/docs", isDocs: true, matchPrefix: true },
                 { label: "Playground", href: "/playground" },
@@ -201,8 +191,8 @@ export func App({ initialPath }) {
             defaultDocSlug="getting-started"
             extraDocsLinks={[
                 { slug: "play-link", title: "Interactive Playground", subtitle: "Matrix, FFT, and ODE explorer", href: "/playground" },
-                { slug: "ref-link", title: "API Reference", subtitle: "All 228 documented symbols", href: "/reference" },
-                { slug: "bench-link", title: "Benchmarks", subtitle: "up.num -O3 vs C -O3 charts", href: "/benchmarks" }
+                { slug: "ref-link", title: "API Reference", subtitle: "All " + String(REFERENCE_STATS.totalSymbols) + " documented symbols", href: "/reference" },
+                { slug: "bench-link", title: "Benchmarks", subtitle: "up.num vs C++, Rust, Go, Java", href: "/benchmarks" }
             ]}
             route={route}
             navigate={navigate}

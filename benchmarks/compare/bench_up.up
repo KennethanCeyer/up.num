@@ -1,0 +1,139 @@
+# Cross-language benchmark suite: up.num (compiled with `up build -O3`).
+# Emits:
+#   SAMPLE <id> <elapsed_us> <checksum>
+
+import time
+import os
+import math
+import mod
+
+class Lcg {
+    state: int
+    func init(seed: int) {
+        this.state = seed
+    }
+    func nextFloat() -> float {
+        this.state = (this.state * 1103515245 + 12345) & 2147483647
+        return float(this.state) / 1073741824.0 - 1.0
+    }
+    func fillArray(shape: List<int>) -> NdArray {
+        n = ndComputeSize(shape)
+        data = listFill(n, 0.0)
+        for i in range(n) {
+            data[i] = this.nextFloat()
+        }
+        return NdArray(shape, data)
+    }
+}
+
+func buildTridiagCsr(n: int) -> CsrMatrix {
+    vals = List<float>()
+    cols = List<int>()
+    rptr = listFill(n + 1, 0)
+    for i in range(n) {
+        if i > 0 {
+            vals.push(-1.0)
+            cols.push(i - 1)
+        }
+        vals.push(4.0)
+        cols.push(i)
+        if i + 1 < n {
+            vals.push(-1.0)
+            cols.push(i + 1)
+        }
+        rptr[i + 1] = len(vals)
+    }
+    return CsrMatrix(n, n, vals, cols, rptr)
+}
+
+func emitSample(id: str, elapsedUs: int, chk: float) {
+    print("SAMPLE", id, elapsedUs, formatFloat(chk, 6))
+}
+
+func main() {
+    rng = Lcg(42)
+
+    # 1. Dense GEMM 256x256
+    a256 = rng.fillArray([256, 256])
+    b256 = rng.fillArray([256, 256])
+    for w in range(2) { _ = ndMatmul(a256, b256) }
+    for s in range(7) {
+        t0 = time.nowUs()
+        c = ndMatmul(a256, b256)
+        dt = time.nowUs() - t0
+        chk = c.data[0] + c.data[128 * 256 + 128] + c.data[255 * 256 + 255]
+        emitSample("gemm_256", dt, chk)
+    }
+
+    # 2. Dense GEMM 512x512
+    a512 = rng.fillArray([512, 512])
+    b512 = rng.fillArray([512, 512])
+    for w in range(1) { _ = ndMatmul(a512, b512) }
+    for s in range(5) {
+        t0 = time.nowUs()
+        c = ndMatmul(a512, b512)
+        dt = time.nowUs() - t0
+        chk = c.data[0] + c.data[256 * 512 + 256] + c.data[511 * 512 + 511]
+        emitSample("gemm_512", dt, chk)
+    }
+
+    # 3. LU Linear Solve 256x256
+    lu256 = ndAdd(a256, ndMulScalar(ndEye(256), 12.0))
+    rhs256 = rng.fillArray([256])
+    for w in range(2) { _ = linalgSolve(lu256, rhs256) }
+    for s in range(9) {
+        t0 = time.nowUs()
+        x = linalgSolve(lu256, rhs256)
+        dt = time.nowUs() - t0
+        chk = x.data[0] + x.data[128] + x.data[255]
+        emitSample("lu_solve_256", dt, chk)
+    }
+
+    # 4. 1D Cooley-Tukey FFT 16384
+    sig16k = rng.fillArray([16384])
+    for w in range(3) { _ = fft(sig16k) }
+    for s in range(11) {
+        t0 = time.nowUs()
+        sp = fft(sig16k)
+        dt = time.nowUs() - t0
+        chk = sp.re[0] + sp.re[17] + sp.im[17]
+        emitSample("fft_1d_16384", dt, chk)
+    }
+
+    # 5. 1D Cooley-Tukey FFT 65536
+    sig64k = rng.fillArray([65536])
+    for w in range(2) { _ = fft(sig64k) }
+    for s in range(9) {
+        t0 = time.nowUs()
+        sp = fft(sig64k)
+        dt = time.nowUs() - t0
+        chk = sp.re[0] + sp.re[17] + sp.im[17]
+        emitSample("fft_1d_65536", dt, chk)
+    }
+
+    # 6. CSR Sparse Conjugate Gradient 4096
+    sp4096 = buildTridiagCsr(4096)
+    b4096 = ndOnes([4096])
+    for w in range(3) { _ = csrCgSolve(sp4096, b4096, 1e-10, 500) }
+    for s in range(11) {
+        t0 = time.nowUs()
+        x = csrCgSolve(sp4096, b4096, 1e-10, 500)
+        dt = time.nowUs() - t0
+        chk = x.data[0] + x.data[2048] + x.data[4095]
+        emitSample("sparse_cg_4096", dt, chk)
+    }
+
+    # 7. Broadcast Add + Sum Reduction 500k (500x1000 + 1x1000)
+    m500k = rng.fillArray([500, 1000])
+    bias500k = rng.fillArray([1, 1000])
+    for w in range(3) { _ = ndSum(ndAdd(m500k, bias500k)) }
+    for s in range(11) {
+        t0 = time.nowUs()
+        chk = ndSum(ndAdd(m500k, bias500k))
+        dt = time.nowUs() - t0
+        emitSample("bcast_reduce_500k", dt, chk)
+    }
+
+    rss = float(os.rssBytes()) / (1024.0 * 1024.0)
+    print("RSS_MB", formatFloat(rss, 2))
+}

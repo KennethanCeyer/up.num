@@ -145,13 +145,13 @@ function renderPipelineDiagram(themeName) {
   const t = THEMES[themeName];
   const modules = [
     { name: "ndarray.up", title: "NdArray Core", desc: "strided views, pad, mask" },
-    { name: "ops.up", title: "Ufuncs & Stats", desc: "broadcast, argsort, cov" },
+    { name: "ops.up", title: "Ufuncs and Stats", desc: "broadcast, argsort, cov" },
     { name: "linalg.up", title: "Linear Algebra", desc: "GEMM, LU, QR, SVD, eig" },
-    { name: "fft.up", title: "Spectral & 2D FFT", desc: "fft2, windows, PSD" },
-    { name: "calculus.up", title: "Calculus & Opt", desc: "RK4, splines, Brentq, NM" },
+    { name: "fft.up", title: "Spectral and 2D FFT", desc: "fft2, windows, PSD" },
+    { name: "calculus.up", title: "Calculus and Opt", desc: "RK4, splines, Brentq, NM" },
     { name: "sparse.up", title: "CSR Sparse", desc: "SpMV, Conjugate Grad" },
     { name: "random.up", title: "PRNG Suite", desc: "SplitMix64, Normal, Gamma" },
-    { name: "io.up", title: "NumPy & CSV I/O", desc: "binary .npy v1.0, CSV" }
+    { name: "io.up", title: "NumPy and CSV I/O", desc: "binary .npy v1.0, CSV" }
   ];
 
   const cards = modules.map((m, idx) => {

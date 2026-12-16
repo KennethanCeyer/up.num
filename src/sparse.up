@@ -147,28 +147,50 @@ func csrFromDense(a: NdArray, tol: float) -> CsrMatrix {
 ##   x = csrCgSolve(spMat, rhs, 1e-10, 500)
 func csrCgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray {
     n = a.rows
-    bb = b.flatten()
+    bb = b.asContiguous()
+    bd = bb.data
     x = listFill(n, 0.0)
-    r = bb.data.clone()
-    p = r.clone()
+    r = listFill(n, 0.0)
+    p = listFill(n, 0.0)
+    ap = listFill(n, 0.0)
     rsOld = 0.0
-    for i in range(n) { rsOld += r[i] * r[i] }
-    if sqrt(rsOld) <= tol { return NdArray([n], x) }
+    for i in range(n) {
+        v = bd[i]
+        r[i] = v
+        p[i] = v
+        rsOld += v * v
+    }
+    tolSq = tol * tol
+    if rsOld <= tolSq { return NdArray([n], x) }
+    vals = a.values
+    cols = a.colIdx
+    rptr = a.rowPtr
     for iter in range(maxIter) {
-        ap = a.spmv(NdArray([n], p))
         pAp = 0.0
-        for i in range(n) { pAp += p[i] * ap.data[i] }
+        for row in range(n) {
+            st = rptr[row]
+            en = rptr[row + 1]
+            acc = 0.0
+            for k in range(st, en) {
+                acc += vals[k] * p[cols[k]]
+            }
+            ap[row] = acc
+            pAp += p[row] * acc
+        }
         if abs(pAp) < 1e-30 { break }
         alpha = rsOld / pAp
         rsNew = 0.0
         for i in range(n) {
             x[i] += alpha * p[i]
-            r[i] -= alpha * ap.data[i]
-            rsNew += r[i] * r[i]
+            ri = r[i] - alpha * ap[i]
+            r[i] = ri
+            rsNew += ri * ri
         }
-        if sqrt(rsNew) <= tol { break }
+        if rsNew <= tolSq { break }
         beta = rsNew / rsOld
-        for i in range(n) { p[i] = r[i] + beta * p[i] }
+        for i in range(n) {
+            p[i] = r[i] + beta * p[i]
+        }
         rsOld = rsNew
     }
     return NdArray([n], x)
