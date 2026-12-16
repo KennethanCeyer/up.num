@@ -782,11 +782,12 @@ test "up.num: linalg tensors, eig, FFT N-D/parallel, polyroots, Generator, spars
     assertTrue(csr.matvec([1.0, 1.0].toNdArray()).allclose([5.0, 4.0].toNdArray()))
     assertTrue(csr.solveCg([5.0, 4.0].toNdArray()).allclose([1.0, 1.0].toNdArray(), atol = 1e-8))
 
-    # NPZ archive + loadtxt/savetxt + fluent save receivers
-    npzPath = "/tmp/upnum_test_archive.npz"
-    txtPath = "/tmp/upnum_test_table.tsv"
-    npyPath = "/tmp/upnum_test_arr.npy"
-    csvPath = "/tmp/upnum_test_arr.csv"
+    # NPZ archive + loadtxt/savetxt + fluent save receivers (portable tempDir for Linux/macOS/Windows)
+    tmpBase = file.tempDir() + "/upnum_test_" + str(os.pid())
+    npzPath = tmpBase + "_archive.npz"
+    txtPath = tmpBase + "_table.tsv"
+    npyPath = tmpBase + "_arr.npy"
+    csvPath = tmpBase + "_arr.csv"
     _ = npzSave(npzPath, ["a", "b"], [a, b])
     arch = npzLoad(npzPath)
     assertTrue(arch.has("a"))
@@ -799,6 +800,10 @@ test "up.num: linalg tensors, eig, FFT N-D/parallel, polyroots, Generator, spars
     _ = a.saveCsv(csvPath)
     assertTrue(npyLoad(npyPath).allclose(a))
     assertTrue(csvLoad(csvPath).allclose(a))
+    _ = file.remove(npzPath)
+    _ = file.remove(txtPath)
+    _ = file.remove(npyPath)
+    _ = file.remove(csvPath)
 }
 
 test "up.num: zero-allocation LazyArray kernel fusion and upflow ParallelArray" {
