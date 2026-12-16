@@ -1,89 +1,190 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 710" width="840" height="710" role="img" aria-label="up.num GCP n2-standard-8 benchmarks">
-<style>text{font-family:'Roboto Mono',ui-monospace,SFMono-Regular,Menlo,monospace}</style>
-<rect width="840" height="710" fill="#000000"/>
-<rect x="16" y="16" width="808" height="678" rx="8" fill="#0a0a0a" stroke="#262626"/>
-<text x="36" y="48" fill="#ffffff" font-size="15" font-weight="700">up.num Benchmarks (GCP n2-standard-8, Intel Ice Lake, 8 vCPU)</text>
-<text x="36" y="68" fill="#a1a1aa" font-size="11">Isolated ephemeral VM with OS page-cache drop and verified checksums across all languages.</text>
-<line x1="36" y1="84" x2="804" y2="84" stroke="#262626"/>
-<text x="36" y="108" fill="#ffffff" font-size="12.5" font-weight="700">Dense Matrix Multiply (256x256 FP64)</text>
-<text x="804" y="108" text-anchor="end" fill="#a1a1aa" font-size="10.5">lower is better (ms)</text>
-<text x="36" y="136" fill="#a1a1aa" font-size="11.5" font-weight="400">NumPy 2.5.5 (OpenBLAS)</text>
-<rect x="240" y="125" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="125" width="13" height="13" rx="2" fill="#71717a"/>
-<text x="804" y="136" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">0.215 ms</text>
-<text x="36" y="160" fill="#ffffff" font-size="11.5" font-weight="700">up.num (-O3)</text>
-<rect x="240" y="149" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="149" width="106" height="13" rx="2" fill="#ffffff"/>
-<text x="804" y="160" text-anchor="end" fill="#ffffff" font-size="11.5" font-weight="700">1.800 ms</text>
-<text x="36" y="184" fill="#a1a1aa" font-size="11.5" font-weight="400">Rust (-O3 native)</text>
-<rect x="240" y="173" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="173" width="142" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="184" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">2.414 ms</text>
-<text x="36" y="208" fill="#a1a1aa" font-size="11.5" font-weight="400">C++20 (-O3 native)</text>
-<rect x="240" y="197" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="197" width="218" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="208" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">3.705 ms</text>
-<text x="36" y="232" fill="#a1a1aa" font-size="11.5" font-weight="400">Go</text>
-<rect x="240" y="221" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="221" width="453" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="232" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">7.717 ms</text>
-<text x="36" y="256" fill="#a1a1aa" font-size="11.5" font-weight="400">Java 21 JIT</text>
-<rect x="240" y="245" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="245" width="465" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="256" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">7.916 ms</text>
-<line x1="36" y1="282" x2="804" y2="282" stroke="#262626"/>
-<text x="36" y="306" fill="#ffffff" font-size="12.5" font-weight="700">Dense Matrix Multiply (512x512 FP64)</text>
-<text x="804" y="306" text-anchor="end" fill="#a1a1aa" font-size="10.5">lower is better (ms)</text>
-<text x="36" y="334" fill="#a1a1aa" font-size="11.5" font-weight="400">NumPy 2.5.5 (OpenBLAS)</text>
-<rect x="240" y="323" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="323" width="13" height="13" rx="2" fill="#71717a"/>
-<text x="804" y="334" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">1.830 ms</text>
-<text x="36" y="358" fill="#a1a1aa" font-size="11.5" font-weight="400">Rust (-O3 native)</text>
-<rect x="240" y="347" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="347" width="139" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="358" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">19.64 ms</text>
-<text x="36" y="382" fill="#ffffff" font-size="11.5" font-weight="700">up.num (-O3)</text>
-<rect x="240" y="371" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="371" width="149" height="13" rx="2" fill="#ffffff"/>
-<text x="804" y="382" text-anchor="end" fill="#ffffff" font-size="11.5" font-weight="700">21.09 ms</text>
-<text x="36" y="406" fill="#a1a1aa" font-size="11.5" font-weight="400">C++20 (-O3 native)</text>
-<rect x="240" y="395" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="395" width="238" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="406" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">33.58 ms</text>
-<text x="36" y="430" fill="#a1a1aa" font-size="11.5" font-weight="400">Go</text>
-<rect x="240" y="419" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="419" width="449" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="430" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">63.34 ms</text>
-<text x="36" y="454" fill="#a1a1aa" font-size="11.5" font-weight="400">Java 21 JIT</text>
-<rect x="240" y="443" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="443" width="465" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="454" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">65.62 ms</text>
-<line x1="36" y1="480" x2="804" y2="480" stroke="#262626"/>
-<text x="36" y="504" fill="#ffffff" font-size="12.5" font-weight="700">1D Cooley-Tukey FFT (16,384 FP64 Samples)</text>
-<text x="804" y="504" text-anchor="end" fill="#a1a1aa" font-size="10.5">lower is better (ms)</text>
-<text x="36" y="532" fill="#ffffff" font-size="11.5" font-weight="700">up.num (-O3)</text>
-<rect x="240" y="521" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="521" width="186" height="13" rx="2" fill="#ffffff"/>
-<text x="804" y="532" text-anchor="end" fill="#ffffff" font-size="11.5" font-weight="700">0.304 ms</text>
-<text x="36" y="556" fill="#a1a1aa" font-size="11.5" font-weight="400">NumPy 2.5.5</text>
-<rect x="240" y="545" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="545" width="213" height="13" rx="2" fill="#71717a"/>
-<text x="804" y="556" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">0.349 ms</text>
-<text x="36" y="580" fill="#a1a1aa" font-size="11.5" font-weight="400">C++20 (-O3 native)</text>
-<rect x="240" y="569" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="569" width="250" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="580" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">0.410 ms</text>
-<text x="36" y="604" fill="#a1a1aa" font-size="11.5" font-weight="400">Rust (-O3 native)</text>
-<rect x="240" y="593" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="593" width="300" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="604" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">0.492 ms</text>
-<text x="36" y="628" fill="#a1a1aa" font-size="11.5" font-weight="400">Go</text>
-<rect x="240" y="617" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="617" width="350" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="628" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">0.573 ms</text>
-<text x="36" y="652" fill="#a1a1aa" font-size="11.5" font-weight="400">Java 21 JIT</text>
-<rect x="240" y="641" width="465" height="13" rx="2" fill="#18181b"/>
-<rect x="240" y="641" width="465" height="13" rx="2" fill="#52525b"/>
-<text x="804" y="652" text-anchor="end" fill="#a1a1aa" font-size="11.5" font-weight="400">0.762 ms</text>
-<text x="36" y="682" fill="#a1a1aa" font-size="10">Hardware: GCP n2-standard-8 (Intel Xeon 2.60GHz Ice Lake, 8 vCPU, 32 GB RAM, Ubuntu 24.04)  up 0.2.0 -O3</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="972" height="848" viewBox="0 0 972 848" role="img" aria-label="up.num Benchmarks (Native LLVM 18 Numerical Kernels)">
+  <style>
+    .title { font: 700 18px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #ffffff; }
+    .sub { font: 400 12px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #a1a1aa; }
+    .panel { font: 700 13px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #ffffff; }
+    .lbl { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #a1a1aa; }
+    .lbl-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #ffffff; }
+    .val { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #a1a1aa; font-variant-numeric: tabular-nums; }
+    .val-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #ffffff; font-variant-numeric: tabular-nums; }
+  </style>
+  <rect width="972" height="848" rx="10" fill="#000000"/>
+  <text x="24" y="34" class="title">up.num Benchmarks (Native LLVM 18 Numerical Kernels)</text>
+  <text x="24" y="54" class="sub">Isolated GCP n2-standard-8 (Intel Ice Lake, 8 vCPU, 32 GiB RAM, Ubuntu 24.04, page cache dropped per run)</text>
+  <g transform="translate(24,78)">
+    <text x="0" y="14" class="panel">Dense GEMM 256x256 FP64 (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="170" stroke="#ffffff" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="162" y="30" width="45.9" height="14" rx="3" ry="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <text x="215.9" y="40.5" class="val-hi">1.800 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">NumPy 2.5.5 (BLAS)</text>
+    <rect x="162" y="54" width="5.5" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="175.5" y="64.5" class="val">0.215 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
+    <rect x="162" y="78" width="61.6" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="231.6" y="88.5" class="val">2.414 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
+    <rect x="162" y="102" width="94.5" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="264.5" y="112.5" class="val">3.705 ms</text>
+    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
+    <rect x="162" y="126" width="196.9" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="366.9" y="136.5" class="val">7.717 ms</text>
+    <text x="152" y="160.5" text-anchor="end" class="lbl">Java 21 JIT</text>
+    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="372.0" y="160.5" class="val">7.916 ms</text>
+  </g>
+  <g transform="translate(498,78)">
+    <text x="0" y="14" class="panel">Dense GEMM 512x512 FP64 (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="170" stroke="#ffffff" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="162" y="30" width="64.9" height="14" rx="3" ry="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <text x="234.9" y="40.5" class="val-hi">21.09 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">NumPy 2.5.5 (BLAS)</text>
+    <rect x="162" y="54" width="5.6" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="175.6" y="64.5" class="val">1.830 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
+    <rect x="162" y="78" width="60.5" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="230.5" y="88.5" class="val">19.64 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
+    <rect x="162" y="102" width="103.4" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="273.4" y="112.5" class="val">33.58 ms</text>
+    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
+    <rect x="162" y="126" width="195.0" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="365.0" y="136.5" class="val">63.34 ms</text>
+    <text x="152" y="160.5" text-anchor="end" class="lbl">Java 21 JIT</text>
+    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="372.0" y="160.5" class="val">65.62 ms</text>
+  </g>
+  <g transform="translate(24,268)">
+    <text x="0" y="14" class="panel">1D FFT 16,384 FP64 (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="170" stroke="#ffffff" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="162" y="30" width="80.6" height="14" rx="3" ry="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <text x="250.6" y="40.5" class="val-hi">0.304 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="162" y="54" width="92.5" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="262.5" y="64.5" class="val">0.349 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
+    <rect x="162" y="78" width="108.7" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="278.7" y="88.5" class="val">0.410 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">Rust (-O3)</text>
+    <rect x="162" y="102" width="130.4" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="300.4" y="112.5" class="val">0.492 ms</text>
+    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
+    <rect x="162" y="126" width="151.9" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="321.9" y="136.5" class="val">0.573 ms</text>
+    <text x="152" y="160.5" text-anchor="end" class="lbl">Java 21 JIT</text>
+    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="372.0" y="160.5" class="val">0.762 ms</text>
+  </g>
+  <g transform="translate(498,268)">
+    <text x="0" y="14" class="panel">1D FFT 65,536 FP64 (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="170" stroke="#ffffff" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="162" y="30" width="86.8" height="14" rx="3" ry="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <text x="256.8" y="40.5" class="val-hi">1.541 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
+    <rect x="162" y="54" width="109.9" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="279.9" y="64.5" class="val">1.952 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">Java 21 JIT</text>
+    <rect x="162" y="78" width="117.3" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="287.3" y="88.5" class="val">2.083 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">Rust (-O3)</text>
+    <rect x="162" y="102" width="129.2" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="299.2" y="112.5" class="val">2.295 ms</text>
+    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
+    <rect x="162" y="126" width="133.3" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="303.3" y="136.5" class="val">2.368 ms</text>
+    <text x="152" y="160.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="372.0" y="160.5" class="val">3.588 ms</text>
+  </g>
+  <g transform="translate(24,458)">
+    <text x="0" y="14" class="panel">LU Solve 256x256 FP64 (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#262626" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="170" stroke="#ffffff" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="162" y="30" width="79.1" height="14" rx="3" ry="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <text x="249.1" y="40.5" class="val-hi">1.550 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">NumPy 2.5.5 (LAPACK)</text>
+    <rect x="162" y="54" width="43.2" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="213.2" y="64.5" class="val">0.847 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
+    <rect x="162" y="78" width="61.1" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="231.1" y="88.5" class="val">1.198 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
+    <rect x="162" y="102" width="73.3" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="243.3" y="112.5" class="val">1.437 ms</text>
+    <text x="152" y="136.5" text-anchor="end" class="lbl">Java 21 JIT</text>
+    <rect x="162" y="126" width="193.3" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="363.3" y="136.5" class="val">3.788 ms</text>
+    <text x="152" y="160.5" text-anchor="end" class="lbl">Go</text>
+    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="372.0" y="160.5" class="val">3.959 ms</text>
+  </g>
+  <g transform="translate(498,458)">
+    <text x="0" y="14" class="panel">CSR Sparse CG 4,096 (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="146" stroke="#262626" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="146" stroke="#262626" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="146" stroke="#262626" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="146" stroke="#262626" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="146" stroke="#ffffff" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="162" y="30" width="54.2" height="14" rx="3" ry="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <text x="224.2" y="40.5" class="val-hi">0.398 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
+    <rect x="162" y="54" width="51.9" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="221.9" y="64.5" class="val">0.381 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
+    <rect x="162" y="78" width="69.9" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="239.9" y="88.5" class="val">0.513 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">Go</text>
+    <rect x="162" y="102" width="93.1" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="263.1" y="112.5" class="val">0.683 ms</text>
+    <text x="152" y="136.5" text-anchor="end" class="lbl">Java 21 JIT</text>
+    <rect x="162" y="126" width="202.0" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="372.0" y="136.5" class="val">1.482 ms</text>
+  </g>
+  <g transform="translate(24,648)">
+    <text x="0" y="14" class="panel">Broadcast Add + Sum 500K (lower is better)</text>
+    <line x1="212.5" y1="24" x2="212.5" y2="146" stroke="#262626" stroke-width="1"/>
+    <line x1="263.0" y1="24" x2="263.0" y2="146" stroke="#262626" stroke-width="1"/>
+    <line x1="313.5" y1="24" x2="313.5" y2="146" stroke="#262626" stroke-width="1"/>
+    <line x1="364.0" y1="24" x2="364.0" y2="146" stroke="#262626" stroke-width="1"/>
+    <line x1="162" y1="24" x2="162" y2="146" stroke="#ffffff" stroke-width="1.5"/>
+    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="162" y="30" width="53.0" height="14" rx="3" ry="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <text x="223.0" y="40.5" class="val-hi">0.777 ms</text>
+    <text x="152" y="64.5" text-anchor="end" class="lbl">Rust (-O3)</text>
+    <rect x="162" y="54" width="70.7" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="240.7" y="64.5" class="val">1.036 ms</text>
+    <text x="152" y="88.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
+    <rect x="162" y="78" width="71.7" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="241.7" y="88.5" class="val">1.051 ms</text>
+    <text x="152" y="112.5" text-anchor="end" class="lbl">Go</text>
+    <rect x="162" y="102" width="121.4" height="14" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
+    <text x="291.4" y="112.5" class="val">1.779 ms</text>
+    <text x="152" y="136.5" text-anchor="end" class="lbl">Java 21 JIT</text>
+    <rect x="162" y="126" width="202.0" height="14" rx="3" ry="3" fill="#111111" stroke="#71717a" stroke-width="1"/>
+    <text x="372.0" y="136.5" class="val">2.961 ms</text>
+  </g>
 </svg>

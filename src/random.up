@@ -26,7 +26,17 @@ func splitMix64Next(state: List<int>) -> int {
     return z ^ (z >> 31)
 }
 
-## Fill a contiguous float64 buffer slice [start, stop) with uniform samples using a deterministic chunk seed.
+## Advance a 64-bit SplitMix64 scalar state value without heap allocation.
+##
+## @param z Current 64-bit state value.
+## @return Mixed 64-bit pseudo-random integer.
+func splitMix64Mix(z: int) -> int {
+    x = (z ^ (z >> 30)) * (-4658895280553007687)
+    x = (x ^ (x >> 27)) * (-7723592293110705685)
+    return x ^ (x >> 31)
+}
+
+## Fill a contiguous float64 buffer slice [start, stop) with uniform samples using zero-allocation stack Xoshiro256**.
 ##
 ## @param outPtr Raw pointer to the destination float64 buffer.
 ## @param start Inclusive starting element index.
@@ -36,15 +46,31 @@ func splitMix64Next(state: List<int>) -> int {
 ## @param chunkSeed Deterministic 64-bit seed derived for this worker chunk.
 ## @return Number of samples generated.
 func rngUniformChunkPtr(outPtr: Ptr, start: int, stop: int, lo: float, hi: float, chunkSeed: int) -> int {
-    rng = NumRng(chunkSeed)
+    z0 = chunkSeed + 7046029254386353131
+    s0 = splitMix64Mix(z0)
+    z1 = z0 + 7046029254386353131
+    s1 = splitMix64Mix(z1)
+    z2 = z1 + 7046029254386353131
+    s2 = splitMix64Mix(z2)
+    z3 = z2 + 7046029254386353131
+    s3 = splitMix64Mix(z3)
     span = hi - lo
     for i in range(start, stop) {
-        outPtr.writeF64(i * 8, lo + span * rng.nextFloat())
+        res = rotl64(s1 * 5, 7) * 9
+        t = s1 << 17
+        s2 = s2 ^ s0
+        s3 = s3 ^ s1
+        s1 = s1 ^ s2
+        s0 = s0 ^ s3
+        s2 = s2 ^ t
+        s3 = rotl64(s3, 45)
+        u = (res >> 11) & 9007199254740991
+        outPtr.writeF64(i * 8, lo + span * (float(u) / 9007199254740992.0))
     }
     return stop - start
 }
 
-## Fill a contiguous float64 buffer slice [start, stop) with normal samples using a deterministic chunk seed.
+## Fill a contiguous float64 buffer slice [start, stop) with normal samples using zero-allocation stack Xoshiro256** + Box-Muller.
 ##
 ## @param outPtr Raw pointer to the destination float64 buffer.
 ## @param start Inclusive starting element index.
@@ -54,9 +80,38 @@ func rngUniformChunkPtr(outPtr: Ptr, start: int, stop: int, lo: float, hi: float
 ## @param chunkSeed Deterministic 64-bit seed derived for this worker chunk.
 ## @return Number of samples generated.
 func rngNormalChunkPtr(outPtr: Ptr, start: int, stop: int, mean: float, std: float, chunkSeed: int) -> int {
-    rng = NumRng(chunkSeed)
+    z0 = chunkSeed + 7046029254386353131
+    s0 = splitMix64Mix(z0)
+    z1 = z0 + 7046029254386353131
+    s1 = splitMix64Mix(z1)
+    z2 = z1 + 7046029254386353131
+    s2 = splitMix64Mix(z2)
+    z3 = z2 + 7046029254386353131
+    s3 = splitMix64Mix(z3)
+    hasSpare = false
+    spare = 0.0
     for i in range(start, stop) {
-        outPtr.writeF64(i * 8, rng.normal(mean, std))
+        if hasSpare {
+            hasSpare = false
+            outPtr.writeF64(i * 8, mean + std * spare)
+            continue
+        }
+        u1 = 0.0
+        while u1 <= 1e-15 {
+            res1 = rotl64(s1 * 5, 7) * 9
+            t1 = s1 << 17
+            s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t1; s3 = rotl64(s3, 45)
+            u1 = float((res1 >> 11) & 9007199254740991) / 9007199254740992.0
+        }
+        res2 = rotl64(s1 * 5, 7) * 9
+        t2 = s1 << 17
+        s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t2; s3 = rotl64(s3, 45)
+        u2 = float((res2 >> 11) & 9007199254740991) / 9007199254740992.0
+        mag = sqrt(-2.0 * math.log(u1))
+        ang = 6.28318530717958647692 * u2
+        spare = mag * math.sin(ang)
+        hasSpare = true
+        outPtr.writeF64(i * 8, mean + std * mag * math.cos(ang))
     }
     return stop - start
 }

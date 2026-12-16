@@ -1,23 +1,27 @@
 <p align="center">
-  <img src="./docs/assets/logo_dark.svg#gh-dark-mode-only" width="440" alt="up.num logo" />
-  <img src="./docs/assets/logo_light.svg#gh-light-mode-only" width="440" alt="up.num logo" />
+  <img src="./docs/assets/logo_dark.svg#gh-dark-mode-only" width="76" alt="up.num logo" />
+  <img src="./docs/assets/logo_light.svg#gh-light-mode-only" width="76" alt="up.num logo" />
 </p>
 
+<h1 align="center">up.num</h1>
+
 <p align="center">
-  Native N-dimensional numerical computing for <a href="https://uplang.dev">up</a> with broadcasting arrays, linear algebra, FFT, ODE solvers, sparse matrices, and NumPy .npy interop.
+  Native N-dimensional numerical computing for <a href="https://uplang.dev">up</a> with broadcasting arrays, linear algebra, FFT, ODE solvers, sparse matrices, and NumPy <code>.npy</code> interop.
 </p>
 
 <p align="center">
   <a href="https://github.com/KennethanCeyer/up.num/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/KennethanCeyer/up.num/ci.yml?branch=main&style=flat&label=CI&labelColor=222222" alt="CI" /></a>
   <a href="https://github.com/KennethanCeyer/up.num/releases"><img src="https://img.shields.io/github/v/release/KennethanCeyer/up.num?style=flat&label=release&labelColor=222222&color=555555" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/KennethanCeyer/up.num?style=flat&label=license&labelColor=222222&color=555555" alt="License" /></a>
-  <a href="https://num.uplang.dev"><img src="https://img.shields.io/badge/docs-live-555555?style=flat&labelColor=222222" alt="Live Docs" /></a>
+  <a href="https://num.uplang.dev"><img src="https://img.shields.io/badge/docs-num.uplang.dev-555555?style=flat&labelColor=222222" alt="Docs" /></a>
 </p>
 
-![up.num demo](./docs/assets/demo_dark.svg#gh-dark-mode-only)
-![up.num demo](./docs/assets/demo_light.svg#gh-light-mode-only)
+<p align="center">
+  <img src="./docs/assets/demo_dark.svg#gh-dark-mode-only" width="680" alt="up.num demo" />
+  <img src="./docs/assets/demo_light.svg#gh-light-mode-only" width="680" alt="up.num demo" />
+</p>
 
-`up.num` compiles pure `up` code directly to native LLVM 18 machine code with deterministic scope memory and zero external BLAS, LAPACK, or Python runtime dependencies. Browse interactive demos, guides, and API docs at [num.uplang.dev](https://num.uplang.dev).
+`up.num` compiles pure `up` code directly to native LLVM 18 machine code with deterministic scope memory and zero external BLAS, LAPACK, or Python runtime dependencies. Browse interactive demos, guides, and the 566-symbol API reference at [num.uplang.dev](https://num.uplang.dev).
 
 ## Installation
 
@@ -75,7 +79,9 @@ solve x = NdArray(shape=[3], data=[0.2222, 0.1111, 1.4444])
 fusedSum = 49.0000 alerts = 1
 ```
 
-## Five `up`-Native Pillars
+## Architecture and Design
+
+`up.num` combines NumPy-compatible strided `NdArray` memory semantics with five `up`-native execution pillars:
 
 - **Type Receiver Extensions**: Convert `[float]`, `[[float]]`, and `[int]` directly with `.toNdArray()`, and call fluent methods on `NdArray`, `ComplexVec`, and `CsrMatrix`.
 - **Fluent Chaining & Ergonomics**: Chain left-to-right with named/default arguments (`axis = 1, keepdims = true`, `ddof = 1`, `atol = 1e-8`), trailing block lambdas (`a.map { it * 2.0 }`, `a.filter { it > 0.0 }`), and compile-time `a.frozen()`.
@@ -83,31 +89,45 @@ fusedSum = 49.0000 alerts = 1
 - **Zero-Allocation `.lazy()` Kernel Fusion**: Fuse chained elementwise/broadcast stages into one tight loop with algebraic affine compression and zero intermediate `NdArray` allocations (`a.lazy().parallel(4)...sum()`).
 - **Reactive Numeric Streams**: Build live rolling mean, rolling std, EMA, z-score, and threshold pipelines with `watchValue(init).stream().filter { ... }.map { ... }.subscribe { ... }`.
 
+<details>
+<summary>Architecture pipeline and strided NdArray memory layout diagrams</summary>
+
+![up.num architecture pipeline](./docs/assets/pipeline_overview_dark.svg#gh-dark-mode-only)
+![up.num architecture pipeline](./docs/assets/pipeline_overview_light.svg#gh-light-mode-only)
+
+![NdArray strided memory layout](./docs/assets/ndarray_layout_dark.svg#gh-dark-mode-only)
+![NdArray strided memory layout](./docs/assets/ndarray_layout_light.svg#gh-light-mode-only)
+
+</details>
+
 ## Examples Showcase
 
 Every example lives in its own folder under [examples/](./examples/README.md) with runnable source code and generated outputs.
 
 | Linear Algebra ([`01_linear_algebra`](./examples/01_linear_algebra/)) | Spectral FFT ([`02_spectral_fft`](./examples/02_spectral_fft/)) |
 | :---: | :---: |
-| <img src="./examples/01_linear_algebra/svd_spectrum_dark.svg#gh-dark-mode-only" width="400" alt="Thin SVD singular spectrum" /><img src="./examples/01_linear_algebra/svd_spectrum_light.svg#gh-light-mode-only" width="400" alt="Thin SVD singular spectrum" /> | <img src="./examples/02_spectral_fft/fft_spectrum_dark.svg#gh-dark-mode-only" width="400" alt="Windowed RFFT power spectrum" /><img src="./examples/02_spectral_fft/fft_spectrum_light.svg#gh-light-mode-only" width="400" alt="Windowed RFFT power spectrum" /> |
+| <img src="./examples/01_linear_algebra/svd_spectrum_dark.svg#gh-dark-mode-only" width="420" alt="Thin SVD singular spectrum" /><img src="./examples/01_linear_algebra/svd_spectrum_light.svg#gh-light-mode-only" width="420" alt="Thin SVD singular spectrum" /> | <img src="./examples/02_spectral_fft/fft_spectrum_dark.svg#gh-dark-mode-only" width="420" alt="Windowed RFFT power spectrum" /><img src="./examples/02_spectral_fft/fft_spectrum_light.svg#gh-light-mode-only" width="420" alt="Windowed RFFT power spectrum" /> |
 
 | ODE Dynamics ([`03_ode_dynamics`](./examples/03_ode_dynamics/)) | Sparse PDE ([`05_sparse_pde`](./examples/05_sparse_pde/)) |
 | :---: | :---: |
-| <img src="./examples/03_ode_dynamics/ode_trajectory_dark.svg#gh-dark-mode-only" width="400" alt="RK4 damped oscillator trajectory" /><img src="./examples/03_ode_dynamics/ode_trajectory_light.svg#gh-light-mode-only" width="400" alt="RK4 damped oscillator trajectory" /> | <img src="./examples/05_sparse_pde/poisson_solution_dark.svg#gh-dark-mode-only" width="400" alt="1D Poisson CSR CG solution" /><img src="./examples/05_sparse_pde/poisson_solution_light.svg#gh-light-mode-only" width="400" alt="1D Poisson CSR CG solution" /> |
+| <img src="./examples/03_ode_dynamics/ode_trajectory_dark.svg#gh-dark-mode-only" width="420" alt="RK4 damped oscillator trajectory" /><img src="./examples/03_ode_dynamics/ode_trajectory_light.svg#gh-light-mode-only" width="420" alt="RK4 damped oscillator trajectory" /> | <img src="./examples/05_sparse_pde/poisson_solution_dark.svg#gh-dark-mode-only" width="420" alt="1D Poisson CSR CG solution" /><img src="./examples/05_sparse_pde/poisson_solution_light.svg#gh-light-mode-only" width="420" alt="1D Poisson CSR CG solution" /> |
 
 Additional folders: [Splines and Optimization](./examples/04_splines_and_opt/) and [NumPy and CSV Interop](./examples/06_numpy_interop/). Browse all interactive previews at [num.uplang.dev/examples](https://num.uplang.dev/examples).
 
 ## Benchmarks
 
-Measured on an isolated ephemeral GCP `n2-standard-8` VM (Intel Ice Lake Xeon 2.60GHz, 8 vCPU, 32 GB RAM, Ubuntu 24.04) with OS page caches dropped and verified FP64 checksums across all targets ([CI run](https://github.com/KennethanCeyer/up/actions/runs/49846533007)).
+> [!NOTE]
+> **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` (Intel Ice Lake Xeon @ 2.60 GHz, 8 vCPU, 32 GiB RAM, Ubuntu 24.04 LTS)** with OS page caches dropped before every suite and identical FP64 checksums verified across all targets ([CI run](https://github.com/KennethanCeyer/up/actions/runs/49846533007)).
+>
+> **Empirical validation posture:** `up.num` implements pure-`up` cache-blocked kernels without external C/Fortran BLAS; vendor-tuned OpenBLAS remains significantly faster on dense GEMM, while `up.num` competes directly with C++20/Rust on FFT, sparse CG, and broadcasting. If you encounter numerical edge cases or workload discrepancies, please open an [issue](https://github.com/KennethanCeyer/up.num/issues).
 
-<p align="center">
-  <img src="./docs/assets/bench_n2_dark.svg#gh-dark-mode-only" width="820" alt="up.num GCP n2-standard-8 benchmarks" />
-  <img src="./docs/assets/bench_n2_light.svg#gh-light-mode-only" width="820" alt="up.num GCP n2-standard-8 benchmarks" />
-</p>
+Toolchains compared: **`up.num`** (`up 0.2.0 -O3`, embedded libLLVM 18), **C++20** (`g++ -O3 -march=native`), **Rust** (`-C opt-level=3 -C target-cpu=native`), **Go** (`go build`), **Java 21** (OpenJDK 21 HotSpot C2 JIT, warmed), and **NumPy 2.5.5** (OpenBLAS/LAPACK).
+
+![up.num GCP n2-standard-8 benchmarks](./docs/assets/bench_n2_dark.svg#gh-dark-mode-only)
+![up.num GCP n2-standard-8 benchmarks](./docs/assets/bench_n2_light.svg#gh-light-mode-only)
 
 <details>
-<summary><strong>Full Measured Results on GCP n2-standard-8</strong> (median ms, lower is better)</summary>
+<summary>Full measured results table on GCP n2-standard-8 (median ms, lower is better)</summary>
 
 | Workload | `up.num` (`-O3`) | C++20 (`-O3 native`) | Rust (`-O3 native`) | Go | Java 21 JIT | NumPy 2.5.5 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -123,14 +143,13 @@ Measured on an isolated ephemeral GCP `n2-standard-8` VM (Intel Ice Lake Xeon 2.
 
 ## Documentation
 
-| Resource | Link |
+| Guide | What it covers |
 | --- | --- |
-| Live Website | [num.uplang.dev](https://num.uplang.dev) |
-| NumPy 1:1 Parity Matrix | [docs/numpy_parity.md](./docs/numpy_parity.md) |
-| Examples Gallery | [examples/](./examples/README.md) |
-| User Guide | [docs/GUIDE.md](./docs/GUIDE.md) |
-| API Reference (566 Symbols) | [docs/REFERENCE.md](./docs/REFERENCE.md) |
-| Interactive Benchmarks | [num.uplang.dev/benchmarks](https://num.uplang.dev/benchmarks) |
+| [User Guide](./docs/GUIDE.md) | `NdArray` memory layout, broadcasting, `.lazy()` fusion, `upflow` parallelism, linear algebra, FFT, ODEs, sparse solvers, and `.npy` I/O |
+| [NumPy 1:1 Parity Matrix](./docs/numpy_parity.md) | Function-by-function mapping from NumPy/SciPy APIs to idiomatic `up.num` receivers and functions |
+| [API Reference (566 Symbols)](./docs/REFERENCE.md) | Complete module, class, method, and function signatures across all `up.num` modules |
+| [Examples Gallery](./examples/README.md) | Six self-contained numerical programs with verified outputs and SVG visualizations |
+| [Interactive Website](https://num.uplang.dev) | Live browser playground, interactive benchmarks, and searchable docs at [num.uplang.dev](https://num.uplang.dev) |
 
 ## License
 

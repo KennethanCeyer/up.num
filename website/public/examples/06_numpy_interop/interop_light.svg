@@ -1,21 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="NumPy .npy and CSV roundtrip">
-<style>text{font-family:'Roboto Mono',ui-monospace,monospace}</style>
-<rect width="640" height="400" fill="#ffffff"/>
-<rect x="20" y="20" width="600" height="360" rx="8" fill="#fafafa" stroke="#eaeaea"/>
-<text x="40" y="54" fill="#101216" font-size="15" font-weight="700">NumPy .npy and CSV Roundtrip</text>
-<text x="40" y="76" fill="#52525b" font-size="11">4x4 IEEE 754 float64 array  roundtrip Frobenius error=0.000000000000</text>
-<line x1="40" y1="92" x2="600" y2="92" stroke="#eaeaea"/>
-<text x="40" y="138" fill="#52525b" font-size="12">NumPy .npy (v1.0)</text>
-<rect x="190" y="122" width="320" height="22" rx="3" fill="#f4f4f5"/>
-<rect x="190" y="122" width="320" height="22" rx="3" fill="#101216"/>
-<text x="524" y="138" fill="#101216" font-size="12" font-weight="600">256 B</text>
-<text x="40" y="194" fill="#52525b" font-size="12">2D CSV Text</text>
-<rect x="190" y="178" width="320" height="22" rx="3" fill="#f4f4f5"/>
-<rect x="190" y="178" width="60" height="22" rx="3" fill="#52525b"/>
-<text x="524" y="194" fill="#101216" font-size="12" font-weight="600">48 B</text>
-<rect x="40" y="236" width="560" height="92" rx="6" fill="#ffffff" stroke="#eaeaea"/>
-<text x="56" y="262" fill="#52525b" font-size="11">Header: \x93NUMPY v1.0  descr='&lt;f8'  fortran_order=False  shape=(4, 4)</text>
-<text x="56" y="286" fill="#101216" font-size="11">Row 0: [1.5, 2.0, 3.5, 4.0]   Row 3: [4.5, 5.0, 6.5, 7.0]</text>
-<text x="56" y="310" fill="#52525b" font-size="11">Lossless binary compatibility with numpy.load() and numpy.save()</text>
-<text x="40" y="364" fill="#52525b" font-size="10">Computed natively by up.num (npySave + npyLoad + csvSave + csvLoad)</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="306" viewBox="0 0 680 306" role="img" aria-label="NumPy .npy and CSV Roundtrip">
+  <style>
+    .title { font: 700 17px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #101216; }
+    .sub { font: 400 11.5px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #52525b; }
+    .lbl { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #52525b; }
+    .lbl-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #101216; }
+    .val { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #52525b; font-variant-numeric: tabular-nums; }
+    .val-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #101216; font-variant-numeric: tabular-nums; }
+    .cap { font: 400 10px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #52525b; }
+  </style>
+  <rect width="680" height="306" rx="10" fill="#ffffff"/>
+  <text x="24" y="34" class="title">NumPy .npy and CSV Roundtrip</text>
+  <text x="24" y="54" class="sub">4x4 IEEE 754 float64 array  |  roundtrip Frobenius error = 0.000000000000</text>
+  <line x1="260.0" y1="86" x2="260.0" y2="154" stroke="#eaeaea" stroke-width="1"/>
+  <line x1="364.0" y1="86" x2="364.0" y2="154" stroke="#eaeaea" stroke-width="1"/>
+  <line x1="468.0" y1="86" x2="468.0" y2="154" stroke="#eaeaea" stroke-width="1"/>
+  <line x1="572.0" y1="86" x2="572.0" y2="154" stroke="#eaeaea" stroke-width="1"/>
+  <line x1="156" y1="86" x2="156" y2="154" stroke="#101216" stroke-width="1.5"/>
+  <text x="146" y="106.0" text-anchor="end" class="lbl-hi">NumPy .npy (v1.0)</text>
+  <rect x="156" y="94" width="416.0" height="16" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
+  <text x="580.0" y="106.0" class="val-hi">256 B (lossless)</text>
+  <text x="146" y="138.0" text-anchor="end" class="lbl">2D CSV Text</text>
+  <rect x="156" y="126" width="78.0" height="16" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
+  <text x="242.0" y="138.0" class="val">48 B (human-readable)</text>
+  <rect x="24" y="172" width="632" height="72" rx="6" fill="#fafafa" stroke="#eaeaea" stroke-width="1"/>
+  <text x="38" y="192" class="cap">Header: \x93NUMPY v1.0  descr='&lt;f8'  fortran_order=False  shape=(4, 4)</text>
+  <text x="38" y="210" class="lbl-hi">Row 0: [1.5, 2.0, 3.5, 4.0]   Row 3: [4.5, 5.0, 6.5, 7.0]</text>
+  <text x="38" y="228" class="cap">Bit-exact binary compatibility with numpy.load() and numpy.save()</text>
+  <text x="24" y="292" class="cap">Computed natively by up.num (npySave + npyLoad + csvSave + csvLoad)</text>
 </svg>

@@ -727,26 +727,86 @@ func ifftn(spec: ComplexVec, shape: List<int>) -> ComplexVec {
     return ComplexVec(re, im)
 }
 
-## Worker routine computing row-wise 1D FFTs for rows [r0, r1) directly on shared CMem pointers.
+## Worker routine computing row-wise 1D FFTs for rows [r0, r1) directly in-place on shared CMem pointers with zero heap allocations.
 ##
 ## @param inPtr Raw pointer to contiguous [rows, cols] float64 input.
 ## @param outRePtr Raw pointer to [rows, cols] float64 output real buffer.
 ## @param outImPtr Raw pointer to [rows, cols] float64 output imag buffer.
 ## @param r0 Inclusive start row.
 ## @param r1 Exclusive end row.
-## @param cols Number of columns per row.
+## @param cols Number of columns per row (power of 2 uses in-place radix-2 butterfly; non-power-of-2 uses direct DFT).
 ## @return Number of rows transformed.
 func fftRowStripPtr(inPtr: Ptr, outRePtr: Ptr, outImPtr: Ptr, r0: int, r1: int, cols: int) -> int {
-    isP2 = fftIsPow2(cols)
+    isP2 = cols > 0 && (cols & (cols - 1)) == 0
     for r in range(r0, r1) {
-        rowRe = listFill(cols, 0.0)
-        rowIm = listFill(cols, 0.0)
         base = r * cols
-        for j in range(cols) { rowRe[j] = inPtr.readF64((base + j) * 8) }
-        vec = if isP2 { fftRadix2(rowRe, rowIm, false) } else { dftDirect(rowRe, rowIm, false) }
-        for j in range(cols) {
-            outRePtr.writeF64((base + j) * 8, vec.re[j])
-            outImPtr.writeF64((base + j) * 8, vec.im[j])
+        if isP2 {
+            # Copy input into output buffer and run zero-allocation in-place bit-reversal + radix-2 butterfly
+            for j in range(cols) {
+                outRePtr.writeF64((base + j) * 8, inPtr.readF64((base + j) * 8))
+                outImPtr.writeF64((base + j) * 8, 0.0)
+            }
+            j = 0
+            for i in range(1, cols) {
+                bit = cols >> 1
+                while (j & bit) != 0 {
+                    j = j ^ bit
+                    bit = bit >> 1
+                }
+                j = j ^ bit
+                if i < j {
+                    ri = outRePtr.readF64((base + i) * 8)
+                    rj = outRePtr.readF64((base + j) * 8)
+                    outRePtr.writeF64((base + i) * 8, rj)
+                    outRePtr.writeF64((base + j) * 8, ri)
+                }
+            }
+            length = 2
+            while length <= cols {
+                half = length >> 1
+                ang = -2.0 * NUM_PI / float(length)
+                wStepRe = math.cos(ang)
+                wStepIm = math.sin(ang)
+                start = 0
+                while start < cols {
+                    wRe = 1.0
+                    wIm = 0.0
+                    for k in range(half) {
+                        uIdx = (base + start + k) * 8
+                        vIdx = (base + start + k + half) * 8
+                        uRe = outRePtr.readF64(uIdx)
+                        uIm = outImPtr.readF64(uIdx)
+                        vRe0 = outRePtr.readF64(vIdx)
+                        vIm0 = outImPtr.readF64(vIdx)
+                        tRe = wRe * vRe0 - wIm * vIm0
+                        tIm = wRe * vIm0 + wIm * vRe0
+                        outRePtr.writeF64(uIdx, uRe + tRe)
+                        outImPtr.writeF64(uIdx, uIm + tIm)
+                        outRePtr.writeF64(vIdx, uRe - tRe)
+                        outImPtr.writeF64(vIdx, uIm - tIm)
+                        nwRe = wRe * wStepRe - wIm * wStepIm
+                        wIm = wRe * wStepIm + wIm * wStepRe
+                        wRe = nwRe
+                    }
+                    start += length
+                }
+                length = length << 1
+            }
+        } else {
+            # Zero-allocation direct DFT for non-power-of-2 widths
+            invN = -2.0 * NUM_PI / float(cols)
+            for k in range(cols) {
+                sRe = 0.0
+                sIm = 0.0
+                for j in range(cols) {
+                    x = inPtr.readF64((base + j) * 8)
+                    a = invN * float(k * j)
+                    sRe += x * math.cos(a)
+                    sIm += x * math.sin(a)
+                }
+                outRePtr.writeF64((base + k) * 8, sRe)
+                outImPtr.writeF64((base + k) * 8, sIm)
+            }
         }
     }
     return r1 - r0

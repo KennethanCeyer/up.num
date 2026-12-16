@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 566 exported symbols across 11 modules.
+Complete API reference for `up.num` covering 567 exported symbols across 11 modules.
 
 ## Modules
 
@@ -11,7 +11,7 @@ Complete API reference for `up.num` covering 566 exported symbols across 11 modu
 | [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 165 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
 | [Linear Algebra](#linalg) | `src/linalg.up` | 71 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, QR, Jacobi eigendecomposition, SVD, and solvers. |
 | [FFT and Spectral Analysis](#fft) | `src/fft.up` | 49 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
-| [Random Number Generation](#random) | `src/random.up` | 31 | Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
+| [Random Number Generation](#random) | `src/random.up` | 32 | Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
 | [Calculus and ODE Solvers](#calculus) | `src/calculus.up` | 24 | Polynomial fitting, discrete gradients, trapezoidal and adaptive Simpson quadrature, RK4 ODE integration, root finding, and optimization. |
 | [Sparse Matrices](#sparse) | `src/sparse.up` | 12 | Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, and Conjugate Gradient solver. |
 | [NumPy and CSV I/O](#io) | `src/io.up` | 23 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
@@ -4913,7 +4913,7 @@ Returns: Reconstructed ComplexVec in row-major order.
 func fftRowStripPtr(inPtr: Ptr, outRePtr: Ptr, outImPtr: Ptr, r0: int, r1: int, cols: int) -> int
 ```
 
-Worker routine computing row-wise 1D FFTs for rows [r0, r1) directly on shared CMem pointers.
+Worker routine computing row-wise 1D FFTs for rows [r0, r1) directly in-place on shared CMem pointers with zero heap allocations.
 
 Parameters:
 - `inPtr`: Raw pointer to contiguous [rows, cols] float64 input.
@@ -4921,7 +4921,7 @@ Parameters:
 - `outImPtr`: Raw pointer to [rows, cols] float64 output imag buffer.
 - `r0`: Inclusive start row.
 - `r1`: Exclusive end row.
-- `cols`: Number of columns per row.
+- `cols`: Number of columns per row (power of 2 uses in-place radix-2 butterfly; non-power-of-2 uses direct DFT).
 
 Returns: Number of rows transformed.
 
@@ -5117,13 +5117,26 @@ Parameters:
 
 Returns: Mixed 64-bit integer used for seeding Xoshiro256** lanes.
 
+### `splitMix64Mix`
+
+```up
+func splitMix64Mix(z: int) -> int
+```
+
+Advance a 64-bit SplitMix64 scalar state value without heap allocation.
+
+Parameters:
+- `z`: Current 64-bit state value.
+
+Returns: Mixed 64-bit pseudo-random integer.
+
 ### `rngUniformChunkPtr`
 
 ```up
 func rngUniformChunkPtr(outPtr: Ptr, start: int, stop: int, lo: float, hi: float, chunkSeed: int) -> int
 ```
 
-Fill a contiguous float64 buffer slice [start, stop) with uniform samples using a deterministic chunk seed.
+Fill a contiguous float64 buffer slice [start, stop) with uniform samples using zero-allocation stack Xoshiro256**.
 
 Parameters:
 - `outPtr`: Raw pointer to the destination float64 buffer.
@@ -5141,7 +5154,7 @@ Returns: Number of samples generated.
 func rngNormalChunkPtr(outPtr: Ptr, start: int, stop: int, mean: float, std: float, chunkSeed: int) -> int
 ```
 
-Fill a contiguous float64 buffer slice [start, stop) with normal samples using a deterministic chunk seed.
+Fill a contiguous float64 buffer slice [start, stop) with normal samples using zero-allocation stack Xoshiro256** + Box-Muller.
 
 Parameters:
 - `outPtr`: Raw pointer to the destination float64 buffer.

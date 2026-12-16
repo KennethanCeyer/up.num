@@ -1,6 +1,6 @@
 # up.num User Guide
 
-This guide walks through common numerical workflows in `up.num`, from installation and array creation through linear algebra, spectral analysis, differential equations, sparse solvers, and NumPy file exchange.
+This guide explains the architecture, memory representation, execution model, and numerical workflows of `up.num` — from strided `NdArray` views and zero-allocation `.lazy()` fusion through cache-blocked linear algebra, spectral FFTs, differential equations, sparse iterative solvers, and NumPy binary interop.
 
 ## Installation
 
@@ -17,9 +17,35 @@ Or declare it in `upkg.toml` and run `up pkg install`:
 "up.num" = "0.1.0"
 ```
 
-## Array Creation and Memory Layout
+Always compile numerical workloads with `-O3` (`up run -O3` or `up build -O3`) so LLVM 18 auto-vectorizes contiguous float64 loops and inlines stride indexing.
 
-`NdArray` stores IEEE 754 float64 elements in row-major (C order) layout alongside explicit `shape`, `strides`, and `offset` metadata. Construct arrays with factory helpers:
+## Architecture Overview
+
+![up.num architecture pipeline](./assets/pipeline_overview_dark.svg#gh-dark-mode-only)
+![up.num architecture pipeline](./assets/pipeline_overview_light.svg#gh-light-mode-only)
+
+| Module | Core Types & Functions | Primary Responsibility |
+| --- | --- | --- |
+| `ndarray.up` | `NdArray`, `ndZeros`, `ndEye`, `ndLinspace`, `reshape`, `T` | Row-major IEEE 754 `float64` buffer with explicit `shape`, `strides`, and `offset` |
+| `ops.up` | `ndAdd`, `ndMeanAxis`, `softmax`, `ndCov`, `ndHistogram` | Trailing-dimension broadcasting, ufuncs, axis reductions, and descriptive statistics |
+| `lazy.up` | `LazyExpr`, `.lazy()`, `.parallel(w)` | Zero-allocation expression DAG with affine fusion and single-pass evaluation |
+| `stream.up` | `watchValue`, `.stream()`, `.ema()`, `.threshold()` | Reactive numeric streams for rolling statistics and real-time telemetry |
+| `linalg.up` | `ndMatmul`, `ndMatmulPar`, `linalgSolve`, `qrDecomp`, `svd`, `eigh` | 32x32 cache-blocked GEMM, LU/QR/Cholesky/SVD/eigen decompositions |
+| `fft.up` | `ComplexVec`, `fft`, `ifft`, `rfft`, `fftFreq`, `windowHann` | Iterative radix-2 Cooley-Tukey FFT with arbitrary-length DFT fallback |
+| `calculus.up` | `quadAdaptive`, `odeRk4`, `rootBrentq`, `cubicSplineFit`, `minimizeNelderMead` | Numerical integration, ODE solvers, root finding, splines, and derivative-free optimization |
+| `sparse.up` | `CsrMatrix`, `csrFromDense`, `csrCgSolve` | Compressed Sparse Row storage and Conjugate Gradient solver for SPD systems |
+| `random.up` | `NumRng`, `ndRandn`, `normalParallel` | Deterministic Xoshiro256** PRNG with Box-Muller Gaussian sampling |
+| `io.up` | `npySave`, `npyLoad`, `csvSave`, `csvLoad` | Binary NumPy `.npy` (v1.0/v2.0, `<f8`/`<f4`) and 2D CSV exchange |
+
+## Array Creation and Strided Memory Layout
+
+![NdArray strided memory layout](./assets/ndarray_layout_dark.svg#gh-dark-mode-only)
+![NdArray strided memory layout](./assets/ndarray_layout_light.svg#gh-light-mode-only)
+
+`NdArray` stores IEEE 754 `float64` elements in a contiguous flat buffer paired with `shape`, `strides` (in elements, C row-major order), and `offset`. For a 2D array of shape `[R, C]`, element `(r, c)` lives at `data[offset + r * strides[0] + c * strides[1]]`.
+
+- **Zero-copy metadata operations**: `T()` swaps `shape` and `strides`, and `sliceAxis0(start, stop)` advances `offset` without copying the backing elements.
+- **Contiguous fast path**: When `isContiguous()` holds and two arrays share identical shapes, `up.num` bypasses multi-dimensional coordinate decoding and executes a flat linear loop that LLVM 18 auto-vectorizes with AVX2/NEON.
 
 ```up
 import up.num
@@ -50,9 +76,9 @@ func main() {
 }
 ```
 
-## Broadcasting and Elementwise Operations
+## Broadcasting, Elementwise Ops, and `.lazy()` Fusion
 
-Binary operators follow NumPy trailing-dimension broadcasting rules. When shapes match and both inputs are contiguous, `up.num` runs a direct flat loop with no stride overhead.
+Binary operators follow NumPy trailing-dimension broadcasting rules: shapes are aligned from the rightmost axis, and dimensions are compatible when equal or when one equals `1`. A broadcast dimension uses stride `0`, avoiding materializing expanded copies.
 
 ```up
 import up.num
@@ -69,11 +95,32 @@ func main() {
 }
 ```
 
+### Avoiding Intermediate Allocations with `.lazy()`
+
+Chaining eager array operations allocates one temporary `NdArray` per stage. Calling `.lazy()` defers execution into a fused expression graph, folding consecutive scalar affine operations (`* a + b`) algebraically and evaluating the entire chain in a single cache-friendly pass:
+
+```up
+import up.num
+
+func main() {
+    signal = ndLinspace(-2.0, 2.0, 128)
+    fused = signal.lazy().mulScalar(2.0).addScalar(0.5).clip(-1.0, 3.0).relu().sum()
+    print("fused:", formatFloat(fused, 4))
+}
+```
+
 Statistical reductions cover `ndSum`, `ndMean`, `ndVar`, `ndStd`, `ndMedian`, `ndQuantile`, `ndPercentile`, `ndCov`, `ndCorrcoef`, and `ndHistogram`.
 
 ## Linear Algebra and Decompositions
 
-Dense matrix multiplication (`ndMatmul`) uses a 32x32 cache-blocked `i-p-j` loop with 4 way inner unrolling. For larger matrices, `ndMatmulPar(a, b, workers)` splits row strips across native OS threads via `up` / `down` flows on shared `CMem` buffers.
+Dense matrix multiplication (`ndMatmul`) uses a 32x32 cache-blocked `i-p-j` loop order with 4-way inner unrolling so the inner loop streams sequentially across L1-resident rows of `B` and `C`. For larger matrices (`N >= 256`), `ndMatmulPar(a, b, workers)` partitions row strips across native OS threads via `up` / `down` flows over shared `CMem` buffers.
+
+| Decomposition | Function | Complexity | Typical Use Case |
+| --- | --- | --- | --- |
+| LU (partial pivoting) | `linalgSolve`, `linalgDet`, `linalgInv` | `O(2/3 n^3)` | General square linear systems `Ax = b` |
+| Householder QR | `qrDecomp` | `O(2 m n^2)` | Overdetermined least squares, orthogonal basis |
+| Thin SVD | `svd`, `linalgMatrixRank`, `linalgCond` | `O(m n^2)` | Low-rank approximation, pseudoinverse, conditioning |
+| Symmetric Eigen | `eigh` | `O(n^3)` | PCA covariance spectra, modal vibration analysis |
 
 ```up
 import up.num
@@ -100,7 +147,7 @@ func main() {
 
 ## FFT and Spectral Analysis
 
-`fft` runs an iterative radix-2 Cooley-Tukey butterfly pass for power-of-2 lengths and falls back to direct DFT for arbitrary lengths. `rfft` returns the non-negative half-spectrum (`n / 2 + 1` bins) for real signals.
+`fft` runs an iterative in-place radix-2 Cooley-Tukey butterfly pass with bit-reversal permutation for power-of-2 lengths (`O(N log N)`) and falls back automatically to direct DFT for non-power-of-2 lengths. For real-valued signals, `rfft` exploits Hermitian symmetry to return only the `N / 2 + 1` non-negative frequency bins. Always apply a taper window (`windowHann`, `windowHamming`, or `windowBlackman`) before spectral estimation to reduce spectral leakage.
 
 ```up
 import up.num
@@ -119,9 +166,11 @@ func main() {
 }
 ```
 
-## Calculus and ODE Solvers
+## Calculus, Splines, and ODE Solvers
 
-Integrate sampled data with `trapz`, integrate callbacks with `simpson` or `quadAdaptive`, solve initial value problems with `odeRk4`, and locate roots with `rootBisect` or `rootNewton`.
+- **Quadrature**: Use `trapz` for tabulated samples, `simpson` for uniform grids, and `quadAdaptive` (recursive Simpson with error tolerance) for smooth callbacks.
+- **Initial Value Problems**: `odeRk4` integrates `dy/dt = f(t, y)` with classical 4th-order Runge-Kutta (`O(h^4)` global error).
+- **Root Finding & Optimization**: Use `rootBisect` or `rootBrentq` when you have a sign-changing bracket `[a, b]`, `rootNewton` when an analytic derivative `f'(x)` is available, and `minimizeNelderMead` for smooth derivative-free multidimensional objectives.
 
 ```up
 import math
@@ -146,7 +195,7 @@ func main() {
 
 ## Sparse Matrices and NumPy Interop
 
-For large sparse symmetric positive definite systems, construct a `CsrMatrix` directly or convert with `csrFromDense` and solve via `csrCgSolve`.
+Dense storage scales as `O(N^2)` bytes and becomes prohibitive for finite-difference PDE grids or graph Laplacians. `CsrMatrix` stores only non-zero entries in three flat arrays (`values`, `colIdx`, `rowPtr`), reducing matrix-vector products to `O(nnz)`. For symmetric positive definite (SPD) systems, `csrCgSolve` converges in `O(sqrt(cond(A)))` iterations without forming dense factorizations.
 
 ```up
 import up.num
@@ -158,7 +207,7 @@ func main() {
 }
 ```
 
-Exchange arrays with Python, NumPy, or external analysis tools using `.npy` (v1.0/v2.0, `<f8` and `<f4`) or 2D CSV files:
+Exchange arrays losslessly with Python/NumPy using `.npy` (v1.0/v2.0, little-endian `<f8` and `<f4`, C-contiguous) or 2D CSV files:
 
 ```up
 import up.num
@@ -171,3 +220,13 @@ func main() {
     print("loaded:", loaded.toStr())
 }
 ```
+
+## Performance and Numerical Stability Tips
+
+1. **Compile with `-O3`**: Debug builds (`-O0`) skip LLVM vectorization and loop unrolling; benchmark and deploy with `up build -O3`.
+2. **Use `.lazy()` for multi-step elementwise transforms**: Fusing `scale -> bias -> clip -> relu -> sum` removes intermediate heap allocations and reduces memory bandwidth.
+3. **Prefer `linalgSolve` over `linalgInv`**: Solving `Ax = b` directly via LU factorization is faster and more numerically accurate than computing `A^-1 * b`.
+4. **Check conditioning before trusting dense solves**: High `linalgCond(a)` (`> 1e10`) indicates near-singularity; switch to QR least squares or Tikhonov regularization (`A^T A + lambda I`).
+5. **Seed `NumRng` explicitly**: Every simulation and Monte Carlo run is bit-reproducible across Linux, macOS, and Windows when initialized with an explicit integer seed.
+
+See [docs/REFERENCE.md](./REFERENCE.md) for all 566 exported symbols and [docs/numpy_parity.md](./numpy_parity.md) for the NumPy 1:1 migration table.
