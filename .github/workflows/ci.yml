@@ -23,7 +23,7 @@ jobs:
             os: ubuntu-latest
             coverage_gate: true
           - label: macOS arm64
-            os: macos-14
+            os: macos-latest
             coverage_gate: false
           - label: Windows x86_64
             os: windows-latest
@@ -54,7 +54,6 @@ jobs:
           printf '%s\n' "$VER_OUT"
           if [ "${{ runner.os }}" = "Linux" ]; then
             printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"
-            echo "UP_BACKEND=embedded" >> "$GITHUB_ENV"
           else
             if printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"; then
               echo "UP_BACKEND=embedded" >> "$GITHUB_ENV"
