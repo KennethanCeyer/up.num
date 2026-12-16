@@ -3,6 +3,7 @@
 *.exe
 *.bin
 *.npy
+*.npz
 /tmp/
 website/dist/
 website/.ssr/

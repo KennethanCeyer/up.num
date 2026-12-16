@@ -1,70 +1,54 @@
-# NumPy .npy and CSV Interoperability Roundtrip
+# NumPy .npy, .npz, and CSV Interoperability Roundtrip
+# Install deps once: (cd examples && up pkg install)
 # Run from repo root: up run -O3 examples/06_numpy_interop/main.up
 
-import bytes
-import file
 import up.num
+import up.plot
 
-func renderInteropSvg(npyBytes: int, csvBytes: int, err: float, dark: bool) -> str {
-    bg = dark ? "#000000" : "#ffffff"
-    panel = dark ? "#0a0a0a" : "#fafafa"
-    ink = dark ? "#ffffff" : "#101216"
-    muted = dark ? "#a1a1aa" : "#52525b"
-    border = dark ? "#262626" : "#eaeaea"
-    track = dark ? "#18181b" : "#f4f4f5"
-
-    sb = StrBuf()
-    sb.append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 400\" width=\"640\" height=\"400\" role=\"img\" aria-label=\"NumPy .npy and CSV roundtrip\">\n")
-    sb.append("<style>text{font-family:'Roboto Mono',ui-monospace,monospace}</style>\n")
-    sb.append("<rect width=\"640\" height=\"400\" fill=\"" + bg + "\"/>\n")
-    sb.append("<rect x=\"20\" y=\"20\" width=\"600\" height=\"360\" rx=\"8\" fill=\"" + panel + "\" stroke=\"" + border + "\"/>\n")
-    sb.append("<text x=\"40\" y=\"54\" fill=\"" + ink + "\" font-size=\"15\" font-weight=\"700\">NumPy .npy and CSV Roundtrip</text>\n")
-    sb.append("<text x=\"40\" y=\"76\" fill=\"" + muted + "\" font-size=\"11\">4x4 IEEE 754 float64 array  roundtrip Frobenius error=" + formatFloat(err, 12) + "</text>\n")
-    sb.append("<line x1=\"40\" y1=\"92\" x2=\"600\" y2=\"92\" stroke=\"" + border + "\"/>\n")
-
-    sb.append("<text x=\"40\" y=\"138\" fill=\"" + muted + "\" font-size=\"12\">NumPy .npy (v1.0)</text>\n")
-    sb.append("<rect x=\"190\" y=\"122\" width=\"320\" height=\"22\" rx=\"3\" fill=\"" + track + "\"/>\n")
-    sb.append("<rect x=\"190\" y=\"122\" width=\"320\" height=\"22\" rx=\"3\" fill=\"" + ink + "\"/>\n")
-    sb.append("<text x=\"524\" y=\"138\" fill=\"" + ink + "\" font-size=\"12\" font-weight=\"600\">" + str(npyBytes) + " B</text>\n")
-
-    cw = (csvBytes * 320) / npyBytes
-    if cw < 12 { cw = 12 }
-    sb.append("<text x=\"40\" y=\"194\" fill=\"" + muted + "\" font-size=\"12\">2D CSV Text</text>\n")
-    sb.append("<rect x=\"190\" y=\"178\" width=\"320\" height=\"22\" rx=\"3\" fill=\"" + track + "\"/>\n")
-    sb.append("<rect x=\"190\" y=\"178\" width=\"" + str(cw) + "\" height=\"22\" rx=\"3\" fill=\"" + muted + "\"/>\n")
-    sb.append("<text x=\"524\" y=\"194\" fill=\"" + ink + "\" font-size=\"12\" font-weight=\"600\">" + str(csvBytes) + " B</text>\n")
-
-    sb.append("<rect x=\"40\" y=\"236\" width=\"560\" height=\"92\" rx=\"6\" fill=\"" + bg + "\" stroke=\"" + border + "\"/>\n")
-    sb.append("<text x=\"56\" y=\"262\" fill=\"" + muted + "\" font-size=\"11\">Header: \\x93NUMPY v1.0  descr='&lt;f8'  fortran_order=False  shape=(4, 4)</text>\n")
-    sb.append("<text x=\"56\" y=\"286\" fill=\"" + ink + "\" font-size=\"11\">Row 0: [1.5, 2.0, 3.5, 4.0]   Row 3: [4.5, 5.0, 6.5, 7.0]</text>\n")
-    sb.append("<text x=\"56\" y=\"310\" fill=\"" + muted + "\" font-size=\"11\">Lossless binary compatibility with numpy.load() and numpy.save()</text>\n")
-    sb.append("<text x=\"40\" y=\"364\" fill=\"" + muted + "\" font-size=\"10\">Computed natively by up.num (npySave + npyLoad + csvSave + csvLoad)</text>\n")
-    sb.append("</svg>\n")
-    return sb.str()
+func buildInteropFigure(npyBytes: int, npzBytes: int, csvBytes: int, err: float, th: PlotTheme) -> Figure {
+    labels = ["NumPy .npy (v1.0)", "NumPy .npz (ZIP)", "2D CSV Text"]
+    sizes = [float(npyBytes), float(npzBytes), float(csvBytes)]
+    sub = "4x4 float64 array | lossless roundtrip Frobenius err=" + formatFloat(err, 12)
+    return figureSize(680, 340)
+        .setTheme(th)
+        .setTitle("NumPy .npy, .npz, and CSV Roundtrip")
+        .setSubtitle(sub)
+        .setXLabel("Serialized Size (Bytes)")
+        .addHorizontalBar("Format Size (B)", labels, sizes, "")
 }
 
 func main() {
-    raw = ndMat(4, 4, [
-        1.5, 2.0, 3.5, 4.0,
-        2.5, 3.0, 4.5, 5.0,
-        3.5, 4.0, 5.5, 6.0,
-        4.5, 5.0, 6.5, 7.0
-    ])
+    raw = [
+        [1.5, 2.0, 3.5, 4.0],
+        [2.5, 3.0, 4.5, 5.0],
+        [3.5, 4.0, 5.5, 6.0],
+        [4.5, 5.0, 6.5, 7.0]
+    ].toNdArray()
 
     npyPath = "examples/06_numpy_interop/matrix.npy"
-    writtenNpy = npySave(npyPath, raw)
+    writtenNpy = raw.saveNpy(npyPath)
     loadedNpy = npyLoad(npyPath)
-    npyErr = linalgNormFrob(ndSub(raw, loadedNpy))
+    npyErr = raw.sub(loadedNpy).norm()
+
+    npzPath = "examples/06_numpy_interop/matrix.npz"
+    writtenNpz = npzSave(npzPath, ["matrix"], [raw])
+    loadedArchive = npzLoad(npzPath)
+    npzErr = raw.sub(loadedArchive.get("matrix")).norm()
 
     csvPath = "examples/06_numpy_interop/matrix.csv"
-    writtenCsv = csvSave(csvPath, raw)
+    writtenCsv = raw.saveCsv(csvPath)
     loadedCsv = csvLoad(csvPath)
-    csvErr = linalgNormFrob(ndSub(raw, loadedCsv))
+    csvErr = raw.sub(loadedCsv).norm()
 
-    _ = file.writeBytes("examples/06_numpy_interop/interop_dark.svg", bytes.fromStr(renderInteropSvg(writtenNpy, writtenCsv, npyErr, true)))
-    _ = file.writeBytes("examples/06_numpy_interop/interop_light.svg", bytes.fromStr(renderInteropSvg(writtenNpy, writtenCsv, npyErr, false)))
+    maxErr = npyErr
+    if npzErr > maxErr { maxErr = npzErr }
+    if csvErr > maxErr { maxErr = csvErr }
+
+    saveSvg("examples/06_numpy_interop/interop_dark.svg", buildInteropFigure(writtenNpy, writtenNpz, writtenCsv, maxErr, themeDark()))
+    saveSvg("examples/06_numpy_interop/interop_light.svg", buildInteropFigure(writtenNpy, writtenNpz, writtenCsv, maxErr, themeLight()))
 
     print("npy_bytes =", writtenNpy, "rows =", loadedNpy.shape[0], "cols =", loadedNpy.shape[1], "err =", formatFloat(npyErr, 12))
+    print("npz_bytes =", writtenNpz, "entries =", len(loadedArchive.names), "err =", formatFloat(npzErr, 12))
     print("csv_bytes =", writtenCsv, "rows =", loadedCsv.shape[0], "cols =", loadedCsv.shape[1], "err =", formatFloat(csvErr, 12))
     print("row_0 =", loadedNpy.get2(0, 0), loadedNpy.get2(0, 1), loadedNpy.get2(0, 2), loadedNpy.get2(0, 3))
 }

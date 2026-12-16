@@ -1,38 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="412" viewBox="0 0 680 412" role="img" aria-label="1D Poisson PDE via CSR Conjugate Gradient">
-  <style>
-    .title { font: 700 17px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #ffffff; }
-    .sub { font: 400 11.5px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #a1a1aa; }
-    .tick { font: 500 10px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #a1a1aa; font-variant-numeric: tabular-nums; }
-    .ann { font: 700 10px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #ffffff; font-variant-numeric: tabular-nums; }
-    .cap { font: 400 10px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #a1a1aa; }
-  </style>
-  <rect width="680" height="412" rx="10" fill="#000000"/>
-  <text x="24" y="34" class="title">1D Poisson PDE via CSR Conjugate Gradient</text>
-  <text x="24" y="54" class="sub">N = 64 grid  |  nnz = 190 (4.6% density)  |  max analytical error = 0.000195</text>
-  <line x1="68.0" y1="326.0" x2="648.0" y2="326.0" stroke="#262626" stroke-width="1"/>
-  <text x="58.0" y="329.5" text-anchor="end" class="tick">0.00</text>
-  <line x1="68.0" y1="265.5" x2="648.0" y2="265.5" stroke="#262626" stroke-width="1"/>
-  <text x="58.0" y="269.0" text-anchor="end" class="tick">0.03</text>
-  <line x1="68.0" y1="205.0" x2="648.0" y2="205.0" stroke="#262626" stroke-width="1"/>
-  <text x="58.0" y="208.5" text-anchor="end" class="tick">0.06</text>
-  <line x1="68.0" y1="144.5" x2="648.0" y2="144.5" stroke="#262626" stroke-width="1"/>
-  <text x="58.0" y="148.0" text-anchor="end" class="tick">0.09</text>
-  <line x1="68.0" y1="84.0" x2="648.0" y2="84.0" stroke="#262626" stroke-width="1"/>
-  <text x="58.0" y="87.5" text-anchor="end" class="tick">0.125</text>
-  <line x1="68.0" y1="84.0" x2="68.0" y2="326.0" stroke="#262626" stroke-width="1"/>
-  <text x="68.0" y="343.0" text-anchor="middle" class="tick">0.00</text>
-  <line x1="213.0" y1="84.0" x2="213.0" y2="326.0" stroke="#262626" stroke-width="1"/>
-  <text x="213.0" y="343.0" text-anchor="middle" class="tick">0.25</text>
-  <line x1="358.0" y1="84.0" x2="358.0" y2="326.0" stroke="#262626" stroke-width="1"/>
-  <text x="358.0" y="343.0" text-anchor="middle" class="tick">0.50</text>
-  <line x1="503.0" y1="84.0" x2="503.0" y2="326.0" stroke="#262626" stroke-width="1"/>
-  <text x="503.0" y="343.0" text-anchor="middle" class="tick">0.75</text>
-  <line x1="648.0" y1="84.0" x2="648.0" y2="326.0" stroke="#262626" stroke-width="1"/>
-  <text x="648.0" y="343.0" text-anchor="middle" class="tick">1.00</text>
-  <line x1="68.0" y1="84.0" x2="68.0" y2="326.0" stroke="#ffffff" stroke-width="1.5"/>
-  <line x1="68.0" y1="326.0" x2="648.0" y2="326.0" stroke="#ffffff" stroke-width="1.5"/>
-  <path d="M 89.3 326.0 L 89.3 320.3 L 99.1 308.0 L 108.9 295.6 L 118.8 283.5 L 128.6 271.4 L 138.5 259.6 L 148.2 247.8 L 158.0 236.1 L 167.9 224.7 L 177.6 213.7 L 187.4 202.8 L 197.3 192.3 L 207.1 182.3 L 216.9 172.3 L 226.8 162.9 L 236.6 153.8 L 246.4 145.2 L 256.2 136.9 L 266.0 129.3 L 275.9 122.0 L 285.6 115.1 L 295.4 108.9 L 305.3 103.2 L 315.0 97.9 L 324.8 93.2 L 334.8 89.0 L 344.6 85.6 L 354.3 82.5 L 364.2 80.3 L 374.0 78.4 L 383.7 77.3 L 393.6 76.6 L 403.4 76.6 L 413.3 77.3 L 423.0 78.4 L 432.8 80.3 L 442.8 82.5 L 452.5 85.6 L 462.3 89.0 L 472.2 93.2 L 482.0 97.9 L 491.7 103.2 L 501.6 108.9 L 511.4 115.1 L 521.1 122.0 L 531.0 129.3 L 540.8 136.9 L 550.7 145.2 L 560.5 153.8 L 570.3 162.9 L 580.1 172.3 L 589.9 182.3 L 599.7 192.3 L 609.6 202.8 L 619.4 213.7 L 629.1 224.7 L 639.0 236.1 L 648.9 247.8 L 658.6 259.6 L 668.5 271.4 L 678.3 283.5 L 688.1 295.6 L 697.9 308.0 L 707.7 320.3 L 707.7 326.0 Z" fill="#ffffff" fill-opacity="0.12"/>
-  <polyline fill="none" stroke="#ffffff" stroke-width="2.2" points="89.3,320.3 99.1,308.0 108.9,295.6 118.8,283.5 128.6,271.4 138.5,259.6 148.2,247.8 158.0,236.1 167.9,224.7 177.6,213.7 187.4,202.8 197.3,192.3 207.1,182.3 216.9,172.3 226.8,162.9 236.6,153.8 246.4,145.2 256.2,136.9 266.0,129.3 275.9,122.0 285.6,115.1 295.4,108.9 305.3,103.2 315.0,97.9 324.8,93.2 334.8,89.0 344.6,85.6 354.3,82.5 364.2,80.3 374.0,78.4 383.7,77.3 393.6,76.6 403.4,76.6 413.3,77.3 423.0,78.4 432.8,80.3 442.8,82.5 452.5,85.6 462.3,89.0 472.2,93.2 482.0,97.9 491.7,103.2 501.6,108.9 511.4,115.1 521.1,122.0 531.0,129.3 540.8,136.9 550.7,145.2 560.5,153.8 570.3,162.9 580.1,172.3 589.9,182.3 599.7,192.3 609.6,202.8 619.4,213.7 629.1,224.7 639.0,236.1 648.9,247.8 658.6,259.6 668.5,271.4 678.3,283.5 688.1,295.6 697.9,308.0 707.7,320.3"/>
-  <text x="358.0" y="87.4" text-anchor="middle" class="ann">u(0.5) = 0.125</text>
-  <text x="24" y="398" class="cap">Computed natively by up.num (CsrMatrix + csrCgSolve) via examples/05_sparse_pde/main.up</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 400" width="680" height="400" role="img" aria-label="1D Poisson PDE via CSR Conjugate Gradient">
+<rect width="680" height="400" rx="8" fill="#0a0a0a" stroke="#262626" stroke-width="1" />
+<text x="28" y="34" fill="#f5f5f5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="700">1D Poisson PDE via CSR Conjugate Gradient</text>
+<text x="28" y="53" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">N=64 grid | nnz=190 | density=4.6% | max err=0.000195</text>
+<rect x="72.0" y="78.0" width="580.0" height="264.0" fill="#111111" stroke="#262626" stroke-width="1" />
+<line x1="72.0" y1="342.0" x2="652.0" y2="342.0" stroke="#222222" stroke-width="1" />
+<text x="62.0" y="346.0" text-anchor="end" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">0</text>
+<line x1="72.0" y1="289.2" x2="652.0" y2="289.2" stroke="#222222" stroke-width="1" />
+<text x="62.0" y="293.2" text-anchor="end" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">0.2</text>
+<line x1="72.0" y1="236.4" x2="652.0" y2="236.4" stroke="#222222" stroke-width="1" />
+<text x="62.0" y="240.4" text-anchor="end" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">0.4</text>
+<line x1="72.0" y1="183.6" x2="652.0" y2="183.6" stroke="#222222" stroke-width="1" />
+<text x="62.0" y="187.6" text-anchor="end" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">0.6</text>
+<line x1="72.0" y1="130.8" x2="652.0" y2="130.8" stroke="#222222" stroke-width="1" />
+<text x="62.0" y="134.8" text-anchor="end" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">0.8</text>
+<line x1="72.0" y1="78.0" x2="652.0" y2="78.0" stroke="#222222" stroke-width="1" />
+<text x="62.0" y="82.0" text-anchor="end" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">1</text>
+<line x1="72.0" y1="78.0" x2="72.0" y2="342.0" stroke="#222222" stroke-width="1" />
+<text x="72.0" y="362.0" text-anchor="middle" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">0</text>
+<line x1="188.0" y1="78.0" x2="188.0" y2="342.0" stroke="#222222" stroke-width="1" />
+<text x="188.0" y="362.0" text-anchor="middle" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">0.2</text>
+<line x1="304.0" y1="78.0" x2="304.0" y2="342.0" stroke="#222222" stroke-width="1" />
+<text x="304.0" y="362.0" text-anchor="middle" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">0.4</text>
+<line x1="420.0" y1="78.0" x2="420.0" y2="342.0" stroke="#222222" stroke-width="1" />
+<text x="420.0" y="362.0" text-anchor="middle" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">0.6</text>
+<line x1="536.0" y1="78.0" x2="536.0" y2="342.0" stroke="#222222" stroke-width="1" />
+<text x="536.0" y="362.0" text-anchor="middle" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">0.8</text>
+<line x1="652.0" y1="78.0" x2="652.0" y2="342.0" stroke="#222222" stroke-width="1" />
+<text x="652.0" y="362.0" text-anchor="middle" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">1</text>
+<polygon points="80.9,342.0 80.9,329.2 89.8,316.5 98.8,303.8 107.7,291.3 116.6,278.8 125.5,266.5 134.5,254.4 143.4,242.4 152.3,230.7 161.2,219.3 170.2,208.1 179.1,197.3 188.0,186.8 196.9,176.7 205.8,166.9 214.8,157.6 223.7,148.6 232.6,140.2 241.5,132.2 250.5,124.7 259.4,117.7 268.3,111.2 277.2,105.3 286.2,99.9 295.1,95.1 304.0,90.9 312.9,87.2 321.8,84.2 330.8,81.7 339.7,79.9 348.6,78.6 357.5,78.0 366.5,78.0 375.4,78.6 384.3,79.9 393.2,81.7 402.2,84.2 411.1,87.2 420.0,90.9 428.9,95.1 437.8,99.9 446.8,105.3 455.7,111.2 464.6,117.7 473.5,124.7 482.5,132.2 491.4,140.2 500.3,148.6 509.2,157.6 518.2,166.9 527.1,176.7 536.0,186.8 544.9,197.3 553.8,208.1 562.8,219.3 571.7,230.7 580.6,242.4 589.5,254.4 598.5,266.5 607.4,278.8 616.3,291.3 625.2,303.8 634.2,316.5 643.1,329.2 643.1,342.0" fill="#ffffff" fill-opacity="0.22" />
+<polyline fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="80.9,329.2 89.8,316.5 98.8,303.8 107.7,291.3 116.6,278.8 125.5,266.5 134.5,254.4 143.4,242.4 152.3,230.7 161.2,219.3 170.2,208.1 179.1,197.3 188.0,186.8 196.9,176.7 205.8,166.9 214.8,157.6 223.7,148.6 232.6,140.2 241.5,132.2 250.5,124.7 259.4,117.7 268.3,111.2 277.2,105.3 286.2,99.9 295.1,95.1 304.0,90.9 312.9,87.2 321.8,84.2 330.8,81.7 339.7,79.9 348.6,78.6 357.5,78.0 366.5,78.0 375.4,78.6 384.3,79.9 393.2,81.7 402.2,84.2 411.1,87.2 420.0,90.9 428.9,95.1 437.8,99.9 446.8,105.3 455.7,111.2 464.6,117.7 473.5,124.7 482.5,132.2 491.4,140.2 500.3,148.6 509.2,157.6 518.2,166.9 527.1,176.7 536.0,186.8 544.9,197.3 553.8,208.1 562.8,219.3 571.7,230.7 580.6,242.4 589.5,254.4 598.5,266.5 607.4,278.8 616.3,291.3 625.2,303.8 634.2,316.5 643.1,329.2" />
+<polyline fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" points="80.9,329.2 89.8,316.5 98.8,303.9 107.7,291.3 116.6,278.8 125.5,266.5 134.5,254.4 143.4,242.4 152.3,230.8 161.2,219.3 170.2,208.2 179.1,197.3 188.0,186.8 196.9,176.7 205.8,166.9 214.8,157.6 223.7,148.7 232.6,140.2 241.5,132.2 250.5,124.7 259.4,117.7 268.3,111.3 277.2,105.3 286.2,100.0 295.1,95.2 304.0,90.9 312.9,87.3 321.8,84.2 330.8,81.8 339.7,79.9 348.6,78.7 357.5,78.1 366.5,78.1 375.4,78.7 384.3,79.9 393.2,81.8 402.2,84.2 411.1,87.3 420.0,90.9 428.9,95.2 437.8,100.0 446.8,105.3 455.7,111.3 464.6,117.7 473.5,124.7 482.5,132.2 491.4,140.2 500.3,148.7 509.2,157.6 518.2,166.9 527.1,176.7 536.0,186.8 544.9,197.3 553.8,208.2 562.8,219.3 571.7,230.8 580.6,242.4 589.5,254.4 598.5,266.5 607.4,278.8 616.3,291.3 625.2,303.9 634.2,316.5 643.1,329.2" />
+<text x="362.0" y="386.0" text-anchor="middle" fill="#8c8c8c" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12">Domain x</text>
+<text x="18" y="210.0" text-anchor="middle" transform="rotate(-90 18 210.0)" fill="#8c8c8c" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12">u(x)</text>
+<rect x="484.0" y="22.0" width="10" height="10" rx="2" fill="#38bdf8" />
+<text x="498.0" y="30.0" fill="#f5f5f5" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">Analytical sin(pi x)</text>
+<rect x="342.0" y="22.0" width="10" height="10" rx="2" fill="#ffffff" />
+<text x="356.0" y="30.0" fill="#f5f5f5" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">CSR CG Solution</text>
 </svg>

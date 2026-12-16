@@ -31,7 +31,7 @@ export func ExamplesPage({ theme }) {
                 <p className="eco-eyebrow">Showcase Gallery</p>
                 <h1 className="eco-h2">Runnable Examples and Real Outputs</h1>
                 <p className="eco-sub">
-                    Every example lives in its own folder under examples/ with self-contained source code and real outputs generated with up run -O3.
+                    Every example lives in its own folder under examples/, pairs up.num with <a href="https://plot.uplang.dev" target="_blank" rel="noopener noreferrer">up.plot</a> for vector SVG chart rendering, and generates real outputs with up run -O3.
                 </p>
             </div>
         </div>

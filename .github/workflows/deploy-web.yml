@@ -6,6 +6,8 @@ on:
     paths:
       - "website/**"
       - "src/**"
+      - "docs/**"
+      - "examples/**"
       - "scripts/**"
       - "benchmarks/results.json"
       - ".github/workflows/deploy-web.yml"

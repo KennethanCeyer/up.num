@@ -1,30 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="306" viewBox="0 0 680 306" role="img" aria-label="NumPy .npy and CSV Roundtrip">
-  <style>
-    .title { font: 700 17px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #ffffff; }
-    .sub { font: 400 11.5px 'Gilroy', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #a1a1aa; }
-    .lbl { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #a1a1aa; }
-    .lbl-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #ffffff; }
-    .val { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #a1a1aa; font-variant-numeric: tabular-nums; }
-    .val-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #ffffff; font-variant-numeric: tabular-nums; }
-    .cap { font: 400 10px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #a1a1aa; }
-  </style>
-  <rect width="680" height="306" rx="10" fill="#000000"/>
-  <text x="24" y="34" class="title">NumPy .npy and CSV Roundtrip</text>
-  <text x="24" y="54" class="sub">4x4 IEEE 754 float64 array  |  roundtrip Frobenius error = 0.000000000000</text>
-  <line x1="260.0" y1="86" x2="260.0" y2="154" stroke="#262626" stroke-width="1"/>
-  <line x1="364.0" y1="86" x2="364.0" y2="154" stroke="#262626" stroke-width="1"/>
-  <line x1="468.0" y1="86" x2="468.0" y2="154" stroke="#262626" stroke-width="1"/>
-  <line x1="572.0" y1="86" x2="572.0" y2="154" stroke="#262626" stroke-width="1"/>
-  <line x1="156" y1="86" x2="156" y2="154" stroke="#ffffff" stroke-width="1.5"/>
-  <text x="146" y="106.0" text-anchor="end" class="lbl-hi">NumPy .npy (v1.0)</text>
-  <rect x="156" y="94" width="416.0" height="16" rx="3" ry="3" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
-  <text x="580.0" y="106.0" class="val-hi">256 B (lossless)</text>
-  <text x="146" y="138.0" text-anchor="end" class="lbl">2D CSV Text</text>
-  <rect x="156" y="126" width="78.0" height="16" rx="3" ry="3" fill="#1c1c1e" stroke="#71717a" stroke-width="1"/>
-  <text x="242.0" y="138.0" class="val">48 B (human-readable)</text>
-  <rect x="24" y="172" width="632" height="72" rx="6" fill="#111111" stroke="#262626" stroke-width="1"/>
-  <text x="38" y="192" class="cap">Header: \x93NUMPY v1.0  descr='&lt;f8'  fortran_order=False  shape=(4, 4)</text>
-  <text x="38" y="210" class="lbl-hi">Row 0: [1.5, 2.0, 3.5, 4.0]   Row 3: [4.5, 5.0, 6.5, 7.0]</text>
-  <text x="38" y="228" class="cap">Bit-exact binary compatibility with numpy.load() and numpy.save()</text>
-  <text x="24" y="292" class="cap">Computed natively by up.num (npySave + npyLoad + csvSave + csvLoad)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340" width="680" height="340" role="img" aria-label="NumPy .npy, .npz, and CSV Roundtrip">
+<rect width="680" height="340" rx="8" fill="#0a0a0a" stroke="#262626" stroke-width="1" />
+<text x="28" y="34" fill="#f5f5f5" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="700">NumPy .npy, .npz, and CSV Roundtrip</text>
+<text x="28" y="53" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">4x4 float64 array | lossless roundtrip Frobenius err=0.000000000000</text>
+<rect x="160.0" y="78.0" width="472.0" height="206.0" fill="#111111" stroke="#262626" stroke-width="1" />
+<line x1="160.0" y1="78.0" x2="160.0" y2="284.0" stroke="#222222" stroke-width="1" />
+<text x="160.0" y="302.0" text-anchor="middle" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">0</text>
+<line x1="278.0" y1="78.0" x2="278.0" y2="284.0" stroke="#222222" stroke-width="1" />
+<text x="278.0" y="302.0" text-anchor="middle" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">100</text>
+<line x1="396.0" y1="78.0" x2="396.0" y2="284.0" stroke="#222222" stroke-width="1" />
+<text x="396.0" y="302.0" text-anchor="middle" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">200</text>
+<line x1="514.0" y1="78.0" x2="514.0" y2="284.0" stroke="#222222" stroke-width="1" />
+<text x="514.0" y="302.0" text-anchor="middle" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">300</text>
+<line x1="632.0" y1="78.0" x2="632.0" y2="284.0" stroke="#222222" stroke-width="1" />
+<text x="632.0" y="302.0" text-anchor="middle" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">400</text>
+<text x="150.0" y="116.5" text-anchor="end" fill="#f5f5f5" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">NumPy .npy (v1.0)</text>
+<rect x="160.0" y="88.6" width="302.1" height="47.4" rx="2" fill="#ffffff" />
+<text x="468.1" y="122.2" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">256</text>
+<text x="150.0" y="185.1" text-anchor="end" fill="#f5f5f5" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">NumPy .npz (ZIP)</text>
+<rect x="160.0" y="157.3" width="441.3" height="47.4" rx="2" fill="#ffffff" />
+<text x="607.3" y="190.9" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">374</text>
+<text x="150.0" y="253.8" text-anchor="end" fill="#f5f5f5" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">2D CSV Text</text>
+<rect x="160.0" y="225.9" width="56.6" height="47.4" rx="2" fill="#ffffff" />
+<text x="222.6" y="259.6" fill="#8c8c8c" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">48</text>
+<text x="396.0" y="326.0" text-anchor="middle" fill="#8c8c8c" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12">Serialized Size (Bytes)</text>
 </svg>

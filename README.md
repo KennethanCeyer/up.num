@@ -21,7 +21,7 @@
   <img src="./docs/assets/demo_light.svg#gh-light-mode-only" width="680" alt="up.num demo" />
 </p>
 
-`up.num` compiles pure `up` code directly to native LLVM 18 machine code with deterministic scope memory and zero external BLAS, LAPACK, or Python runtime dependencies. Browse interactive demos, guides, and the 566-symbol API reference at [num.uplang.dev](https://num.uplang.dev).
+`up.num` compiles pure `up` code directly to native LLVM 18 machine code with deterministic scope memory and zero external BLAS, LAPACK, or Python runtime dependencies. Browse interactive demos, guides, and the 567-symbol API reference at [num.uplang.dev](https://num.uplang.dev).
 
 ## Installation
 
@@ -102,7 +102,7 @@ fusedSum = 49.0000 alerts = 1
 
 ## Examples Showcase
 
-Every example lives in its own folder under [examples/](./examples/README.md) with runnable source code and generated outputs.
+Every example lives in its own folder under [examples/](./examples/README.md) with runnable `up.num` source code and vector SVG charts rendered natively with [`up.plot`](https://github.com/KennethanCeyer/up.plot) ([plot.uplang.dev](https://plot.uplang.dev)). Run `(cd examples && up pkg install)` once, then execute any example with `up run -O3`.
 
 | Linear Algebra ([`01_linear_algebra`](./examples/01_linear_algebra/)) | Spectral FFT ([`02_spectral_fft`](./examples/02_spectral_fft/)) |
 | :---: | :---: |
@@ -147,8 +147,9 @@ Toolchains compared: **`up.num`** (`up 0.2.0 -O3`, embedded libLLVM 18), **C++20
 | --- | --- |
 | [User Guide](./docs/GUIDE.md) | `NdArray` memory layout, broadcasting, `.lazy()` fusion, `upflow` parallelism, linear algebra, FFT, ODEs, sparse solvers, and `.npy` I/O |
 | [NumPy 1:1 Parity Matrix](./docs/numpy_parity.md) | Function-by-function mapping from NumPy/SciPy APIs to idiomatic `up.num` receivers and functions |
-| [API Reference (566 Symbols)](./docs/REFERENCE.md) | Complete module, class, method, and function signatures across all `up.num` modules |
-| [Examples Gallery](./examples/README.md) | Six self-contained numerical programs with verified outputs and SVG visualizations |
+| [API Reference (567 Symbols)](./docs/REFERENCE.md) | Complete module, class, method, and function signatures across all 11 `up.num` modules |
+| [Examples Gallery](./examples/README.md) | Six self-contained numerical programs with verified outputs and `up.plot` SVG visualizations |
+| [Data Visualization (`up.plot`)](https://plot.uplang.dev) | Companion native plotting library ([`KennethanCeyer/up.plot`](https://github.com/KennethanCeyer/up.plot)) powering every example chart |
 | [Interactive Website](https://num.uplang.dev) | Live browser playground, interactive benchmarks, and searchable docs at [num.uplang.dev](https://num.uplang.dev) |
 
 ## License

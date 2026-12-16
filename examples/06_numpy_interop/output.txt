@@ -1,3 +1,4 @@
 npy_bytes = 256 rows = 4 cols = 4 err = 0.000000000000
+npz_bytes = 374 entries = 1 err = 0.000000000000
 csv_bytes = 48 rows = 4 cols = 4 err = 0.000000000000
 row_0 = 1.5 2 3.5 4

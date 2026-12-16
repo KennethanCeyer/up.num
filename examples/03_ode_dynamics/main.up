@@ -1,64 +1,20 @@
 # ODE Dynamics: 4th Order Runge-Kutta Damped Oscillator and Logistic Growth
+# Install deps once: (cd examples && up pkg install)
 # Run from repo root: up run -O3 examples/03_ode_dynamics/main.up
 
-import bytes
-import file
 import math
 import up.num
+import up.plot
 
-func renderCurveSvg(tArr: NdArray, y1: NdArray, y2: NdArray, title: str, subtitle: str, dark: bool) -> str {
-    bg = dark ? "#000000" : "#ffffff"
-    panel = dark ? "#0a0a0a" : "#fafafa"
-    ink = dark ? "#ffffff" : "#101216"
-    sec = dark ? "#a1a1aa" : "#71717a"
-    muted = dark ? "#a1a1aa" : "#52525b"
-    border = dark ? "#262626" : "#eaeaea"
-    grid = dark ? "#1c1c20" : "#e4e4e7"
-
-    n = y1.size
-    x0 = 48.0
-    y0 = 104.0
-    w = 544.0
-    h = 216.0
-
-    sb = StrBuf()
-    sb.append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 400\" width=\"640\" height=\"400\" role=\"img\" aria-label=\"" + title + "\">\n")
-    sb.append("<style>text{font-family:'Roboto Mono',ui-monospace,monospace}</style>\n")
-    sb.append("<rect width=\"640\" height=\"400\" fill=\"" + bg + "\"/>\n")
-    sb.append("<rect x=\"20\" y=\"20\" width=\"600\" height=\"360\" rx=\"8\" fill=\"" + panel + "\" stroke=\"" + border + "\"/>\n")
-    sb.append("<text x=\"40\" y=\"54\" fill=\"" + ink + "\" font-size=\"15\" font-weight=\"700\">" + title + "</text>\n")
-    sb.append("<text x=\"40\" y=\"76\" fill=\"" + muted + "\" font-size=\"11\">" + subtitle + "</text>\n")
-
-    for g in range(5) {
-        gy = y0 + h * float(g) / 4.0
-        sb.append("<line x1=\"48\" y1=\"" + formatFloat(gy, 1) + "\" x2=\"592\" y2=\"" + formatFloat(gy, 1) + "\" stroke=\"" + grid + "\"/>\n")
-    }
-
-    p1 = StrBuf()
-    p2 = StrBuf()
-    for i in range(n) {
-        px = x0 + (float(i) / float(n - 1)) * w
-        py1 = y0 + h - ((y1.get1(i) + 1.1) / 2.2) * h
-        py2 = y0 + h - ((y2.get1(i) + 1.1) / 2.2) * h
-        if i > 0 {
-            p1.append(" ")
-            p2.append(" ")
-        }
-        p1.append(formatFloat(px, 1) + "," + formatFloat(py1, 1))
-        p2.append(formatFloat(px, 1) + "," + formatFloat(py2, 1))
-    }
-
-    sb.append("<polyline fill=\"none\" stroke=\"" + sec + "\" stroke-width=\"1.6\" stroke-dasharray=\"5,4\" points=\"" + p2.str() + "\"/>\n")
-    sb.append("<polyline fill=\"none\" stroke=\"" + ink + "\" stroke-width=\"2.0\" points=\"" + p1.str() + "\"/>\n")
-
-    # Legend
-    sb.append("<line x1=\"40\" y1=\"344\" x2=\"64\" y2=\"344\" stroke=\"" + ink + "\" stroke-width=\"2.0\"/>\n")
-    sb.append("<text x=\"72\" y=\"348\" fill=\"" + ink + "\" font-size=\"10\">Damped oscillation (RK4)</text>\n")
-    sb.append("<line x1=\"240\" y1=\"344\" x2=\"264\" y2=\"344\" stroke=\"" + sec + "\" stroke-width=\"1.6\" stroke-dasharray=\"5,4\"/>\n")
-    sb.append("<text x=\"272\" y=\"348\" fill=\"" + muted + "\" font-size=\"10\">Decay envelope e^(-0.35t)</text>\n")
-    sb.append("<text x=\"40\" y=\"366\" fill=\"" + muted + "\" font-size=\"10\">Computed natively by up.num (odeRk4 + quadAdaptive) via examples/03_ode_dynamics/main.up</text>\n")
-    sb.append("</svg>\n")
-    return sb.str()
+func buildTrajectoryFigure(ts: List<float>, osc: List<float>, env: List<float>, subtitle: str, th: PlotTheme) -> Figure {
+    return figureSize(680, 400)
+        .setTheme(th)
+        .setTitle("RK4 Damped Oscillator Trajectory")
+        .setSubtitle(subtitle)
+        .setXLabel("Time (s)")
+        .setYLabel("Amplitude")
+        .addLine("Damped RK4", ts, osc, "")
+        .addDashedLine("Envelope e^(-0.35t)", ts, env, "")
 }
 
 func main() {
@@ -75,7 +31,7 @@ func main() {
         t = ts.get1(i)
         oscVals[i] = env.get1(i) * math.cos(2.4 * t)
     }
-    osc = NdArray([steps + 1], oscVals)
+    osc = oscVals.toNdArray()
 
     # 3. Logistic growth ODE: dy/dt = 1.2 * y * (1 - y), y(0) = 0.05
     logis = odeRk4((t: float, y: float) => 1.2 * y * (1.0 - y), 0.05, 0.0, 6.0, 120)
@@ -85,9 +41,9 @@ func main() {
     exactEnd = math.exp(-0.35 * tMax)
     rk4Err = abs(env.get1(steps) - exactEnd)
 
-    sub = "200 steps [0, 8s]  RK4 end error=" + formatFloat(rk4Err, 10) + "  quad(sin,0,pi)=" + formatFloat(area, 8)
-    _ = file.writeBytes("examples/03_ode_dynamics/ode_trajectory_dark.svg", bytes.fromStr(renderCurveSvg(ts, osc, env, "RK4 Damped Oscillator Trajectory", sub, true)))
-    _ = file.writeBytes("examples/03_ode_dynamics/ode_trajectory_light.svg", bytes.fromStr(renderCurveSvg(ts, osc, env, "RK4 Damped Oscillator Trajectory", sub, false)))
+    sub = "200 steps [0, 8s] | RK4 error=" + formatFloat(rk4Err, 10) + " | quad(sin,0,pi)=" + formatFloat(area, 8)
+    saveSvg("examples/03_ode_dynamics/ode_trajectory_dark.svg", buildTrajectoryFigure(ts.data, osc.data, env.data, sub, themeDark()))
+    saveSvg("examples/03_ode_dynamics/ode_trajectory_light.svg", buildTrajectoryFigure(ts.data, osc.data, env.data, sub, themeLight()))
 
     print("rk4 decay y(8.0) =", formatFloat(env.get1(steps), 8), "exact =", formatFloat(exactEnd, 8))
     print("rk4 error =", formatFloat(rk4Err, 12))

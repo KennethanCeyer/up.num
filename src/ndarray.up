@@ -1206,11 +1206,11 @@ func NdArray.roll(shift: int, axis: int = -999) -> NdArray {
         flat = this.flatten()
         n = flat.size
         sh = ((shift % n) + n) % n
-        out = listFill(n, 0.0)
+        flatOut = listFill(n, 0.0)
         for i in range(n) {
-            out[(i + sh) % n] = flat.data[i]
+            flatOut[(i + sh) % n] = flat.data[i]
         }
-        return NdArray(this.shape.clone(), out)
+        return NdArray(this.shape.clone(), flatOut)
     }
     nd = this.ndim()
     ax = axis
@@ -1221,8 +1221,8 @@ func NdArray.roll(shift: int, axis: int = -999) -> NdArray {
     src = this.toContiguous()
     out = listFill(src.size, 0.0)
     strides = src.strides
-    for flat in range(src.size) {
-        rem = flat
+    for flatIdx in range(src.size) {
+        rem = flatIdx
         dstOff = 0
         for d in range(nd) {
             c = rem / strides[d]
@@ -1230,7 +1230,7 @@ func NdArray.roll(shift: int, axis: int = -999) -> NdArray {
             if d == ax { c = (c + sh) % dim }
             dstOff += c * strides[d]
         }
-        out[dstOff] = src.data[flat]
+        out[dstOff] = src.data[flatIdx]
     }
     return NdArray(src.shape.clone(), out)
 }

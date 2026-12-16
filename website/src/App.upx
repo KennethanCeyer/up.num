@@ -39,7 +39,10 @@ const ECOSYSTEM_SITES = [
     { label: "up.num", href: "https://num.uplang.dev", current: true },
     { label: "up.image", href: "https://image.uplang.dev" },
     { label: "up.audio", href: "https://audio.uplang.dev" },
-    { label: "up.ml", href: "https://ml.uplang.dev" }
+    { label: "up.ml", href: "https://ml.uplang.dev" },
+    { label: "up.data", href: "https://data.uplang.dev" },
+    { label: "up.plot", href: "https://plot.uplang.dev" },
+    { label: "upnote", href: "https://note.uplang.dev" }
 ]
 
 export func getRouteMeta(route) {
@@ -105,8 +108,9 @@ export func App({ initialPath }) {
         return buildDocsSearchIndex({
             pages: [
                 { id: "pg-home", title: "Home", excerpt: "Overview, live terminal demo, and benchmark highlights.", keywords: "up.num home install quickstart", path: "/", icon: "ri-home-4-line" },
+                { id: "pg-examples", title: "Examples Gallery", excerpt: "Six runnable up.num + up.plot numerical demos with real outputs.", keywords: "examples up.plot svd fft ode spline sparse npy", path: "/examples", icon: "ri-gallery-line" },
                 { id: "pg-play", title: "Interactive Playground", excerpt: "Explore Matrix SVD, FFT spectra, and RK4 ODE trajectories live.", keywords: "playground matrix svd fft ode rk4", path: "/playground", icon: "ri-sliders-line" },
-                { id: "pg-ref", title: "API Reference", excerpt: "Search all " + String(REFERENCE_STATS.totalSymbols) + " documented up.num symbols across 9 modules.", keywords: "api reference functions classes", path: "/reference", icon: "ri-code-s-slash-line" },
+                { id: "pg-ref", title: "API Reference", excerpt: "Search all " + String(REFERENCE_STATS.totalSymbols) + " documented up.num symbols across " + String(REFERENCE_STATS.moduleCount) + " modules.", keywords: "api reference functions classes", path: "/reference", icon: "ri-code-s-slash-line" },
                 { id: "pg-bench", title: "Benchmarks", excerpt: "Measured up.num -O3 vs C++20, Rust, Go, and Java 21 charts and tables.", keywords: "benchmarks gemm fft sparse lu cpp rust go java", path: "/benchmarks", icon: "ri-bar-chart-horizontal-line" }
             ].concat(refPages),
             chapters: NUM_DOC_CHAPTERS,

@@ -101,6 +101,14 @@ jobs:
           set -euo pipefail
           UP_BACKEND=embedded node scripts/verify-snippets.mjs
 
+      - name: Verify all 6 up.num + up.plot examples (-O3) and website sync
+        if: matrix.coverage_gate
+        working-directory: pkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          UP_BACKEND=embedded node scripts/sync-examples.mjs --run --check
+
       - name: Run full test suite with coverage gate (>= 95%) (Linux standalone)
         if: matrix.coverage_gate
         working-directory: pkg
