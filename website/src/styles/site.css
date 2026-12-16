@@ -110,7 +110,7 @@
   gap: 12px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 10px 12px 10px 14px;
   max-width: 100%;
   min-width: 0;
@@ -141,7 +141,7 @@
   gap: 8px;
   min-height: 44px;
   padding: 0 18px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -204,7 +204,7 @@
   min-width: 0;
   width: 100%;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--bg-subtle);
 }
@@ -224,7 +224,7 @@
 
 .num-surface {
   background: var(--bg-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -235,7 +235,7 @@
 .num-surface-bordered {
   background: var(--bg-canvas);
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -262,7 +262,7 @@
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .num-table {
@@ -302,7 +302,7 @@
 /* Monochrome SVG / Bar Charts */
 .num-chart-box {
   background: var(--bg-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -412,7 +412,7 @@
   flex-direction: column;
   gap: 18px;
   background: var(--bg-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 20px;
   min-width: 0;
 }
@@ -439,7 +439,7 @@
 .num-matrix-cell {
   background: var(--bg-canvas);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 8px 10px;
   font-family: var(--font-mono);
   font-feature-settings: "tnum";
@@ -465,7 +465,7 @@
   min-width: 0;
   min-height: 44px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--bg-canvas);
   color: var(--text-primary);
@@ -488,7 +488,7 @@
 .num-pill-btn {
   min-height: 36px;
   padding: 0 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
   background: transparent;
   color: var(--text-secondary);
@@ -512,7 +512,7 @@
 
 .num-ref-card {
   background: var(--bg-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
@@ -535,7 +535,7 @@
   color: var(--text-primary);
   background: var(--bg-canvas);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 8px 12px;
   overflow-x: auto;
   white-space: pre-wrap;
@@ -547,7 +547,7 @@
   font-family: var(--font-mono);
   font-size: 11px;
   padding: 3px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
   white-space: nowrap;
@@ -570,7 +570,7 @@
   gap: 24px;
   align-items: center;
   padding: 28px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
 }
 
@@ -605,7 +605,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
   min-width: 0;
@@ -615,7 +615,7 @@
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 /* Responsive */
