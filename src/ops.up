@@ -3,6 +3,12 @@
 import math
 import NdArray, ndBroadcastShape, ndBroadcastTo, ndShapesEqual, ndZeros, ndComputeSize from ndarray
 
+## Dispatch a binary arithmetic operation across matching contiguous or broadcasted NdArrays.
+##
+## @param a Left operand NdArray.
+## @param b Right operand NdArray.
+## @param op Operation code: 0 add, 1 sub, 2 mul, 3 div, 4 pow.
+## @return Elementwise result NdArray with broadcasted shape.
 func ndFastPair(a: NdArray, b: NdArray, op: int) -> NdArray {
     if ndShapesEqual(a.shape, b.shape) && a.isContiguous() && b.isContiguous() {
         n = a.size
@@ -28,12 +34,46 @@ func ndFastPair(a: NdArray, b: NdArray, op: int) -> NdArray {
     return ndFastPair(aa, bb, op)
 }
 
+## Elementwise addition a + b with NumPy broadcasting.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Sum NdArray.
 func ndAdd(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 0) }
+
+## Elementwise subtraction a - b with NumPy broadcasting.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Difference NdArray.
 func ndSub(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 1) }
+
+## Elementwise multiplication a * b with NumPy broadcasting.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Product NdArray.
 func ndMul(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 2) }
+
+## Elementwise division a / b with NumPy broadcasting.
+##
+## @param a Numerator array.
+## @param b Denominator array.
+## @return Quotient NdArray.
 func ndDiv(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 3) }
+
+## Elementwise exponentiation a^b with NumPy broadcasting.
+##
+## @param a Base array.
+## @param b Exponent array.
+## @return Power NdArray.
 func ndPow(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 4) }
 
+## Add a scalar constant to every element of an NdArray.
+##
+## @param a Input NdArray.
+## @param s Scalar addend.
+## @return Shifted NdArray.
 func ndAddScalar(a: NdArray, s: float) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -41,6 +81,11 @@ func ndAddScalar(a: NdArray, s: float) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Subtract a scalar constant from every element of an NdArray.
+##
+## @param a Input NdArray.
+## @param s Scalar subtrahend.
+## @return Shifted NdArray.
 func ndSubScalar(a: NdArray, s: float) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -48,6 +93,11 @@ func ndSubScalar(a: NdArray, s: float) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Multiply every element of an NdArray by a scalar factor.
+##
+## @param a Input NdArray.
+## @param s Scalar multiplier.
+## @return Scaled NdArray.
 func ndMulScalar(a: NdArray, s: float) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -55,10 +105,20 @@ func ndMulScalar(a: NdArray, s: float) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Divide every element of an NdArray by a scalar divisor.
+##
+## @param a Input NdArray.
+## @param s Nonzero scalar divisor.
+## @return Scaled NdArray.
 func ndDivScalar(a: NdArray, s: float) -> NdArray {
     return ndMulScalar(a, 1.0 / s)
 }
 
+## Raise every element of an NdArray to a scalar power p.
+##
+## @param a Base NdArray.
+## @param p Scalar exponent.
+## @return Elementwise power NdArray.
 func ndPowScalar(a: NdArray, p: float) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -66,6 +126,12 @@ func ndPowScalar(a: NdArray, p: float) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute fused elementwise multiply-add a * b + c with 3-way broadcasting.
+##
+## @param a First multiplicand.
+## @param b Second multiplicand.
+## @param c Addend array.
+## @return Broadcasted NdArray containing a * b + c.
 func ndFma(a: NdArray, b: NdArray, c: NdArray) -> NdArray {
     sh = ndBroadcastShape(ndBroadcastShape(a.shape, b.shape), c.shape)
     aa = ndBroadcastTo(a, sh)
@@ -76,6 +142,10 @@ func ndFma(a: NdArray, b: NdArray, c: NdArray) -> NdArray {
     return NdArray(sh, out)
 }
 
+## Negate every element of an NdArray (-a).
+##
+## @param a Input NdArray.
+## @return Negated NdArray.
 func ndNeg(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -83,6 +153,10 @@ func ndNeg(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute the elementwise absolute value |a|.
+##
+## @param a Input NdArray.
+## @return Non-negative NdArray.
 func ndAbs(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -90,6 +164,12 @@ func ndAbs(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Clamp every element of an NdArray into the closed interval [lo, hi].
+##
+## @param a Input NdArray.
+## @param lo Minimum allowed value.
+## @param hi Maximum allowed value.
+## @return Clamped NdArray.
 func ndClip(a: NdArray, lo: float, hi: float) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -101,6 +181,10 @@ func ndClip(a: NdArray, lo: float, hi: float) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise natural exponential e^x.
+##
+## @param a Input NdArray.
+## @return Exponential NdArray.
 func ndExp(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -108,6 +192,10 @@ func ndExp(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise natural logarithm ln(x).
+##
+## @param a Input NdArray of positive values.
+## @return Logarithm NdArray.
 func ndLog(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -115,6 +203,10 @@ func ndLog(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise base-2 logarithm log2(x).
+##
+## @param a Input NdArray of positive values.
+## @return Base-2 logarithm NdArray.
 func ndLog2(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -123,6 +215,10 @@ func ndLog2(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise base-10 logarithm log10(x).
+##
+## @param a Input NdArray of positive values.
+## @return Base-10 logarithm NdArray.
 func ndLog10(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -131,6 +227,10 @@ func ndLog10(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise square root sqrt(x).
+##
+## @param a Input NdArray of non-negative values.
+## @return Square root NdArray.
 func ndSqrt(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -138,6 +238,10 @@ func ndSqrt(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise sine sin(x) for angles in radians.
+##
+## @param a Input NdArray of radian angles.
+## @return Sine NdArray.
 func ndSin(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -145,6 +249,10 @@ func ndSin(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise cosine cos(x) for angles in radians.
+##
+## @param a Input NdArray of radian angles.
+## @return Cosine NdArray.
 func ndCos(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -152,6 +260,10 @@ func ndCos(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise tangent tan(x) for angles in radians.
+##
+## @param a Input NdArray of radian angles.
+## @return Tangent NdArray.
 func ndTan(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -159,6 +271,10 @@ func ndTan(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise hyperbolic tangent tanh(x) with overflow clamping at +/- 20.
+##
+## @param a Input NdArray.
+## @return Hyperbolic tangent NdArray in [-1.0, 1.0].
 func ndTanh(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -174,6 +290,10 @@ func ndTanh(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise hyperbolic sine sinh(x).
+##
+## @param a Input NdArray.
+## @return Hyperbolic sine NdArray.
 func ndSinh(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -184,6 +304,10 @@ func ndSinh(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise hyperbolic cosine cosh(x).
+##
+## @param a Input NdArray.
+## @return Hyperbolic cosine NdArray.
 func ndCosh(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -194,6 +318,10 @@ func ndCosh(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Approximate the scalar Gauss error function erf(x) using Abramowitz and Stegun 7.1.26.
+##
+## @param x Scalar input.
+## @return Approximate erf(x) with maximum absolute error under 1.5e-7.
 func ndErfScalar(x: float) -> float {
     # Abramowitz & Stegun 7.1.26 (max error < 1.5e-7)
     sgn = 1.0
@@ -204,6 +332,10 @@ func ndErfScalar(x: float) -> float {
     return sgn * y
 }
 
+## Compute the elementwise Gauss error function erf(x).
+##
+## @param a Input NdArray.
+## @return Error function NdArray in [-1.0, 1.0].
 func ndErf(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -211,6 +343,10 @@ func ndErf(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute the numerically stable logistic sigmoid 1 / (1 + exp(-x)).
+##
+## @param a Input NdArray.
+## @return Probability NdArray in (0.0, 1.0).
 func ndSigmoid(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -226,6 +362,10 @@ func ndSigmoid(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise rectified linear activation max(0.0, x).
+##
+## @param a Input NdArray.
+## @return Non-negative NdArray.
 func ndRelu(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -236,6 +376,10 @@ func ndRelu(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute numerically stable elementwise softplus ln(1 + exp(x)).
+##
+## @param a Input NdArray.
+## @return Softplus NdArray.
 func ndSoftplus(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -247,6 +391,10 @@ func ndSoftplus(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise floor (largest integer <= x).
+##
+## @param a Input NdArray.
+## @return Floored NdArray.
 func ndFloor(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -254,6 +402,10 @@ func ndFloor(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute elementwise ceiling (smallest integer >= x).
+##
+## @param a Input NdArray.
+## @return Ceiled NdArray.
 func ndCeil(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -261,6 +413,10 @@ func ndCeil(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Round every element to the nearest integer value.
+##
+## @param a Input NdArray.
+## @return Rounded NdArray.
 func ndRound(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -268,6 +424,10 @@ func ndRound(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Return elementwise sign indicators (-1.0, 0.0, or 1.0).
+##
+## @param a Input NdArray.
+## @return Sign NdArray.
 func ndSign(a: NdArray) -> NdArray {
     c = a.toContiguous()
     out = listFill(c.size, 0.0)
@@ -279,6 +439,10 @@ func ndSign(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Compute numerically stable softmax normalized along the trailing axis.
+##
+## @param a Input NdArray of logits.
+## @return Probability NdArray whose slices along the last axis sum to 1.0.
 func ndSoftmax(a: NdArray) -> NdArray {
     c = a.toContiguous()
     if c.size == 0 { return c }
@@ -304,6 +468,12 @@ func ndSoftmax(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
+## Evaluate a broadcasted elementwise comparison returning 1.0 for true and 0.0 for false.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @param kind Comparison code: 0 eq, 1 gt, 2 ge, 3 lt, 4 le.
+## @return Mask NdArray containing 0.0 and 1.0 values.
 func ndCmp(a: NdArray, b: NdArray, kind: int) -> NdArray {
     sh = ndBroadcastShape(a.shape, b.shape)
     aa = ndBroadcastTo(a, sh)
@@ -323,12 +493,48 @@ func ndCmp(a: NdArray, b: NdArray, kind: int) -> NdArray {
     return NdArray(sh, out)
 }
 
+## Elementwise equality comparison (a == b) returning a 0.0 / 1.0 mask.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Broadcasted mask NdArray.
 func ndEq(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 0) }
+
+## Elementwise greater-than comparison (a > b) returning a 0.0 / 1.0 mask.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Broadcasted mask NdArray.
 func ndGt(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 1) }
+
+## Elementwise greater-than-or-equal comparison (a >= b) returning a 0.0 / 1.0 mask.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Broadcasted mask NdArray.
 func ndGe(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 2) }
+
+## Elementwise less-than comparison (a < b) returning a 0.0 / 1.0 mask.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Broadcasted mask NdArray.
 func ndLt(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 3) }
+
+## Elementwise less-than-or-equal comparison (a <= b) returning a 0.0 / 1.0 mask.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Broadcasted mask NdArray.
 func ndLe(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 4) }
 
+## Check whether two equal-shape arrays agree within |a - b| <= atol + rtol * |b|.
+##
+## @param a First NdArray.
+## @param b Reference NdArray.
+## @param atol Absolute tolerance.
+## @param rtol Relative tolerance.
+## @return True when shapes match and every element satisfies the tolerance bound.
 func ndAllClose(a: NdArray, b: NdArray, atol: float, rtol: float) -> bool {
     if !ndShapesEqual(a.shape, b.shape) { return false }
     aa = a.toContiguous()
@@ -341,18 +547,30 @@ func ndAllClose(a: NdArray, b: NdArray, atol: float, rtol: float) -> bool {
     return true
 }
 
+## Return true if at least one element of the array is nonzero.
+##
+## @param a Input NdArray.
+## @return Boolean reduction result.
 func ndAny(a: NdArray) -> bool {
     c = a.toContiguous()
     for i in range(c.size) { if c.data[i] != 0.0 { return true } }
     return false
 }
 
+## Return true if every element of the array is nonzero.
+##
+## @param a Input NdArray.
+## @return Boolean reduction result.
 func ndAll(a: NdArray) -> bool {
     c = a.toContiguous()
     for i in range(c.size) { if c.data[i] == 0.0 { return false } }
     return true
 }
 
+## Sum all elements of an NdArray.
+##
+## @param a Input NdArray.
+## @return Scalar sum.
 func ndSum(a: NdArray) -> float {
     c = a.toContiguous()
     s = 0.0
@@ -360,6 +578,10 @@ func ndSum(a: NdArray) -> float {
     return s
 }
 
+## Multiply all elements of an NdArray.
+##
+## @param a Input NdArray.
+## @return Scalar product.
 func ndProd(a: NdArray) -> float {
     c = a.toContiguous()
     p = 1.0
@@ -367,11 +589,20 @@ func ndProd(a: NdArray) -> float {
     return p
 }
 
+## Compute the arithmetic mean of all elements (0.0 for empty arrays).
+##
+## @param a Input NdArray.
+## @return Scalar mean.
 func ndMean(a: NdArray) -> float {
     if a.size == 0 { return 0.0 }
     return ndSum(a) / float(a.size)
 }
 
+## Compute the variance of all elements with delta degrees of freedom ddof.
+##
+## @param a Input NdArray.
+## @param ddof Divisor offset (0 for population variance, 1 for unbiased sample variance).
+## @return Scalar variance.
 func ndVar(a: NdArray, ddof: int) -> float {
     n = a.size
     if n <= ddof { return 0.0 }
@@ -385,10 +616,19 @@ func ndVar(a: NdArray, ddof: int) -> float {
     return acc / float(n - ddof)
 }
 
+## Compute the standard deviation sqrt(ndVar(a, ddof)).
+##
+## @param a Input NdArray.
+## @param ddof Delta degrees of freedom (0 population, 1 sample).
+## @return Scalar standard deviation.
 func ndStd(a: NdArray, ddof: int) -> float {
     return sqrt(ndVar(a, ddof))
 }
 
+## Return the minimum element value in a non-empty NdArray.
+##
+## @param a Input non-empty NdArray.
+## @return Minimum scalar value.
 func ndMin(a: NdArray) -> float {
     if a.size == 0 { throw Error("ndMin on empty array") }
     c = a.toContiguous()
@@ -399,6 +639,10 @@ func ndMin(a: NdArray) -> float {
     return m
 }
 
+## Return the maximum element value in a non-empty NdArray.
+##
+## @param a Input non-empty NdArray.
+## @return Maximum scalar value.
 func ndMax(a: NdArray) -> float {
     if a.size == 0 { throw Error("ndMax on empty array") }
     c = a.toContiguous()
@@ -409,6 +653,10 @@ func ndMax(a: NdArray) -> float {
     return m
 }
 
+## Return the flat index of the first minimum element in a non-empty NdArray.
+##
+## @param a Input non-empty NdArray.
+## @return Zero-based flat index of the minimum value.
 func ndArgmin(a: NdArray) -> int {
     if a.size == 0 { throw Error("ndArgmin on empty array") }
     c = a.toContiguous()
@@ -420,6 +668,10 @@ func ndArgmin(a: NdArray) -> int {
     return best
 }
 
+## Return the flat index of the first maximum element in a non-empty NdArray.
+##
+## @param a Input non-empty NdArray.
+## @return Zero-based flat index of the maximum value.
 func ndArgmax(a: NdArray) -> int {
     if a.size == 0 { throw Error("ndArgmax on empty array") }
     c = a.toContiguous()
@@ -431,6 +683,11 @@ func ndArgmax(a: NdArray) -> int {
     return best
 }
 
+## Sum array elements along a single axis, removing that axis from the output shape.
+##
+## @param a Input NdArray.
+## @param axis Reduction axis (supports negative indexing).
+## @return Reduced NdArray.
 func ndSumAxis(a: NdArray, axis: int) -> NdArray {
     c = a.toContiguous()
     nd = len(c.shape)
@@ -460,6 +717,11 @@ func ndSumAxis(a: NdArray, axis: int) -> NdArray {
     return NdArray(outShape, out)
 }
 
+## Compute the arithmetic mean along a single axis.
+##
+## @param a Input NdArray.
+## @param axis Reduction axis (supports negative indexing).
+## @return Reduced NdArray of means.
 func ndMeanAxis(a: NdArray, axis: int) -> NdArray {
     nd = len(a.shape)
     ax = axis
@@ -468,6 +730,10 @@ func ndMeanAxis(a: NdArray, axis: int) -> NdArray {
     return ndMulScalar(s, 1.0 / float(a.shape[ax]))
 }
 
+## Compute the cumulative prefix sum of the flattened array.
+##
+## @param a Input NdArray.
+## @return 1D NdArray of cumulative sums.
 func ndCumsum(a: NdArray) -> NdArray {
     c = a.flatten()
     out = listFill(c.size, 0.0)
@@ -479,6 +745,10 @@ func ndCumsum(a: NdArray) -> NdArray {
     return NdArray([c.size], out)
 }
 
+## Compute the cumulative prefix product of the flattened array.
+##
+## @param a Input NdArray.
+## @return 1D NdArray of cumulative products.
 func ndCumprod(a: NdArray) -> NdArray {
     c = a.flatten()
     out = listFill(c.size, 0.0)
@@ -490,6 +760,10 @@ func ndCumprod(a: NdArray) -> NdArray {
     return NdArray([c.size], out)
 }
 
+## Compute the Euclidean (L2 / Frobenius) norm sqrt(sum(x_i^2)).
+##
+## @param a Input NdArray.
+## @return Scalar L2 norm.
 func ndNorm(a: NdArray) -> float {
     c = a.toContiguous()
     s = 0.0
@@ -497,12 +771,21 @@ func ndNorm(a: NdArray) -> float {
     return sqrt(s)
 }
 
+## Return an ascending sorted copy of a List<float>.
+##
+## @param vals Input list of floats.
+## @return New sorted List<float>.
 func ndSortCopy(vals: List<float>) -> List<float> {
     out = vals.clone()
     out.sort()
     return out
 }
 
+## Compute the q-th quantile (q in [0.0, 1.0]) using linear interpolation.
+##
+## @param a Input non-empty NdArray.
+## @param q Quantile level in [0.0, 1.0].
+## @return Interpolated quantile scalar.
 func ndQuantile(a: NdArray, q: float) -> float {
     if a.size == 0 { throw Error("ndQuantile on empty array") }
     sv = ndSortCopy(a.toContiguous().data)
@@ -517,14 +800,28 @@ func ndQuantile(a: NdArray, q: float) -> float {
     return sv[lo] * (1.0 - frac) + sv[hi] * frac
 }
 
+## Compute the p-th percentile (p in [0.0, 100.0]) using linear interpolation.
+##
+## @param a Input non-empty NdArray.
+## @param p Percentile in [0.0, 100.0].
+## @return Interpolated percentile scalar.
 func ndPercentile(a: NdArray, p: float) -> float {
     return ndQuantile(a, p / 100.0)
 }
 
+## Compute the median (50th percentile) of a non-empty NdArray.
+##
+## @param a Input non-empty NdArray.
+## @return Median scalar value.
 func ndMedian(a: NdArray) -> float {
     return ndQuantile(a, 0.5)
 }
 
+## Compute the unbiased sample covariance between two equal-length arrays.
+##
+## @param x First sample NdArray (length >= 2).
+## @param y Second sample NdArray matching x.size.
+## @return Sample covariance divided by (n - 1).
 func ndCov(x: NdArray, y: NdArray) -> float {
     xx = x.flatten()
     yy = y.flatten()
@@ -537,6 +834,11 @@ func ndCov(x: NdArray, y: NdArray) -> float {
     return acc / float(n - 1)
 }
 
+## Compute the Pearson product-moment correlation coefficient in [-1.0, 1.0].
+##
+## @param x First sample NdArray.
+## @param y Second sample NdArray.
+## @return Pearson r (0.0 if either input has zero variance).
 func ndCorrcoef(x: NdArray, y: NdArray) -> float {
     sx = ndStd(x, 1)
     sy = ndStd(y, 1)
@@ -544,16 +846,26 @@ func ndCorrcoef(x: NdArray, y: NdArray) -> float {
     return ndCov(x, y) / (sx * sy)
 }
 
+## Result container returned by ndHistogram holding per-bin counts and bin edge coordinates.
 class HistogramResult {
     counts: List<int>
     edges: List<float>
 
+    ## Construct a HistogramResult from bin counts and edges.
+    ##
+    ## @param c Frequency counts of length bins.
+    ## @param e Monotonic bin boundary coordinates of length bins + 1.
     func init(c: List<int>, e: List<float>) {
         this.counts = c
         this.edges = e
     }
 }
 
+## Compute a uniform-width histogram of array elements over [min, max].
+##
+## @param a Input non-empty NdArray.
+## @param bins Positive number of equal-width bins.
+## @return HistogramResult containing bin counts and edges.
 func ndHistogram(a: NdArray, bins: int) -> HistogramResult {
     if bins <= 0 || a.size == 0 { throw Error("ndHistogram requires bins > 0 and non-empty array") }
     c = a.toContiguous()
@@ -575,15 +887,68 @@ func ndHistogram(a: NdArray, bins: int) -> HistogramResult {
 }
 
 # Fluent receiver methods on NdArray for expressive chaining
+
+## Fluent elementwise addition wrapper calling ndAdd(this, other).
+##
+## @param other Right operand NdArray.
+## @return Broadcasted sum NdArray.
 func NdArray.add(other: NdArray) -> NdArray => ndAdd(this, other)
+
+## Fluent elementwise subtraction wrapper calling ndSub(this, other).
+##
+## @param other Right operand NdArray.
+## @return Broadcasted difference NdArray.
 func NdArray.sub(other: NdArray) -> NdArray => ndSub(this, other)
+
+## Fluent elementwise multiplication wrapper calling ndMul(this, other).
+##
+## @param other Right operand NdArray.
+## @return Broadcasted product NdArray.
 func NdArray.mul(other: NdArray) -> NdArray => ndMul(this, other)
+
+## Fluent elementwise division wrapper calling ndDiv(this, other).
+##
+## @param other Right operand NdArray.
+## @return Broadcasted quotient NdArray.
 func NdArray.div(other: NdArray) -> NdArray => ndDiv(this, other)
+
+## Fluent scalar scaling wrapper calling ndMulScalar(this, s).
+##
+## @param s Scalar multiplier.
+## @return Scaled NdArray.
 func NdArray.scale(s: float) -> NdArray => ndMulScalar(this, s)
+
+## Fluent total sum wrapper calling ndSum(this).
+##
+## @return Scalar sum of all elements.
 func NdArray.sum() -> float => ndSum(this)
+
+## Fluent arithmetic mean wrapper calling ndMean(this).
+##
+## @return Scalar mean of all elements.
 func NdArray.mean() -> float => ndMean(this)
+
+## Fluent population standard deviation wrapper calling ndStd(this, 0).
+##
+## @return Scalar population standard deviation.
 func NdArray.std() -> float => ndStd(this, 0)
+
+## Fluent Euclidean L2 norm wrapper calling ndNorm(this).
+##
+## @return Scalar L2 norm.
 func NdArray.norm() -> float => ndNorm(this)
+
+## Fluent ReLU activation wrapper calling ndRelu(this).
+##
+## @return Non-negative activated NdArray.
 func NdArray.relu() -> NdArray => ndRelu(this)
+
+## Fluent logistic sigmoid wrapper calling ndSigmoid(this).
+##
+## @return Probability NdArray in (0.0, 1.0).
 func NdArray.sigmoid() -> NdArray => ndSigmoid(this)
+
+## Fluent trailing-axis softmax wrapper calling ndSoftmax(this).
+##
+## @return Normalized probability NdArray.
 func NdArray.softmax() -> NdArray => ndSoftmax(this)

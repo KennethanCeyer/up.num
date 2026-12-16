@@ -2,6 +2,10 @@
 
 import math
 
+## Compute contiguous C-order (row-major) strides for a given shape.
+##
+## @param shape Dimension sizes from outermost to innermost axis.
+## @return Stride list matching the length of shape.
 func ndComputeStrides(shape: List<int>) -> List<int> {
     n = len(shape)
     strides = listFill(n, 1)
@@ -16,6 +20,10 @@ func ndComputeStrides(shape: List<int>) -> List<int> {
     return strides
 }
 
+## Compute the total element count represented by a shape tuple.
+##
+## @param shape Dimension sizes (every axis must be >= 0).
+## @return Product of all axis sizes (1 for an empty 0D shape).
 func ndComputeSize(shape: List<int>) -> int {
     if len(shape) == 0 { return 1 }
     sz = 1
@@ -26,6 +34,11 @@ func ndComputeSize(shape: List<int>) -> int {
     return sz
 }
 
+## Resolve the NumPy-compatible broadcasted output shape for two input shapes.
+##
+## @param a First input shape.
+## @param b Second input shape.
+## @return Broadcasted shape, or throws an Error when dimensions are incompatible.
 func ndBroadcastShape(a: List<int>, b: List<int>) -> List<int> {
     na = len(a)
     nb = len(b)
@@ -52,6 +65,11 @@ func ndBroadcastShape(a: List<int>, b: List<int>) -> List<int> {
     return out
 }
 
+## Compare two shape lists for exact rank and dimension equality.
+##
+## @param a First shape.
+## @param b Second shape.
+## @return True when both shapes have the same length and matching dimensions.
 func ndShapesEqual(a: List<int>, b: List<int>) -> bool {
     if len(a) != len(b) { return false }
     for i in range(len(a)) {
@@ -60,6 +78,7 @@ func ndShapesEqual(a: List<int>, b: List<int>) -> bool {
     return true
 }
 
+## Strided row-major N-dimensional IEEE 754 float64 array container.
 class NdArray {
     shape: List<int>
     strides: List<int>
@@ -67,6 +86,10 @@ class NdArray {
     offset: int
     size: int
 
+    ## Construct an NdArray from a shape and backing float64 data buffer.
+    ##
+    ## @param shape Axis dimensions.
+    ## @param data Flat row-major backing List<float>.
     func init(shape: List<int>, data: List<float>) {
         this.shape = shape.clone()
         this.strides = ndComputeStrides(this.shape)
@@ -75,20 +98,33 @@ class NdArray {
         this.size = ndComputeSize(this.shape)
     }
 
+    ## Return the number of dimensions (rank) of this array.
+    ##
+    ## @return Axis count.
     func ndim() -> int {
         return len(this.shape)
     }
 
+    ## Return the size of axis 0 (row count for 2D matrices).
+    ##
+    ## @return First dimension length, or 0 for 0D arrays.
     func rows() -> int {
         if len(this.shape) < 1 { return 0 }
         return this.shape[0]
     }
 
+    ## Return the size of axis 1 (column count for 2D matrices).
+    ##
+    ## @return Second dimension length, or 1 for 1D arrays.
     func cols() -> int {
         if len(this.shape) < 2 { return 1 }
         return this.shape[1]
     }
 
+    ## Translate a multi-axis index list (supporting negative indices) into a flat backing offset.
+    ##
+    ## @param indices Per-axis integer coordinates matching ndim().
+    ## @return Flat index into this.data.
     func flatIndex(indices: List<int>) -> int {
         nd = len(this.shape)
         if len(indices) != nd { throw Error("index rank mismatch") }
@@ -103,34 +139,66 @@ class NdArray {
         return idx
     }
 
+    ## Read the element at the given multi-axis index.
+    ##
+    ## @param indices Per-axis integer coordinates.
+    ## @return Float64 element value.
     func at(indices: List<int>) -> float {
         return this.data[this.flatIndex(indices)]
     }
 
+    ## Write a value at the given multi-axis index.
+    ##
+    ## @param indices Per-axis integer coordinates.
+    ## @param v Replacement float64 value.
+    ## @return Nil.
     func set(indices: List<int>, v: float) -> nil {
         this.data[this.flatIndex(indices)] = v
     }
 
+    ## Fast 1D indexed read supporting negative wrap-around indices.
+    ##
+    ## @param i Element index along axis 0.
+    ## @return Float64 element value.
     func get1(i: int) -> float {
         k = i
         if k < 0 { k += this.size }
         return this.data[this.offset + k * this.strides[0]]
     }
 
+    ## Fast 1D indexed write supporting negative wrap-around indices.
+    ##
+    ## @param i Element index along axis 0.
+    ## @param v Replacement float64 value.
+    ## @return Nil.
     func set1(i: int, v: float) -> nil {
         k = i
         if k < 0 { k += this.size }
         this.data[this.offset + k * this.strides[0]] = v
     }
 
+    ## Fast 2D indexed read at row r and column c.
+    ##
+    ## @param r Row index.
+    ## @param c Column index.
+    ## @return Float64 element value.
     func get2(r: int, c: int) -> float {
         return this.data[this.offset + r * this.strides[0] + c * this.strides[1]]
     }
 
+    ## Fast 2D indexed write at row r and column c.
+    ##
+    ## @param r Row index.
+    ## @param c Column index.
+    ## @param v Replacement float64 value.
+    ## @return Nil.
     func set2(r: int, c: int, v: float) -> nil {
         this.data[this.offset + r * this.strides[0] + c * this.strides[1]] = v
     }
 
+    ## Report whether this array has zero offset and tightly packed C-order strides.
+    ##
+    ## @return True if contiguous in row-major order.
     func isContiguous() -> bool {
         if this.offset != 0 { return false }
         exp = ndComputeStrides(this.shape)
@@ -140,6 +208,9 @@ class NdArray {
         return len(this.data) == this.size
     }
 
+    ## Return a contiguous row-major NdArray copy with zero offset.
+    ##
+    ## @return Contiguous NdArray preserving shape and element values.
     func toContiguous() -> NdArray {
         if this.isContiguous() { return this.clone() }
         nd = len(this.shape)
@@ -161,6 +232,9 @@ class NdArray {
         return NdArray(this.shape, outData)
     }
 
+    ## Deep-copy the array shape, strides, offset, and backing data buffer.
+    ##
+    ## @return Independent NdArray clone.
     func clone() -> NdArray {
         arr = NdArray(this.shape, this.data.clone())
         arr.strides = this.strides.clone()
@@ -168,6 +242,10 @@ class NdArray {
         return arr
     }
 
+    ## Return an array with the same elements arranged in newShape (supporting one -1 inferred axis).
+    ##
+    ## @param newShape Target shape list with matching total element count.
+    ## @return Reshaped contiguous NdArray.
     func reshape(newShape: List<int>) -> NdArray {
         resolved = newShape.clone()
         inferIdx = -1
@@ -191,11 +269,17 @@ class NdArray {
         return NdArray(resolved, src.data)
     }
 
+    ## Collapse all dimensions into a contiguous 1D array of shape [size].
+    ##
+    ## @return 1D NdArray.
     func flatten() -> NdArray {
         src = this.toContiguous()
         return NdArray([this.size], src.data)
     }
 
+    ## Remove all axes of length 1 (retaining [1] if all axes had length 1).
+    ##
+    ## @return Squeezed NdArray.
     func squeeze() -> NdArray {
         ns = List<int>()
         for i in range(len(this.shape)) {
@@ -205,6 +289,10 @@ class NdArray {
         return this.reshape(ns)
     }
 
+    ## Insert a new axis of length 1 at the given position (supports negative axes).
+    ##
+    ## @param axis Insertion axis index in [-(ndim + 1), ndim].
+    ## @return Expanded NdArray.
     func unsqueeze(axis: int) -> NdArray {
         nd = len(this.shape)
         ax = axis
@@ -218,6 +306,9 @@ class NdArray {
         return this.reshape(ns)
     }
 
+    ## Transpose a 2D matrix by swapping rows and columns.
+    ##
+    ## @return Transposed 2D NdArray of shape [cols, rows].
     func transpose2D() -> NdArray {
         if len(this.shape) != 2 { throw Error("transpose2D requires a 2D array") }
         r = this.shape[0]
@@ -231,6 +322,9 @@ class NdArray {
         return NdArray([c, r], out)
     }
 
+    ## Reverse all axes of this array (matrix transpose for 2D arrays).
+    ##
+    ## @return Transposed NdArray.
     func T() -> NdArray {
         if len(this.shape) == 1 { return this.clone() }
         if len(this.shape) == 2 { return this.transpose2D() }
@@ -244,6 +338,10 @@ class NdArray {
         return this.permute(axes)
     }
 
+    ## Reorder array axes according to the given permutation list.
+    ##
+    ## @param axes Axis permutation of length ndim().
+    ## @return Contiguous NdArray with permuted axes.
     func permute(axes: List<int>) -> NdArray {
         nd = len(this.shape)
         if len(axes) != nd { throw Error("permute axes rank mismatch") }
@@ -261,6 +359,11 @@ class NdArray {
         return view.toContiguous()
     }
 
+    ## Slice a contiguous subrange [start, stop) along axis 0 (supports negative indices).
+    ##
+    ## @param start Inclusive start index along axis 0.
+    ## @param stop Exclusive stop index along axis 0.
+    ## @return Contiguous sliced NdArray.
     func sliceAxis0(start: int, stop: int) -> NdArray {
         if len(this.shape) == 0 { throw Error("cannot slice 0D array") }
         dim0 = this.shape[0]
@@ -279,6 +382,9 @@ class NdArray {
         return view.toContiguous()
     }
 
+    ## Extract the main diagonal from a 2D matrix, or construct a diagonal 2D matrix from a 1D vector.
+    ##
+    ## @return 1D diagonal vector or 2D diagonal matrix.
     func diag() -> NdArray {
         if len(this.shape) == 1 {
             n = this.shape[0]
@@ -296,6 +402,9 @@ class NdArray {
         throw Error("diag requires 1D or 2D array")
     }
 
+    ## Sum the elements along the main diagonal of a 2D matrix.
+    ##
+    ## @return Scalar trace value.
     func trace() -> float {
         if len(this.shape) != 2 { throw Error("trace requires 2D array") }
         n = this.shape[0]
@@ -305,6 +414,9 @@ class NdArray {
         return s
     }
 
+    ## Format a compact human-readable summary showing shape and up to 12 elements.
+    ##
+    ## @return Formatted string representation.
     func toStr() -> str {
         sb = StrBuf()
         sb.append("NdArray(shape=[")
@@ -326,21 +438,43 @@ class NdArray {
     }
 }
 
+## Allocate an NdArray filled with 0.0 of the given shape.
+##
+## @param shape Output array dimensions.
+## @return Zero-initialized NdArray.
+##
+## Example:
+##   z = ndZeros([3, 4])
 func ndZeros(shape: List<int>) -> NdArray {
     sz = ndComputeSize(shape)
     return NdArray(shape, listFill(sz, 0.0))
 }
 
+## Allocate an NdArray filled with 1.0 of the given shape.
+##
+## @param shape Output array dimensions.
+## @return Ones-initialized NdArray.
 func ndOnes(shape: List<int>) -> NdArray {
     sz = ndComputeSize(shape)
     return NdArray(shape, listFill(sz, 1.0))
 }
 
+## Allocate an NdArray filled with a constant scalar value.
+##
+## @param shape Output array dimensions.
+## @param val Constant fill value.
+## @return Filled NdArray.
 func ndFull(shape: List<int>, val: float) -> NdArray {
     sz = ndComputeSize(shape)
     return NdArray(shape, listFill(sz, val))
 }
 
+## Create a 1D NdArray of evenly spaced values within the half-open interval [start, stop).
+##
+## @param start Start value (inclusive).
+## @param stop Stop value (exclusive).
+## @param step Nonzero increment between consecutive samples.
+## @return 1D NdArray sequence.
 func ndArange(start: float, stop: float, step: float) -> NdArray {
     if step == 0.0 { throw Error("arange step cannot be zero") }
     vals = List<float>()
@@ -359,6 +493,15 @@ func ndArange(start: float, stop: float, step: float) -> NdArray {
     return NdArray([len(vals)], vals)
 }
 
+## Create a 1D NdArray of n linearly spaced samples over the closed interval [start, stop].
+##
+## @param start Start endpoint.
+## @param stop End endpoint (included when n > 1).
+## @param n Number of samples.
+## @return 1D NdArray of length max(0, n).
+##
+## Example:
+##   t = ndLinspace(0.0, 1.0, 101)
 func ndLinspace(start: float, stop: float, n: int) -> NdArray {
     if n <= 0 { return ndZeros([0]) }
     if n == 1 { return NdArray([1], [start]) }
@@ -371,6 +514,13 @@ func ndLinspace(start: float, stop: float, n: int) -> NdArray {
     return NdArray([n], vals)
 }
 
+## Create a 1D NdArray of n logarithmically spaced values from base^start to base^stop.
+##
+## @param start Starting exponent.
+## @param stop Ending exponent.
+## @param n Number of samples.
+## @param base Logarithm base (commonly 10.0 or 2.0).
+## @return 1D NdArray of length n.
 func ndLogspace(start: float, stop: float, n: int, base: float) -> NdArray {
     lin = ndLinspace(start, stop, n)
     out = listFill(n, 0.0)
@@ -380,12 +530,20 @@ func ndLogspace(start: float, stop: float, n: int, base: float) -> NdArray {
     return NdArray([n], out)
 }
 
+## Create an n x n identity matrix with 1.0 on the main diagonal and 0.0 elsewhere.
+##
+## @param n Matrix dimension.
+## @return 2D identity NdArray of shape [n, n].
 func ndEye(n: int) -> NdArray {
     out = listFill(n * n, 0.0)
     for i in range(n) { out[i * n + i] = 1.0 }
     return NdArray([n, n], out)
 }
 
+## Create a square diagonal matrix from a list of diagonal entries.
+##
+## @param vals Diagonal entries of length n.
+## @return 2D diagonal NdArray of shape [n, n].
 func ndDiag(vals: List<float>) -> NdArray {
     n = len(vals)
     out = listFill(n * n, 0.0)
@@ -393,15 +551,29 @@ func ndDiag(vals: List<float>) -> NdArray {
     return NdArray([n, n], out)
 }
 
+## Create a 1D NdArray vector from a List<float>.
+##
+## @param vals Element values.
+## @return 1D NdArray of shape [len(vals)].
 func ndVec(vals: List<float>) -> NdArray {
     return NdArray([len(vals)], vals.clone())
 }
 
+## Create a 2D NdArray matrix from explicit dimensions and row-major flat values.
+##
+## @param rows Number of rows.
+## @param cols Number of columns.
+## @param vals Flat row-major data of length rows * cols.
+## @return 2D NdArray of shape [rows, cols].
 func ndMat(rows: int, cols: int, vals: List<float>) -> NdArray {
     if len(vals) != rows * cols { throw Error("ndMat length mismatch") }
     return NdArray([rows, cols], vals.clone())
 }
 
+## Create a 2D NdArray from a rectangular nested list of rows.
+##
+## @param rows Nested list where every inner list has identical length.
+## @return 2D NdArray of shape [len(rows), len(rows[0])].
 func ndFrom2D(rows: List<List<float>>) -> NdArray {
     r = len(rows)
     if r == 0 { return ndZeros([0, 0]) }
@@ -416,6 +588,11 @@ func ndFrom2D(rows: List<List<float>>) -> NdArray {
     return NdArray([r, c], out)
 }
 
+## Broadcast an NdArray to targetShape following NumPy trailing-dimension rules.
+##
+## @param a Source NdArray.
+## @param targetShape Destination shape compatible with a.shape.
+## @return Contiguous NdArray of shape targetShape.
 func ndBroadcastTo(a: NdArray, targetShape: List<int>) -> NdArray {
     src = a.toContiguous()
     if ndShapesEqual(src.shape, targetShape) { return src }
@@ -453,6 +630,11 @@ func ndBroadcastTo(a: NdArray, targetShape: List<int>) -> NdArray {
     return NdArray(targetShape, outData)
 }
 
+## Concatenate a list of NdArrays along an existing axis.
+##
+## @param arrays Non-empty list of NdArrays matching in all dimensions except axis.
+## @param axis Concatenation axis (supports negative indexing).
+## @return Concatenated NdArray.
 func ndConcat(arrays: List<NdArray>, axis: int) -> NdArray {
     if len(arrays) == 0 { throw Error("ndConcat requires at least one array") }
     first = arrays[0].toContiguous()
@@ -492,6 +674,10 @@ func ndConcat(arrays: List<NdArray>, axis: int) -> NdArray {
     return NdArray(outShape, outData)
 }
 
+## Stack a list of equal-shape NdArrays along a new leading axis 0.
+##
+## @param arrays Non-empty list of equal-shape NdArrays.
+## @return Stacked NdArray with rank + 1.
 func ndStack(arrays: List<NdArray>) -> NdArray {
     if len(arrays) == 0 { throw Error("ndStack requires at least one array") }
     expanded = List<NdArray>()
@@ -501,10 +687,20 @@ func ndStack(arrays: List<NdArray>) -> NdArray {
     return ndConcat(expanded, 0)
 }
 
+## Vertically stack two arrays along axis 0.
+##
+## @param a Top array.
+## @param b Bottom array.
+## @return Concatenated NdArray along axis 0.
 func ndVstack(a: NdArray, b: NdArray) -> NdArray {
     return ndConcat([a, b], 0)
 }
 
+## Horizontally stack two arrays (axis 0 for 1D vectors, axis 1 for 2D+ arrays).
+##
+## @param a Left array.
+## @param b Right array.
+## @return Horizontally concatenated NdArray.
 func ndHstack(a: NdArray, b: NdArray) -> NdArray {
     if len(a.shape) == 1 && len(b.shape) == 1 {
         return ndConcat([a, b], 0)
@@ -512,6 +708,11 @@ func ndHstack(a: NdArray, b: NdArray) -> NdArray {
     return ndConcat([a, b], 1)
 }
 
+## Gather elements from a flattened array by integer index list (supporting negative indices).
+##
+## @param a Source NdArray.
+## @param indices Flat element positions to gather.
+## @return 1D NdArray of gathered values.
 func ndTake(a: NdArray, indices: List<int>) -> NdArray {
     src = a.toContiguous()
     out = listFill(len(indices), 0.0)
@@ -523,6 +724,11 @@ func ndTake(a: NdArray, indices: List<int>) -> NdArray {
     return NdArray([len(indices)], out)
 }
 
+## Repeat an array reps times along axis 0.
+##
+## @param a Source NdArray.
+## @param reps Number of repetitions.
+## @return Tiled NdArray with shape[0] multiplied by reps.
 func ndTile(a: NdArray, reps: int) -> NdArray {
     if reps <= 0 { return ndZeros([0]) }
     src = a.toContiguous()
@@ -538,6 +744,13 @@ func ndTile(a: NdArray, reps: int) -> NdArray {
     return NdArray(ns, out)
 }
 
+## Pad a 1D flattened array with a constant value before and after its elements.
+##
+## @param a Input NdArray (flattened).
+## @param padBefore Number of leading pad elements.
+## @param padAfter Number of trailing pad elements.
+## @param val Constant padding value.
+## @return Padded 1D NdArray.
 func ndPad1D(a: NdArray, padBefore: int, padAfter: int, val: float) -> NdArray {
     src = a.flatten()
     n = src.size
@@ -546,6 +759,12 @@ func ndPad1D(a: NdArray, padBefore: int, padAfter: int, val: float) -> NdArray {
     return NdArray([len(out)], out)
 }
 
+## Elementwise conditional selection returning a where cond != 0.0 and b otherwise, with broadcasting.
+##
+## @param cond Condition mask NdArray (nonzero is true).
+## @param a Values selected where cond != 0.0.
+## @param b Values selected where cond == 0.0.
+## @return Broadcasted NdArray containing selected values.
 func ndWhere(cond: NdArray, a: NdArray, b: NdArray) -> NdArray {
     sh = ndBroadcastShape(cond.shape, ndBroadcastShape(a.shape, b.shape))
     cc = ndBroadcastTo(cond, sh)

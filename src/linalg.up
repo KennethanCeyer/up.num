@@ -4,6 +4,11 @@ import math
 import c
 import NdArray, ndZeros, ndEye from ndarray
 
+## Compute the 4-way unrolled inner (dot) product of two equal-length arrays.
+##
+## @param a First input NdArray (flattened).
+## @param b Second input NdArray (flattened, matching a.size).
+## @return Scalar inner product sum(a_i * b_i).
 func ndDot(a: NdArray, b: NdArray) -> float {
     aa = a.flatten()
     bb = b.flatten()
@@ -31,6 +36,11 @@ func ndDot(a: NdArray, b: NdArray) -> float {
     return acc
 }
 
+## Compute the outer product a * b^T of two vectors.
+##
+## @param a First vector of length m.
+## @param b Second vector of length n.
+## @return 2D NdArray of shape [m, n].
 func ndOuter(a: NdArray, b: NdArray) -> NdArray {
     aa = a.flatten()
     bb = b.flatten()
@@ -47,6 +57,11 @@ func ndOuter(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([m, n], out)
 }
 
+## Multiply a 2D matrix A [m, k] by a vector x [k].
+##
+## @param a 2D matrix NdArray of shape [m, k].
+## @param x Input vector NdArray of length k.
+## @return Result vector NdArray of shape [m].
 func ndMatvec(a: NdArray, x: NdArray) -> NdArray {
     if len(a.shape) != 2 { throw Error("ndMatvec requires 2D matrix") }
     aa = a.toContiguous()
@@ -66,6 +81,16 @@ func ndMatvec(a: NdArray, x: NdArray) -> NdArray {
     return NdArray([m], out)
 }
 
+## Compute a row strip [r0, r1) of C = A * B directly on shared raw CMem pointers for parallel GEMM.
+##
+## @param pa Raw pointer to contiguous float64 matrix A [m, k].
+## @param pb Raw pointer to contiguous float64 matrix B [k, n].
+## @param pc Raw pointer to zero-initialized output matrix C [m, n].
+## @param r0 Inclusive start row index.
+## @param r1 Exclusive end row index.
+## @param k Shared inner dimension.
+## @param n Column count of B and C.
+## @return Number of rows processed (r1 - r0).
 func ndGemmStripPtr(pa: Ptr, pb: Ptr, pc: Ptr, r0: int, r1: int, k: int, n: int) -> int {
     # Zero-copy multi-threaded cache-friendly i-p-j GEMM strip on shared CMem buffers
     for i in range(r0, r1) {
@@ -84,6 +109,14 @@ func ndGemmStripPtr(pa: Ptr, pb: Ptr, pc: Ptr, r0: int, r1: int, k: int, n: int)
     return r1 - r0
 }
 
+## Multiply 1D/2D arrays using 32x32 cache-blocked i-p-j GEMM with 4-way inner unrolling.
+##
+## @param a Left operand (1D vector or 2D matrix [m, k]).
+## @param b Right operand (1D vector or 2D matrix [k, n]).
+## @return Matrix product NdArray.
+##
+## Example:
+##   c = ndMatmul(ndEye(64), ndOnes([64, 64]))
 func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
     if len(a.shape) == 1 && len(b.shape) == 1 {
         return NdArray([1], [ndDot(a, b)])
@@ -141,6 +174,12 @@ func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([m, n], out)
 }
 
+## Multiply two 2D matrices across multiple OS threads via up/down flows on shared CMem buffers.
+##
+## @param a Left 2D matrix [m, k].
+## @param b Right 2D matrix [k, n].
+## @param workers Number of parallel worker tasks (falls back to ndMatmul when <= 1 or m < 16).
+## @return Matrix product NdArray of shape [m, n].
 func ndMatmulPar(a: NdArray, b: NdArray, workers: int) -> NdArray {
     if len(a.shape) != 2 || len(b.shape) != 2 {
         return ndMatmul(a, b)
@@ -180,6 +219,11 @@ func ndMatmulPar(a: NdArray, b: NdArray, workers: int) -> NdArray {
     return NdArray([m, n], out)
 }
 
+## Perform batched matrix multiplication on 3D tensors [B, M, K] and [B, K, N].
+##
+## @param a Left 3D tensor of shape [B, M, K].
+## @param b Right 3D tensor of shape [B, K, N].
+## @return Batched product tensor of shape [B, M, N].
 func ndBmm(a: NdArray, b: NdArray) -> NdArray {
     if len(a.shape) != 3 || len(b.shape) != 3 { throw Error("ndBmm requires 3D tensors [B, M, K] and [B, K, N]") }
     batch = a.shape[0]
@@ -206,6 +250,11 @@ func ndBmm(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([batch, m, n], out)
 }
 
+## Compute the Kronecker product of two 2D matrices.
+##
+## @param a First 2D matrix [m1, n1].
+## @param b Second 2D matrix [m2, n2].
+## @return 2D block matrix of shape [m1 * m2, n1 * n2].
 func ndKron(a: NdArray, b: NdArray) -> NdArray {
     if len(a.shape) != 2 || len(b.shape) != 2 { throw Error("ndKron requires 2D arrays") }
     m1 = a.shape[0]; n1 = a.shape[1]
@@ -226,11 +275,17 @@ func ndKron(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([m1 * m2, n1 * n2], out)
 }
 
+## Result container for partial-pivoting LU factorization P * A = L * U.
 class LuResult {
     lu: NdArray
     piv: List<int>
     sign: float
 
+    ## Construct an LuResult holding packed L/U factors, row permutation, and parity sign.
+    ##
+    ## @param lu Packed square matrix with U on/above diagonal and unit-lower L below diagonal.
+    ## @param piv Row permutation indices.
+    ## @param sign Permutation parity (+1.0 or -1.0).
     func init(lu: NdArray, piv: List<int>, sign: float) {
         this.lu = lu
         this.piv = piv
@@ -238,6 +293,10 @@ class LuResult {
     }
 }
 
+## Factor a nonsingular square matrix via Doolittle LU decomposition with partial pivoting.
+##
+## @param a Square 2D NdArray of shape [n, n].
+## @return LuResult containing packed LU matrix, pivot indices, and permutation sign.
 func luDecomp(a: NdArray) -> LuResult {
     if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
         throw Error("luDecomp requires a square 2D matrix")
@@ -276,6 +335,10 @@ func luDecomp(a: NdArray) -> LuResult {
     return LuResult(lu, piv, sgn)
 }
 
+## Compute the determinant of a square matrix using LU factorization (returns 0.0 if singular).
+##
+## @param a Square 2D NdArray.
+## @return Scalar determinant.
 func linalgDet(a: NdArray) -> float {
     try {
         res = luDecomp(a)
@@ -288,6 +351,14 @@ func linalgDet(a: NdArray) -> float {
     }
 }
 
+## Solve a nonsingular dense linear system A * x = b using LU factorization with partial pivoting.
+##
+## @param a Square 2D coefficient matrix [n, n].
+## @param b Right-hand side vector of length n.
+## @return Solution vector x of shape [n].
+##
+## Example:
+##   x = linalgSolve(a, b)
 func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
     res = luDecomp(a)
     n = a.shape[0]
@@ -312,6 +383,10 @@ func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([n], x)
 }
 
+## Compute the exact matrix inverse A^-1 by solving A * X = I via LU factorization.
+##
+## @param a Nonsingular square 2D matrix [n, n].
+## @return Inverse matrix of shape [n, n].
 func linalgInv(a: NdArray) -> NdArray {
     res = luDecomp(a)
     n = a.shape[0]
@@ -337,6 +412,10 @@ func linalgInv(a: NdArray) -> NdArray {
     return NdArray([n, n], inv)
 }
 
+## Compute the lower-triangular Cholesky factor L satisfying A = L * L^T for a symmetric positive definite matrix.
+##
+## @param a Square symmetric positive definite 2D matrix [n, n].
+## @return Lower-triangular matrix L of shape [n, n].
 func cholesky(a: NdArray) -> NdArray {
     if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
         throw Error("cholesky requires square SPD matrix")
@@ -359,16 +438,25 @@ func cholesky(a: NdArray) -> NdArray {
     return NdArray([n, n], l)
 }
 
+## Result container for Householder QR decomposition A = Q * R.
 class QrResult {
     q: NdArray
     r: NdArray
 
+    ## Construct a QrResult from orthogonal Q and upper-triangular R factors.
+    ##
+    ## @param q Orthogonal matrix [m, m].
+    ## @param r Upper-triangular matrix [m, n].
     func init(q: NdArray, r: NdArray) {
         this.q = q
         this.r = r
     }
 }
 
+## Compute the full Householder QR decomposition A = Q * R of an m x n matrix.
+##
+## @param a Input 2D matrix of shape [m, n].
+## @return QrResult containing orthogonal Q [m, m] and upper-triangular R [m, n].
 func qrDecomp(a: NdArray) -> QrResult {
     if len(a.shape) != 2 { throw Error("qrDecomp requires 2D matrix") }
     m = a.shape[0]
@@ -413,6 +501,11 @@ func qrDecomp(a: NdArray) -> QrResult {
     return QrResult(q, r)
 }
 
+## Solve a linear least-squares problem min ||A * x - b||_2 via QR factorization.
+##
+## @param a Design matrix of shape [m, n] with m >= n.
+## @param b Observation vector of length m.
+## @return Least-squares parameter vector x of shape [n].
 func linalgLstsq(a: NdArray, b: NdArray) -> NdArray {
     qr = qrDecomp(a)
     m = a.shape[0]
@@ -431,16 +524,25 @@ func linalgLstsq(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([n], x)
 }
 
+## Result container for symmetric eigendecomposition A = V * diag(values) * V^T.
 class EighResult {
     values: NdArray
     vectors: NdArray
 
+    ## Construct an EighResult from ascending eigenvalues and orthonormal eigenvector columns.
+    ##
+    ## @param vals 1D NdArray of sorted eigenvalues.
+    ## @param vecs 2D NdArray whose columns are corresponding unit eigenvectors.
     func init(vals: NdArray, vecs: NdArray) {
         this.values = vals
         this.vectors = vecs
     }
 }
 
+## Compute all eigenvalues and eigenvectors of a real symmetric matrix using cyclic Jacobi rotations.
+##
+## @param a Square symmetric 2D matrix [n, n].
+## @return EighResult with eigenvalues sorted ascending and matching eigenvector columns.
 func eigh(a: NdArray) -> EighResult {
     if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
         throw Error("eigh requires a square symmetric matrix")
@@ -510,11 +612,17 @@ func eigh(a: NdArray) -> EighResult {
     return EighResult(NdArray([n], vals), v)
 }
 
+## Result container for thin Singular Value Decomposition A = U * diag(s) * V^T.
 class SvdResult {
     u: NdArray
     s: NdArray
     vt: NdArray
 
+    ## Construct an SvdResult from left singular vectors, singular values, and transposed right vectors.
+    ##
+    ## @param u Left singular vectors [m, k].
+    ## @param s Descending singular values [k].
+    ## @param vt Transposed right singular vectors [k, n].
     func init(u: NdArray, s: NdArray, vt: NdArray) {
         this.u = u
         this.s = s
@@ -522,6 +630,10 @@ class SvdResult {
     }
 }
 
+## Compute the thin Singular Value Decomposition A = U * diag(s) * V^T of an m x n matrix.
+##
+## @param a Input 2D matrix of shape [m, n].
+## @return SvdResult with singular values sorted descending.
 func svd(a: NdArray) -> SvdResult {
     if len(a.shape) != 2 { throw Error("svd requires 2D matrix") }
     m = a.shape[0]
@@ -557,6 +669,11 @@ func svd(a: NdArray) -> SvdResult {
     return SvdResult(resT.vt.transpose2D(), resT.s, resT.u.transpose2D())
 }
 
+## Compute the Moore-Penrose pseudoinverse A^+ via SVD, zeroing singular values below rcond * max(s).
+##
+## @param a Input 2D matrix [m, n].
+## @param rcond Relative cutoff ratio for small singular values.
+## @return Pseudoinverse matrix of shape [n, m].
 func linalgPinv(a: NdArray, rcond: float) -> NdArray {
     res = svd(a)
     k = res.s.size
@@ -574,6 +691,11 @@ func linalgPinv(a: NdArray, rcond: float) -> NdArray {
     return ndMatmul(ndMatmul(v, NdArray([k, k], sInv)), ut)
 }
 
+## Estimate the numerical rank of a 2D matrix by counting singular values strictly greater than tol.
+##
+## @param a Input 2D matrix.
+## @param tol Absolute singular value threshold.
+## @return Integer matrix rank.
 func linalgMatrixRank(a: NdArray, tol: float) -> int {
     res = svd(a)
     r = 0
@@ -583,6 +705,10 @@ func linalgMatrixRank(a: NdArray, tol: float) -> int {
     return r
 }
 
+## Compute the 2-norm condition number sigma_max / sigma_min of a 2D matrix (clamped at 1e15 when singular).
+##
+## @param a Input 2D matrix.
+## @return Scalar condition number.
 func linalgCond(a: NdArray) -> float {
     res = svd(a)
     k = res.s.size
@@ -592,6 +718,10 @@ func linalgCond(a: NdArray) -> float {
     return res.s.data[0] / mn
 }
 
+## Compute the Frobenius norm sqrt(sum(A_ij^2)) of an array.
+##
+## @param a Input NdArray.
+## @return Scalar Frobenius norm.
 func linalgNormFrob(a: NdArray) -> float {
     c = a.toContiguous()
     acc = 0.0
@@ -599,5 +729,14 @@ func linalgNormFrob(a: NdArray) -> float {
     return sqrt(acc)
 }
 
+## Fluent matrix multiplication wrapper calling ndMatmul(this, other).
+##
+## @param other Right operand NdArray.
+## @return Matrix product NdArray.
 func NdArray.matmul(other: NdArray) -> NdArray => ndMatmul(this, other)
+
+## Fluent inner product wrapper calling ndDot(this, other).
+##
+## @param other Right operand NdArray.
+## @return Scalar inner product.
 func NdArray.dot(other: NdArray) -> float => ndDot(this, other)

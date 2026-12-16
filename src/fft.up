@@ -3,21 +3,33 @@
 import math
 import NdArray from ndarray
 
+## Mathematical constant pi in IEEE 754 float64 precision.
 const NUM_PI: float = 3.14159265358979323846
 
+## Split-array complex vector storing parallel real and imaginary float64 lanes.
 class ComplexVec {
     re: List<float>
     im: List<float>
 
+    ## Construct a ComplexVec from equal-length real and imaginary lists.
+    ##
+    ## @param re Real component values.
+    ## @param im Imaginary component values.
     func init(re: List<float>, im: List<float>) {
         this.re = re
         this.im = im
     }
 
+    ## Return the number of complex elements in the vector.
+    ##
+    ## @return Element count.
     func len() -> int {
         return len(this.re)
     }
 
+    ## Compute elementwise complex magnitude sqrt(re^2 + im^2).
+    ##
+    ## @return 1D NdArray of magnitudes.
     func magnitude() -> NdArray {
         n = len(this.re)
         out = listFill(n, 0.0)
@@ -27,6 +39,9 @@ class ComplexVec {
         return NdArray([n], out)
     }
 
+    ## Compute elementwise phase angle atan2(im, re) in radians.
+    ##
+    ## @return 1D NdArray of phase angles in [-pi, pi].
     func phase() -> NdArray {
         n = len(this.re)
         out = listFill(n, 0.0)
@@ -36,25 +51,45 @@ class ComplexVec {
         return NdArray([n], out)
     }
 
+    ## Return a cloned 1D NdArray of the real components.
+    ##
+    ## @return 1D NdArray containing real parts.
     func real() -> NdArray {
         return NdArray([len(this.re)], this.re.clone())
     }
 
+    ## Return a cloned 1D NdArray of the imaginary components.
+    ##
+    ## @return 1D NdArray containing imaginary parts.
     func imag() -> NdArray {
         return NdArray([len(this.im)], this.im.clone())
     }
 }
 
+## Test whether n is a positive power of 2.
+##
+## @param n Integer length to inspect.
+## @return True when n > 0 and n is an exact power of 2.
 func fftIsPow2(n: int) -> bool {
     return n > 0 && (n & (n - 1)) == 0
 }
 
+## Return the smallest power of 2 greater than or equal to n.
+##
+## @param n Minimum transform length.
+## @return Power-of-2 integer >= n.
 func fftNextPow2(n: int) -> int {
     p = 1
     while p < n { p = p << 1 }
     return p
 }
 
+## Compute an in-place iterative radix-2 Cooley-Tukey FFT or inverse FFT.
+##
+## @param reIn Input real components (length must be a power of 2).
+## @param imIn Input imaginary components (same length as reIn).
+## @param inverse When true, computes the inverse transform scaled by 1/n.
+## @return Transformed ComplexVec.
 func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec {
     n = len(reIn)
     re = reIn.clone()
@@ -115,6 +150,12 @@ func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVe
     return ComplexVec(re, im)
 }
 
+## Compute a direct O(n^2) Discrete Fourier Transform for arbitrary non-power-of-2 lengths.
+##
+## @param reIn Input real components.
+## @param imIn Input imaginary components.
+## @param inverse When true, computes the inverse DFT scaled by 1/n.
+## @return Transformed ComplexVec.
 func dftDirect(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec {
     n = len(reIn)
     re = listFill(n, 0.0)
@@ -141,6 +182,15 @@ func dftDirect(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVe
     return ComplexVec(re, im)
 }
 
+## Compute the 1D forward Discrete Fourier Transform of a real NdArray.
+##
+## Uses O(n log n) radix-2 Cooley-Tukey when the length is a power of 2 and falls back to direct DFT otherwise.
+##
+## @param x Real input NdArray (flattened if multidimensional).
+## @return Complex spectrum of length x.size.
+##
+## Example:
+##   spec = fft(ndLinspace(0.0, 1.0, 1024))
 func fft(x: NdArray) -> ComplexVec {
     flat = x.flatten()
     n = flat.size
@@ -149,12 +199,20 @@ func fft(x: NdArray) -> ComplexVec {
     return dftDirect(flat.data, im, false)
 }
 
+## Compute the 1D inverse Discrete Fourier Transform of a ComplexVec spectrum.
+##
+## @param spec Complex frequency-domain spectrum.
+## @return Reconstructed time-domain ComplexVec.
 func ifft(spec: ComplexVec) -> ComplexVec {
     n = spec.len()
     if fftIsPow2(n) { return fftRadix2(spec.re, spec.im, true) }
     return dftDirect(spec.re, spec.im, true)
 }
 
+## Compute the one-sided real FFT returning the first n/2 + 1 non-negative frequency bins.
+##
+## @param x Real input NdArray.
+## @return Half-spectrum ComplexVec of length x.size / 2 + 1.
 func rfft(x: NdArray) -> ComplexVec {
     full = fft(x)
     half = full.len() / 2 + 1
@@ -167,6 +225,11 @@ func rfft(x: NdArray) -> ComplexVec {
     return ComplexVec(re, im)
 }
 
+## Compute the inverse one-sided real FFT by reconstructing Hermitian symmetry.
+##
+## @param spec One-sided ComplexVec returned by rfft.
+## @param n Target real output signal length.
+## @return Reconstructed 1D real NdArray of length n.
 func irfft(spec: ComplexVec, n: int) -> NdArray {
     re = listFill(n, 0.0)
     im = listFill(n, 0.0)
@@ -185,6 +248,11 @@ func irfft(spec: ComplexVec, n: int) -> NdArray {
     return out.real()
 }
 
+## Return the Discrete Fourier Transform sample frequencies in cycles per unit spacing.
+##
+## @param n Window length (number of samples).
+## @param sampleSpacing Time step between consecutive samples (1 / sampleRate).
+## @return 1D NdArray of length n containing bin center frequencies.
 func fftFreq(n: int, sampleSpacing: float) -> NdArray {
     out = listFill(n, 0.0)
     scale = 1.0 / (float(n) * sampleSpacing)
@@ -194,6 +262,10 @@ func fftFreq(n: int, sampleSpacing: float) -> NdArray {
     return NdArray([n], out)
 }
 
+## Shift the zero-frequency component to the center of a 1D spectrum.
+##
+## @param a Input 1D spectrum array.
+## @return Circularly shifted 1D NdArray.
 func fftShift(a: NdArray) -> NdArray {
     c = a.flatten()
     n = c.size
@@ -205,6 +277,11 @@ func fftShift(a: NdArray) -> NdArray {
     return NdArray([n], out)
 }
 
+## Compute the full discrete linear 1D convolution of two arrays.
+##
+## @param a First 1D input signal.
+## @param b Second 1D kernel or signal.
+## @return 1D NdArray of length a.size + b.size - 1.
 func ndConvolve1D(a: NdArray, b: NdArray) -> NdArray {
     aa = a.flatten()
     bb = b.flatten()
@@ -222,6 +299,11 @@ func ndConvolve1D(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([outLen], out)
 }
 
+## Compute the full discrete 1D cross-correlation of two arrays.
+##
+## @param a First 1D input signal.
+## @param b Second 1D template signal.
+## @return 1D NdArray of length a.size + b.size - 1.
 func ndCorrelate1D(a: NdArray, b: NdArray) -> NdArray {
     bb = b.flatten()
     rev = listFill(bb.size, 0.0)

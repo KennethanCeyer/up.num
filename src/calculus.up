@@ -4,6 +4,14 @@ import math
 import NdArray from ndarray
 import linalgLstsq, linalgSolve from linalg
 
+## Evaluate a polynomial at x using Horner's method.
+##
+## @param coeffs Coefficients in descending powers: c[0]*x^(n-1) + ... + c[n-1].
+## @param x Evaluation point.
+## @return Scalar polynomial value p(x).
+##
+## Example:
+##   y = polyval([2.0, -3.0, 1.0], 2.0)
 func polyval(coeffs: List<float>, x: float) -> float {
     # Coeffs in descending powers: c[0]*x^(n-1) + ... + c[n-1]
     acc = 0.0
@@ -13,6 +21,12 @@ func polyval(coeffs: List<float>, x: float) -> float {
     return acc
 }
 
+## Fit a degree-deg polynomial to (x, y) samples by QR least squares.
+##
+## @param x 1D NdArray of sample coordinates.
+## @param y 1D NdArray of observed values (same length as x).
+## @param deg Polynomial degree (requires at least deg + 1 points).
+## @return Fitted coefficients in descending powers.
 func polyfit(x: NdArray, y: NdArray, deg: int) -> List<float> {
     xx = x.flatten()
     yy = y.flatten()
@@ -33,6 +47,10 @@ func polyfit(x: NdArray, y: NdArray, deg: int) -> List<float> {
     return sol.data
 }
 
+## Compute the analytical first derivative of a polynomial.
+##
+## @param coeffs Polynomial coefficients in descending powers.
+## @return Derivative coefficients in descending powers.
 func polyder(coeffs: List<float>) -> List<float> {
     n = len(coeffs)
     if n <= 1 { return [0.0] }
@@ -43,6 +61,11 @@ func polyder(coeffs: List<float>) -> List<float> {
     return out
 }
 
+## Compute the analytical antiderivative of a polynomial with integration constant c0.
+##
+## @param coeffs Polynomial coefficients in descending powers.
+## @param c0 Constant of integration appended as the degree-0 term.
+## @return Integrated polynomial coefficients in descending powers.
 func polyint(coeffs: List<float>, c0: float) -> List<float> {
     n = len(coeffs)
     out = listFill(n + 1, 0.0)
@@ -53,6 +76,10 @@ func polyint(coeffs: List<float>, c0: float) -> List<float> {
     return out
 }
 
+## Compute first-order discrete differences out[i] = a[i + 1] - a[i].
+##
+## @param a Input 1D NdArray.
+## @return 1D NdArray of length max(0, a.size - 1).
 func ndDiff(a: NdArray) -> NdArray {
     c = a.flatten()
     if c.size <= 1 { return NdArray([0], List<float>()) }
@@ -63,6 +90,11 @@ func ndDiff(a: NdArray) -> NdArray {
     return NdArray([c.size - 1], out)
 }
 
+## Estimate the numerical derivative dy/dx on a uniformly spaced grid using central differences.
+##
+## @param y Sampled function values (at least 2 points).
+## @param dx Uniform spacing between adjacent samples.
+## @return 1D NdArray of derivative estimates matching y.size.
 func ndGradient(y: NdArray, dx: float) -> NdArray {
     c = y.flatten()
     n = c.size
@@ -77,6 +109,11 @@ func ndGradient(y: NdArray, dx: float) -> NdArray {
     return NdArray([n], out)
 }
 
+## Integrate sampled data y(x) over possibly non-uniform coordinates using the composite trapezoidal rule.
+##
+## @param y Sampled ordinate values.
+## @param x Sampled abscissa coordinates (same length as y).
+## @return Definite integral approximation.
 func trapz(y: NdArray, x: NdArray) -> float {
     yy = y.flatten()
     xx = x.flatten()
@@ -88,6 +125,13 @@ func trapz(y: NdArray, x: NdArray) -> float {
     return acc
 }
 
+## Integrate a scalar function f over [a, b] using composite Simpson's 1/3 rule.
+##
+## @param f Integrand callback f(x).
+## @param a Lower integration bound.
+## @param b Upper integration bound.
+## @param n Number of subintervals (rounded up to an even integer >= 2).
+## @return Definite integral approximation.
 func simpson(f: (float) -> float, a: float, b: float, n: int) -> float {
     steps = n
     if steps < 2 { steps = 2 }
@@ -101,6 +145,18 @@ func simpson(f: (float) -> float, a: float, b: float, n: int) -> float {
     return acc * h / 3.0
 }
 
+## Recursive adaptive Simpson quadrature worker with Richardson extrapolation.
+##
+## @param f Integrand callback f(x).
+## @param a Interval start.
+## @param b Interval end.
+## @param fa Precomputed f(a).
+## @param fm Precomputed f((a + b) / 2).
+## @param fb Precomputed f(b).
+## @param whole Coarse Simpson estimate on [a, b].
+## @param tol Local error tolerance.
+## @param depth Remaining recursion depth.
+## @return Refined integral estimate on [a, b].
 func quadAdaptiveRec(f: (float) -> float, a: float, b: float, fa: float, fm: float, fb: float, whole: float, tol: float, depth: int) -> float {
     m = 0.5 * (a + b)
     lm = 0.5 * (a + m)
@@ -117,6 +173,16 @@ func quadAdaptiveRec(f: (float) -> float, a: float, b: float, fa: float, fm: flo
            quadAdaptiveRec(f, m, b, fm, frm, fb, right, tol * 0.5, depth - 1)
 }
 
+## Integrate a scalar function f over [a, b] using adaptive Simpson quadrature.
+##
+## @param f Integrand callback f(x).
+## @param a Lower integration bound.
+## @param b Upper integration bound.
+## @param tol Target absolute error tolerance.
+## @return Definite integral approximation.
+##
+## Example:
+##   area = quadAdaptive((x: float) -> float => math.sin(x), 0.0, 3.14159265, 1e-9)
 func quadAdaptive(f: (float) -> float, a: float, b: float, tol: float) -> float {
     m = 0.5 * (a + b)
     fa = f(a)
@@ -126,6 +192,17 @@ func quadAdaptive(f: (float) -> float, a: float, b: float, tol: float) -> float 
     return quadAdaptiveRec(f, a, b, fa, fm, fb, whole, tol, 16)
 }
 
+## Solve a scalar first-order ODE dy/dt = f(t, y) via classical 4th-order Runge-Kutta (RK4).
+##
+## @param f Derivative callback f(t, y).
+## @param y0 Initial state value at t0.
+## @param t0 Start time.
+## @param t1 End time.
+## @param steps Number of uniform integration steps.
+## @return 1D NdArray of length steps + 1 containing the trajectory y(t_i).
+##
+## Example:
+##   traj = odeRk4((t: float, y: float) -> float => y, 1.0, 0.0, 1.0, 100)
 func odeRk4(f: (float, float) -> float, y0: float, t0: float, t1: float, steps: int) -> NdArray {
     h = (t1 - t0) / float(steps)
     out = listFill(steps + 1, 0.0)
@@ -144,6 +221,14 @@ func odeRk4(f: (float, float) -> float, y0: float, t0: float, t1: float, steps: 
     return NdArray([steps + 1], out)
 }
 
+## Find a scalar root of f(x) = 0 on a sign-changing bracket [a, b] by bisection.
+##
+## @param f Continuous scalar function.
+## @param a Left bracket endpoint.
+## @param b Right bracket endpoint (f(a) and f(b) must have opposite signs).
+## @param tol Convergence tolerance on |f(x)| or interval width.
+## @param maxIter Maximum bisection iterations.
+## @return Approximate root location.
 func rootBisect(f: (float) -> float, a: float, b: float, tol: float, maxIter: int) -> float {
     lo = a
     hi = b
@@ -159,6 +244,14 @@ func rootBisect(f: (float) -> float, a: float, b: float, tol: float, maxIter: in
     return 0.5 * (lo + hi)
 }
 
+## Find a scalar root of f(x) = 0 starting at x0 via Newton-Raphson iteration.
+##
+## @param f Differentiable scalar function.
+## @param df Derivative callback f'(x).
+## @param x0 Initial root guess.
+## @param tol Stopping tolerance on |f(x)|.
+## @param maxIter Maximum Newton iterations.
+## @return Approximate root location.
 func rootNewton(f: (float) -> float, df: (float) -> float, x0: float, tol: float, maxIter: int) -> float {
     x = x0
     for i in range(maxIter) {
@@ -171,6 +264,13 @@ func rootNewton(f: (float) -> float, df: (float) -> float, x0: float, tol: float
     return x
 }
 
+## Minimize a multivariate objective f(x) via central-difference gradient descent.
+##
+## @param f Objective callback taking a List<float> parameter vector.
+## @param x0 Initial parameter vector.
+## @param lr Constant step size (learning rate).
+## @param maxIter Maximum gradient descent steps.
+## @return Optimized parameter vector.
 func minimizeGradDescent(f: (List<float>) -> float, x0: List<float>, lr: float, maxIter: int) -> List<float> {
     x = x0.clone()
     n = len(x)
@@ -195,6 +295,12 @@ func minimizeGradDescent(f: (List<float>) -> float, x0: List<float>, lr: float, 
     return x
 }
 
+## Perform piecewise linear 1D interpolation at query coordinate xq with boundary clamping.
+##
+## @param xs Sorted ascending 1D NdArray of knot coordinates.
+## @param ys 1D NdArray of knot values matching xs.
+## @param xq Query point.
+## @return Interpolated scalar value at xq.
 func interp1dLinear(xs: NdArray, ys: NdArray, xq: float) -> float {
     xx = xs.flatten()
     yy = ys.flatten()

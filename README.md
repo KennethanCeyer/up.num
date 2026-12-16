@@ -1,76 +1,131 @@
-<h1 align="center">up.num</h1>
+<p align="center">
+  <img src="./docs/assets/logo_dark.svg#gh-dark-mode-only" width="440" alt="up.num logo" />
+  <img src="./docs/assets/logo_light.svg#gh-light-mode-only" width="440" alt="up.num logo" />
+</p>
 
 <p align="center">
-  Official N-dimensional numerical computing, linear algebra, FFT, statistics, calculus, ODE, and sparse matrix library for <a href="https://uplang.dev">up</a>.
+  N-dimensional arrays, linear algebra, Cooley-Tukey FFT, statistics, ODE solvers, CSR sparse matrices, and NumPy .npy I/O compiled natively to LLVM 18 machine code for up.
 </p>
 
 <p align="center">
   <a href="https://github.com/KennethanCeyer/up.num/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/KennethanCeyer/up.num/ci.yml?branch=main&style=flat&label=CI&labelColor=222222" alt="CI" /></a>
+  <a href="https://github.com/KennethanCeyer/up.num/releases"><img src="https://img.shields.io/github/v/release/KennethanCeyer/up.num?style=flat&label=release&labelColor=222222&color=555555" alt="Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/KennethanCeyer/up.num?style=flat&label=license&labelColor=222222&color=555555" alt="License" /></a>
-  <a href="https://num.uplang.dev"><img src="https://img.shields.io/badge/docs-num.uplang.dev-555555?style=flat&labelColor=222222" alt="Docs" /></a>
+  <a href="https://num.uplang.dev"><img src="https://img.shields.io/badge/docs-live-555555?style=flat&labelColor=222222" alt="Live Docs" /></a>
 </p>
 
-`up.num` is an official first-party [`upkg`](https://upkg.uplang.dev) package providing N-dimensional arrays (`NdArray`), broadcasting arithmetic, cache-blocked and multi-threaded linear algebra, Cooley-Tukey FFT/IFFT, deterministic PRNG distributions, calculus and ODE solvers, CSR sparse matrices with Conjugate Gradient, and binary NumPy `.npy` / CSV interoperability—compiled directly to native code with LLVM 18 and verified at **98.6% test coverage** and **0 leaked bytes**.
+![up.num demo](./docs/assets/demo_dark.svg#gh-dark-mode-only)
+![up.num demo](./docs/assets/demo_light.svg#gh-light-mode-only)
 
-## Install
+## Installation
+
+Add `up.num` to your project with `upkg`:
 
 ```bash
-up pkg add up.num
-up pkg install
+upkg add up.num
 ```
 
-## Quick Start
+Or declare the dependency directly in `upkg.toml`:
+
+```toml
+[dependencies]
+"up.num" = { git = "https://github.com/KennethanCeyer/up.num", tag = "v0.1.0" }
+```
+
+The package has zero external C, Fortran, or BLAS runtime dependencies. Every kernel compiles directly through the standalone `up` LLVM 18 backend on Linux, macOS, and Windows.
+
+## Quickstart
+
+Import `mod` to access all 9 numerical modules from a single namespace:
 
 ```up
-import up.num
+import mod
 
 func main() {
-    a = ndMat(3, 3, [2.0, 1.0, 1.0, 4.0, -6.0, 0.0, -2.0, 7.0, 2.0])
-    b = ndVec([5.0, -2.0, 9.0])
-
-    # Linear solve, SVD, and fluent chaining
+    # Dense linear solve (A * x = b)
+    a = ndMat(3, 3, [
+        4.0, 1.0, 0.0,
+        1.0, 4.0, 1.0,
+        0.0, 1.0, 3.0
+    ])
+    b = ndVec([5.0, 6.0, 4.0])
     x = linalgSolve(a, b)
-    sv = svd(a)
-    normed = x.scale(0.5).relu()
-
     print("solution:", x.toStr())
-    print("singular values:", sv.s.toStr())
-    print("norm:", normed.norm())
+
+    # 1D Cooley-Tukey FFT on a 1024 point signal
+    t = ndLinspace(0.0, 1.0, 1024)
+    sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0))
+    mag = rfft(sig).magnitude()
+    print("peak bin:", ndArgmax(mag))
+
+    # 4th order Runge-Kutta ODE integration for dy/dt = y
+    traj = odeRk4((t: float, y: float) -> float => y, 1.0, 0.0, 1.0, 100)
+    print("y(1.0) =", formatFloat(traj.get1(100), 6))
+
+    # Save directly to standard NumPy .npy format
+    _ = npySave("trajectory.npy", traj)
 }
 ```
 
-## Modules & Capabilities
+Compile and run with `-O3`:
 
-| Module | Highlights |
-| --- | --- |
-| `ndarray` | `NdArray` with shape/strides/views, `ndZeros`/`ndOnes`/`ndArange`/`ndLinspace`/`ndLogspace`/`ndEye`/`ndDiag`, `reshape(-1)`, `transpose2D`, `permute`, `sliceAxis0`, `ndBroadcastTo`, `ndConcat`, `ndStack`, `ndVstack`, `ndHstack`, `ndWhere`, `ndTile`, `ndPad1D` |
-| `ops` | Full N-D broadcasting arithmetic (`ndAdd`/`ndSub`/`ndMul`/`ndDiv`/`ndPow`/`ndFma`), ufuncs (`exp`, `log`, `log2`, `log10`, `sqrt`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `erf`, `sigmoid`, `relu`, `softplus`, `softmax`), axis reductions, variance/std/quantiles/correlation/histogram, fluent `.add()`/`.matmul()`/`.sum()`/`.mean()`/`.norm()` |
-| `linalg` | Cache-blocked 4-way unrolled GEMM (`ndMatmul`), zero-copy `up`/`down` multi-threaded GEMM (`ndMatmulPar`), batched matmul (`ndBmm`), `ndDot`, `ndOuter`, `ndKron`, LU with partial pivoting, `linalgSolve`, `linalgInv`, `linalgDet`, `cholesky`, Householder `qrDecomp`, `linalgLstsq`, Cyclic Jacobi `eigh`, `svd`, `linalgPinv`, `linalgMatrixRank`, `linalgCond` |
-| `fft` | Radix-2 Cooley-Tukey `fft`/`ifft`, arbitrary-length DFT fallback, `rfft`/`irfft`, `fftFreq`, `fftShift`, `ndConvolve1D`, `ndCorrelate1D` |
-| `random` | Deterministic Xoshiro256** `NumRng`: `uniform`, `normal`, `exponential`, `bernoulli`, `poisson`, `gamma`, `beta`, `randint`, `permutation`, `ndUniform`, `ndRandn` |
-| `calculus` | `polyval`, `polyfit`, `polyder`, `polyint`, `ndDiff`, `ndGradient`, `trapz`, `simpson`, `quadAdaptive`, `odeRk4`, `rootBisect`, `rootNewton`, `minimizeGradDescent`, `interp1dLinear` |
-| `sparse` | `CsrMatrix` (`csrFromDense`, `toDense`, `spmv`, `transpose`, `nnz`, `density`) and `csrCgSolve` Conjugate Gradient solver |
-| `io` | Binary NumPy `.npy` v1.0 (`<f8` / `<f4`) `npyEncode`/`npyDecode`/`npySave`/`npyLoad` and `csvSave`/`csvLoad` |
+```bash
+up run -O3 main.up
+```
 
-## Benchmarks (`up.num -O3` vs NumPy 2.5.5)
+## Modules
 
-Measured on Linux x86_64 (`benchmarks/bench_num.up` compiled with LLVM 18 `-O3` vs NumPy 2.5.5 on CPython 3.12):
+| Module | Source | Coverage | Highlights |
+| --- | --- | --- | --- |
+| NdArray | `src/ndarray.up` | 98.6% | Strided row-major float64 arrays, reshaping, slicing, broadcasting, concat, stack, `ndWhere` |
+| Ops and Stats | `src/ops.up` | 99.7% | Broadcast arithmetic, `ndFma`, trig, `ndErf`, `ndSigmoid`, `ndSoftmax`, quantiles, histograms |
+| Linear Algebra | `src/linalg.up` | 97.6% | 32x32 cache-blocked GEMM, parallel `ndMatmulPar`, batched `ndBmm`, LU, Cholesky, QR, Eigh, SVD |
+| FFT | `src/fft.up` | 100.0% | Radix-2 Cooley-Tukey `fft`, `ifft`, `rfft`, `irfft`, `fftFreq`, `fftShift`, 1D convolution |
+| Random | `src/random.up` | 98.8% | Deterministic Xoshiro256** PRNG with uniform, normal, exponential, Bernoulli, Poisson, Gamma, Beta |
+| Calculus and ODE | `src/calculus.up` | 98.6% | `polyfit`, `ndGradient`, `trapz`, `simpson`, `quadAdaptive`, `odeRk4`, `rootBisect`, `rootNewton` |
+| Sparse Matrices | `src/sparse.up` | 100.0% | `CsrMatrix`, `csrFromDense`, `spmv`, O(nnz) `transpose`, `csrCgSolve` |
+| I/O | `src/io.up` | 94.8% | Binary NumPy `.npy` v1.0/v2.0 (`<f8` and `<f4`) and 2D CSV read/write |
 
-| Workload | `up.num` (`-O3`) | NumPy 2.5.5 | Notes |
-| --- | ---: | ---: | --- |
-| **128×128 GEMM (`ndMatmul`)** | **3.22 ms** | 3.95 ms | 1.23× faster |
-| **128×128 LU Linear Solve** | **0.40 ms** | 0.40 ms | 1.00× parity |
-| **4096-pt Radix-2 FFT** | **0.156 ms** | 6.212 ms | 39.8× faster (zero interpreter overhead) |
-| **100,000-elem FMA (`a*b+a`)** | 2.26 ms | **1.87 ms** | 0.83× |
-| **Peak RSS** | **10.0 MB** | 37.7 MB | 73% lower memory footprint |
+All 228 exported symbols across the 9 modules carry `##` docstrings enforced in CI by `scripts/gen-docs.mjs --check`.
 
-## Documentation & Examples
+## Benchmarks
 
-- [Full Guide](./docs/GUIDE.md)
-- [API Reference](./docs/REFERENCE.md)
-- [Benchmark Source](./benchmarks/bench_num.up)
-- [Web Documentation](https://num.uplang.dev)
+Measured on Linux x64 (`Intel(R) Xeon(R) CPU @ 2.20GHz`, 4 logical cores) comparing `up 0.2.0` (`LLVM 18 embedded, -O3`) against an identical native `C (-O3 -lm, Clang 18)` baseline:
+
+| Workload | Size | up.num (-O3) | C (-O3) | Throughput |
+| --- | --- | ---: | ---: | ---: |
+| GEMM 128x128 | 128x128 | 2.875 ms | 0.412 ms | 1.459 GFLOP/s |
+| GEMM 256x256 | 256x256 | 26.387 ms | 4.726 ms | 1.272 GFLOP/s |
+| LU Solve 128x128 | 128x128 | 0.349 ms | 0.243 ms | 4.007 GFLOP/s |
+| LU Solve 256x256 | 256x256 | 1.859 ms | 1.639 ms | 6.015 GFLOP/s |
+| 1D FFT 4096 | 4096 pts | 0.151 ms | 0.106 ms | 27.054 Mpts/s |
+| 1D FFT 65536 | 65536 pts | 4.009 ms | 2.835 ms | 16.347 Mpts/s |
+| CSR CG 4096 | 12286 nnz | 2.836 ms | 0.464 ms | 1.444 Melem/s |
+| Broadcast + Sum 100k | 200x500 | 1.057 ms | 0.256 ms | 94.567 Melem/s |
+
+Reproduce these measurements locally:
+
+```bash
+node benchmarks/run.mjs
+```
+
+Full results and interactive charts are published at [num.uplang.dev/benchmarks](https://num.uplang.dev/benchmarks).
+
+## Documentation
+
+- Live documentation and interactive playground: [num.uplang.dev](https://num.uplang.dev)
+- User guide: [docs/GUIDE.md](./docs/GUIDE.md)
+- Generated API reference (228 symbols, 100 percent coverage): [docs/REFERENCE.md](./docs/REFERENCE.md)
+
+## Testing and Verification
+
+Run the test suite with coverage enforcement and verify docstring sync:
+
+```bash
+up test --coverage --min-coverage 95 --no-cache tests/
+node scripts/gen-docs.mjs --check
+```
 
 ## License
 
-Apache License 2.0. See [LICENSE](./LICENSE).
+Licensed under the [Apache License 2.0](./LICENSE).

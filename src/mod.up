@@ -9,6 +9,12 @@ import calculus
 import sparse
 import io
 
+## Return the current semantic version string of the up.num package.
+##
+## @return Package version string (for example "0.1.0").
+##
+## Example:
+##   ver = upNumVersion()
 func upNumVersion() -> str {
     return "0.1.0"
 }

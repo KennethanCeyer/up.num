@@ -1,0 +1,264 @@
+import { useState } from 'react'
+import { mountTermrecPlayer } from '@kennethanceyer/termrec-player'
+import { CodeBlock, CopyButton, Tabs, TermrecPlayer } from 'wrapup'
+import { DEMO_CAST } from '../data/demo_cast.upx'
+import { BENCHMARK_DATA } from '../data/benchmarks.upx'
+import { REFERENCE_STATS } from '../data/reference.upx'
+
+const SHOWCASE_TABS = [
+    {
+        id: "linalg",
+        label: "Linear Algebra",
+        icon: "ri-grid-line",
+        title: "Solve, QR, and SVD",
+        summary: "Cache-blocked 32x32 GEMM, parallel multi-threaded matmul, LU pivoting, Cholesky, Householder QR, Jacobi Eigh, and thin SVD.",
+        code: "import mod\n\na = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 4.0, 1.0, 0.0, 1.0, 3.0])\nb = ndVec([5.0, 6.0, 4.0])\nx = linalgSolve(a, b)\nres = svd(a)\nprint(\"solution:\", x.toStr())\nprint(\"cond:\", formatFloat(linalgCond(a), 3))"
+    },
+    {
+        id: "fft",
+        label: "FFT Spectrum",
+        icon: "ri-pulse-line",
+        title: "Cooley-Tukey FFT and RFFT",
+        summary: "Iterative radix-2 FFT and inverse FFT with split real/imaginary ComplexVec lanes, frequency bin grids, and 1D convolution.",
+        code: "import mod\n\nn = 4096\nt = ndLinspace(0.0, 1.0, n)\nsig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 64.0))\nmag = rfft(sig).magnitude()\nprint(\"peak bin:\", ndArgmax(mag))"
+    },
+    {
+        id: "ode",
+        label: "Calculus and ODE",
+        icon: "ri-line-chart-line",
+        title: "Adaptive Quadrature and RK4",
+        summary: "Polynomial fitting, discrete gradients, adaptive Simpson integration, 4th order Runge-Kutta ODE integration, and root solvers.",
+        code: "import mod\n\narea = quadAdaptive((x: float) -> float => math.sin(x), 0.0, NUM_PI, 1e-10)\ntraj = odeRk4((t: float, y: float) -> float => -0.5 * y, 1.0, 0.0, 4.0, 200)\nprint(\"area:\", formatFloat(area, 6), \"y(4):\", formatFloat(traj.get1(200), 6))"
+    },
+    {
+        id: "sparse",
+        label: "Sparse and .npy",
+        icon: "ri-database-2-line",
+        title: "CSR Conjugate Gradient and NumPy I/O",
+        summary: "Store sparse operators in Compressed Sparse Row format, solve SPD systems with Conjugate Gradient, and save standard .npy files.",
+        code: "import mod\n\nsp = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)\nsol = csrCgSolve(sp, ndOnes([4]), 1e-10, 200)\n_ = npySave(\"solution.npy\", sol)"
+    }
+]
+
+const CAPABILITIES = [
+    {
+        icon: "ri-layout-grid-line",
+        title: "Strided NdArray",
+        text: "Row-major float64 arrays with NumPy broadcasting, negative indexing, reshaping, slicing, and stacking."
+    },
+    {
+        icon: "ri-cpu-line",
+        title: "Native LLVM 18 Code",
+        text: "Compiles directly to native machine code with zero external BLAS, LAPACK, or Python runtime dependencies."
+    },
+    {
+        icon: "ri-function-line",
+        title: "Decompositions",
+        text: "LU, Cholesky, Householder QR, cyclic Jacobi Eigh, thin SVD, pseudoinverse, matrix rank, and condition number."
+    },
+    {
+        icon: "ri-sound-module-line",
+        title: "Spectral Toolkit",
+        text: "O(n log n) radix-2 FFT, IFFT, one-sided RFFT, fftFreq, fftShift, and 1D convolution and correlation."
+    },
+    {
+        icon: "ri-compass-3-line",
+        title: "ODE and Quadrature",
+        text: "Classical RK4 integration, adaptive Simpson quadrature, polyfit, bisection, Newton-Raphson, and gradient descent."
+    },
+    {
+        icon: "ri-file-transfer-line",
+        title: "NumPy .npy Interop",
+        text: "Read and write standard IEEE 754 float64 and float32 NumPy .npy files alongside 2D CSV tables."
+    }
+]
+
+const HIGHLIGHT_IDS = ["lu_solve_256", "fft_1d_4096", "fft_1d_65536", "bcast_reduce_100k"]
+
+export func HomePage({ navigate, theme }) {
+    const [activeTab, setActiveTab] = useState("linalg")
+    let currentTab = SHOWCASE_TABS[0]
+    for (let i = 0; i < SHOWCASE_TABS.length; i = i + 1) {
+        if SHOWCASE_TABS[i].id === activeTab {
+            currentTab = SHOWCASE_TABS[i]
+        }
+    }
+
+    const highlights = BENCHMARK_DATA.results.filter((r) => HIGHLIGHT_IDS.indexOf(r.id) >= 0)
+    let maxMs = 0.001
+    for (let i = 0; i < highlights.length; i = i + 1) {
+        if highlights[i].upMs > maxMs { maxMs = highlights[i].upMs }
+        if highlights[i].cMs > maxMs { maxMs = highlights[i].cMs }
+    }
+
+    return <div className="num-page">
+        <section className="num-hero-grid">
+            <div className="num-hero-copy">
+                <span className="num-kicker">upkg Numerical Package v0.1.0</span>
+                <h1 className="num-h1">Numerical computing compiled to native LLVM 18.</h1>
+                <p className="num-lead">
+                    N-dimensional broadcasting arrays, cache-blocked linear algebra, Cooley-Tukey FFT, statistics, RK4 ODE solvers, CSR sparse matrices, and NumPy .npy I/O for up.
+                </p>
+                <div className="num-install-bar">
+                    <code className="num-install-cmd">upkg add up.num</code>
+                    <CopyButton text="upkg add up.num" label="Copy" copiedLabel="Copied" showText={true} />
+                </div>
+                <div className="num-cta-row">
+                    <button type="button" className="num-btn-primary" onClick={() => navigate("/docs/getting-started")}>
+                        <i className="ri-book-open-line" aria-hidden="true" />
+                        <span>Read Docs</span>
+                    </button>
+                    <button type="button" className="num-btn-secondary" onClick={() => navigate("/playground")}>
+                        <i className="ri-sliders-line" aria-hidden="true" />
+                        <span>Playground</span>
+                    </button>
+                    <button type="button" className="num-btn-secondary" onClick={() => navigate("/reference")}>
+                        <i className="ri-code-s-slash-line" aria-hidden="true" />
+                        <span>API Reference</span>
+                    </button>
+                </div>
+            </div>
+            <div className="num-hero-terminal">
+                <TermrecPlayer
+                    cast={DEMO_CAST}
+                    mountPlayer={mountTermrecPlayer}
+                    title="up.num quickstart"
+                    autoplay={true}
+                    loop={true}
+                    themeOverride={theme}
+                />
+            </div>
+        </section>
+
+        <section className="num-metrics-strip" aria-label="Package metrics">
+            <div className="num-metric">
+                <span className="num-metric-val">{String(REFERENCE_STATS.totalSymbols)}</span>
+                <span className="num-metric-label">Documented symbols (100 percent)</span>
+            </div>
+            <div className="num-metric">
+                <span className="num-metric-val">98.6%</span>
+                <span className="num-metric-label">Verified test line coverage</span>
+            </div>
+            <div className="num-metric">
+                <span className="num-metric-val">0.151 ms</span>
+                <span className="num-metric-label">4096 point 1D FFT (-O3)</span>
+            </div>
+            <div className="num-metric">
+                <span className="num-metric-val">6.015 GFLOP/s</span>
+                <span className="num-metric-label">256x256 LU solve (-O3)</span>
+            </div>
+        </section>
+
+        <section className="num-section">
+            <div className="num-section-head">
+                <span className="num-kicker">Interactive Showcase</span>
+                <h2 className="num-h2">One import for every numerical kernel</h2>
+                <p className="num-muted">Switch between subsystems to inspect concise, native up code with zero C runtime glue.</p>
+            </div>
+            <Tabs
+                tabs={SHOWCASE_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon }))}
+                activeId={activeTab}
+                onChange={setActiveTab}
+                ariaLabel="Package subsystem examples"
+            />
+            <div style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "12px", minWidth: 0 }}>
+                <p className="num-muted">{currentTab.summary}</p>
+                <CodeBlock code={currentTab.code} title={currentTab.title} lang="up" />
+            </div>
+        </section>
+
+        <section className="num-section-tight">
+            <div className="num-section-head">
+                <span className="num-kicker">Architecture</span>
+                <h2 className="num-h2">Built for deterministic native performance</h2>
+            </div>
+            <div className="num-grid-3">
+                {CAPABILITIES.map((cap) => (
+                    <div key={cap.title} className="num-surface">
+                        <div className="num-icon-head">
+                            <i className={cap.icon} aria-hidden="true" />
+                            <h3 className="num-h3">{cap.title}</h3>
+                        </div>
+                        <p className="num-muted">{cap.text}</p>
+                    </div>
+                ))}
+            </div>
+        </section>
+
+        <section className="num-section">
+            <div className="num-section-head">
+                <span className="num-kicker">Measured Benchmarks</span>
+                <h2 className="num-h2">Real timings against C -O3</h2>
+                <p className="num-muted">
+                    Measured on {BENCHMARK_DATA.environment.cpu} ({BENCHMARK_DATA.environment.logicalCores} logical cores) compiling identical workloads with {BENCHMARK_DATA.environment.upCompiler} and {BENCHMARK_DATA.environment.baselineCompiler}.
+                </p>
+            </div>
+            <div className="num-chart-box">
+                <div className="num-chart-legend">
+                    <span className="num-legend-item">
+                        <span className="num-legend-swatch num-swatch-primary" />
+                        <span>up.num (-O3)</span>
+                    </span>
+                    <span className="num-legend-item">
+                        <span className="num-legend-swatch num-swatch-secondary" />
+                        <span>C reference (-O3)</span>
+                    </span>
+                    <span className="num-tnum" style={{ marginLeft: "auto", color: "var(--text-tertiary)" }}>Lower latency (ms) is faster</span>
+                </div>
+                <div className="num-bar-rows">
+                    {highlights.map((row) => {
+                        const upPct = Math.max(3, Math.round((row.upMs / maxMs) * 100))
+                        const cPct = Math.max(3, Math.round((row.cMs / maxMs) * 100))
+                        return <div key={row.id} className="num-bar-row">
+                            <span className="num-bar-label">{row.label}</span>
+                            <div className="num-bar-tracks">
+                                <div className="num-bar-track" title={"up.num: " + row.upMs + " ms"}>
+                                    <div className="num-bar-fill-primary" style={{ width: upPct + "%" }} />
+                                </div>
+                                <div className="num-bar-track" title={"C -O3: " + row.cMs + " ms"}>
+                                    <div className="num-bar-fill-secondary" style={{ width: cPct + "%" }} />
+                                </div>
+                            </div>
+                            <div className="num-bar-vals num-tnum">
+                                <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{row.upMs.toFixed(3)} ms</span>
+                                <span style={{ color: "var(--text-tertiary)" }}>{row.cMs.toFixed(3)} ms</span>
+                            </div>
+                        </div>
+                    })}
+                </div>
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <button type="button" className="num-btn-secondary" onClick={() => navigate("/benchmarks")}>
+                        <i className="ri-bar-chart-horizontal-line" aria-hidden="true" />
+                        <span>Explore All 14 Benchmarks</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section className="num-section-tight">
+            <div className="num-sponsors">
+                <div className="num-sponsors-copy">
+                    <span className="num-sponsors-brand">
+                        <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+                            <path d="M4.25 2.5c-1.336 0-2.75 1.164-2.75 3 0 2.15 1.58 4.144 3.365 5.682A20.565 20.565 0 0 0 8 13.393a20.561 20.561 0 0 0 3.135-2.211C12.92 9.644 14.5 7.65 14.5 5.5c0-1.836-1.414-3-2.75-3-1.373 0-2.609.986-3.029 2.456a.749.749 0 0 1-1.442 0C6.859 3.486 5.623 2.5 4.25 2.5Z" />
+                        </svg>
+                        <span>GitHub Sponsors</span>
+                    </span>
+                    <h2 className="num-h3">Support independent open source development</h2>
+                    <p className="num-muted">
+                        up.num is Apache-2.0 licensed and maintained alongside the up language ecosystem. Sponsorships fund CI runners, native optimization work, and documentation.
+                    </p>
+                </div>
+                <a
+                    className="num-btn-primary"
+                    href="https://github.com/sponsors/KennethanCeyer"
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    <i className="ri-heart-line" aria-hidden="true" />
+                    <span>Sponsor</span>
+                </a>
+            </div>
+        </section>
+    </div>
+}

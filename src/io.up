@@ -4,6 +4,13 @@ import file
 import bytes
 import NdArray, ndComputeSize from ndarray
 
+## Encode an NdArray into a little-endian float64 NumPy .npy v1.0 byte buffer.
+##
+## @param a Input NdArray of any rank (copied to contiguous row-major order if needed).
+## @return Bytes buffer containing the 64-byte aligned NPY header and raw IEEE 754 float64 payload.
+##
+## Example:
+##   buf = npyEncode(ndLinspace(0.0, 1.0, 5))
 func npyEncode(a: NdArray) -> Bytes {
     c = a.toContiguous()
     shBuf = StrBuf()
@@ -41,6 +48,10 @@ func npyEncode(a: NdArray) -> Bytes {
     return out
 }
 
+## Decode a NumPy .npy (v1.0 or v2.0) byte buffer with <f8 or <f4 dtype into an NdArray.
+##
+## @param buf Raw Bytes buffer read from a .npy file or npyEncode.
+## @return Decoded float64 NdArray preserving the original shape.
 func npyDecode(buf: Bytes) -> NdArray {
     if buf.len() < 10 { throw Error("npyDecode: buffer too short") }
     if buf.get(0) != 147 || buf.get(1) != 78 || buf.get(2) != 85 || buf.get(3) != 77 || buf.get(4) != 80 || buf.get(5) != 89 {
@@ -88,14 +99,37 @@ func npyDecode(buf: Bytes) -> NdArray {
     return NdArray(shape, out)
 }
 
+## Serialize an NdArray and write it directly to a NumPy .npy file on disk.
+##
+## @param path Destination file path.
+## @param a Input NdArray to save.
+## @return Number of bytes written to disk.
+##
+## Example:
+##   npySave("weights.npy", ndEye(4))
 func npySave(path: str, a: NdArray) -> int {
     return file.writeBytes(path, npyEncode(a))
 }
 
+## Load a NumPy .npy file from disk into an NdArray.
+##
+## @param path Source .npy file path.
+## @return Loaded float64 NdArray.
+##
+## Example:
+##   w = npyLoad("weights.npy")
 func npyLoad(path: str) -> NdArray {
     return npyDecode(file.readBytes(path))
 }
 
+## Write a 2D NdArray to a comma-separated values (CSV) file.
+##
+## @param path Destination CSV file path.
+## @param a Input 2D NdArray.
+## @return Number of bytes written.
+##
+## Example:
+##   csvSave("table.csv", ndMat(2, 2, [1.0, 2.0, 3.0, 4.0]))
 func csvSave(path: str, a: NdArray) -> int {
     if len(a.shape) != 2 { throw Error("csvSave requires a 2D array") }
     c = a.toContiguous()
@@ -112,6 +146,13 @@ func csvSave(path: str, a: NdArray) -> int {
     return file.writeAll(path, sb.str())
 }
 
+## Parse a numeric CSV file into a 2D NdArray.
+##
+## @param path Source CSV file path with uniform column count per row.
+## @return Loaded 2D float64 NdArray.
+##
+## Example:
+##   m = csvLoad("table.csv")
 func csvLoad(path: str) -> NdArray {
     raw = file.readAll(path).trim()
     if raw == "" { return NdArray([0, 0], List<float>()) }

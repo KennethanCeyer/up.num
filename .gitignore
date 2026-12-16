@@ -10,3 +10,4 @@ website/.cache/
 website/node_modules/
 .up-cache/
 up.lock
+benchmarks/.bin/

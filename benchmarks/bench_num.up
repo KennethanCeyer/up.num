@@ -1,37 +1,224 @@
+# Reproducible native benchmark suite for up.num (compiled with `up build -O3`).
+# Emits machine-readable lines:
+#   BENCH <id> <warmup> <iters> <elapsed_us> <checksum>
+
 import time
 import os
+import math
 import mod
+
+func buildTridiagCsr(n: int) -> CsrMatrix {
+    vals = List<float>()
+    cols = List<int>()
+    rptr = listFill(n + 1, 0)
+    for i in range(n) {
+        if i > 0 {
+            vals.push(-1.0)
+            cols.push(i - 1)
+        }
+        vals.push(4.0)
+        cols.push(i)
+        if i + 1 < n {
+            vals.push(-1.0)
+            cols.push(i + 1)
+        }
+        rptr[i + 1] = len(vals)
+    }
+    return CsrMatrix(n, n, vals, cols, rptr)
+}
+
+func fft2dRowCol(mat: NdArray) -> float {
+    r = mat.shape[0]
+    c = mat.shape[1]
+    rowRe = listFill(r * c, 0.0)
+    rowIm = listFill(r * c, 0.0)
+    bufRe = listFill(c, 0.0)
+    bufIm = listFill(c, 0.0)
+    for i in range(r) {
+        base = i * c
+        for j in range(c) {
+            bufRe[j] = mat.data[base + j]
+            bufIm[j] = 0.0
+        }
+        sp = fftRadix2(bufRe, bufIm, false)
+        for j in range(c) {
+            rowRe[base + j] = sp.re[j]
+            rowIm[base + j] = sp.im[j]
+        }
+    }
+    colRe = listFill(r, 0.0)
+    colIm = listFill(r, 0.0)
+    acc = 0.0
+    for j in range(c) {
+        for i in range(r) {
+            colRe[i] = rowRe[i * c + j]
+            colIm[i] = rowIm[i * c + j]
+        }
+        sp = fftRadix2(colRe, colIm, false)
+        acc += sp.re[0]
+    }
+    return acc
+}
+
+func emitBench(id: str, warmup: int, iters: int, elapsedUs: int, chk: float) {
+    print("BENCH", id, warmup, iters, elapsedUs, formatFloat(chk, 4))
+}
 
 func main() {
     rng = NumRng(42)
-    a = rng.ndRandn([128, 128])
-    b = rng.ndRandn([128, 128])
-    rhs = rng.ndRandn([128])
-    sig = rng.ndRandn([4096])
-    v1 = rng.ndRandn([100000])
-    v2 = rng.ndRandn([100000])
 
+    # 1. Dense Matrix Multiplication (GEMM): 128x128, 256x256, 512x512
+    a128 = rng.ndRandn([128, 128])
+    b128 = rng.ndRandn([128, 128])
+    _ = ndMatmul(a128, b128)
     t0 = time.nowUs()
-    c = ndMatmul(a, b)
-    for i in range(4) { c = ndMatmul(a, b) }
-    t1 = time.nowUs()
-    cp = ndMatmulPar(a, b, 2)
-    for i in range(4) { cp = ndMatmulPar(a, b, 2) }
-    t2 = time.nowUs()
-    sol = linalgSolve(a, rhs)
-    for i in range(9) { sol = linalgSolve(a, rhs) }
-    t3 = time.nowUs()
-    sp = fft(sig)
-    for i in range(19) { sp = fft(sig) }
-    t4 = time.nowUs()
-    r = ndFma(v1, v2, v1)
-    for i in range(9) { r = ndFma(v1, v2, v1) }
-    t5 = time.nowUs()
+    chk = 0.0
+    for i in range(8) {
+        c = ndMatmul(a128, b128)
+        chk += c.get2(0, 0)
+    }
+    emitBench("gemm_128", 1, 8, time.nowUs() - t0, chk)
+
+    a256 = rng.ndRandn([256, 256])
+    b256 = rng.ndRandn([256, 256])
+    _ = ndMatmul(a256, b256)
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(5) {
+        c = ndMatmul(a256, b256)
+        chk += c.get2(0, 0)
+    }
+    emitBench("gemm_256", 1, 5, time.nowUs() - t0, chk)
+
+    a512 = rng.ndRandn([512, 512])
+    b512 = rng.ndRandn([512, 512])
+    _ = ndMatmul(a512, b512)
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(3) {
+        c = ndMatmul(a512, b512)
+        chk += c.get2(0, 0)
+    }
+    emitBench("gemm_512", 1, 3, time.nowUs() - t0, chk)
+
+    # 2. LU Linear Solves & Thin SVD
+    # Add diagonal dominance so matrices are well-conditioned
+    lu128 = ndAdd(a128, ndMulScalar(ndEye(128), 10.0))
+    rhs128 = rng.ndRandn([128])
+    _ = linalgSolve(lu128, rhs128)
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(10) {
+        x = linalgSolve(lu128, rhs128)
+        chk += x.get1(0)
+    }
+    emitBench("lu_solve_128", 1, 10, time.nowUs() - t0, chk)
+
+    lu256 = ndAdd(a256, ndMulScalar(ndEye(256), 12.0))
+    rhs256 = rng.ndRandn([256])
+    _ = linalgSolve(lu256, rhs256)
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(5) {
+        x = linalgSolve(lu256, rhs256)
+        chk += x.get1(0)
+    }
+    emitBench("lu_solve_256", 1, 5, time.nowUs() - t0, chk)
+
+    svd64 = rng.ndRandn([64, 64])
+    _ = svd(svd64)
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(3) {
+        res = svd(svd64)
+        chk += res.s.get1(0)
+    }
+    emitBench("svd_64", 1, 3, time.nowUs() - t0, chk)
+
+    # 3. 1D & 2D Cooley-Tukey FFT
+    sig4k = rng.ndRandn([4096])
+    _ = fft(sig4k)
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(30) {
+        sp = fft(sig4k)
+        chk += sp.re[0]
+    }
+    emitBench("fft_1d_4096", 1, 30, time.nowUs() - t0, chk)
+
+    sig16k = rng.ndRandn([16384])
+    _ = fft(sig16k)
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(12) {
+        sp = fft(sig16k)
+        chk += sp.re[0]
+    }
+    emitBench("fft_1d_16384", 1, 12, time.nowUs() - t0, chk)
+
+    sig64k = rng.ndRandn([65536])
+    _ = fft(sig64k)
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(5) {
+        sp = fft(sig64k)
+        chk += sp.re[0]
+    }
+    emitBench("fft_1d_65536", 1, 5, time.nowUs() - t0, chk)
+
+    img64 = rng.ndRandn([64, 64])
+    _ = fft2dRowCol(img64)
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(15) {
+        chk += fft2dRowCol(img64)
+    }
+    emitBench("fft_2d_64x64", 1, 15, time.nowUs() - t0, chk)
+
+    # 4. CSR Sparse Conjugate Gradient (1024 and 4096 unknowns)
+    sp1024 = buildTridiagCsr(1024)
+    b1024 = ndOnes([1024])
+    _ = csrCgSolve(sp1024, b1024, 1e-10, 500)
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(20) {
+        x = csrCgSolve(sp1024, b1024, 1e-10, 500)
+        chk += x.get1(0)
+    }
+    emitBench("sparse_cg_1024", 1, 20, time.nowUs() - t0, chk)
+
+    sp4096 = buildTridiagCsr(4096)
+    b4096 = ndOnes([4096])
+    _ = csrCgSolve(sp4096, b4096, 1e-10, 500)
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(10) {
+        x = csrCgSolve(sp4096, b4096, 1e-10, 500)
+        chk += x.get1(0)
+    }
+    emitBench("sparse_cg_4096", 1, 10, time.nowUs() - t0, chk)
+
+    # 5. Vectorized Broadcasting & Reductions (100k and 500k elements)
+    m100k = rng.ndRandn([200, 500])
+    bias100k = rng.ndRandn([1, 500])
+    _ = ndSum(ndAdd(m100k, bias100k))
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(20) {
+        chk += ndSum(ndAdd(m100k, bias100k))
+    }
+    emitBench("bcast_reduce_100k", 1, 20, time.nowUs() - t0, chk)
+
+    m500k = rng.ndRandn([500, 1000])
+    bias500k = rng.ndRandn([1, 1000])
+    _ = ndSum(ndAdd(m500k, bias500k))
+    t0 = time.nowUs()
+    chk = 0.0
+    for i in range(8) {
+        chk += ndSum(ndAdd(m500k, bias500k))
+    }
+    emitBench("bcast_reduce_500k", 1, 8, time.nowUs() - t0, chk)
+
     rss = float(os.rssBytes()) / (1024.0 * 1024.0)
-    print("UP_NUM_GEMM128_MS", formatFloat(float(t1 - t0) / 5000.0, 2))
-    print("UP_NUM_GEMM128_PAR_MS", formatFloat(float(t2 - t1) / 5000.0, 2))
-    print("UP_NUM_SOLVE128_MS", formatFloat(float(t3 - t2) / 10000.0, 2))
-    print("UP_NUM_FFT4096_MS", formatFloat(float(t4 - t3) / 20000.0, 3))
-    print("UP_NUM_FMA100K_MS", formatFloat(float(t5 - t4) / 10000.0, 3))
-    print("UP_NUM_RSS_MB", formatFloat(rss, 1), "CHK", int(c.get2(0, 0) + cp.get2(0, 0) + sol.get1(0) + sp.re[0] + r.get1(0)))
+    print("RSS_MB", formatFloat(rss, 2))
 }

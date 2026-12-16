@@ -1,0 +1,173 @@
+import { useMemo, useState } from 'react'
+import { Callout, CodeBlock, SegmentedControl, Tabs } from 'wrapup'
+import { BENCHMARK_DATA } from '../data/benchmarks.upx'
+
+const METRIC_OPTIONS = [
+    { value: "latency", label: "Latency (ms)" },
+    { value: "throughput", label: "Throughput" },
+    { value: "ratio", label: "Relative Speed" }
+]
+
+export func BenchmarksPage() {
+    const [groupId, setGroupId] = useState("all")
+    const [metric, setMetric] = useState("latency")
+
+    const groupTabs = useMemo(() => {
+        const list = [{ id: "all", label: "All Workloads", icon: "ri-bar-chart-horizontal-line" }]
+        for (let i = 0; i < BENCHMARK_DATA.groups.length; i = i + 1) {
+            const g = BENCHMARK_DATA.groups[i]
+            list.push({ id: g.id, label: g.label })
+        }
+        return list
+    }, [])
+
+    const rows = useMemo(() => {
+        if groupId === "all" { return BENCHMARK_DATA.results }
+        return BENCHMARK_DATA.results.filter((r) => r.group === groupId)
+    }, [groupId])
+
+    let maxVal = 0.001
+    for (let i = 0; i < rows.length; i = i + 1) {
+        const r = rows[i]
+        if metric === "latency" {
+            if r.upMs > maxVal { maxVal = r.upMs }
+            if r.cMs > maxVal { maxVal = r.cMs }
+        } else if metric === "throughput" {
+            if r.upThroughput > maxVal { maxVal = r.upThroughput }
+            if r.cThroughput > maxVal { maxVal = r.cThroughput }
+        } else {
+            if r.relativeToC > maxVal { maxVal = r.relativeToC }
+            if 1.0 > maxVal { maxVal = 1.0 }
+        }
+    }
+
+    const env = BENCHMARK_DATA.environment
+
+    return <div className="num-page">
+        <div className="num-section-head">
+            <span className="num-kicker">Measured Native Performance</span>
+            <h1 className="num-h1">Benchmarks</h1>
+            <p className="num-lead">
+                Every timing below is measured directly from compiled binaries on the same machine comparing up.num (-O3) against an identical C (-O3) baseline.
+            </p>
+        </div>
+
+        <section className="num-metrics-strip" style={{ marginBottom: "28px" }}>
+            <div className="num-metric">
+                <span className="num-metric-val" style={{ fontSize: "15px" }}>{env.cpu}</span>
+                <span className="num-metric-label">Host CPU ({String(env.logicalCores)} logical cores)</span>
+            </div>
+            <div className="num-metric">
+                <span className="num-metric-val" style={{ fontSize: "15px" }}>{env.upCompiler}</span>
+                <span className="num-metric-label">up.num toolchain</span>
+            </div>
+            <div className="num-metric">
+                <span className="num-metric-val" style={{ fontSize: "15px" }}>{env.baselineCompiler}</span>
+                <span className="num-metric-label">Reference baseline</span>
+            </div>
+            <div className="num-metric">
+                <span className="num-metric-val" style={{ fontSize: "15px" }}>{String(env.rssMb)} MB</span>
+                <span className="num-metric-label">Peak resident memory (RSS)</span>
+            </div>
+        </section>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+            <Tabs tabs={groupTabs} activeId={groupId} onChange={setGroupId} ariaLabel="Benchmark workload category" />
+            <SegmentedControl options={METRIC_OPTIONS} value={metric} onChange={setMetric} ariaLabel="Chart metric" />
+        </div>
+
+        <div className="num-chart-box" style={{ marginBottom: "28px" }}>
+            <div className="num-chart-legend">
+                <span className="num-legend-item">
+                    <span className="num-legend-swatch num-swatch-primary" />
+                    <span>up.num (-O3)</span>
+                </span>
+                <span className="num-legend-item">
+                    <span className="num-legend-swatch num-swatch-secondary" />
+                    <span>C reference (-O3)</span>
+                </span>
+                <span className="num-tnum" style={{ marginLeft: "auto", color: "var(--text-tertiary)" }}>
+                    {metric === "latency" ? "Lower ms is faster" : (metric === "throughput" ? "Higher throughput is faster" : "Ratio = C_ms / up_ms (1.0x = parity)")}
+                </span>
+            </div>
+
+            <div className="num-bar-rows">
+                {rows.map((r) => {
+                    let v1 = r.upMs
+                    let v2 = r.cMs
+                    let l1 = r.upMs.toFixed(3) + " ms"
+                    let l2 = r.cMs.toFixed(3) + " ms"
+                    if metric === "throughput" {
+                        v1 = r.upThroughput
+                        v2 = r.cThroughput
+                        l1 = r.upThroughput.toFixed(2) + " " + r.unit
+                        l2 = r.cThroughput.toFixed(2) + " " + r.unit
+                    } else if metric === "ratio" {
+                        v1 = r.relativeToC
+                        v2 = 1.0
+                        l1 = r.relativeToC.toFixed(2) + "x"
+                        l2 = "1.00x (C)"
+                    }
+                    const p1 = Math.max(3, Math.round((v1 / maxVal) * 100))
+                    const p2 = Math.max(3, Math.round((v2 / maxVal) * 100))
+                    return <div key={r.id} className="num-bar-row">
+                        <span className="num-bar-label">{r.label}</span>
+                        <div className="num-bar-tracks">
+                            <div className="num-bar-track">
+                                <div className="num-bar-fill-primary" style={{ width: p1 + "%" }} />
+                            </div>
+                            <div className="num-bar-track">
+                                <div className="num-bar-fill-secondary" style={{ width: p2 + "%" }} />
+                            </div>
+                        </div>
+                        <div className="num-bar-vals num-tnum">
+                            <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{l1}</span>
+                            <span style={{ color: "var(--text-tertiary)" }}>{l2}</span>
+                        </div>
+                    </div>
+                })}
+            </div>
+        </div>
+
+        <div className="num-table-wrap" style={{ marginBottom: "28px" }}>
+            <table className="num-table">
+                <thead>
+                    <tr>
+                        <th>Workload</th>
+                        <th>Input Size</th>
+                        <th className="num-right">Warmup / Iters</th>
+                        <th className="num-right">up.num (-O3)</th>
+                        <th className="num-right">C (-O3)</th>
+                        <th className="num-right">up.num Throughput</th>
+                        <th className="num-right">C / up Ratio</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map((r) => (
+                        <tr key={r.id}>
+                            <td style={{ fontWeight: 600 }}>{r.label}</td>
+                            <td className="num-tnum">{r.size}</td>
+                            <td className="num-right num-tnum">{String(r.warmup)} / {String(r.iterations)}</td>
+                            <td className="num-right num-tnum" style={{ fontWeight: 600 }}>{r.upMs.toFixed(3)} ms</td>
+                            <td className="num-right num-tnum">{r.cMs.toFixed(3)} ms</td>
+                            <td className="num-right num-tnum">{r.upThroughput.toFixed(2)} {r.unit}</td>
+                            <td className="num-right num-tnum">{r.relativeToC.toFixed(2)}x</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+
+        <Callout variant="info" title="Reproduce Locally">
+            Run the benchmark harness in this repository to re-compile both binaries and regenerate benchmarks/results.json on your hardware.
+        </Callout>
+
+        <div style={{ marginTop: "16px" }}>
+            <CodeBlock
+                code={"git clone https://github.com/KennethanCeyer/up.num\ncd up.num\nnode benchmarks/run.mjs"}
+                title="Reproduce benchmarks"
+                lang="bash"
+            />
+        </div>
+    </div>
+}

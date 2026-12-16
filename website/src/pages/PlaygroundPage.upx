@@ -1,0 +1,339 @@
+import { useState } from 'react'
+import { CodeBlock, SegmentedControl, StepSlider, Tabs } from 'wrapup'
+
+const PG_TABS = [
+    { id: "matrix", label: "Matrix and SVD", icon: "ri-grid-line" },
+    { id: "fft", label: "FFT Spectrum", icon: "ri-pulse-line" },
+    { id: "ode", label: "ODE Trajectory", icon: "ri-line-chart-line" }
+]
+
+const DIAG_STEPS = [
+    { id: "2", label: "2.0" },
+    { id: "3", label: "3.0" },
+    { id: "4", label: "4.0" },
+    { id: "5", label: "5.0" },
+    { id: "6", label: "6.0" }
+]
+
+const COUPLE_STEPS = [
+    { id: "0", label: "0.0" },
+    { id: "0.5", label: "0.5" },
+    { id: "1.0", label: "1.0" },
+    { id: "1.5", label: "1.5" },
+    { id: "2.0", label: "2.0" }
+]
+
+const FREQ1_STEPS = [
+    { id: "3", label: "3 Hz" },
+    { id: "6", label: "6 Hz" },
+    { id: "10", label: "10 Hz" },
+    { id: "14", label: "14 Hz" },
+    { id: "20", label: "20 Hz" }
+]
+
+const FREQ2_STEPS = [
+    { id: "0", label: "Off" },
+    { id: "8", label: "8 Hz" },
+    { id: "16", label: "16 Hz" },
+    { id: "24", label: "24 Hz" }
+]
+
+const DAMP_STEPS = [
+    { id: "0.25", label: "0.25" },
+    { id: "0.5", label: "0.50" },
+    { id: "1.0", label: "1.00" },
+    { id: "1.5", label: "1.50" },
+    { id: "2.0", label: "2.00" }
+]
+
+const RK4_STEPS = [
+    { id: "8", label: "8 steps" },
+    { id: "16", label: "16 steps" },
+    { id: "32", label: "32 steps" },
+    { id: "64", label: "64 steps" }
+]
+
+func computeDftMag(n, f1, f2) {
+    const samples = []
+    for (let t = 0; t < n; t = t + 1) {
+        const phase = (2.0 * Math.PI * t) / n
+        let v = Math.sin(phase * f1)
+        if f2 > 0 {
+            v = v + 0.55 * Math.sin(phase * f2)
+        }
+        samples.push(v)
+    }
+    const half = n / 2 + 1
+    const mags = []
+    let maxMag = 0.001
+    let peakBin = 0
+    for (let k = 0; k < half; k = k + 1) {
+        let re = 0.0
+        let im = 0.0
+        for (let t = 0; t < n; t = t + 1) {
+            const ang = (-2.0 * Math.PI * k * t) / n
+            re = re + samples[t] * Math.cos(ang)
+            im = im + samples[t] * Math.sin(ang)
+        }
+        const m = Math.sqrt(re * re + im * im) / (n * 0.5)
+        mags.push(m)
+        if m > maxMag {
+            maxMag = m
+            peakBin = k
+        }
+    }
+    return { mags, maxMag, peakBin }
+}
+
+func computeRk4(mode, k, steps) {
+    const tEnd = 4.0
+    const h = tEnd / steps
+    let y = mode === "logistic" ? 0.15 : 1.0
+    const pts = [{ t: 0.0, y: y }]
+    const deriv = (yv) => mode === "logistic" ? (k * yv * (1.0 - yv)) : (-k * yv)
+    for (let i = 0; i < steps; i = i + 1) {
+        const k1 = deriv(y)
+        const k2 = deriv(y + 0.5 * h * k1)
+        const k3 = deriv(y + 0.5 * h * k2)
+        const k4 = deriv(y + h * k3)
+        y = y + (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        pts.push({ t: (i + 1) * h, y: y })
+    }
+    const exactEnd = mode === "logistic"
+        ? (1.0 / (1.0 + ((1.0 - 0.15) / 0.15) * Math.exp(-k * tEnd)))
+        : Math.exp(-k * tEnd)
+    const err = Math.abs(y - exactEnd)
+    return { pts, endVal: y, exactEnd, err }
+}
+
+export func PlaygroundPage() {
+    const [tab, setTab] = useState("matrix")
+    const [diagStr, setDiagStr] = useState("4")
+    const [coupleStr, setCoupleStr] = useState("1.0")
+    const [f1Str, setF1Str] = useState("6")
+    const [f2Str, setF2Str] = useState("16")
+    const [odeMode, setOdeMode] = useState("decay")
+    const [dampStr, setDampStr] = useState("0.5")
+    const [stepStr, setStepStr] = useState("32")
+
+    // Matrix 2x2 symmetric A = [[d, c], [c, d - 0.5]], b = [1, 1]
+    const d = Number(diagStr)
+    const c = Number(coupleStr)
+    const d2 = d - 0.5
+    const det = d * d2 - c * c
+    const tr = d + d2
+    const disc = Math.sqrt(Math.max(0.0, (d - d2) * (d - d2) + 4.0 * c * c))
+    const lam1 = 0.5 * (tr + disc)
+    const lam2 = 0.5 * (tr - disc)
+    const cond = Math.abs(lam2) > 1e-9 ? Math.abs(lam1 / lam2) : 999.9
+    const solX0 = Math.abs(det) > 1e-9 ? (d2 - c) / det : 0.0
+    const solX1 = Math.abs(det) > 1e-9 ? (d - c) / det : 0.0
+
+    // Ellipse points for unit circle mapped by A / max(lam1, 1)
+    const ellPts = []
+    const scaleNorm = Math.max(lam1, 1.0)
+    for (let i = 0; i <= 48; i = i + 1) {
+        const th = (2.0 * Math.PI * i) / 48
+        const ux = Math.cos(th)
+        const uy = Math.sin(th)
+        const vx = (d * ux + c * uy) / scaleNorm
+        const vy = (c * ux + d2 * uy) / scaleNorm
+        const px = 160 + vx * 96
+        const py = 110 - vy * 80
+        ellPts.push(px.toFixed(1) + "," + py.toFixed(1))
+    }
+
+    const matrixCode = [
+        "import mod",
+        "",
+        "a = ndMat(2, 2, [" + d.toFixed(1) + ", " + c.toFixed(1) + ", " + c.toFixed(1) + ", " + d2.toFixed(1) + "])",
+        "b = ndVec([1.0, 1.0])",
+        "x = linalgSolve(a, b)",
+        "res = svd(a)",
+        "print(\"det:\", linalgDet(a), \"cond:\", linalgCond(a))",
+        "print(\"x:\", x.toStr(), \"s:\", res.s.toStr())"
+    ].join("\n")
+
+    // FFT Spectrum (64 points -> 33 half-spectrum bins)
+    const f1 = Number(f1Str)
+    const f2 = Number(f2Str)
+    const fftRes = computeDftMag(64, f1, f2)
+    const fftCode = [
+        "import mod",
+        "",
+        "n = 64",
+        "t = ndLinspace(0.0, 1.0, n)",
+        f2 > 0
+            ? "sig = ndAdd(ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f1.toFixed(1) + ")), ndMulScalar(ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f2.toFixed(1) + ")), 0.55))"
+            : "sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f1.toFixed(1) + "))",
+        "mag = rfft(sig).magnitude()",
+        "print(\"peak bin:\", ndArgmax(mag))"
+    ].join("\n")
+
+    // ODE RK4
+    const kVal = Number(dampStr)
+    const nSteps = Number(stepStr)
+    const odeRes = computeRk4(odeMode, kVal, nSteps)
+    const odeLine = odeRes.pts.map((pt) => {
+        const x = 44 + (pt.t / 4.0) * 420
+        const y = 186 - Math.max(0.0, Math.min(1.05, pt.y)) * 150
+        return x.toFixed(1) + "," + y.toFixed(1)
+    }).join(" ")
+
+    const odeCode = [
+        "import mod",
+        "",
+        odeMode === "logistic"
+            ? "traj = odeRk4((t: float, y: float) -> float => " + kVal.toFixed(2) + " * y * (1.0 - y), 0.15, 0.0, 4.0, " + nSteps + ")"
+            : "traj = odeRk4((t: float, y: float) -> float => -" + kVal.toFixed(2) + " * y, 1.0, 0.0, 4.0, " + nSteps + ")",
+        "print(\"y(4.0) =\", formatFloat(traj.get1(" + nSteps + "), 6))"
+    ].join("\n")
+
+    return <div className="num-page">
+        <div className="num-section-head">
+            <span className="num-kicker">Interactive Explorer</span>
+            <h1 className="num-h1">Numerical Playground</h1>
+            <p className="num-lead">
+                Adjust matrix conditioning, signal harmonics, or ODE integration parameters to inspect live computed results and copy matching up.num code.
+            </p>
+        </div>
+
+        <Tabs tabs={PG_TABS} activeId={tab} onChange={setTab} ariaLabel="Playground modes" />
+
+        {tab === "matrix" && <div className="num-pg-grid" style={{ marginTop: "24px" }}>
+            <div className="num-pg-controls">
+                <h2 className="num-h3">Symmetric Matrix Parameters</h2>
+                <StepSlider
+                    label="Diagonal Entry a00"
+                    options={DIAG_STEPS}
+                    value={diagStr}
+                    onChange={setDiagStr}
+                    ariaLabel="Diagonal entry"
+                />
+                <StepSlider
+                    label="Off-Diagonal Coupling"
+                    options={COUPLE_STEPS}
+                    value={coupleStr}
+                    onChange={setCoupleStr}
+                    ariaLabel="Off-diagonal coupling"
+                />
+                <div className="num-matrix-grid">
+                    <div className="num-matrix-cell"><span>det(A)</span><strong>{det.toFixed(2)}</strong></div>
+                    <div className="num-matrix-cell"><span>cond(A)</span><strong>{cond.toFixed(2)}</strong></div>
+                    <div className="num-matrix-cell"><span>s0</span><strong>{Math.abs(lam1).toFixed(3)}</strong></div>
+                    <div className="num-matrix-cell"><span>s1</span><strong>{Math.abs(lam2).toFixed(3)}</strong></div>
+                    <div className="num-matrix-cell"><span>x[0]</span><strong>{solX0.toFixed(3)}</strong></div>
+                    <div className="num-matrix-cell"><span>x[1]</span><strong>{solX1.toFixed(3)}</strong></div>
+                </div>
+            </div>
+            <div className="num-pg-output">
+                <div className="num-chart-box">
+                    <span className="num-kicker">Unit Circle Image Under A (Normalized)</span>
+                    <svg viewBox="0 0 320 220" className="num-plot-svg" role="img" aria-label="Matrix linear transformation plot">
+                        <line x1="20" y1="110" x2="300" y2="110" stroke="var(--border-subtle)" strokeWidth="1" />
+                        <line x1="160" y1="16" x2="160" y2="204" stroke="var(--border-subtle)" strokeWidth="1" />
+                        <circle cx="160" cy="110" r="64" fill="none" stroke="var(--text-tertiary)" strokeDasharray="4 4" strokeWidth="1.2" />
+                        <polygon points={ellPts.join(" ")} fill="none" stroke="var(--text-primary)" strokeWidth="2.2" />
+                        <text x="26" y="30" fill="var(--text-secondary)" fontSize="11" fontFamily="var(--font-mono)">dashed: ||u|| = 1</text>
+                        <text x="26" y="46" fill="var(--text-primary)" fontSize="11" fontFamily="var(--font-mono)">solid: A * u</text>
+                    </svg>
+                </div>
+                <CodeBlock code={matrixCode} title="Matching up.num snippet" lang="up" />
+            </div>
+        </div>}
+
+        {tab === "fft" && <div className="num-pg-grid" style={{ marginTop: "24px" }}>
+            <div className="num-pg-controls">
+                <h2 className="num-h3">64 Point Signal Harmonics</h2>
+                <StepSlider
+                    label="Primary Frequency"
+                    options={FREQ1_STEPS}
+                    value={f1Str}
+                    onChange={setF1Str}
+                    ariaLabel="Primary frequency"
+                />
+                <StepSlider
+                    label="Secondary Harmonic"
+                    options={FREQ2_STEPS}
+                    value={f2Str}
+                    onChange={setF2Str}
+                    ariaLabel="Secondary harmonic"
+                />
+                <div className="num-matrix-grid">
+                    <div className="num-matrix-cell"><span>Peak Bin</span><strong>{String(fftRes.peakBin)}</strong></div>
+                    <div className="num-matrix-cell"><span>Peak Mag</span><strong>{fftRes.maxMag.toFixed(3)}</strong></div>
+                </div>
+            </div>
+            <div className="num-pg-output">
+                <div className="num-chart-box">
+                    <span className="num-kicker">One-Sided RFFT Magnitude Spectrum (Bins 0 to 32)</span>
+                    <svg viewBox="0 0 500 210" className="num-plot-svg" role="img" aria-label="FFT magnitude spectrum chart">
+                        <line x1="36" y1="180" x2="484" y2="180" stroke="var(--border-subtle)" strokeWidth="1" />
+                        <line x1="36" y1="20" x2="36" y2="180" stroke="var(--border-subtle)" strokeWidth="1" />
+                        {fftRes.mags.map((m, idx) => {
+                            const h = Math.max(2, (m / fftRes.maxMag) * 145)
+                            const x = 42 + idx * 13.4
+                            const y = 180 - h
+                            const fill = idx === fftRes.peakBin ? "var(--text-primary)" : "var(--text-tertiary)"
+                            return <rect key={idx} x={x.toFixed(1)} y={y.toFixed(1)} width="8.5" height={h.toFixed(1)} fill={fill} rx="1" />
+                        })}
+                        <text x="42" y="198" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">0 Hz</text>
+                        <text x="242" y="198" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">16 Hz</text>
+                        <text x="444" y="198" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">32 Hz</text>
+                    </svg>
+                </div>
+                <CodeBlock code={fftCode} title="Matching up.num snippet" lang="up" />
+            </div>
+        </div>}
+
+        {tab === "ode" && <div className="num-pg-grid" style={{ marginTop: "24px" }}>
+            <div className="num-pg-controls">
+                <h2 className="num-h3">RK4 ODE Parameters</h2>
+                <SegmentedControl
+                    options={[
+                        { value: "decay", label: "Decay" },
+                        { value: "logistic", label: "Logistic" }
+                    ]}
+                    value={odeMode}
+                    onChange={setOdeMode}
+                    ariaLabel="ODE model"
+                />
+                <StepSlider
+                    label="Rate Constant k"
+                    options={DAMP_STEPS}
+                    value={dampStr}
+                    onChange={setDampStr}
+                    ariaLabel="Rate constant"
+                />
+                <StepSlider
+                    label="RK4 Integration Steps"
+                    options={RK4_STEPS}
+                    value={stepStr}
+                    onChange={setStepStr}
+                    ariaLabel="RK4 integration steps"
+                />
+                <div className="num-matrix-grid">
+                    <div className="num-matrix-cell"><span>y(4.0)</span><strong>{odeRes.endVal.toFixed(5)}</strong></div>
+                    <div className="num-matrix-cell"><span>Abs Err</span><strong>{odeRes.err.toExponential(1)}</strong></div>
+                </div>
+            </div>
+            <div className="num-pg-output">
+                <div className="num-chart-box">
+                    <span className="num-kicker">Runge-Kutta 4 Trajectory y(t) on [0, 4]</span>
+                    <svg viewBox="0 0 500 215" className="num-plot-svg" role="img" aria-label="ODE trajectory plot">
+                        <line x1="44" y1="186" x2="468" y2="186" stroke="var(--border-subtle)" strokeWidth="1" />
+                        <line x1="44" y1="24" x2="44" y2="186" stroke="var(--border-subtle)" strokeWidth="1" />
+                        <line x1="44" y1="36" x2="468" y2="36" stroke="var(--border-subtle)" strokeDasharray="3 3" strokeWidth="1" />
+                        <polyline points={odeLine} fill="none" stroke="var(--text-primary)" strokeWidth="2.4" strokeLinejoin="round" />
+                        <text x="10" y="40" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">1.0</text>
+                        <text x="10" y="188" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">0.0</text>
+                        <text x="44" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">t = 0.0</text>
+                        <text x="236" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">t = 2.0</text>
+                        <text x="424" y="204" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">t = 4.0</text>
+                    </svg>
+                </div>
+                <CodeBlock code={odeCode} title="Matching up.num snippet" lang="up" />
+            </div>
+        </div>}
+    </div>
+}

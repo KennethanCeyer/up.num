@@ -1,233 +1,233 @@
-import { useEffect, useState } from 'react'
-import { SITE } from './data/site.upx'
+import { useEffect, useMemo, useState } from 'react'
+import {
+    SiteHeader,
+    SiteFooter,
+    ScrollToTop,
+    SearchModal,
+    buildDocsSearchIndex,
+    normalizePath,
+    parseRouteHash,
+    scrollToElementById,
+    resolveInitialTheme,
+    applyTheme,
+    toggleThemeValue
+} from 'wrapup'
+import { HomePage } from './pages/HomePage.upx'
+import { DocsPage } from './pages/DocsPage.upx'
+import { PlaygroundPage } from './pages/PlaygroundPage.upx'
+import { ReferencePage } from './pages/ReferencePage.upx'
+import { BenchmarksPage } from './pages/BenchmarksPage.upx'
+import { NUM_DOC_CHAPTERS, NUM_DOC_GROUPS, findNumDocChapter } from './data/docs.upx'
+import { REFERENCE_ITEMS } from './data/reference.upx'
 
-export func getRouteMeta(route) {
-    return {
-        title: SITE.repo + " | " + SITE.tagline,
-        description: SITE.heroSub
-    }
+const ECOSYSTEM_SITES = [
+    { label: "up", href: "https://uplang.dev" },
+    { label: "upx", href: "https://upx.uplang.dev" },
+    { label: "uptrans", href: "https://uptrans.uplang.dev" },
+    { label: "upkg", href: "https://upkg.uplang.dev" },
+    { label: "wrapup", href: "https://wrapup.uplang.dev" },
+    { label: "termrec", href: "https://termrec.uplang.dev" },
+    { label: "up.num", href: "https://num.uplang.dev", current: true }
+]
+
+func NumMark() {
+    return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+        <path d="M7 4H4.5V20H7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square" />
+        <path d="M17 4H19.5V20H17" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square" />
+        <rect x="8.5" y="7.5" width="2.5" height="2.5" fill="currentColor" />
+        <rect x="13" y="7.5" width="2.5" height="2.5" fill="var(--text-tertiary)" />
+        <rect x="8.5" y="14" width="2.5" height="2.5" fill="var(--text-tertiary)" />
+        <rect x="13" y="14" width="2.5" height="2.5" fill="currentColor" />
+    </svg>
 }
 
-func MediaShowcase() {
-    if SITE.mediaKind === "image" {
-        return <section className="section">
-            <h2>Rendered Visual Outputs</h2>
-            <p style={{ color: "var(--muted)" }}>Every image below was rendered natively by <code>up.image</code> (LLVM 18 -O3) with zero external C libraries and verified by standard PNG decoders.</p>
-            <div className="gallery-grid">
-                <div className="media-card">
-                    <h3>Anti-Aliased 2D Vector Poster (PNG)</h3>
-                    <img src="./gallery/vector_poster.png" alt="up.image vector poster" />
-                </div>
-                <div className="media-card">
-                    <h3>Procedural Mandelbrot Fractal (PNG)</h3>
-                    <img src="./gallery/mandelbrot.png" alt="up.image mandelbrot fractal" />
-                </div>
-                <div className="media-card">
-                    <h3>Spatial Filter Pipeline (Plasma / Gaussian / Sobel / Dither)</h3>
-                    <img src="./gallery/filter_strip.png" alt="up.image filter strip" />
-                </div>
-                <div className="media-card">
-                    <h3>Native SVG Vector Scene</h3>
-                    <img src="./gallery/vector_scene.svg" alt="up.image svg vector scene" />
-                </div>
-            </div>
-        </section>
+export func getRouteMeta(route) {
+    const p = normalizePath(route)
+    if p === "/docs" || p.startsWith("/docs/") {
+        const slug = p === "/docs" ? "getting-started" : p.slice(6)
+        const ch = findNumDocChapter(slug)
+        return {
+            title: ch.title + " | up.num Docs",
+            description: ch.description
+        }
     }
-    if SITE.mediaKind === "audio" {
-        return <section className="section">
-            <h2>Playable Audio Demos &amp; Waveforms</h2>
-            <p style={{ color: "var(--muted)" }}>All stereo WAV demos and SVG waveforms below were synthesized natively by <code>up.audio</code> (LLVM 18 -O3) with zero external audio libraries.</p>
-            <div className="gallery-grid">
-                <div className="media-card">
-                    <h3>Polyphonic FM Chord Progression + Schroeder Reverb</h3>
-                    <img src="./demos/fm_chords_wave.svg" alt="FM chords waveform" />
-                    <audio controls preload="none" src="./demos/fm_chords.wav" />
-                </div>
-                <div className="media-card">
-                    <h3>Karplus-Strong Plucked Acoustic Arpeggio + Stereo Delay</h3>
-                    <img src="./demos/karplus_arp_wave.svg" alt="Karplus-Strong waveform" />
-                    <audio controls preload="none" src="./demos/karplus_arp.wav" />
-                </div>
-                <div className="media-card">
-                    <h3>PolyBLEP Saw + 4-Pole Moog Ladder + Chorus + Compressor</h3>
-                    <img src="./demos/moog_synth_wave.svg" alt="Moog synth waveform" />
-                    <audio controls preload="none" src="./demos/moog_synth.wav" />
-                </div>
-            </div>
-        </section>
+    if p === "/playground" {
+        return {
+            title: "Playground | up.num",
+            description: "Interactive Matrix SVD, FFT Spectrum, and RK4 ODE Trajectory explorer for up.num."
+        }
     }
-    return null
+    if p === "/reference" {
+        return {
+            title: "API Reference | up.num",
+            description: "Complete searchable API reference generated from src/**/*.up docstrings with 100 percent coverage."
+        }
+    }
+    if p === "/benchmarks" {
+        return {
+            title: "Benchmarks | up.num",
+            description: "Reproducible native LLVM 18 benchmarks comparing up.num -O3 against C -O3 across GEMM, LU, SVD, FFT, CSR CG, and broadcasting."
+        }
+    }
+    return {
+        title: "up.num | Numerical Computing for up",
+        description: "N-dimensional broadcasting arrays, cache-blocked linear algebra, Cooley-Tukey FFT, statistics, ODE solvers, CSR sparse matrices, and NumPy .npy I/O compiled natively with LLVM 18."
+    }
 }
 
 export func App({ initialPath }) {
-    const [tab, setTab] = useState("home")
+    const [route, setRoute] = useState(() => {
+        if initialPath { return normalizePath(initialPath) }
+        if typeof window !== "undefined" { return normalizePath(window.location.pathname) }
+        return "/"
+    })
     const [theme, setTheme] = useState("light")
+    const [searchOpen, setSearchOpen] = useState(false)
+
+    const searchItems = useMemo(() => {
+        const refPages = REFERENCE_ITEMS.map((it) => ({
+            id: "ref-" + it.id,
+            kind: "api",
+            icon: "ri-code-s-slash-line",
+            title: it.name,
+            crumb: "Reference / " + it.module,
+            excerpt: it.summary,
+            keywords: it.signature + " " + it.moduleTitle,
+            path: "/reference#" + it.id
+        }))
+        return buildDocsSearchIndex({
+            pages: [
+                { id: "pg-home", title: "Home", excerpt: "Overview, live terminal demo, and benchmark highlights.", keywords: "up.num home install quickstart", path: "/", icon: "ri-home-4-line" },
+                { id: "pg-play", title: "Interactive Playground", excerpt: "Explore Matrix SVD, FFT spectra, and RK4 ODE trajectories live.", keywords: "playground matrix svd fft ode rk4", path: "/playground", icon: "ri-sliders-line" },
+                { id: "pg-ref", title: "API Reference", excerpt: "Search all 228 documented up.num symbols across 9 modules.", keywords: "api reference functions classes", path: "/reference", icon: "ri-code-s-slash-line" },
+                { id: "pg-bench", title: "Benchmarks", excerpt: "Measured up.num -O3 vs C -O3 charts and tables.", keywords: "benchmarks gemm fft sparse lu svd", path: "/benchmarks", icon: "ri-bar-chart-horizontal-line" }
+            ].concat(refPages),
+            chapters: NUM_DOC_CHAPTERS,
+            docsBasePath: "/docs"
+        })
+    }, [])
 
     useEffect(() => {
         if typeof window === "undefined" { return }
-        const cur = document.documentElement.getAttribute("data-theme")
-        if cur === "dark" || cur === "light" { setTheme(cur) }
-        const h = window.location.hash.replace("#", "")
-        if h === "docs" || h === "reference" || h === "benchmarks" || h === "showcase" {
-            setTab(h)
+        const resolved = resolveInitialTheme("num-theme")
+        applyTheme(resolved, "num-theme")
+        setTheme(resolved)
+
+        const onPop = () => setRoute(normalizePath(window.location.pathname))
+        const onGlobalKey = (e) => {
+            if (e.metaKey || e.ctrlKey) && e.key && e.key.toLowerCase() === "k" {
+                e.preventDefault()
+                setSearchOpen((prev) => !prev)
+                return
+            }
+            if e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey {
+                const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : ""
+                if tag !== "input" && tag !== "textarea" && tag !== "select" && !(e.target && e.target.isContentEditable) {
+                    e.preventDefault()
+                    setSearchOpen(true)
+                }
+            }
+        }
+        window.addEventListener("popstate", onPop)
+        window.addEventListener("keydown", onGlobalKey)
+        return () => {
+            window.removeEventListener("popstate", onPop)
+            window.removeEventListener("keydown", onGlobalKey)
         }
     }, [])
 
+    useEffect(() => {
+        if typeof document === "undefined" { return }
+        document.title = getRouteMeta(route).title
+    }, [route])
+
     const toggleTheme = () => {
-        const next = theme === "dark" ? "light" : "dark"
+        const next = applyTheme(toggleThemeValue(theme), "num-theme")
         setTheme(next)
-        if typeof document !== "undefined" {
-            document.documentElement.setAttribute("data-theme", next)
-        }
-        try { localStorage.setItem(SITE.short + "-theme", next) } catch (e) {}
     }
 
-    const go = (nextTab) => {
-        setTab(nextTab)
+    const navigate = (nextPath, hash) => {
+        const resolvedHash = parseRouteHash(nextPath, hash)
+        const target = normalizePath(nextPath)
         if typeof window !== "undefined" {
-            window.location.hash = nextTab === "home" ? "" : nextTab
-            window.scrollTo(0, 0)
+            const fullUrl = resolvedHash ? (target + "#" + resolvedHash) : target
+            if window.location.pathname !== target || (resolvedHash && window.location.hash !== "#" + resolvedHash) {
+                window.history.pushState({}, "", fullUrl)
+            }
+            if !resolvedHash {
+                window.scrollTo(0, 0)
+            } else {
+                setTimeout(() => {
+                    if !scrollToElementById(resolvedHash, 88) {
+                        window.scrollTo(0, 0)
+                    }
+                }, 60)
+            }
         }
+        setRoute(target)
     }
 
-    return <div>
-        <header className="nav">
-            <div className="nav-inner">
-                <div className="brand" onClick={() => go("home")}>
-                    <span>{SITE.repo}</span>
-                    <span className="badge">v0.1.0</span>
-                    <span className="badge">cov {SITE.coverage}</span>
-                </div>
-                <nav className="nav-links">
-                    <button className={tab === "home" ? "nav-btn active" : "nav-btn"} onClick={() => go("home")}>Overview</button>
-                    <button className={tab === "docs" ? "nav-btn active" : "nav-btn"} onClick={() => go("docs")}>Guides</button>
-                    <button className={tab === "reference" ? "nav-btn active" : "nav-btn"} onClick={() => go("reference")}>Reference</button>
-                    <button className={tab === "benchmarks" ? "nav-btn active" : "nav-btn"} onClick={() => go("benchmarks")}>Benchmarks</button>
-                    <a className="nav-btn" href={"https://github.com/KennethanCeyer/" + SITE.repo} target="_blank" rel="noreferrer">GitHub</a>
-                    <button className="theme-btn" onClick={toggleTheme}>{theme === "dark" ? "Light" : "Dark"}</button>
-                </nav>
-            </div>
-        </header>
+    let page = <HomePage navigate={navigate} theme={theme} />
+    if route === "/docs" || route.startsWith("/docs/") {
+        const slug = route === "/docs" ? "getting-started" : route.slice(6)
+        page = <DocsPage slug={slug} navigate={navigate} theme={theme} />
+    } else if route === "/playground" {
+        page = <PlaygroundPage />
+    } else if route === "/reference" {
+        page = <ReferencePage />
+    } else if route === "/benchmarks" {
+        page = <BenchmarksPage />
+    }
 
-        <main className="container">
-            {tab === "home" ? <div>
-                <section className="hero">
-                    <div className="pill-row">
-                        <span className="badge">Official upkg Package</span>
-                        <span className="badge">Coverage {SITE.coverage}</span>
-                        <span className="badge">Leaks: {SITE.leaks}</span>
-                        <span className="badge">Linux · macOS · Windows</span>
-                    </div>
-                    <h1>{SITE.repo}</h1>
-                    <p>{SITE.heroSub}</p>
-                    <div className="install-box">
-                        <code>up pkg add {SITE.repo} &amp;&amp; up pkg install</code>
-                    </div>
-                </section>
-
-                <section className="section">
-                    <h2>Capabilities</h2>
-                    <div className="grid">
-                        {SITE.features.map((f, idx) => (
-                            <div className="card" key={idx}>
-                                <h3>{f.title}</h3>
-                                <p>{f.desc}</p>
-                            </div>
-                        ))}
-                    </div>
-                </section>
-
-                <MediaShowcase />
-
-                <section className="section">
-                    <h2>Quick Example</h2>
-                    <pre className="code-block"><code>{SITE.exampleCode}</code></pre>
-                </section>
-
-                <section className="section">
-                    <h2>Measured Benchmarks</h2>
-                    <table>
-                        <thead>
-                            <tr><th>Workload</th><th>{SITE.repo} (-O3)</th><th>Reference</th><th>Observation</th></tr>
-                        </thead>
-                        <tbody>
-                            {SITE.benchmarks.map((b, idx) => (
-                                <tr key={idx}>
-                                    <td><strong>{b.workload}</strong></td>
-                                    <td><code>{b.up}</code></td>
-                                    <td><code>{b.ref}</code></td>
-                                    <td>{b.delta}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </section>
-            </div> : null}
-
-            {tab === "docs" ? <div>
-                <h1>{SITE.repo} Guides</h1>
-                <p style={{ color: "var(--muted)" }}>Complete guides for installing and building with <code>{SITE.repo}</code>.</p>
-                {SITE.docs.map((ch, idx) => (
-                    <section className="section" key={idx} id={ch.slug}>
-                        <h2>{ch.title}</h2>
-                        <p style={{ color: "var(--muted)" }}>{ch.body}</p>
-                        <pre className="code-block"><code>{ch.code}</code></pre>
-                    </section>
-                ))}
-                <MediaShowcase />
-            </div> : null}
-
-            {tab === "reference" ? <div>
-                <h1>{SITE.repo} API Reference</h1>
-                <p style={{ color: "var(--muted)" }}>Exported modules, types, and functions available via <code>import {SITE.repo}</code>.</p>
-                <table>
-                    <thead>
-                        <tr><th>Module</th><th>Public Symbols</th></tr>
-                    </thead>
-                    <tbody>
-                        {SITE.reference.map((r, idx) => (
-                            <tr key={idx}>
-                                <td><code>{r.mod}</code></td>
-                                <td><code>{r.symbols}</code></td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div> : null}
-
-            {tab === "benchmarks" ? <div>
-                <h1>{SITE.repo} Benchmarks</h1>
-                <p style={{ color: "var(--muted)" }}>Measured natively on Linux x86_64 with LLVM 18 <code>-O3</code> against standard ecosystem libraries.</p>
-                <table>
-                    <thead>
-                        <tr><th>Workload</th><th>{SITE.repo} (-O3)</th><th>Reference</th><th>Observation</th></tr>
-                    </thead>
-                    <tbody>
-                        {SITE.benchmarks.map((b, idx) => (
-                            <tr key={idx}>
-                                <td><strong>{b.workload}</strong></td>
-                                <td><code>{b.up}</code></td>
-                                <td><code>{b.ref}</code></td>
-                                <td>{b.delta}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div> : null}
-        </main>
-
-        <footer className="footer">
-            <div className="footer-inner">
-                <div><strong>{SITE.repo}</strong> · Official first-party package for the <strong>up</strong> language · Apache-2.0</div>
-                <div className="eco-links">
-                    <a href="https://uplang.dev">up</a>
-                    <a href="https://upkg.uplang.dev">upkg</a>
-                    <a href="https://num.uplang.dev">up.num</a>
-                    <a href="https://image.uplang.dev">up.image</a>
-                    <a href="https://audio.uplang.dev">up.audio</a>
-                    <a href="https://ml.uplang.dev">up.ml</a>
-                </div>
-            </div>
-        </footer>
+    return <div className="app-shell">
+        <SiteHeader
+            brand={{ name: "up.num", badge: "v0.1", href: "/", logoNode: <NumMark /> }}
+            navItems={[
+                { label: "Docs", href: "/docs", isDocs: true, matchPrefix: true },
+                { label: "Playground", href: "/playground" },
+                { label: "Reference", href: "/reference" },
+                { label: "Benchmarks", href: "/benchmarks" },
+                { label: "up", href: "https://uplang.dev", external: true }
+            ]}
+            docsChapters={NUM_DOC_CHAPTERS}
+            docsGroups={NUM_DOC_GROUPS}
+            defaultDocSlug="getting-started"
+            extraDocsLinks={[
+                { slug: "play-link", title: "Interactive Playground", subtitle: "Matrix, FFT, and ODE explorer", href: "/playground" },
+                { slug: "ref-link", title: "API Reference", subtitle: "All 228 documented symbols", href: "/reference" },
+                { slug: "bench-link", title: "Benchmarks", subtitle: "up.num -O3 vs C -O3 charts", href: "/benchmarks" }
+            ]}
+            route={route}
+            navigate={navigate}
+            theme={theme}
+            toggleTheme={toggleTheme}
+            onOpenSearch={() => setSearchOpen(true)}
+            repoUrl="https://github.com/KennethanCeyer/up.num"
+            repoTitle="GitHub: KennethanCeyer/up.num"
+        />
+        <main className="app-main">{page}</main>
+        <SiteFooter
+            brandName="up.num"
+            metaText="Apache-2.0. Built in .upx with uptrans."
+            links={[
+                { label: "Docs", href: "/docs" },
+                { label: "Playground", href: "/playground" },
+                { label: "Reference", href: "/reference" },
+                { label: "Benchmarks", href: "/benchmarks" },
+                { label: "Sponsor", href: "https://github.com/sponsors/KennethanCeyer", external: true },
+                { label: "GitHub", href: "https://github.com/KennethanCeyer/up.num", external: true }
+            ]}
+            ecosystemSites={ECOSYSTEM_SITES}
+            navigate={navigate}
+        />
+        <ScrollToTop />
+        <SearchModal
+            open={searchOpen}
+            onClose={() => setSearchOpen(false)}
+            items={searchItems}
+            navigate={navigate}
+            placeholder="Search guides, NdArray, linalgSolve, fft, odeRk4, CsrMatrix..."
+            emptyHint="Try searching for ndMatmul, linalgSolve, rfft, odeRk4, csrCgSolve, or npySave."
+        />
     </div>
 }

@@ -3,6 +3,10 @@
 import math
 import NdArray, ndComputeSize from ndarray
 
+## Advance a single-element SplitMix64 state and return the next 64-bit pseudo-random integer.
+##
+## @param state Single-element mutable List<int> holding the SplitMix64 counter.
+## @return Mixed 64-bit integer used for seeding Xoshiro256** lanes.
 func splitMix64Next(state: List<int>) -> int {
     z = state[0] + 7046029254386353131
     state[0] = z
@@ -11,6 +15,7 @@ func splitMix64Next(state: List<int>) -> int {
     return z ^ (z >> 31)
 }
 
+## Deterministic Xoshiro256** pseudo-random number generator with common continuous and discrete distributions.
 class NumRng {
     s0: int
     s1: int
@@ -19,6 +24,9 @@ class NumRng {
     hasSpare: bool
     spare: float
 
+    ## Initialize a new NumRng seeded through SplitMix64 expansion.
+    ##
+    ## @param seed 64-bit integer seed for reproducible sampling.
     func init(seed: int) {
         st = [seed]
         this.s0 = splitMix64Next(st)
@@ -29,6 +37,9 @@ class NumRng {
         this.spare = 0.0
     }
 
+    ## Generate the next 64-bit signed integer from the Xoshiro256** engine.
+    ##
+    ## @return Raw 64-bit integer sample.
     func nextInt64() -> int {
         res = (this.s1 * 5).rotateLeft(7) * 9
         t = this.s1 << 17
@@ -41,16 +52,29 @@ class NumRng {
         return res
     }
 
+    ## Draw a uniform float64 in [0.0, 1.0) with 53 bits of significand precision.
+    ##
+    ## @return Uniform sample in [0.0, 1.0).
     func nextFloat() -> float {
         # 53 bits of uniform precision in [0, 1)
         u = (this.nextInt64() >> 11) & 9007199254740991
         return float(u) / 9007199254740992.0
     }
 
+    ## Draw a uniform float64 in [lo, hi).
+    ##
+    ## @param lo Lower bound (inclusive).
+    ## @param hi Upper bound (exclusive).
+    ## @return Uniform sample in [lo, hi).
     func uniform(lo: float, hi: float) -> float {
         return lo + (hi - lo) * this.nextFloat()
     }
 
+    ## Draw a uniform integer in [lo, hi).
+    ##
+    ## @param lo Lower integer bound (inclusive).
+    ## @param hi Upper integer bound (exclusive).
+    ## @return Integer sample in [lo, hi).
     func randint(lo: int, hi: int) -> int {
         if hi <= lo { return lo }
         span = hi - lo
@@ -58,6 +82,11 @@ class NumRng {
         return lo + (v % span)
     }
 
+    ## Draw a Gaussian sample using the Box-Muller transform.
+    ##
+    ## @param mean Distribution mean.
+    ## @param std Standard deviation.
+    ## @return Normal sample N(mean, std^2).
     func normal(mean: float, std: float) -> float {
         if this.hasSpare {
             this.hasSpare = false
@@ -73,17 +102,29 @@ class NumRng {
         return mean + std * mag * math.cos(ang)
     }
 
+    ## Draw a sample from an exponential distribution with the given rate lambda.
+    ##
+    ## @param rate Positive rate parameter (1 / scale).
+    ## @return Exponential sample >= 0.
     func exponential(rate: float) -> float {
         u = this.nextFloat()
         while u <= 1e-15 { u = this.nextFloat() }
         return -math.log(u) / rate
     }
 
+    ## Draw a Bernoulli trial returning 1.0 with probability p and 0.0 otherwise.
+    ##
+    ## @param p Success probability in [0.0, 1.0].
+    ## @return 1.0 or 0.0.
     func bernoulli(p: float) -> float {
         if this.nextFloat() < p { return 1.0 }
         return 0.0
     }
 
+    ## Draw a Poisson count using Knuth's algorithm.
+    ##
+    ## @param lam Positive expected event rate (lambda).
+    ## @return Non-negative integer count.
     func poisson(lam: float) -> int {
         l = math.exp(-lam)
         k = 0
@@ -95,6 +136,11 @@ class NumRng {
         return k - 1
     }
 
+    ## Draw a Gamma distribution sample using the Marsaglia and Tsang method.
+    ##
+    ## @param shape Positive shape parameter (alpha / k).
+    ## @param scale Positive scale parameter (theta).
+    ## @return Gamma sample > 0.
     func gamma(shape: float, scale: float) -> float {
         # Marsaglia and Tsang method
         if shape < 1.0 {
@@ -116,6 +162,11 @@ class NumRng {
         return d * scale
     }
 
+    ## Draw a Beta(a, b) sample in [0.0, 1.0] from two independent Gamma draws.
+    ##
+    ## @param a First positive shape parameter.
+    ## @param b Second positive shape parameter.
+    ## @return Beta sample in [0.0, 1.0].
     func beta(a: float, b: float) -> float {
         x = this.gamma(a, 1.0)
         y = this.gamma(b, 1.0)
@@ -123,6 +174,12 @@ class NumRng {
         return x / (x + y)
     }
 
+    ## Fill a new NdArray with uniform random floats in [lo, hi).
+    ##
+    ## @param shape Output array dimensions.
+    ## @param lo Lower bound (inclusive).
+    ## @param hi Upper bound (exclusive).
+    ## @return NdArray populated with uniform draws.
     func ndUniform(shape: List<int>, lo: float, hi: float) -> NdArray {
         sz = ndComputeSize(shape)
         out = listFill(sz, 0.0)
@@ -130,6 +187,10 @@ class NumRng {
         return NdArray(shape, out)
     }
 
+    ## Fill a new NdArray with standard normal N(0, 1) draws.
+    ##
+    ## @param shape Output array dimensions.
+    ## @return NdArray populated with standard normal draws.
     func ndRandn(shape: List<int>) -> NdArray {
         sz = ndComputeSize(shape)
         out = listFill(sz, 0.0)
@@ -137,6 +198,10 @@ class NumRng {
         return NdArray(shape, out)
     }
 
+    ## Generate a random Fisher-Yates permutation of integers 0 through n - 1.
+    ##
+    ## @param n Length of the permutation.
+    ## @return Shuffled List<int> containing each index in [0, n) once.
     func permutation(n: int) -> List<int> {
         arr = listFill(n, 0)
         for i in range(n) { arr[i] = i }

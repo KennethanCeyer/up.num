@@ -3,6 +3,7 @@
 import NdArray from ndarray
 import ndDot from linalg
 
+## Compressed Sparse Row (CSR) matrix storing only nonzero entries for memory-efficient linear algebra.
 class CsrMatrix {
     rows: int
     cols: int
@@ -10,6 +11,13 @@ class CsrMatrix {
     colIdx: List<int>
     rowPtr: List<int>
 
+    ## Construct a CSR matrix from explicit dimensions and raw index arrays.
+    ##
+    ## @param rows Number of matrix rows.
+    ## @param cols Number of matrix columns.
+    ## @param values Nonzero entry values in row-major order.
+    ## @param colIdx Column index for each entry in values.
+    ## @param rowPtr Row start offsets of length rows + 1.
     func init(rows: int, cols: int, values: List<float>, colIdx: List<int>, rowPtr: List<int>) {
         this.rows = rows
         this.cols = cols
@@ -18,16 +26,25 @@ class CsrMatrix {
         this.rowPtr = rowPtr
     }
 
+    ## Return the total number of stored nonzero elements.
+    ##
+    ## @return Nonzero element count.
     func nnz() -> int {
         return len(this.values)
     }
 
+    ## Return the fraction of nonzero entries relative to total matrix dimensions.
+    ##
+    ## @return Density ratio in [0.0, 1.0].
     func density() -> float {
         tot = this.rows * this.cols
         if tot == 0 { return 0.0 }
         return float(len(this.values)) / float(tot)
     }
 
+    ## Materialize the sparse matrix into a dense 2D NdArray.
+    ##
+    ## @return Dense NdArray of shape [rows, cols].
     func toDense() -> NdArray {
         out = listFill(this.rows * this.cols, 0.0)
         for r in range(this.rows) {
@@ -40,6 +57,10 @@ class CsrMatrix {
         return NdArray([this.rows, this.cols], out)
     }
 
+    ## Multiply this sparse matrix by a dense vector (y = A * x).
+    ##
+    ## @param x Input vector NdArray of length cols.
+    ## @return Result vector NdArray of shape [rows].
     func spmv(x: NdArray) -> NdArray {
         xx = x.flatten()
         if xx.size != this.cols { throw Error("CsrMatrix.spmv dimension mismatch") }
@@ -56,6 +77,9 @@ class CsrMatrix {
         return NdArray([this.rows], out)
     }
 
+    ## Compute the exact CSR transpose A^T in O(nnz + cols) time.
+    ##
+    ## @return Transposed CsrMatrix of shape [cols, rows].
     func transpose() -> CsrMatrix {
         counts = listFill(this.cols, 0)
         for k in range(len(this.colIdx)) {
@@ -82,6 +106,14 @@ class CsrMatrix {
     }
 }
 
+## Convert a dense 2D NdArray into a CsrMatrix, dropping entries with |v| <= tol.
+##
+## @param a Input 2D NdArray.
+## @param tol Zero threshold; entries with abs(v) <= tol are omitted.
+## @return Compressed Sparse Row representation of a.
+##
+## Example:
+##   sp = csrFromDense(ndEye(100), 1e-12)
 func csrFromDense(a: NdArray, tol: float) -> CsrMatrix {
     if len(a.shape) != 2 { throw Error("csrFromDense requires 2D matrix") }
     r = a.shape[0]
@@ -103,6 +135,16 @@ func csrFromDense(a: NdArray, tol: float) -> CsrMatrix {
     return CsrMatrix(r, c, vals, cidx, rptr)
 }
 
+## Solve a symmetric positive definite sparse linear system A * x = b via Conjugate Gradient.
+##
+## @param a Symmetric positive definite CsrMatrix of shape [n, n].
+## @param b Right-hand side vector NdArray of length n.
+## @param tol Residual L2 norm stopping tolerance.
+## @param maxIter Maximum number of Conjugate Gradient iterations.
+## @return Approximate solution vector x of shape [n].
+##
+## Example:
+##   x = csrCgSolve(spMat, rhs, 1e-10, 500)
 func csrCgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray {
     n = a.rows
     bb = b.flatten()

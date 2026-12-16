@@ -1,0 +1,110 @@
+import { useMemo, useState } from 'react'
+import { CodeBlock, CopyButton, SegmentedControl } from 'wrapup'
+import { REFERENCE_ITEMS, REFERENCE_MODULES, REFERENCE_STATS } from '../data/reference.upx'
+
+const KIND_OPTIONS = [
+    { value: "all", label: "All" },
+    { value: "func", label: "Functions" },
+    { value: "class", label: "Classes" },
+    { value: "method", label: "Methods" },
+    { value: "const", label: "Constants" }
+]
+
+export func ReferencePage() {
+    const [activeModule, setActiveModule] = useState("all")
+    const [activeKind, setActiveKind] = useState("all")
+    const [query, setQuery] = useState("")
+
+    const filtered = useMemo(() => {
+        const q = query.trim().toLowerCase()
+        return REFERENCE_ITEMS.filter((item) => {
+            if activeModule !== "all" && item.module !== activeModule { return false }
+            if activeKind !== "all" && item.kind !== activeKind { return false }
+            if q !== "" {
+                const hay = (item.name + " " + item.signature + " " + item.summary + " " + item.moduleTitle).toLowerCase()
+                if hay.indexOf(q) < 0 { return false }
+            }
+            return true
+        })
+    }, [activeModule, activeKind, query])
+
+    return <div className="num-page">
+        <div className="num-section-head">
+            <span className="num-kicker">Auto-Generated From Source Docstrings</span>
+            <h1 className="num-h1">API Reference</h1>
+            <p className="num-lead">
+                {String(REFERENCE_STATS.totalSymbols)} exported symbols across {String(REFERENCE_STATS.moduleCount)} modules with {String(REFERENCE_STATS.coveragePct)} percent docstring coverage verified in CI.
+            </p>
+        </div>
+
+        <div className="num-ref-controls">
+            <input
+                type="search"
+                className="num-ref-search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Filter by symbol name, parameter, or description..."
+                aria-label="Filter API symbols"
+            />
+            <SegmentedControl
+                options={KIND_OPTIONS}
+                value={activeKind}
+                onChange={setActiveKind}
+                ariaLabel="Filter by symbol kind"
+            />
+        </div>
+
+        <div className="num-filter-pills" role="group" aria-label="Filter by module">
+            <button
+                type="button"
+                className={activeModule === "all" ? "num-pill-btn active" : "num-pill-btn"}
+                onClick={() => setActiveModule("all")}
+            >
+                All ({String(REFERENCE_STATS.totalSymbols)})
+            </button>
+            {REFERENCE_MODULES.map((m) => (
+                <button
+                    key={m.id}
+                    type="button"
+                    className={activeModule === m.id ? "num-pill-btn active" : "num-pill-btn"}
+                    onClick={() => setActiveModule(m.id)}
+                >
+                    {m.id} ({String(m.count)})
+                </button>
+            ))}
+        </div>
+
+        <p className="num-muted num-tnum" style={{ marginBottom: "16px" }}>
+            Showing {String(filtered.length)} of {String(REFERENCE_STATS.totalSymbols)} symbols
+        </p>
+
+        <div className="num-ref-list">
+            {filtered.map((item) => (
+                <article key={item.id} id={item.id} className="num-ref-card">
+                    <div className="num-ref-card-head">
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", minWidth: 0 }}>
+                            <h2 className="num-h3 num-tnum">{item.name}</h2>
+                            <span className="num-ref-tag">{item.kind}</span>
+                            <span className="num-ref-tag">{item.file}:{String(item.line)}</span>
+                        </div>
+                        <CopyButton text={item.signature} label="Copy" copiedLabel="Copied" showText={false} />
+                    </div>
+                    <pre className="num-ref-sig"><code>{item.signature}</code></pre>
+                    <p className="num-muted">{item.summary}</p>
+                    {item.fields && item.fields.length > 0 && <ul className="num-ref-params">
+                        {item.fields.map((f) => (
+                            <li key={f.name}><code>{f.name}: {f.type}</code></li>
+                        ))}
+                    </ul>}
+                    {item.params && item.params.length > 0 && <ul className="num-ref-params">
+                        {item.params.map((p) => (
+                            <li key={p.name}><code>{p.name}</code>: {p.desc}</li>
+                        ))}
+                    </ul>}
+                    {item.returns && <p className="num-muted"><strong>Returns:</strong> {item.returns}</p>}
+                    {item.example && <CodeBlock code={item.example} title="Example" lang="up" />}
+                </article>
+            ))}
+        </div>
+    </div>
+}

@@ -1,0 +1,29 @@
+import { DocsLayout } from 'wrapup'
+import { NUM_DOC_CHAPTERS, NUM_DOC_GROUPS } from '../data/docs.upx'
+
+export func DocsPage({ slug, navigate, theme }) {
+    return <DocsLayout
+        chapters={NUM_DOC_CHAPTERS}
+        groups={NUM_DOC_GROUPS}
+        activeSlug={slug || "getting-started"}
+        docsBasePath="/docs"
+        navigate={navigate}
+        theme={theme}
+        editUrl="https://github.com/KennethanCeyer/up.num/edit/main/website/src/data/docs.upx"
+        issueUrl="https://github.com/KennethanCeyer/up.num/issues/new"
+        sidebarFooter={<div style={{ marginTop: "16px", paddingTop: "12px", borderTop: "1px solid var(--border-subtle)" }}>
+            <button type="button" className="docs-nav-btn" onClick={() => navigate("/playground")}>
+                <i className="ri-sliders-line" style={{ marginRight: "8px" }} aria-hidden="true" />
+                <span>Interactive Playground</span>
+            </button>
+            <button type="button" className="docs-nav-btn" onClick={() => navigate("/reference")}>
+                <i className="ri-code-s-slash-line" style={{ marginRight: "8px" }} aria-hidden="true" />
+                <span>API Reference</span>
+            </button>
+            <button type="button" className="docs-nav-btn" onClick={() => navigate("/benchmarks")}>
+                <i className="ri-bar-chart-horizontal-line" style={{ marginRight: "8px" }} aria-hidden="true" />
+                <span>Benchmarks</span>
+            </button>
+        </div>}
+    />
+}
