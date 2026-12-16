@@ -96,7 +96,7 @@ export func HomePage({ navigate, theme }) {
     return <div className="num-page">
         <section className="num-hero-grid">
             <div className="num-hero-copy">
-                <span className="num-kicker">up.num Package v0.1.0</span>
+                <span className="num-kicker">up.num v0.1.0</span>
                 <h1 className="num-h1">Numerical computing compiled to native LLVM 18.</h1>
                 <p className="num-lead">
                     N-dimensional broadcasting arrays, cache-blocked linear algebra, 1D and 2D FFT with windowing, cubic splines, Brentq root finding, Nelder-Mead optimization, CSR sparse solvers, and NumPy .npy I/O for up.
@@ -107,8 +107,8 @@ export func HomePage({ navigate, theme }) {
                 </div>
                 <div className="num-cta-row">
                     <button type="button" className="num-btn-primary" onClick={() => navigate("/docs/install")}>
-                        <i className="ri-download-line" aria-hidden="true" />
-                        <span>Install Guide</span>
+                        <i className="ri-arrow-right-line" aria-hidden="true" />
+                        <span>Get Started</span>
                     </button>
                     <button type="button" className="num-btn-secondary" onClick={() => navigate("/playground")}>
                         <i className="ri-sliders-line" aria-hidden="true" />
@@ -135,11 +135,11 @@ export func HomePage({ navigate, theme }) {
         <section className="num-metrics-strip" aria-label="Package metrics">
             <div className="num-metric">
                 <span className="num-metric-val">{String(REFERENCE_STATS.totalSymbols)}</span>
-                <span className="num-metric-label">Documented symbols (100 percent)</span>
+                <span className="num-metric-label">Exported APIs across {String(REFERENCE_STATS.moduleCount)} modules</span>
             </div>
             <div className="num-metric">
-                <span className="num-metric-val">96.2%</span>
-                <span className="num-metric-label">Verified test line coverage</span>
+                <span className="num-metric-val">0</span>
+                <span className="num-metric-label">External C or Fortran dependencies</span>
             </div>
             <div className="num-metric">
                 <span className="num-metric-val">1.66x</span>

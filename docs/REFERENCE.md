@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Generated directly from `src/**/*.up` docstrings by `scripts/gen-docs.mjs`. Covers 254 exported symbols across 9 modules with 100 percent docstring coverage.
+Complete API reference for `up.num` covering 254 exported symbols across 9 modules.
 
 ## Modules
 

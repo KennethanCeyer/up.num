@@ -30,10 +30,10 @@ export func ReferencePage() {
 
     return <div className="num-page">
         <div className="num-section-head">
-            <span className="num-kicker">Auto-Generated From Source Docstrings</span>
+            <span className="num-kicker">API Documentation</span>
             <h1 className="num-h1">API Reference</h1>
             <p className="num-lead">
-                {String(REFERENCE_STATS.totalSymbols)} exported symbols across {String(REFERENCE_STATS.moduleCount)} modules with {String(REFERENCE_STATS.coveragePct)} percent docstring coverage verified in CI.
+                {String(REFERENCE_STATS.totalSymbols)} exported functions, classes, methods, and constants across {String(REFERENCE_STATS.moduleCount)} modules.
             </p>
         </div>
 

@@ -57,7 +57,7 @@ export func getRouteMeta(route) {
     if p === "/reference" {
         return {
             title: "API Reference | up.num",
-            description: "Complete searchable API reference generated from src/**/*.up docstrings with 100 percent coverage."
+            description: "Searchable API reference for all up.num modules, classes, and functions."
         }
     }
     if p === "/benchmarks" {
@@ -191,7 +191,7 @@ export func App({ initialPath }) {
             defaultDocSlug="getting-started"
             extraDocsLinks={[
                 { slug: "play-link", title: "Interactive Playground", subtitle: "Matrix, FFT, and ODE explorer", href: "/playground" },
-                { slug: "ref-link", title: "API Reference", subtitle: "All " + String(REFERENCE_STATS.totalSymbols) + " documented symbols", href: "/reference" },
+                { slug: "ref-link", title: "API Reference", subtitle: "Functions, classes, and methods", href: "/reference" },
                 { slug: "bench-link", title: "Benchmarks", subtitle: "up.num vs C++, Rust, Go, Java", href: "/benchmarks" }
             ]}
             route={route}
@@ -205,7 +205,7 @@ export func App({ initialPath }) {
         <main className="app-main">{page}</main>
         <SiteFooter
             brandName="up.num"
-            metaText="Apache-2.0. Built in .upx with uptrans."
+            metaText="Apache-2.0 License."
             links={[
                 { label: "Docs", href: "/docs" },
                 { label: "Playground", href: "/playground" },

@@ -230,7 +230,7 @@ export func BenchmarksPage() {
         </div>
 
         <Callout variant="info" title="Reproduce Locally">
-            Run the multi-language benchmark harness in this repository to re-compile all 5 targets, verify deterministic checksums, and regenerate benchmarks/results.json on your hardware.
+            Run the benchmark suite in this repository to measure all 5 targets on your hardware.
         </Callout>
 
         <div style={{ marginTop: "16px" }}>

@@ -1,6 +1,21 @@
 # up.num User Guide
 
-This guide walks through common numerical workflows in `up.num`, from array creation and broadcasting through linear algebra, spectral analysis, differential equations, sparse solvers, and NumPy file exchange.
+This guide walks through common numerical workflows in `up.num`, from installation and array creation through linear algebra, spectral analysis, differential equations, sparse solvers, and NumPy file exchange.
+
+## Installation
+
+Add `up.num` via [upkg](https://upkg.uplang.dev):
+
+```bash
+up pkg add up.num
+```
+
+Or declare it in `upkg.toml` and run `up pkg install`:
+
+```toml
+[dependencies]
+"up.num" = "0.1.0"
+```
 
 ## Array Creation and Memory Layout
 

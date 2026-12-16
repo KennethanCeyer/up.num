@@ -187,7 +187,7 @@ function renderPipelineDiagram(themeName) {
   <!-- 3 Pipeline Boxes -->
   <rect x="28" y="52" width="246" height="52" rx="4" fill="${t.surface}" stroke="${t.border}" />
   <text x="42" y="73" class="t-mono-bold">1. Import up.num</text>
-  <text x="42" y="92" class="t-mono-sm">import mod  (252 pure-up APIs)</text>
+  <text x="42" y="92" class="t-mono-sm">import mod  (NdArray, linalg, FFT)</text>
 
   <line x1="282" y1="78" x2="314" y2="78" stroke="${t.borderStrong}" stroke-width="1.5" />
   <polygon points="314,73 324,78 314,83" fill="${t.borderStrong}" />
@@ -201,7 +201,7 @@ function renderPipelineDiagram(themeName) {
 
   <rect x="636" y="52" width="216" height="52" rx="4" fill="${t.accentFill}" />
   <text x="650" y="73" class="t-inv">3. Native Binary</text>
-  <text x="650" y="92" class="t-inv">zero GC, 0 byte leaks</text>
+  <text x="650" y="92" class="t-inv">zero GC, no C runtime</text>
 
   <!-- 8 Module Cards -->
   ${cards}

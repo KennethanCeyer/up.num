@@ -17,25 +17,19 @@
 ![up.num demo](./docs/assets/demo_dark.svg#gh-dark-mode-only)
 ![up.num demo](./docs/assets/demo_light.svg#gh-light-mode-only)
 
-`up.num` provides 254 pure-up numerical computing APIs compiled ahead of time through LLVM 18 (`-O3`) with deterministic memory cleanup and zero external C or Fortran runtime dependencies. Browse the interactive documentation, Numerical Lab, and benchmarks at [num.uplang.dev](https://num.uplang.dev).
+`up.num` is a pure-up numerical computing library compiled natively with LLVM 18 (`-O3`), with deterministic memory cleanup and zero external C or Fortran runtime dependencies. Browse the guides, interactive Numerical Lab, API reference, and benchmarks at [num.uplang.dev](https://num.uplang.dev).
 
 ## Installation
 
-Install the standalone `up` v0.2.0 toolchain on your platform, then add `up.num` to your project.
+`up.num` is distributed through [upkg](https://upkg.uplang.dev) and requires the [up](https://uplang.dev) toolchain.
 
-| Platform | Toolchain Install Command | Verify Command |
-| :--- | :--- | :--- |
-| Linux (`x86_64`, `aarch64`) | `curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/main/install.sh \| sh` | `up version --verbose` |
-| macOS (`arm64`, `x86_64`) | `curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/main/install.sh \| sh` | `up version --verbose` |
-| Windows (`x86_64` PowerShell) | `irm https://raw.githubusercontent.com/KennethanCeyer/up/main/install.ps1 \| iex` | `up.exe version --verbose` |
-
-Add `up.num` to an existing project with the package manager:
+Add `up.num` to your project:
 
 ```bash
 up pkg add up.num
 ```
 
-Or declare it directly in `upkg.toml`:
+Or declare it in `upkg.toml` and run `up pkg install`:
 
 ```toml
 [package]
@@ -48,7 +42,7 @@ version = "0.1.0"
 
 ## Quick Start
 
-Create `main.up` to solve a linear system, run a windowed 1D FFT, and fit a natural cubic spline in a single compiled binary:
+Create `main.up` to solve a linear system, compute a dominant eigenpair, run a windowed 1D FFT, and fit a natural cubic spline:
 
 ```up
 import math
@@ -86,10 +80,10 @@ func main() {
 }
 ```
 
-Compile and execute with LLVM `-O3`:
+Run with optimization enabled:
 
 ```bash
-up build -O3 main.up -o demo && ./demo
+up run -O3 main.up
 ```
 
 Expected output:
@@ -105,9 +99,8 @@ spline(1.5) = 2.2500 sqrt(2) = 1.414214
 
 | Symptom | Likely Cause | Fix |
 | :--- | :--- | :--- |
-| `command not found: up` | `~/.local/bin` is not in `PATH` | Add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile |
-| `cannot find module mod` | Package dependencies not fetched | Run `up pkg install` in the project directory containing `upkg.toml` |
-| `shape mismatch` runtime error | Incompatible trailing dimensions in binary op | Verify shapes with `a.shape` or reshape via `a.reshape([...])` |
+| `cannot find module mod` | Package dependencies not installed | Run `up pkg install` in the project directory containing `upkg.toml` |
+| `shape mismatch` runtime error | Incompatible trailing dimensions in binary op | Check shapes with `a.shape` or reshape via `a.reshape([...])` |
 | `rootBrentq requires opposite signs` | Bracket `[a, b]` does not straddle a root | Confirm `f(a) * f(b) <= 0.0` before calling `rootBrentq` |
 
 ## Architecture and Memory Layout
@@ -126,9 +119,7 @@ Every module in `up.num` compiles straight into native machine code through LLVM
   <img src="./docs/assets/ndarray_layout_light.svg#gh-light-mode-only" width="840" alt="NdArray memory layout and broadcasting" />
 </p>
 
-## Feature Parity Comparison
-
-The matrix below compares `up.num` against NumPy, SciPy, and Rust `nalgebra` across everyday numerical workflows.
+## Feature Overview
 
 | Capability | `up.num` | NumPy | SciPy | Rust `nalgebra` |
 | :--- | :--- | :--- | :--- | :--- |
@@ -155,7 +146,7 @@ The matrix below compares `up.num` against NumPy, SciPy, and Rust `nalgebra` acr
 
 ## Benchmarks
 
-All numbers below are median timings measured on `Intel(R) Xeon(R) CPU @ 2.20GHz` (4 logical cores, Linux x86_64) comparing `up.num` (`up build -O3`, LLVM 18) against identical deterministic float64 implementations in C++20 (`clang++ -O3 -march=native`), Rust (`rustc -C opt-level=3 -C target-cpu=native`), Go (`go build`), and Java 21 (JIT warmed HotSpot C2). Every workload verifies numerical checksums across all 5 languages within `1e-4` relative tolerance. Run `node benchmarks/compare/run_compare.mjs` to reproduce on your hardware.
+Median timings measured on `Intel(R) Xeon(R) CPU @ 2.20GHz` (4 logical cores, Linux x86_64) comparing `up.num` (`up build -O3`, LLVM 18) against identical float64 implementations in C++20 (`clang++ -O3 -march=native`), Rust (`rustc -C opt-level=3 -C target-cpu=native`), Go (`go build`), and Java 21 (HotSpot C2). Run `node benchmarks/compare/run_compare.mjs` to reproduce locally.
 
 | Workload | `up.num` (`-O3`) | C++20 (`-O3`) | Rust (`opt-3`) | Go | Java 21 | Throughput |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -167,17 +158,18 @@ All numbers below are median timings measured on `Intel(R) Xeon(R) CPU @ 2.20GHz
 | CSR Sparse CG 4096 | 1.207 ms | 0.775 ms | 1.104 ms | 2.288 ms | 4.863 ms | 3.394 Melem/s |
 | Broadcast Add + Sum 500k | 1.698 ms | 1.521 ms | 1.672 ms | 3.100 ms | 5.879 ms | 294.464 Melem/s |
 
-## Documentation and Development
+## Documentation
 
 - User Guide: [docs/GUIDE.md](./docs/GUIDE.md)
-- Full API Reference (254 symbols, 100 percent docstring coverage): [docs/REFERENCE.md](./docs/REFERENCE.md)
-- Interactive Website and Numerical Lab: [num.uplang.dev](https://num.uplang.dev)
+- API Reference: [docs/REFERENCE.md](./docs/REFERENCE.md)
+- Interactive Docs and Numerical Lab: [num.uplang.dev](https://num.uplang.dev)
 
-Run tests, coverage, and docstring verification locally:
+## Contributing
+
+Run the test suite locally after cloning the repository:
 
 ```bash
-up test --coverage --min-coverage 95 tests/
-node scripts/gen-docs.mjs --check
+up test tests/
 ```
 
 ## License

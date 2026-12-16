@@ -10,48 +10,42 @@ export const NUM_DOC_CHAPTERS = [
     {
         slug: "install",
         group: "Core Arrays",
-        title: "Installation and Setup",
-        subtitle: "Install the standalone up toolchain and add up.num on Linux, macOS, or Windows",
-        description: "Step-by-step installation guide for Linux, macOS, and Windows, upkg.toml configuration, first compiled binary verification, and troubleshooting.",
+        title: "Installation",
+        subtitle: "Add up.num to your project with upkg and run your first numerical program",
+        description: "Install up.num via upkg, declare it in upkg.toml, run a complete numerical example, and resolve common setup issues.",
         sections: [
             {
-                id: "toolchain-install",
-                heading: "Install the up v0.2.0 Toolchain",
-                body: "Install the standalone up compiler on your operating system. On Linux and Windows, up bundles an embedded in-process LLVM 18 + LLD 18 backend with zero external compiler prerequisites.",
-                table: {
-                    headers: ["Platform", "Install Command", "Verify"],
-                    rows: [
-                        ["Linux (x86_64, aarch64)", "curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/main/install.sh | sh", "up version --verbose"],
-                        ["macOS (arm64, x86_64)", "curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/main/install.sh | sh", "up version --verbose"],
-                        ["Windows (x86_64 PowerShell)", "irm https://raw.githubusercontent.com/KennethanCeyer/up/main/install.ps1 | iex", "up.exe version --verbose"]
-                    ]
-                }
+                id: "upkg-install",
+                heading: "Install via upkg",
+                body: "up.num is published on upkg (https://upkg.uplang.dev) and requires the up toolchain (https://uplang.dev). Add it directly to your project with the package manager.",
+                codeTitle: "Add up.num with upkg",
+                codeLang: "bash",
+                code: "up pkg add up.num"
             },
             {
                 id: "add-package",
-                heading: "Add up.num to a Project",
-                body: "Use up pkg add or declare up.num in upkg.toml. Every module compiles ahead of time into your executable with zero runtime dependencies.",
+                heading: "Declare in upkg.toml",
+                body: "You can also declare up.num in your project manifest and run up pkg install. Every module compiles ahead of time into your native binary with zero external runtime dependencies.",
                 codeTitle: "upkg.toml",
                 codeLang: "toml",
                 code: "[package]\nname = \"my-solver\"\nversion = \"0.1.0\"\n\n[dependencies]\n\"up.num\" = \"0.1.0\""
             },
             {
                 id: "first-program",
-                heading: "Run Your First Complete Program",
-                body: "Create main.up to verify linear solves, power iteration, windowed FFT peak detection, natural cubic splines, and Brent root finding in one native binary.",
+                heading: "Run Your First Program",
+                body: "Create main.up to run a linear solve, power iteration, natural cubic spline, and Brent root finder in one compiled binary.",
                 codeTitle: "main.up",
                 codeLang: "up",
-                code: "import math\nimport mod\n\nfunc main() {\n    a = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 3.0, 1.0, 0.0, 1.0, 2.0])\n    b = ndVec([1.0, 2.0, 3.0])\n    x = linalgSolve(a, b)\n    dom = powerIteration(a, 1e-10, 100)\n    sp = cubicSplineFit(ndVec([0.0, 1.0, 2.0, 3.0]), ndVec([0.0, 1.0, 4.0, 9.0]))\n    r = rootBrentq((t: float) => t * t - 2.0, 1.0, 2.0, 1e-12, 100)\n    print(\"x =\", x.toStr())\n    print(\"lambda =\", formatFloat(dom.eigenvalue, 4), \"spline(1.5) =\", formatFloat(sp.eval(1.5), 4), \"sqrt(2) =\", formatFloat(r, 6))\n}\n// Build and run:\n//   up build -O3 main.up -o demo && ./demo\n// Output:\n//   x = [0.166667, 0.333333, 1.333333]\n//   lambda = 4.7321 spline(1.5) = 2.2500 sqrt(2) = 1.414214"
+                code: "import math\nimport mod\n\nfunc main() {\n    a = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 3.0, 1.0, 0.0, 1.0, 2.0])\n    b = ndVec([1.0, 2.0, 3.0])\n    x = linalgSolve(a, b)\n    dom = powerIteration(a, 1e-10, 100)\n    sp = cubicSplineFit(ndVec([0.0, 1.0, 2.0, 3.0]), ndVec([0.0, 1.0, 4.0, 9.0]))\n    r = rootBrentq((t: float) => t * t - 2.0, 1.0, 2.0, 1e-12, 100)\n    print(\"x =\", x.toStr())\n    print(\"lambda =\", formatFloat(dom.eigenvalue, 4), \"spline(1.5) =\", formatFloat(sp.eval(1.5), 4), \"sqrt(2) =\", formatFloat(r, 6))\n}\n// Run:\n//   up run -O3 main.up\n// Output:\n//   x = [0.166667, 0.333333, 1.333333]\n//   lambda = 4.7321 spline(1.5) = 2.2500 sqrt(2) = 1.414214"
             },
             {
                 id: "troubleshooting",
                 heading: "Troubleshooting",
-                body: "Common setup issues and direct fixes when building your first numerical binary.",
+                body: "Common issues and direct fixes when getting started with up.num.",
                 table: {
                     headers: ["Symptom", "Cause", "Resolution"],
                     rows: [
-                        ["command not found: up", "~/.local/bin is missing from PATH", "Add export PATH=\"$HOME/.local/bin:$PATH\" to your shell profile"],
-                        ["cannot find module mod", "Dependencies have not been resolved", "Run up pkg install in the directory with upkg.toml"],
+                        ["cannot find module mod", "Dependencies have not been installed", "Run up pkg install in the directory with upkg.toml"],
                         ["shape mismatch error", "Trailing dimensions are not broadcast-compatible", "Inspect shapes with a.shape or reshape via a.reshape([...])"],
                         ["rootBrentq opposite signs error", "Bracket [a, b] does not straddle a zero crossing", "Verify f(a) * f(b) <= 0.0 before invoking rootBrentq"]
                     ]

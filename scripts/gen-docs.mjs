@@ -306,7 +306,7 @@ function generateMarkdown(modules, stats) {
   out.push("# up.num API Reference");
   out.push("");
   out.push(
-    `Generated directly from \`src/**/*.up\` docstrings by \`scripts/gen-docs.mjs\`. Covers ${stats.totalSymbols} exported symbols across ${stats.moduleCount} modules with ${stats.coveragePct} percent docstring coverage.`
+    `Complete API reference for \`up.num\` covering ${stats.totalSymbols} exported symbols across ${stats.moduleCount} modules.`
   );
   out.push("");
   out.push("## Modules");
