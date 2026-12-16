@@ -22,7 +22,7 @@ Or declare it in `upkg.toml` and run `up pkg install`:
 `NdArray` stores IEEE 754 float64 elements in row-major (C order) layout alongside explicit `shape`, `strides`, and `offset` metadata. Construct arrays with factory helpers:
 
 ```up
-import mod
+import up.num
 
 func main() {
     z = ndZeros([3, 4])
@@ -37,7 +37,7 @@ func main() {
 Reshape, transpose, and slice without manual index arithmetic:
 
 ```up
-import mod
+import up.num
 
 func main() {
     m = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
@@ -55,7 +55,7 @@ func main() {
 Binary operators follow NumPy trailing-dimension broadcasting rules. When shapes match and both inputs are contiguous, `up.num` runs a direct flat loop with no stride overhead.
 
 ```up
-import mod
+import up.num
 
 func main() {
     x = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
@@ -76,7 +76,7 @@ Statistical reductions cover `ndSum`, `ndMean`, `ndVar`, `ndStd`, `ndMedian`, `n
 Dense matrix multiplication (`ndMatmul`) uses a 32x32 cache-blocked `i-p-j` loop with 4 way inner unrolling. For larger matrices, `ndMatmulPar(a, b, workers)` splits row strips across native OS threads via `up` / `down` flows on shared `CMem` buffers.
 
 ```up
-import mod
+import up.num
 
 func main() {
     rng = NumRng(42)
@@ -103,7 +103,7 @@ func main() {
 `fft` runs an iterative radix-2 Cooley-Tukey butterfly pass for power-of-2 lengths and falls back to direct DFT for arbitrary lengths. `rfft` returns the non-negative half-spectrum (`n / 2 + 1` bins) for real signals.
 
 ```up
-import mod
+import up.num
 
 func main() {
     n = 1024
@@ -125,7 +125,7 @@ Integrate sampled data with `trapz`, integrate callbacks with `simpson` or `quad
 
 ```up
 import math
-import mod
+import up.num
 
 func main() {
     # Adaptive quadrature of sin(x) over [0, pi] -> 2.0
@@ -149,7 +149,7 @@ func main() {
 For large sparse symmetric positive definite systems, construct a `CsrMatrix` directly or convert with `csrFromDense` and solve via `csrCgSolve`.
 
 ```up
-import mod
+import up.num
 
 func main() {
     sp = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)
@@ -161,7 +161,7 @@ func main() {
 Exchange arrays with Python, NumPy, or external analysis tools using `.npy` (v1.0/v2.0, `<f8` and `<f4`) or 2D CSV files:
 
 ```up
-import mod
+import up.num
 
 func main() {
     sol = ndVec([0.25, 0.2, 0.1667, 0.1429])

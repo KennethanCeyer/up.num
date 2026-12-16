@@ -66,7 +66,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "Every NdArray stores IEEE 754 float64 values in contiguous row-major memory with explicit shape, strides, and offset fields. Use factory helpers for deterministic initializers.",
                 codeTitle: "Create and inspect arrays",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    z = ndZeros([2, 3])\n    lin = ndLinspace(0.0, 1.0, 5)\n    m = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])\n    padded = ndPad2D(ndOnes([2, 2]), 1, 1, 1, 1, 0.0)\n    print(\"shape:\", m.rows(), \"x\", m.cols(), \"padded:\", padded.rows(), \"x\", padded.cols(), \"z size:\", z.size)\n    print(lin.toStr())\n}\n# Output:\n# shape: 2 x 3 padded: 4 x 4 z size: 6\n# NdArray(shape=[5], data=[0.0000, 0.2500, 0.5000, 0.7500, 1.0000])"
+                code: "import up.num\n\nfunc main() {\n    z = ndZeros([2, 3])\n    lin = ndLinspace(0.0, 1.0, 5)\n    m = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])\n    padded = ndPad2D(ndOnes([2, 2]), 1, 1, 1, 1, 0.0)\n    print(\"shape:\", m.rows(), \"x\", m.cols(), \"padded:\", padded.rows(), \"x\", padded.cols(), \"z size:\", z.size)\n    print(lin.toStr())\n}\n# Output:\n# shape: 2 x 3 padded: 4 x 4 z size: 6\n# NdArray(shape=[5], data=[0.0000, 0.2500, 0.5000, 0.7500, 1.0000])"
             },
             {
                 id: "masking-and-argsort",
@@ -74,7 +74,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "Filter elements with ndMaskSelect, branch elementwise with ndWhere, and compute stable O(N log N) sort permutations with ndArgsort.",
                 codeTitle: "Masking and argsort",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    scores = ndVec([-2.0, 4.5, 0.0, 9.1, 1.2])\n    positives = ndMaskSelect(scores, ndGt(scores, ndFull([5], 0.0)))\n    order = ndArgsort(scores)\n    print(\"positives:\", positives.toStr(), \"min idx:\", order[0], \"max idx:\", order[4])\n}",
+                code: "import up.num\n\nfunc main() {\n    scores = ndVec([-2.0, 4.5, 0.0, 9.1, 1.2])\n    positives = ndMaskSelect(scores, ndGt(scores, ndFull([5], 0.0)))\n    order = ndArgsort(scores)\n    print(\"positives:\", positives.toStr(), \"min idx:\", order[0], \"max idx:\", order[4])\n}",
                 note: "Use toContiguous() before low-level flat indexing if an array has non-zero offset or transposed strides."
             },
             {
@@ -123,7 +123,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "Trailing dimensions are aligned right to left. Two axes are compatible when they are equal or when one of them has length 1. Matching contiguous arrays take a fast flat loop with zero stride overhead.",
                 codeTitle: "Row bias broadcasting",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    x = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])\n    bias = ndVec([10.0, 20.0, 30.0])\n    y = ndAdd(x, bias)\n    print(y.toStr())\n}\n# Output:\n# NdArray(shape=[2, 3], data=[11.0000, 22.0000, 33.0000, 14.0000, 25.0000, 36.0000])"
+                code: "import up.num\n\nfunc main() {\n    x = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])\n    bias = ndVec([10.0, 20.0, 30.0])\n    y = ndAdd(x, bias)\n    print(y.toStr())\n}\n# Output:\n# NdArray(shape=[2, 3], data=[11.0000, 22.0000, 33.0000, 14.0000, 25.0000, 36.0000])"
             },
             {
                 id: "ufuncs-and-chaining",
@@ -131,7 +131,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "ops.up exports scalar-fast arithmetic, ndFma, trigonometric and hyperbolic ufuncs, ndErf, ndSigmoid, ndRelu, ndSoftplus, and ndSoftmax, plus receiver methods directly on NdArray.",
                 codeTitle: "Fluent neural and statistical pipeline",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    logits = ndMat(2, 3, [1.0, 2.0, 0.5, -1.0, 0.0, 2.0])\n    probs = logits.scale(0.5).softmax()\n    colMean = ndMeanAxis(probs, 0)\n    print(\"mean:\", formatFloat(probs.mean(), 4), \"col0:\", formatFloat(colMean.get1(0), 4))\n}"
+                code: "import up.num\n\nfunc main() {\n    logits = ndMat(2, 3, [1.0, 2.0, 0.5, -1.0, 0.0, 2.0])\n    probs = logits.scale(0.5).softmax()\n    colMean = ndMeanAxis(probs, 0)\n    print(\"mean:\", formatFloat(probs.mean(), 4), \"col0:\", formatFloat(colMean.get1(0), 4))\n}"
             },
             {
                 id: "statistics",
@@ -162,7 +162,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "ndMatmul tiles loops into 32x32 i-p-j blocks with 4-way inner unrolling so active slices stay resident in L1 cache. For larger matrices, ndMatmulPar dispatches row strips across OS threads using up and down flows.",
                 codeTitle: "Single-thread and multi-thread GEMM",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    rng = NumRng(42)\n    a = rng.ndRandn([64, 64])\n    b = rng.ndRandn([64, 64])\n    c1 = ndMatmul(a, b)\n    c2 = ndMatmulPar(a, b, 4)\n    print(\"diff:\", formatFloat(ndSub(c1, c2).norm(), 6))\n}"
+                code: "import up.num\n\nfunc main() {\n    rng = NumRng(42)\n    a = rng.ndRandn([64, 64])\n    b = rng.ndRandn([64, 64])\n    c1 = ndMatmul(a, b)\n    c2 = ndMatmulPar(a, b, 4)\n    print(\"diff:\", formatFloat(ndSub(c1, c2).norm(), 6))\n}"
             },
             {
                 id: "solve-and-qr",
@@ -170,7 +170,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "Use linalgSolve for square nonsingular systems A * x = b and linalgLstsq for overdetermined regression problems.",
                 codeTitle: "Solve A * x = b and check residual",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    a = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 4.0, 1.0, 0.0, 1.0, 3.0])\n    b = ndVec([5.0, 6.0, 4.0])\n    x = linalgSolve(a, b)\n    res = ndSub(ndMatvec(a, x), b).norm()\n    print(\"x:\", x.toStr(), \"residual:\", formatFloat(res, 6))\n}\n# Output:\n# x: NdArray(shape=[3], data=[1.0000, 1.0000, 1.0000]) residual: 0.000000"
+                code: "import up.num\n\nfunc main() {\n    a = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 4.0, 1.0, 0.0, 1.0, 3.0])\n    b = ndVec([5.0, 6.0, 4.0])\n    x = linalgSolve(a, b)\n    res = ndSub(ndMatvec(a, x), b).norm()\n    print(\"x:\", x.toStr(), \"residual:\", formatFloat(res, 6))\n}\n# Output:\n# x: NdArray(shape=[3], data=[1.0000, 1.0000, 1.0000]) residual: 0.000000"
             },
             {
                 id: "svd-and-eigh",
@@ -178,7 +178,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "eigh diagonalizes real symmetric matrices via cyclic Jacobi rotations with eigenvalues sorted ascending. svd returns U, descending singular values s, and V^T, powering linalgPinv, linalgMatrixRank, and linalgCond.",
                 codeTitle: "Thin SVD and condition number",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    m = ndMat(3, 2, [3.0, 0.0, 0.0, 2.0, 0.0, 0.0])\n    res = svd(m)\n    print(\"singular values:\", res.s.toStr())\n    print(\"rank:\", linalgMatrixRank(m, 1e-10), \"cond:\", formatFloat(linalgCond(m), 3))\n}"
+                code: "import up.num\n\nfunc main() {\n    m = ndMat(3, 2, [3.0, 0.0, 0.0, 2.0, 0.0, 0.0])\n    res = svd(m)\n    print(\"singular values:\", res.s.toStr())\n    print(\"rank:\", linalgMatrixRank(m, 1e-10), \"cond:\", formatFloat(linalgCond(m), 3))\n}"
             }
         ]
     },
@@ -195,7 +195,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "fft dispatches to an iterative radix-2 Cooley-Tukey butterfly pass for power-of-2 inputs and falls back to direct DFT for arbitrary lengths. ComplexVec stores split real and imaginary lanes for clean magnitude and phase queries.",
                 codeTitle: "Detect dominant frequencies with rfft",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    n = 1024\n    t = ndLinspace(0.0, 1.0, n)\n    sig = ndAdd(\n        ndSin(ndMulScalar(t, 2.0 * NUM_PI * 12.0)),\n        ndMulScalar(ndSin(ndMulScalar(t, 2.0 * NUM_PI * 40.0)), 0.5)\n    )\n    spec = rfft(sig)\n    mag = spec.magnitude()\n    print(\"dominant bin:\", ndArgmax(mag))\n}\n# Output:\n# dominant bin: 12"
+                code: "import up.num\n\nfunc main() {\n    n = 1024\n    t = ndLinspace(0.0, 1.0, n)\n    sig = ndAdd(\n        ndSin(ndMulScalar(t, 2.0 * NUM_PI * 12.0)),\n        ndMulScalar(ndSin(ndMulScalar(t, 2.0 * NUM_PI * 40.0)), 0.5)\n    )\n    spec = rfft(sig)\n    mag = spec.magnitude()\n    print(\"dominant bin:\", ndArgmax(mag))\n}\n# Output:\n# dominant bin: 12"
             },
             {
                 id: "freq-and-conv",
@@ -203,7 +203,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "Pair fftFreq and fftShift for centered power spectra, or apply ndConvolve1D and ndCorrelate1D directly on 1D signals.",
                 codeTitle: "Moving average convolution",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    signal = ndVec([0.0, 0.0, 4.0, 4.0, 0.0, 0.0])\n    kernel = ndVec([0.25, 0.5, 0.25])\n    smooth = ndConvolve1D(signal, kernel)\n    print(smooth.toStr())\n}"
+                code: "import up.num\n\nfunc main() {\n    signal = ndVec([0.0, 0.0, 4.0, 4.0, 0.0, 0.0])\n    kernel = ndVec([0.25, 0.5, 0.25])\n    smooth = ndConvolve1D(signal, kernel)\n    print(smooth.toStr())\n}"
             }
         ]
     },
@@ -228,7 +228,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "odeRk4 integrates scalar first-order initial value problems dy/dt = f(t, y) over [t0, t1] with uniform step size.",
                 codeTitle: "Exponential decay trajectory",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    traj = odeRk4((t: float, y: float) => -0.5 * y, 1.0, 0.0, 4.0, 200)\n    print(\"y(4.0) =\", formatFloat(traj.get1(200), 6))\n}\n# Output:\n# y(4.0) = 0.135335"
+                code: "import up.num\n\nfunc main() {\n    traj = odeRk4((t: float, y: float) => -0.5 * y, 1.0, 0.0, 4.0, 200)\n    print(\"y(4.0) =\", formatFloat(traj.get1(200), 6))\n}\n# Output:\n# y(4.0) = 0.135335"
             },
             {
                 id: "roots-and-poly",
@@ -236,7 +236,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "Fit polynomials with polyfit, bracket roots with rootBisect, refine with rootNewton, or minimize smooth multivariate objectives with minimizeGradDescent.",
                 codeTitle: "Newton-Raphson root finding",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    r = rootNewton(\n        (x: float) => x * x - 2.0,\n        (x: float) => 2.0 * x,\n        1.5, 1e-12, 50\n    )\n    print(\"sqrt(2) =\", formatFloat(r, 10))\n}"
+                code: "import up.num\n\nfunc main() {\n    r = rootNewton(\n        (x: float) => x * x - 2.0,\n        (x: float) => 2.0 * x,\n        1.5, 1e-12, 50\n    )\n    print(\"sqrt(2) =\", formatFloat(r, 10))\n}"
             }
         ]
     },
@@ -253,7 +253,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "CsrMatrix stores only nonzero entries in values, colIdx, and rowPtr arrays. Solve large symmetric positive definite systems with csrCgSolve in O(nnz) per iteration.",
                 codeTitle: "Sparse SPD linear solve",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    sp = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)\n    b = ndOnes([4])\n    x = csrCgSolve(sp, b, 1e-10, 200)\n    print(\"nnz:\", sp.nnz(), \"x[0]:\", formatFloat(x.get1(0), 4))\n}\n# Output:\n# nnz: 4 x[0]: 0.2500"
+                code: "import up.num\n\nfunc main() {\n    sp = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)\n    b = ndOnes([4])\n    x = csrCgSolve(sp, b, 1e-10, 200)\n    print(\"nnz:\", sp.nnz(), \"x[0]:\", formatFloat(x.get1(0), 4))\n}\n# Output:\n# nnz: 4 x[0]: 0.2500"
             },
             {
                 id: "npy-interop",
@@ -261,7 +261,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "npySave and npyLoad read and write standard little-endian NumPy .npy files (<f8 and <f4) with 64-byte aligned headers, enabling zero-friction data exchange with Python, PyTorch, and SciPy.",
                 codeTitle: "Round-trip with Python NumPy",
                 codeLang: "up",
-                code: "import mod\n\nfunc main() {\n    weights = ndMat(2, 2, [0.5, -0.25, 1.25, 0.75])\n    _ = npySave(\"weights.npy\", weights)\n    reloaded = npyLoad(\"weights.npy\")\n    _ = csvSave(\"weights.csv\", reloaded)\n    print(\"reloaded:\", reloaded.toStr())\n}",
+                code: "import up.num\n\nfunc main() {\n    weights = ndMat(2, 2, [0.5, -0.25, 1.25, 0.75])\n    _ = npySave(\"weights.npy\", weights)\n    reloaded = npyLoad(\"weights.npy\")\n    _ = csvSave(\"weights.csv\", reloaded)\n    print(\"reloaded:\", reloaded.toStr())\n}",
                 note: "npyDecode supports both .npy v1.0 (16-bit header length) and v2.0 (32-bit header length) files produced by NumPy."
             }
         ]

@@ -1,0 +1,5 @@
+samples = 1024
+peak_1 = 18 Hz  power = 64.07
+peak_2 = 47 Hz  power = 26.35
+peak_3 = 92 Hz  power = 11.21
+irfft roundtrip error = 0.000000000000

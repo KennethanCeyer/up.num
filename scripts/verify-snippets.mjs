@@ -182,7 +182,7 @@ const tmpFile = path.join(srcDir, "_verify_snippet_tmp.up");
 
 try {
   for (const s of snippets) {
-    let fullCode = s.code;
+    let fullCode = s.code.replace(/^import\s+up\.num\b/gm, "import mod");
     if (s.wrapMain && !fullCode.includes("func main(")) {
       fullCode = `import math\nimport mod\n\nfunc main() {\n    ${fullCode.replace(/\n/g, "\n    ")}\n}\n`;
     }

@@ -1,0 +1,3 @@
+spline(2.5) = 0.384203
+brentq cos(x)-x=0 -> 0.7390851332
+nelder-mead rosenbrock -> ( 0.999996 , 0.999992 )

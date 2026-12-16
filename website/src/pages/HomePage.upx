@@ -1,284 +1,209 @@
 import { useState } from 'react'
 import { mountTermrecPlayer } from '@kennethanceyer/termrec-player'
-import { CodeBlock, CopyButton, Tabs, TermrecPlayer } from 'wrapup'
+import { AsciiHeroCanvas, CodeBlock, CopyButton, ImageLightbox, ShowcaseMarquee, TermrecPlayer } from 'wrapup'
+import { BenchmarkChart } from '../components/BenchmarkChart.upx'
+import { SponsorSection } from '../components/SponsorSection.upx'
 import { DEMO_CAST } from '../data/demo_cast.upx'
-import { BENCHMARK_DATA } from '../data/benchmarks.upx'
+import { SHOWCASE_EXAMPLES } from '../data/examples.upx'
 import { REFERENCE_STATS } from '../data/reference.upx'
-
-const SHOWCASE_TABS = [
-    {
-        id: "linalg",
-        label: "Linear Algebra",
-        icon: "ri-grid-line",
-        title: "Solve, QR, and SVD",
-        summary: "Cache-blocked 32x32 GEMM, parallel multi-threaded matmul, LU pivoting, Cholesky, Householder QR, Jacobi Eigh, and thin SVD.",
-        code: "import mod\n\nfunc main() {\n    a = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 4.0, 1.0, 0.0, 1.0, 3.0])\n    b = ndVec([5.0, 6.0, 4.0])\n    x = linalgSolve(a, b)\n    res = svd(a)\n    print(\"solution:\", x.toStr())\n    print(\"cond:\", formatFloat(linalgCond(a), 3), \"s0:\", formatFloat(res.s.get1(0), 3))\n}"
-    },
-    {
-        id: "fft",
-        label: "FFT Spectrum",
-        icon: "ri-pulse-line",
-        title: "Cooley-Tukey FFT and RFFT",
-        summary: "Iterative radix-2 FFT and inverse FFT with split real/imaginary ComplexVec lanes, frequency bin grids, and 1D convolution.",
-        code: "import mod\n\nfunc main() {\n    n = 4096\n    t = ndLinspace(0.0, 1.0, n)\n    sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 64.0))\n    mag = rfft(sig).magnitude()\n    print(\"peak bin:\", ndArgmax(mag))\n}"
-    },
-    {
-        id: "ode",
-        label: "Calculus and ODE",
-        icon: "ri-line-chart-line",
-        title: "Adaptive Quadrature and RK4",
-        summary: "Polynomial fitting, discrete gradients, adaptive Simpson integration, 4th order Runge-Kutta ODE integration, and root solvers.",
-        code: "import math\nimport mod\n\nfunc main() {\n    area = quadAdaptive((x: float) => math.sin(x), 0.0, NUM_PI, 1e-10)\n    traj = odeRk4((t: float, y: float) => -0.5 * y, 1.0, 0.0, 4.0, 200)\n    print(\"area:\", formatFloat(area, 6), \"y(4):\", formatFloat(traj.get1(200), 6))\n}"
-    },
-    {
-        id: "sparse",
-        label: "Sparse and .npy",
-        icon: "ri-database-2-line",
-        title: "CSR Conjugate Gradient and NumPy I/O",
-        summary: "Store sparse operators in Compressed Sparse Row format, solve SPD systems with Conjugate Gradient, and save standard .npy files.",
-        code: "import mod\n\nfunc main() {\n    sp = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)\n    sol = csrCgSolve(sp, ndOnes([4]), 1e-10, 200)\n    _ = npySave(\"solution.npy\", sol)\n    print(\"nnz:\", sp.nnz(), \"x[0]:\", formatFloat(sol.get1(0), 4))\n}"
-    }
-]
 
 const CAPABILITIES = [
     {
         icon: "ri-layout-grid-line",
-        title: "Strided NdArray",
-        text: "Row-major float64 arrays with NumPy broadcasting, boolean masking, 2D padding, argsort, slicing, and stacking."
-    },
-    {
-        icon: "ri-cpu-line",
-        title: "Native LLVM 18 Code",
-        text: "Compiles directly to native machine code with zero external BLAS, LAPACK, or Python runtime dependencies."
+        title: "Broadcasting NdArray",
+        desc: "Contiguous float64 arrays with NumPy trailing-dimension broadcasting, slicing, masking, and stacking."
     },
     {
         icon: "ri-function-line",
-        title: "Decompositions",
-        text: "LU, Cholesky, Householder QR, Jacobi Eigh, thin SVD, power iteration, pseudoinverse, rank, and norms."
+        title: "Linear Algebra",
+        desc: "Cache-blocked GEMM, LU solve, Cholesky, Householder QR, Jacobi Eigh, thin SVD, and power iteration."
     },
     {
-        icon: "ri-sound-module-line",
+        icon: "ri-pulse-line",
         title: "1D and 2D Spectral",
-        text: "O(n log n) radix-2 FFT, fft2/ifft2, Hann/Hamming/Blackman windows, PSD, and 1D convolution."
-    },
-    {
-        icon: "ri-compass-3-line",
-        title: "ODE, Splines, and Opt",
-        text: "Classical RK4 integration, natural cubic splines, adaptive Simpson quadrature, Brentq root finding, and Nelder-Mead."
+        desc: "Radix 2 Cooley-Tukey FFT, RFFT, 2D FFT, Hann/Hamming/Blackman windows, and 1D convolution."
     },
     {
         icon: "ri-file-transfer-line",
-        title: "NumPy .npy Interop",
-        text: "Read and write standard IEEE 754 float64 and float32 NumPy .npy files alongside 2D CSV tables."
+        title: "Sparse, ODE, and .npy",
+        desc: "RK4 ODE integration, cubic splines, Brentq, Nelder-Mead, CSR Conjugate Gradient, and NumPy .npy I/O."
     }
 ]
 
-const HIGHLIGHT_IDS = ["gemm_256", "gemm_512", "fft_1d_16384", "fft_1d_65536"]
-
 export func HomePage({ navigate, theme }) {
-    const [activeTab, setActiveTab] = useState("linalg")
-    let currentTab = SHOWCASE_TABS[0]
-    for (let i = 0; i < SHOWCASE_TABS.length; i = i + 1) {
-        if SHOWCASE_TABS[i].id === activeTab {
-            currentTab = SHOWCASE_TABS[i]
+    const [activeExId, setActiveExId] = useState(SHOWCASE_EXAMPLES[0].id)
+    const [zoomItem, setZoomItem] = useState(null)
+
+    let activeEx = SHOWCASE_EXAMPLES[0]
+    for (let i = 0; i < SHOWCASE_EXAMPLES.length; i = i + 1) {
+        if SHOWCASE_EXAMPLES[i].id === activeExId {
+            activeEx = SHOWCASE_EXAMPLES[i]
+            break
+        }
+    }
+    const exImg = theme === "dark" ? activeEx.thumbDark : activeEx.thumbLight
+
+    const go = (path) => (e) => {
+        if navigate {
+            e.preventDefault()
+            navigate(path)
         }
     }
 
-    const highlights = BENCHMARK_DATA.results.filter((r) => HIGHLIGHT_IDS.indexOf(r.id) >= 0)
-    let maxMs = 0.001
-    for (let i = 0; i < highlights.length; i = i + 1) {
-        if highlights[i].upMs > maxMs { maxMs = highlights[i].upMs }
-        if highlights[i].rustMs > maxMs { maxMs = highlights[i].rustMs }
-    }
-
-    const suffix = theme === "dark" ? "dark" : "light"
-
-    return <div className="num-page">
-        <section className="num-hero-grid">
-            <div className="num-hero-copy">
-                <span className="num-kicker">up.num v0.1.0</span>
-                <h1 className="num-h1">Numerical computing compiled to native LLVM 18.</h1>
-                <p className="num-lead">
-                    N-dimensional broadcasting arrays, cache-blocked linear algebra, 1D and 2D FFT with windowing, cubic splines, Brentq root finding, Nelder-Mead optimization, CSR sparse solvers, and NumPy .npy I/O for up.
-                </p>
-                <div className="num-install-bar">
-                    <code className="num-install-cmd">up pkg add up.num</code>
-                    <CopyButton text="up pkg add up.num" label="Copy" copiedLabel="Copied" showText={true} />
-                </div>
-                <div className="num-cta-row">
-                    <button type="button" className="num-btn-primary" onClick={() => navigate("/docs/install")}>
-                        <i className="ri-arrow-right-line" aria-hidden="true" />
-                        <span>Get Started</span>
-                    </button>
-                    <button type="button" className="num-btn-secondary" onClick={() => navigate("/playground")}>
-                        <i className="ri-sliders-line" aria-hidden="true" />
-                        <span>Numerical Lab</span>
-                    </button>
-                    <button type="button" className="num-btn-secondary" onClick={() => navigate("/reference")}>
-                        <i className="ri-code-s-slash-line" aria-hidden="true" />
-                        <span>API Reference</span>
-                    </button>
-                </div>
-            </div>
-            <div className="num-hero-terminal">
-                <TermrecPlayer
-                    cast={DEMO_CAST}
-                    mountPlayer={mountTermrecPlayer}
-                    title="up.num quickstart"
-                    autoplay={true}
-                    loop={true}
-                    themeOverride={theme}
-                />
-            </div>
-        </section>
-
-        <section className="num-metrics-strip" aria-label="Package metrics">
-            <div className="num-metric">
-                <span className="num-metric-val">{String(REFERENCE_STATS.totalSymbols)}</span>
-                <span className="num-metric-label">Exported APIs across {String(REFERENCE_STATS.moduleCount)} modules</span>
-            </div>
-            <div className="num-metric">
-                <span className="num-metric-val">0</span>
-                <span className="num-metric-label">External C or Fortran dependencies</span>
-            </div>
-            <div className="num-metric">
-                <span className="num-metric-val">1.66x</span>
-                <span className="num-metric-label">16384 pt FFT vs Rust (-O3)</span>
-            </div>
-            <div className="num-metric">
-                <span className="num-metric-val">1.36x</span>
-                <span className="num-metric-label">256x256 GEMM vs C++20 (-O3)</span>
-            </div>
-        </section>
-
-        <section className="num-section">
-            <div className="num-section-head">
-                <span className="num-kicker">Interactive Showcase</span>
-                <h2 className="num-h2">One import for every numerical kernel</h2>
-                <p className="num-muted">Switch between subsystems to inspect concise, native up code with zero C runtime glue.</p>
-            </div>
-            <Tabs
-                tabs={SHOWCASE_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon }))}
-                activeId={activeTab}
-                onChange={setActiveTab}
-                ariaLabel="Package subsystem examples"
-            />
-            <div style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "12px", minWidth: 0 }}>
-                <p className="num-muted">{currentTab.summary}</p>
-                <CodeBlock code={currentTab.code} title={currentTab.title} lang="up" />
-            </div>
-        </section>
-
-        <section className="num-section-tight">
-            <div className="num-section-head">
-                <span className="num-kicker">Architecture and Memory Layout</span>
-                <h2 className="num-h2">Built for deterministic native performance</h2>
-            </div>
-            <div className="num-grid-2" style={{ marginBottom: "24px" }}>
-                <div className="num-diagram-card">
-                    <span className="num-kicker">Module Map and LLVM Pipeline</span>
-                    <img
-                        src={"/assets/pipeline_overview_" + suffix + ".svg"}
-                        alt="up.num module architecture and LLVM 18 pipeline"
-                        className="num-diagram-img"
-                    />
-                </div>
-                <div className="num-diagram-card">
-                    <span className="num-kicker">NdArray Row-Major Layout</span>
-                    <img
-                        src={"/assets/ndarray_layout_" + suffix + ".svg"}
-                        alt="NdArray contiguous float64 layout and broadcasting"
-                        className="num-diagram-img"
-                    />
-                </div>
-            </div>
-            <div className="num-grid-3">
-                {CAPABILITIES.map((cap) => (
-                    <div key={cap.title} className="num-surface">
-                        <div className="num-icon-head">
-                            <i className={cap.icon} aria-hidden="true" />
-                            <h3 className="num-h3">{cap.title}</h3>
-                        </div>
-                        <p className="num-muted">{cap.text}</p>
-                    </div>
-                ))}
-            </div>
-        </section>
-
-        <section className="num-section">
-            <div className="num-section-head">
-                <span className="num-kicker">Measured Benchmarks</span>
-                <h2 className="num-h2">Real timings against C++20, Rust, Go, and Java 21</h2>
-                <p className="num-muted">
-                    Measured on {BENCHMARK_DATA.environment.cpu} ({BENCHMARK_DATA.environment.logicalCores} logical cores) with identical deterministic float64 inputs and verified checksums across all 5 languages.
-                </p>
-            </div>
-            <div className="num-chart-box">
-                <div className="num-chart-legend">
-                    <span className="num-legend-item">
-                        <span className="num-legend-swatch num-swatch-primary" />
-                        <span>up.num (-O3)</span>
-                    </span>
-                    <span className="num-legend-item">
-                        <span className="num-legend-swatch num-swatch-secondary" />
-                        <span>Rust (-C opt-level=3)</span>
-                    </span>
-                    <span className="num-tnum" style={{ marginLeft: "auto", color: "var(--text-tertiary)" }}>Median latency (lower ms is faster)</span>
-                </div>
-                <div className="num-bar-rows">
-                    {highlights.map((row) => {
-                        const upPct = Math.max(3, Math.round((row.upMs / maxMs) * 100))
-                        const rPct = Math.max(3, Math.round((row.rustMs / maxMs) * 100))
-                        return <div key={row.id} className="num-bar-row">
-                            <span className="num-bar-label">{row.label}</span>
-                            <div className="num-bar-tracks">
-                                <div className="num-bar-track" title={"up.num: " + row.upMs + " ms"}>
-                                    <div className="num-bar-fill-primary" style={{ width: upPct + "%" }} />
-                                </div>
-                                <div className="num-bar-track" title={"Rust: " + row.rustMs + " ms"}>
-                                    <div className="num-bar-fill-secondary" style={{ width: rPct + "%" }} />
-                                </div>
-                            </div>
-                            <div className="num-bar-vals num-tnum">
-                                <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{row.upMs.toFixed(3)} ms</span>
-                                <span style={{ color: "var(--text-tertiary)" }}>{row.rustMs.toFixed(3)} ms</span>
-                            </div>
-                        </div>
-                    })}
-                </div>
-                <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                    <button type="button" className="num-btn-secondary" onClick={() => navigate("/benchmarks")}>
-                        <i className="ri-bar-chart-horizontal-line" aria-hidden="true" />
-                        <span>Compare All 5 Languages</span>
-                    </button>
-                </div>
-            </div>
-        </section>
-
-        <section className="num-section-tight">
-            <div className="num-sponsors">
-                <div className="num-sponsors-copy">
-                    <span className="num-sponsors-brand">
-                        <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
-                            <path d="M4.25 2.5c-1.336 0-2.75 1.164-2.75 3 0 2.15 1.58 4.144 3.365 5.682A20.565 20.565 0 0 0 8 13.393a20.561 20.561 0 0 0 3.135-2.211C12.92 9.644 14.5 7.65 14.5 5.5c0-1.836-1.414-3-2.75-3-1.373 0-2.609.986-3.029 2.456a.749.749 0 0 1-1.442 0C6.859 3.486 5.623 2.5 4.25 2.5Z" />
-                        </svg>
-                        <span>GitHub Sponsors</span>
-                    </span>
-                    <h2 className="num-h3">Support independent open source development</h2>
-                    <p className="num-muted">
-                        up.num is Apache-2.0 licensed and maintained alongside the up language ecosystem. Sponsorships fund CI runners, native optimization work, and documentation.
+    return <div>
+        <section className="eco-hero-wrap">
+            <AsciiHeroCanvas theme={theme} glyphs=".:+-=x#*01" cellSize={26} className="eco-hero-canvas" />
+            <div className="eco-hero-inner">
+                <div className="eco-hero-copy">
+                    <span className="eco-kicker">up.num v0.1.0 | Pure up + LLVM 18</span>
+                    <h1 className="eco-h1">Numerical computing compiled to native machine code.</h1>
+                    <p className="eco-lead">
+                        Broadcasting N-dimensional arrays, linear algebra, FFT, ODE solvers, CSR sparse systems, and NumPy .npy I/O with zero C or Fortran runtime dependencies.
                     </p>
+                    <div className="eco-install-bar">
+                        <span className="eco-install-cmd">up pkg add up.num</span>
+                        <CopyButton text="up pkg add up.num" />
+                    </div>
+                    <div className="eco-hero-actions">
+                        <a href="/examples" onClick={go("/examples")} className="eco-btn-primary">
+                            <i className="ri-gallery-line" aria-hidden="true" />
+                            <span>Explore Examples</span>
+                        </a>
+                        <a href="/docs" onClick={go("/docs")} className="eco-btn-secondary">
+                            <i className="ri-book-open-line" aria-hidden="true" />
+                            <span>Read Docs</span>
+                        </a>
+                        <a href="/playground" onClick={go("/playground")} className="eco-btn-secondary">
+                            <i className="ri-sliders-line" aria-hidden="true" />
+                            <span>Playground</span>
+                        </a>
+                    </div>
+                    <div className="eco-hero-stats">
+                        <div className="eco-stat">
+                            <span className="eco-stat-val">0.304 ms</span>
+                            <span className="eco-stat-lbl">16K FFT (n2-standard-8)</span>
+                        </div>
+                        <div className="eco-stat">
+                            <span className="eco-stat-val">{String(REFERENCE_STATS.totalSymbols)}</span>
+                            <span className="eco-stat-lbl">Documented APIs (100%)</span>
+                        </div>
+                        <div className="eco-stat">
+                            <span className="eco-stat-val">0 B</span>
+                            <span className="eco-stat-lbl">Memory Leaks</span>
+                        </div>
+                    </div>
                 </div>
-                <a
-                    className="num-btn-primary"
-                    href="https://github.com/sponsors/KennethanCeyer"
-                    target="_blank"
-                    rel="noreferrer"
-                >
-                    <i className="ri-heart-line" aria-hidden="true" />
-                    <span>Sponsor</span>
-                </a>
+
+                <div className="eco-hero-media">
+                    <TermrecPlayer
+                        cast={DEMO_CAST}
+                        theme={theme}
+                        title="up run -O3 examples/01_linear_algebra/main.up"
+                        mountPlayer={mountTermrecPlayer}
+                    />
+                </div>
             </div>
         </section>
+
+        <ShowcaseMarquee
+            id="showcase"
+            projects={SHOWCASE_EXAMPLES}
+            theme={theme}
+            eyebrow="Showcase Gallery"
+            title="Six runnable numerical demos with verified outputs."
+            lead="Every card links to a self-contained program under examples/ with real charts and stdout generated natively by up.num."
+            hint="Drag or pause to inspect each demo"
+        />
+
+        <section className="eco-section">
+            <div className="eco-container">
+                <div className="eco-section-head">
+                    <div>
+                        <p className="eco-eyebrow">Interactive Case Studies</p>
+                        <h2 className="eco-h2">Inspect real outputs alongside source code.</h2>
+                    </div>
+                    <a href="/examples" onClick={go("/examples")} className="eco-btn-secondary">
+                        <span>All 6 Examples</span>
+                        <i className="ri-arrow-right-line" aria-hidden="true" />
+                    </a>
+                </div>
+
+                <div className="eco-tab-strip" style={{ marginBottom: 20 }}>
+                    {SHOWCASE_EXAMPLES.map((ex) => <button
+                        key={ex.id}
+                        type="button"
+                        className={ex.id === activeEx.id ? "eco-tab-btn is-active" : "eco-tab-btn"}
+                        onClick={() => setActiveExId(ex.id)}
+                    >
+                        {ex.category}
+                    </button>)}
+                </div>
+
+                <div className="eco-split-2">
+                    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                        <button
+                            type="button"
+                            className="eco-example-media"
+                            onClick={() => setZoomItem({ src: exImg, alt: activeEx.name, title: activeEx.name, caption: activeEx.summary })}
+                        >
+                            <img src={exImg} alt={activeEx.name + " computed chart"} loading="lazy" decoding="async" />
+                        </button>
+                        <pre className="eco-stdout">{activeEx.output}</pre>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                        <CodeBlock title={activeEx.repoPath} lang="up" code={activeEx.code} />
+                        <div className="eco-example-actions">
+                            <span className="eco-chart-unit">{activeEx.runCmd}</span>
+                            <a href={activeEx.githubUrl} target="_blank" rel="noopener noreferrer" className="eco-chart-link">
+                                <i className="ri-github-line" aria-hidden="true" />
+                                <span>Open Folder</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section className="eco-section eco-section-muted">
+            <div className="eco-container">
+                <div className="eco-section-head">
+                    <div>
+                        <p className="eco-eyebrow">Standard Hardware Benchmarks</p>
+                        <h2 className="eco-h2">Measured on isolated GCP n2-standard-8.</h2>
+                        <p className="eco-sub">
+                            Intel Ice Lake 8 vCPU VM with OS page-cache drops and identical FP64 checksums across up.num, C++20, Rust, Go, Java 21, and NumPy 2.5.5.
+                        </p>
+                    </div>
+                    <a href="/benchmarks" onClick={go("/benchmarks")} className="eco-btn-secondary">
+                        <span>Full Benchmarks</span>
+                        <i className="ri-bar-chart-horizontal-line" aria-hidden="true" />
+                    </a>
+                </div>
+                <BenchmarkChart compact={true} />
+            </div>
+        </section>
+
+        <section className="eco-section">
+            <div className="eco-container">
+                <div className="eco-cap-grid">
+                    {CAPABILITIES.map((cap) => <div key={cap.title} className="eco-cap-item">
+                        <i className={cap.icon + " eco-cap-icon"} aria-hidden="true" />
+                        <h3 className="eco-cap-title">{cap.title}</h3>
+                        <p className="eco-cap-desc">{cap.desc}</p>
+                    </div>)}
+                </div>
+            </div>
+        </section>
+
+        <SponsorSection pkgName="up.num" repoUrl="https://github.com/KennethanCeyer/up.num" />
+
+        <ImageLightbox
+            open={zoomItem != null}
+            src={zoomItem ? zoomItem.src : ""}
+            alt={zoomItem ? zoomItem.alt : ""}
+            title={zoomItem ? zoomItem.title : ""}
+            caption={zoomItem ? zoomItem.caption : ""}
+            onClose={() => setZoomItem(null)}
+        />
     </div>
 }

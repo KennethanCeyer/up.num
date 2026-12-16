@@ -1,243 +1,84 @@
-import { useMemo, useState } from 'react'
-import { Callout, CodeBlock, SegmentedControl, Tabs } from 'wrapup'
-import { BENCHMARK_DATA } from '../data/benchmarks.upx'
+import { CodeBlock } from 'wrapup'
+import { BenchmarkChart } from '../components/BenchmarkChart.upx'
+import { BENCH_ENV, BENCH_META, BENCH_SUITES } from '../data/benchmarks.upx'
 
-const PEER_OPTIONS = [
-    { value: "cpp", label: "vs C++20" },
-    { value: "rust", label: "vs Rust" },
-    { value: "go", label: "vs Go" },
-    { value: "java", label: "vs Java 21" }
-]
-
-const METRIC_OPTIONS = [
-    { value: "latency", label: "Latency (ms)" },
-    { value: "throughput", label: "Throughput" },
-    { value: "speedup", label: "Speedup" }
-]
-
-func peerLabel(peer) {
-    if peer === "cpp" { return "C++20 (-O3 -march=native)" }
-    if peer === "rust" { return "Rust (-C opt-level=3 -C target-cpu=native)" }
-    if peer === "go" { return "Go (go build)" }
-    return "Java 21 (HotSpot C2 JIT)"
-}
-
-func peerMs(row, peer) {
-    if peer === "cpp" { return row.cppMs }
-    if peer === "rust" { return row.rustMs }
-    if peer === "go" { return row.goMs }
-    return row.javaMs
-}
-
-func peerThroughput(row, peer) {
-    if peer === "cpp" { return row.cppThroughput }
-    if peer === "rust" { return row.rustThroughput }
-    if peer === "go" { return row.goThroughput }
-    return row.javaThroughput
-}
-
-func peerSpeedup(row, peer) {
-    if peer === "cpp" { return row.speedupVsCpp }
-    if peer === "rust" { return row.speedupVsRust }
-    if peer === "go" { return row.speedupVsGo }
-    return row.speedupVsJava
+func fmtVal(v) {
+    if v < 10 { return v.toFixed(3) }
+    if v < 100 { return v.toFixed(2) }
+    return v.toFixed(1)
 }
 
 export func BenchmarksPage() {
-    const [groupId, setGroupId] = useState("all")
-    const [peer, setPeer] = useState("rust")
-    const [metric, setMetric] = useState("latency")
-
-    const groupTabs = useMemo(() => {
-        const list = [{ id: "all", label: "All Workloads", icon: "ri-bar-chart-horizontal-line" }]
-        for (let i = 0; i < BENCHMARK_DATA.groups.length; i = i + 1) {
-            const g = BENCHMARK_DATA.groups[i]
-            list.push({ id: g.id, label: g.label })
-        }
-        return list
-    }, [])
-
-    const rows = useMemo(() => {
-        if groupId === "all" { return BENCHMARK_DATA.results }
-        return BENCHMARK_DATA.results.filter((r) => r.group === groupId)
-    }, [groupId])
-
-    let maxVal = 0.001
-    for (let i = 0; i < rows.length; i = i + 1) {
-        const r = rows[i]
-        if metric === "latency" {
-            if r.upMs > maxVal { maxVal = r.upMs }
-            const pm = peerMs(r, peer)
-            if pm > maxVal { maxVal = pm }
-        } else if metric === "throughput" {
-            if r.upThroughput > maxVal { maxVal = r.upThroughput }
-            const pt = peerThroughput(r, peer)
-            if pt > maxVal { maxVal = pt }
-        } else {
-            const sp = peerSpeedup(r, peer)
-            if sp > maxVal { maxVal = sp }
-            if 1.0 > maxVal { maxVal = 1.0 }
-        }
-    }
-
-    const env = BENCHMARK_DATA.environment
-    const compilers = env.compilers
-
-    return <div className="num-page">
-        <div className="num-section-head">
-            <span className="num-kicker">Cross-Language Native Benchmarks</span>
-            <h1 className="num-h1">Benchmarks</h1>
-            <p className="num-lead">
-                Every workload runs identical deterministic float64 inputs and algorithms across up.num (-O3), C++20, Rust, Go, and Java 21 on the same machine, verified to match within 1e-4 relative checksum tolerance.
-            </p>
+    return <div className="eco-page-wrap">
+        <div className="eco-section-head">
+            <div>
+                <p className="eco-eyebrow">GCP {BENCH_ENV.machineType}</p>
+                <h1 className="eco-h2">{BENCH_META.headline}</h1>
+                <p className="eco-sub">
+                    Every workload runs on an isolated ephemeral GCP {BENCH_ENV.machineType} ({BENCH_ENV.cpuPlatform}, {BENCH_ENV.vcpus} vCPU, {BENCH_ENV.memoryGb} GB RAM) with OS page caches dropped and verified checksums across all languages and peer libraries.
+                </p>
+            </div>
+            <a
+                href={BENCH_ENV.runUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="eco-btn-secondary"
+            >
+                <i className="ri-external-link-line" aria-hidden="true" />
+                <span>View CI Run</span>
+            </a>
         </div>
 
-        <section className="num-metrics-strip" style={{ marginBottom: "28px" }}>
-            <div className="num-metric">
-                <span className="num-metric-val" style={{ fontSize: "15px" }}>{env.cpu}</span>
-                <span className="num-metric-label">Host CPU ({String(env.logicalCores)} logical cores, {String(env.memoryGb)} GB RAM)</span>
-            </div>
-            <div className="num-metric">
-                <span className="num-metric-val" style={{ fontSize: "15px" }}>{compilers.up}</span>
-                <span className="num-metric-label">up.num native compiler</span>
-            </div>
-            <div className="num-metric">
-                <span className="num-metric-val" style={{ fontSize: "15px" }}>5 Languages</span>
-                <span className="num-metric-label">up, C++20, Rust, Go, Java 21</span>
-            </div>
-            <div className="num-metric">
-                <span className="num-metric-val" style={{ fontSize: "15px" }}>{String(env.rssMb)} MB</span>
-                <span className="num-metric-label">up.num peak RSS</span>
-            </div>
-        </section>
+        <BenchmarkChart />
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-            <Tabs tabs={groupTabs} activeId={groupId} onChange={setGroupId} ariaLabel="Benchmark workload category" />
-        </div>
-
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-            <SegmentedControl options={PEER_OPTIONS} value={peer} onChange={setPeer} ariaLabel="Comparison language" />
-            <SegmentedControl options={METRIC_OPTIONS} value={metric} onChange={setMetric} ariaLabel="Chart metric" />
-        </div>
-
-        <div className="num-chart-box" style={{ marginBottom: "28px" }}>
-            <div className="num-chart-legend">
-                <span className="num-legend-item">
-                    <span className="num-legend-swatch num-swatch-primary" />
-                    <span>up.num (-O3)</span>
-                </span>
-                <span className="num-legend-item">
-                    <span className="num-legend-swatch num-swatch-secondary" />
-                    <span>{peerLabel(peer)}</span>
-                </span>
-                <span className="num-tnum" style={{ marginLeft: "auto", color: "var(--text-tertiary)" }}>
-                    {metric === "latency" ? "Median latency (lower ms is faster)" : (metric === "throughput" ? "Higher throughput is faster" : "Speedup = peer_ms / up_ms (>1.0x = up.num faster)")}
-                </span>
-            </div>
-
-            <div className="num-bar-rows">
-                {rows.map((r) => {
-                    let v1 = r.upMs
-                    let v2 = peerMs(r, peer)
-                    let l1 = r.upMs.toFixed(3) + " ms"
-                    let l2 = v2.toFixed(3) + " ms"
-                    if metric === "throughput" {
-                        v1 = r.upThroughput
-                        v2 = peerThroughput(r, peer)
-                        l1 = r.upThroughput.toFixed(2) + " " + r.unit
-                        l2 = v2.toFixed(2) + " " + r.unit
-                    } else if metric === "speedup" {
-                        v1 = peerSpeedup(r, peer)
-                        v2 = 1.0
-                        l1 = v1.toFixed(2) + "x"
-                        l2 = "1.00x (peer)"
-                    }
-                    const p1 = Math.max(3, Math.round((v1 / maxVal) * 100))
-                    const p2 = Math.max(3, Math.round((v2 / maxVal) * 100))
-                    return <div key={r.id} className="num-bar-row">
-                        <span className="num-bar-label">{r.label}</span>
-                        <div className="num-bar-tracks">
-                            <div className="num-bar-track">
-                                <div className="num-bar-fill-primary" style={{ width: p1 + "%" }} />
-                            </div>
-                            <div className="num-bar-track">
-                                <div className="num-bar-fill-secondary" style={{ width: p2 + "%" }} />
-                            </div>
-                        </div>
-                        <div className="num-bar-vals num-tnum">
-                            <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>{l1}</span>
-                            <span style={{ color: "var(--text-tertiary)" }}>{l2}</span>
-                        </div>
-                    </div>
-                })}
-            </div>
-        </div>
-
-        <div className="num-section-head">
-            <h2 className="num-h2">Median Latency Across All 5 Languages</h2>
-            <p className="num-muted">All timings in milliseconds (lower is faster). Every language verified against identical numerical checksums.</p>
-        </div>
-
-        <div className="num-table-wrap" style={{ marginBottom: "28px" }}>
-            <table className="num-table">
-                <thead>
-                    <tr>
-                        <th>Workload</th>
-                        <th className="num-right">up.num</th>
-                        <th className="num-right">C++20</th>
-                        <th className="num-right">Rust</th>
-                        <th className="num-right">Go</th>
-                        <th className="num-right">Java 21</th>
-                        <th className="num-right">Throughput</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {rows.map((r) => (
-                        <tr key={r.id}>
-                            <td style={{ fontWeight: 600 }}>{r.label}</td>
-                            <td className="num-right num-tnum" style={{ fontWeight: 600 }}>{r.upMs.toFixed(3)} ms</td>
-                            <td className="num-right num-tnum">{r.cppMs.toFixed(3)} ms</td>
-                            <td className="num-right num-tnum">{r.rustMs.toFixed(3)} ms</td>
-                            <td className="num-right num-tnum">{r.goMs.toFixed(3)} ms</td>
-                            <td className="num-right num-tnum">{r.javaMs.toFixed(3)} ms</td>
-                            <td className="num-right num-tnum">{r.upThroughput.toFixed(2)} {r.unit}</td>
+        <div style={{ marginTop: 40 }}>
+            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 14 }}>All Measured Workloads</h2>
+            <div className="eco-table-wrap">
+                <table className="eco-table">
+                    <thead>
+                        <tr>
+                            <th>Workload</th>
+                            <th>Direction</th>
+                            <th style={{ textAlign: "right" }}>{BENCH_META.package} (-O3)</th>
+                            <th style={{ textAlign: "right" }}>Fastest Peer</th>
+                            <th>Peer Name</th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {BENCH_SUITES.map((s) => {
+                            let upRow = s.rows[0]
+                            let bestPeer = null
+                            for (let i = 0; i < s.rows.length; i = i + 1) {
+                                const r = s.rows[i]
+                                if r.highlight {
+                                    upRow = r
+                                } else if bestPeer == null || (s.lowerIsBetter ? r.value < bestPeer.value : r.value > bestPeer.value) {
+                                    bestPeer = r
+                                }
+                            }
+                            return <tr key={s.id}>
+                                <td><strong>{s.title}</strong></td>
+                                <td>{s.lowerIsBetter ? "Lower is better" : "Higher is better"}</td>
+                                <td className="eco-num-cell"><strong>{fmtVal(upRow.value) + " " + s.unit}</strong></td>
+                                <td className="eco-num-cell">{bestPeer ? fmtVal(bestPeer.value) + " " + s.unit : "-"}</td>
+                                <td>{bestPeer ? bestPeer.lang : "-"}</td>
+                            </tr>
+                        })}
+                    </tbody>
+                </table>
+            </div>
         </div>
 
-        <div className="num-section-head">
-            <h2 className="num-h2">Compiler Versions and Flags</h2>
-        </div>
-
-        <div className="num-table-wrap" style={{ marginBottom: "28px" }}>
-            <table className="num-table">
-                <thead>
-                    <tr>
-                        <th>Language</th>
-                        <th>Compiler and Production Flags</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr><td style={{ fontWeight: 600 }}>up.num</td><td className="num-tnum">{compilers.up}</td></tr>
-                    <tr><td style={{ fontWeight: 600 }}>C++20</td><td className="num-tnum">{compilers.cpp}</td></tr>
-                    <tr><td style={{ fontWeight: 600 }}>Rust</td><td className="num-tnum">{compilers.rust}</td></tr>
-                    <tr><td style={{ fontWeight: 600 }}>Go</td><td className="num-tnum">{compilers.go}</td></tr>
-                    <tr><td style={{ fontWeight: 600 }}>Java 21</td><td className="num-tnum">{compilers.java}</td></tr>
-                </tbody>
-            </table>
-        </div>
-
-        <Callout variant="info" title="Reproduce Locally">
-            Run the benchmark suite in this repository to measure all 5 targets on your hardware.
-        </Callout>
-
-        <div style={{ marginTop: "16px" }}>
+        <div style={{ marginTop: 40 }}>
+            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 14 }}>Reproduce on n2-standard-8</h2>
             <CodeBlock
-                code={"git clone https://github.com/KennethanCeyer/up.num\ncd up.num\nnode benchmarks/compare/run_compare.mjs"}
-                title="Reproduce 5-language benchmarks"
+                title="reproduce.sh"
                 lang="bash"
+                code={`# Run locally on your machine
+node benchmarks/compare/run_compare.mjs
+
+# Or run the isolated GCP n2-standard-8 workflow
+gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main -f ref=main -f suite=ecosystem`}
             />
         </div>
     </div>

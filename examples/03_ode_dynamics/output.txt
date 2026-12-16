@@ -1,0 +1,4 @@
+rk4 decay y(8.0) = 0.06081006 exact = 0.06081006
+rk4 error = 0.000000000055
+logistic y(6.0) = 0.986013
+quadAdaptive sin [0, pi] = 2.0000000000

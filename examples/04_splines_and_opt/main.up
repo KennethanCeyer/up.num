@@ -1,0 +1,95 @@
+# Splines and Optimization: Natural Cubic Spline, Brentq Root, and Nelder-Mead
+# Run from repo root: up run -O3 examples/04_splines_and_opt/main.up
+
+import bytes
+import file
+import math
+import up.num
+
+func renderSplineSvg(kx: NdArray, ky: NdArray, qx: NdArray, qy: NdArray, title: str, subtitle: str, dark: bool) -> str {
+    bg = dark ? "#000000" : "#ffffff"
+    panel = dark ? "#0a0a0a" : "#fafafa"
+    ink = dark ? "#ffffff" : "#101216"
+    muted = dark ? "#a1a1aa" : "#52525b"
+    border = dark ? "#262626" : "#eaeaea"
+    grid = dark ? "#1c1c20" : "#e4e4e7"
+
+    x0 = 48.0
+    y0 = 104.0
+    w = 544.0
+    h = 216.0
+    xMin = 0.0
+    xMax = 6.0
+    yMin = -1.3
+    yMax = 1.3
+
+    sb = StrBuf()
+    sb.append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 400\" width=\"640\" height=\"400\" role=\"img\" aria-label=\"" + title + "\">\n")
+    sb.append("<style>text{font-family:'Roboto Mono',ui-monospace,monospace}</style>\n")
+    sb.append("<rect width=\"640\" height=\"400\" fill=\"" + bg + "\"/>\n")
+    sb.append("<rect x=\"20\" y=\"20\" width=\"600\" height=\"360\" rx=\"8\" fill=\"" + panel + "\" stroke=\"" + border + "\"/>\n")
+    sb.append("<text x=\"40\" y=\"54\" fill=\"" + ink + "\" font-size=\"15\" font-weight=\"700\">" + title + "</text>\n")
+    sb.append("<text x=\"40\" y=\"76\" fill=\"" + muted + "\" font-size=\"11\">" + subtitle + "</text>\n")
+
+    for g in range(5) {
+        gy = y0 + h * float(g) / 4.0
+        sb.append("<line x1=\"48\" y1=\"" + formatFloat(gy, 1) + "\" x2=\"592\" y2=\"" + formatFloat(gy, 1) + "\" stroke=\"" + grid + "\"/>\n")
+    }
+
+    pts = StrBuf()
+    for i in range(qx.size) {
+        px = x0 + ((qx.get1(i) - xMin) / (xMax - xMin)) * w
+        py = y0 + h - ((qy.get1(i) - yMin) / (yMax - yMin)) * h
+        if i > 0 { pts.append(" ") }
+        pts.append(formatFloat(px, 1) + "," + formatFloat(py, 1))
+    }
+    sb.append("<polyline fill=\"none\" stroke=\"" + ink + "\" stroke-width=\"2.0\" points=\"" + pts.str() + "\"/>\n")
+
+    # Control knots
+    for i in range(kx.size) {
+        px = x0 + ((kx.get1(i) - xMin) / (xMax - xMin)) * w
+        py = y0 + h - ((ky.get1(i) - yMin) / (yMax - yMin)) * h
+        sb.append("<circle cx=\"" + formatFloat(px, 1) + "\" cy=\"" + formatFloat(py, 1) + "\" r=\"4.5\" fill=\"" + bg + "\" stroke=\"" + ink + "\" stroke-width=\"2\"/>\n")
+    }
+
+    sb.append("<text x=\"40\" y=\"364\" fill=\"" + muted + "\" font-size=\"10\">Computed natively by up.num (cubicSplineFit + rootBrentq + minimizeNelderMead)</text>\n")
+    sb.append("</svg>\n")
+    return sb.str()
+}
+
+func main() {
+    # 1. Natural cubic spline over 9 sampled sine/cosine knots
+    kx = ndLinspace(0.0, 6.0, 9)
+    kyVals = listFill(9, 0.0)
+    for i in range(9) {
+        x = kx.get1(i)
+        kyVals[i] = math.sin(x) * math.cos(0.35 * x)
+    }
+    ky = NdArray([9], kyVals)
+    sp = cubicSplineFit(kx, ky)
+
+    qx = ndLinspace(0.0, 6.0, 120)
+    qyVals = listFill(120, 0.0)
+    for i in range(120) {
+        qyVals[i] = sp.eval(qx.get1(i))
+    }
+    qy = NdArray([120], qyVals)
+
+    # 2. Brentq root finder: cos(x) - x = 0 (Dottie number ~ 0.739085)
+    dottie = rootBrentq((x: float) => math.cos(x) - x, 0.0, 1.5, 1e-12, 100)
+
+    # 3. Nelder-Mead 2D Rosenbrock minimization: f(x,y) = (1-x)^2 + 100*(y-x^2)^2
+    opt = minimizeNelderMead((p: List<float>) => {
+        dx = 1.0 - p[0]
+        dy = p[1] - p[0] * p[0]
+        return dx * dx + 100.0 * dy * dy
+    }, [-1.2, 1.0], 1e-10, 2000)
+
+    sub = "9 knots  Brentq cos(x)=x -> " + formatFloat(dottie, 6) + "  Rosenbrock min=(" + formatFloat(opt[0], 4) + ", " + formatFloat(opt[1], 4) + ")"
+    _ = file.writeBytes("examples/04_splines_and_opt/spline_opt_dark.svg", bytes.fromStr(renderSplineSvg(kx, ky, qx, qy, "Cubic Spline and Nelder-Mead Optimization", sub, true)))
+    _ = file.writeBytes("examples/04_splines_and_opt/spline_opt_light.svg", bytes.fromStr(renderSplineSvg(kx, ky, qx, qy, "Cubic Spline and Nelder-Mead Optimization", sub, false)))
+
+    print("spline(2.5) =", formatFloat(sp.eval(2.5), 6))
+    print("brentq cos(x)-x=0 ->", formatFloat(dottie, 10))
+    print("nelder-mead rosenbrock -> (", formatFloat(opt[0], 6), ",", formatFloat(opt[1], 6), ")")
+}

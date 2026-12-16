@@ -1,0 +1,109 @@
+# Linear Algebra: LU Solve, Cholesky, QR, Eigenvalues, and Thin SVD
+# Run from repo root: up run -O3 examples/01_linear_algebra/main.up
+
+import bytes
+import file
+import math
+import up.num
+
+func fmt2(v: float) -> str => formatFloat(v, 2)
+
+func renderBarSvg(labels: List<str>, vals: List<float>, title: str, subtitle: str, dark: bool) -> str {
+    bg = dark ? "#000000" : "#ffffff"
+    panel = dark ? "#0a0a0a" : "#fafafa"
+    ink = dark ? "#ffffff" : "#101216"
+    muted = dark ? "#a1a1aa" : "#52525b"
+    border = dark ? "#262626" : "#eaeaea"
+    barFill = dark ? "#ffffff" : "#101216"
+    barTrack = dark ? "#18181b" : "#f4f4f5"
+
+    maxV = 0.0001
+    for i in range(len(vals)) {
+        if vals[i] > maxV { maxV = vals[i] }
+    }
+
+    sb = StrBuf()
+    sb.append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 400\" width=\"640\" height=\"400\" role=\"img\" aria-label=\"" + title + "\">\n")
+    sb.append("<style>text{font-family:'Roboto Mono',ui-monospace,monospace}</style>\n")
+    sb.append("<rect width=\"640\" height=\"400\" fill=\"" + bg + "\"/>\n")
+    sb.append("<rect x=\"20\" y=\"20\" width=\"600\" height=\"360\" rx=\"8\" fill=\"" + panel + "\" stroke=\"" + border + "\"/>\n")
+    sb.append("<text x=\"40\" y=\"54\" fill=\"" + ink + "\" font-size=\"15\" font-weight=\"700\">" + title + "</text>\n")
+    sb.append("<text x=\"40\" y=\"76\" fill=\"" + muted + "\" font-size=\"11\">" + subtitle + "</text>\n")
+    sb.append("<line x1=\"40\" y1=\"92\" x2=\"600\" y2=\"92\" stroke=\"" + border + "\"/>\n")
+
+    n = len(vals)
+    rowH = 38
+    y0 = 116
+    barX = 128
+    barMaxW = 380
+    for i in range(n) {
+        y = y0 + i * rowH
+        ratio = vals[i] / maxV
+        bw = int(math.round(ratio * float(barMaxW)))
+        if bw < 4 { bw = 4 }
+        sb.append("<text x=\"40\" y=\"" + str(y + 15) + "\" fill=\"" + muted + "\" font-size=\"12\">" + labels[i] + "</text>\n")
+        sb.append("<rect x=\"" + str(barX) + "\" y=\"" + str(y + 2) + "\" width=\"" + str(barMaxW) + "\" height=\"16\" rx=\"3\" fill=\"" + barTrack + "\"/>\n")
+        sb.append("<rect x=\"" + str(barX) + "\" y=\"" + str(y + 2) + "\" width=\"" + str(bw) + "\" height=\"16\" rx=\"3\" fill=\"" + barFill + "\"/>\n")
+        sb.append("<text x=\"" + str(barX + barMaxW + 12) + "\" y=\"" + str(y + 15) + "\" fill=\"" + ink + "\" font-size=\"12\" font-weight=\"600\">" + formatFloat(vals[i], 4) + "</text>\n")
+    }
+    sb.append("<text x=\"40\" y=\"360\" fill=\"" + muted + "\" font-size=\"10\">Computed natively by up.num (LLVM 18 -O3) via examples/01_linear_algebra/main.up</text>\n")
+    sb.append("</svg>\n")
+    return sb.str()
+}
+
+func main() {
+    # Construct a 6x6 symmetric positive-definite coupled stiffness matrix
+    n = 6
+    vals = listFill(n * n, 0.0)
+    for i in range(n) {
+        vals[i * n + i] = 4.0 + 0.6 * float(i)
+        if i + 1 < n {
+            vals[i * n + (i + 1)] = -1.2
+            vals[(i + 1) * n + i] = -1.2
+        }
+        if i + 2 < n {
+            vals[i * n + (i + 2)] = 0.25
+            vals[(i + 2) * n + i] = 0.25
+        }
+    }
+    a = ndMat(n, n, vals)
+    b = ndVec([1.0, 2.0, 3.0, 2.5, 1.5, 1.0])
+
+    # 1. LU solve + residual check
+    x = linalgSolve(a, b)
+    ax = ndMatvec(a, x)
+    resNorm = linalgNormFrob(ndSub(ax, b))
+
+    # 2. Cholesky L*L^T = A
+    lMat = cholesky(a)
+    cholErr = linalgNormFrob(ndSub(ndMatmul(lMat, lMat.transpose2D()), a))
+
+    # 3. QR decomposition Q*R = A
+    qr = qrDecomp(a)
+    qrErr = linalgNormFrob(ndSub(ndMatmul(qr.q, qr.r), a))
+
+    # 4. Thin SVD singular spectrum
+    sv = svd(a)
+    condVal = linalgCond(a)
+    detVal = linalgDet(a)
+    dom = powerIteration(a, 1e-12, 200)
+
+    labels = List<str>()
+    svals = List<float>()
+    for i in range(n) {
+        labels.push("sigma_" + str(i + 1))
+        svals.push(sv.s.get1(i))
+    }
+
+    sub = "6x6 SPD stiffness matrix  det=" + fmt2(detVal) + "  cond=" + fmt2(condVal) + "  ||Ax-b||=" + formatFloat(resNorm, 8)
+    _ = file.writeBytes("examples/01_linear_algebra/svd_spectrum_dark.svg", bytes.fromStr(renderBarSvg(labels, svals, "Thin SVD Singular Spectrum", sub, true)))
+    _ = file.writeBytes("examples/01_linear_algebra/svd_spectrum_light.svg", bytes.fromStr(renderBarSvg(labels, svals, "Thin SVD Singular Spectrum", sub, false)))
+
+    print("solve x =", x.toStr())
+    print("||Ax - b||_2 =", formatFloat(resNorm, 12))
+    print("||LL^T - A||_F =", formatFloat(cholErr, 12))
+    print("||QR - A||_F =", formatFloat(qrErr, 12))
+    print("det(A) =", formatFloat(detVal, 4), "cond(A) =", formatFloat(condVal, 4))
+    print("dominant eigenvalue =", formatFloat(dom.eigenvalue, 6))
+    print("singular values =", sv.s.toStr())
+}

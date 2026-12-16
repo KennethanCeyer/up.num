@@ -14,6 +14,7 @@ import {
 } from 'wrapup'
 import { HomePage } from './pages/HomePage.upx'
 import { DocsPage } from './pages/DocsPage.upx'
+import { ExamplesPage } from './pages/ExamplesPage.upx'
 import { PlaygroundPage } from './pages/PlaygroundPage.upx'
 import { ReferencePage } from './pages/ReferencePage.upx'
 import { BenchmarksPage } from './pages/BenchmarksPage.upx'
@@ -35,7 +36,10 @@ const ECOSYSTEM_SITES = [
     { label: "coffee-bun", href: "https://coffee-bun.uplang.dev" },
     { label: "wrapup", href: "https://wrapup.uplang.dev" },
     { label: "milo", href: "https://milo.uplang.dev" },
-    { label: "up.num", href: "https://num.uplang.dev", current: true }
+    { label: "up.num", href: "https://num.uplang.dev", current: true },
+    { label: "up.image", href: "https://image.uplang.dev" },
+    { label: "up.audio", href: "https://audio.uplang.dev" },
+    { label: "up.ml", href: "https://ml.uplang.dev" }
 ]
 
 export func getRouteMeta(route) {
@@ -46,6 +50,12 @@ export func getRouteMeta(route) {
         return {
             title: ch.title + " | up.num Docs",
             description: ch.description
+        }
+    }
+    if p === "/examples" {
+        return {
+            title: "Examples | up.num",
+            description: "Six runnable numerical computing demos with real computed charts and stdout outputs."
         }
     }
     if p === "/playground" {
@@ -168,6 +178,8 @@ export func App({ initialPath }) {
     if route === "/docs" || route.startsWith("/docs/") {
         const slug = route === "/docs" ? "getting-started" : route.slice(6)
         page = <DocsPage slug={slug} navigate={navigate} theme={theme} />
+    } else if route === "/examples" {
+        page = <ExamplesPage theme={theme} />
     } else if route === "/playground" {
         page = <PlaygroundPage />
     } else if route === "/reference" {
@@ -181,6 +193,7 @@ export func App({ initialPath }) {
             brand={{ name: "up.num", badge: "v0.1", href: "/", logoNode: <BrandMark /> }}
             navItems={[
                 { label: "Docs", href: "/docs", isDocs: true, matchPrefix: true },
+                { label: "Examples", href: "/examples" },
                 { label: "Playground", href: "/playground" },
                 { label: "Reference", href: "/reference" },
                 { label: "Benchmarks", href: "/benchmarks" },
@@ -190,9 +203,10 @@ export func App({ initialPath }) {
             docsGroups={NUM_DOC_GROUPS}
             defaultDocSlug="getting-started"
             extraDocsLinks={[
+                { slug: "ex-link", title: "Examples Gallery", subtitle: "6 runnable demos with charts", href: "/examples" },
                 { slug: "play-link", title: "Interactive Playground", subtitle: "Matrix, FFT, and ODE explorer", href: "/playground" },
                 { slug: "ref-link", title: "API Reference", subtitle: "Functions, classes, and methods", href: "/reference" },
-                { slug: "bench-link", title: "Benchmarks", subtitle: "up.num vs C++, Rust, Go, Java", href: "/benchmarks" }
+                { slug: "bench-link", title: "Benchmarks", subtitle: "GCP n2-standard-8 results", href: "/benchmarks" }
             ]}
             route={route}
             navigate={navigate}
@@ -208,6 +222,7 @@ export func App({ initialPath }) {
             metaText="Apache-2.0 License."
             links={[
                 { label: "Docs", href: "/docs" },
+                { label: "Examples", href: "/examples" },
                 { label: "Playground", href: "/playground" },
                 { label: "Reference", href: "/reference" },
                 { label: "Benchmarks", href: "/benchmarks" },

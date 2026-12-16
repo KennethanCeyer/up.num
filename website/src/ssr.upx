@@ -10,6 +10,7 @@ export func getPrerenderRoutes() {
     const routes = [
         { path: "/", ...getRouteMeta("/") },
         { path: "/docs", ...getRouteMeta("/docs") },
+        { path: "/examples", ...getRouteMeta("/examples") },
         { path: "/playground", ...getRouteMeta("/playground") },
         { path: "/reference", ...getRouteMeta("/reference") },
         { path: "/benchmarks", ...getRouteMeta("/benchmarks") }
