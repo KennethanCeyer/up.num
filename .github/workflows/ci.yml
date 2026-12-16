@@ -196,7 +196,7 @@ jobs:
             ubuntu|debian)
               export DEBIAN_FRONTEND=noninteractive
               apt-get update -qq
-              apt-get install -y -qq --no-install-recommends bash ca-certificates curl tar gzip coreutils
+              apt-get install -y -qq --no-install-recommends bash ca-certificates curl tar gzip xz-utils coreutils libstdc++6 libzstd1 zlib1g
               ;;
             alpine)
               apk add --no-cache bash ca-certificates curl git tar xz coreutils
@@ -250,9 +250,18 @@ jobs:
             cp -f /tmp/up-musl-boot/up-musl "$HOME/.local/bin/up"
           else
             curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/main/install.sh | sh
-            up version --verbose
-            up version --verbose | grep -q "libLLVM 18 in-process"
-            export UP_BACKEND=embedded
+            VER_OUT="$(up version --verbose)"
+            printf '%s\n' "$VER_OUT"
+            if printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"; then
+              export UP_BACKEND=embedded
+            else
+              echo "Distro ${{ matrix.label }} using driver backend; installing Zig 0.13.0"
+              mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
+              curl -fsSL "https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz" \
+                | tar -xJ -C "$HOME/.local/opt"
+              ln -sf "$HOME/.local/opt/zig-linux-x86_64-0.13.0/zig" "$HOME/.local/bin/zig"
+              "$HOME/.local/bin/zig" version
+            fi
           fi
           chmod +x "$HOME/.local/bin/up"
           cd pkg
