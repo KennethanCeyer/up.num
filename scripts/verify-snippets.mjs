@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -20,8 +20,15 @@ function readUtf8(relPath) {
 function extractSnippets() {
   const snippets = [];
 
-  // 1. README.md and docs/GUIDE.md fenced ```up blocks
-  for (const mdPath of ["README.md", "docs/GUIDE.md"]) {
+  // 1. README.md, docs/GUIDE.md, and all docs/guides/*.md fenced ```up blocks
+  const mdFiles = ["README.md", "docs/GUIDE.md"];
+  const guidesDir = path.join(rootDir, "docs", "guides");
+  if (fs.existsSync(guidesDir)) {
+    for (const f of fs.readdirSync(guidesDir).sort()) {
+      if (f.endsWith(".md")) mdFiles.push(path.join("docs", "guides", f));
+    }
+  }
+  for (const mdPath of mdFiles) {
     const txt = readUtf8(mdPath);
     const re = /```up\n([\s\S]*?)```/g;
     let m;
@@ -174,42 +181,66 @@ function extractSnippets() {
 }
 
 const snippets = extractSnippets();
-console.log(`[verify-snippets] Executing ${snippets.length} up.num snippets via real \`up run\`...`);
+const concurrency = Math.max(1, Math.min(4, os.cpus().length || 2));
+console.log(`[verify-snippets] Executing ${snippets.length} up.num snippets via real \`up run\` (workers=${concurrency})...`);
 
-let passed = 0;
-let failed = 0;
-const tmpFile = path.join(srcDir, "_verify_snippet_tmp.up");
-
-try {
-  for (const s of snippets) {
+function runOneSnippet(s, workerId) {
+  return new Promise((resolve) => {
     let fullCode = s.code.replace(/^import\s+up\.num\b/gm, "import mod");
     if (s.wrapMain && !fullCode.includes("func main(")) {
       fullCode = `import math\nimport mod\n\nfunc main() {\n    ${fullCode.replace(/\n/g, "\n    ")}\n}\n`;
     }
-    // Each snippet runs in its own isolated temp directory so no file side-effects leak across snippets.
+    const tmpFile = path.join(srcDir, `_verify_snippet_tmp_${workerId}_${process.pid}.up`);
     const runCwd = fs.mkdtempSync(path.join(os.tmpdir(), "upnum-snip-"));
-    try {
-      fs.writeFileSync(tmpFile, fullCode, "utf8");
-      const res = spawnSync("up", ["run", tmpFile], {
-        encoding: "utf8",
-        cwd: runCwd,
-        timeout: 30000
-      });
-      if (res.status === 0) {
-        passed += 1;
+    fs.writeFileSync(tmpFile, fullCode, "utf8");
+    const child = spawn("up", ["run", tmpFile], {
+      cwd: runCwd,
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGTERM");
+    }, 30000);
+    child.stdout.on("data", (d) => { stdout += d.toString(); });
+    child.stderr.on("data", (d) => { stderr += d.toString(); });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch {}
+      try { fs.rmSync(runCwd, { recursive: true, force: true }); } catch {}
+      if (!timedOut && code === 0) {
+        resolve({ ok: true, source: s.source });
       } else {
-        failed += 1;
-        const errText = (res.stderr || res.stdout || "unknown error").trim().split("\n").slice(0, 4).join("\n  ");
-        console.error(`FAIL [${s.source}]:\n  ${errText}`);
+        const msg = timedOut ? "timeout (30s)" : (stderr || stdout || `exit ${code}`);
+        const errText = msg.trim().split("\n").slice(0, 4).join("\n  ");
+        resolve({ ok: false, source: s.source, errText });
       }
-    } finally {
-      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-      fs.rmSync(runCwd, { recursive: true, force: true });
+    });
+  });
+}
+
+let passed = 0;
+let failed = 0;
+let cursor = 0;
+
+async function worker(workerId) {
+  while (true) {
+    const idx = cursor;
+    cursor += 1;
+    if (idx >= snippets.length) return;
+    const res = await runOneSnippet(snippets[idx], workerId);
+    if (res.ok) {
+      passed += 1;
+    } else {
+      failed += 1;
+      console.error(`FAIL [${res.source}]:\n  ${res.errText}`);
     }
   }
-} finally {
-  if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
 }
+
+await Promise.all(Array.from({ length: concurrency }, (_, w) => worker(w)));
 
 console.log(`[verify-snippets] Result: ${passed}/${snippets.length} passed, ${failed} failed.`);
 if (failed > 0) {

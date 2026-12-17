@@ -1,13 +1,32 @@
+import { useEffect, useRef } from 'react'
 import { DocsLayout } from 'wrapup'
 import { NUM_DOC_CHAPTERS, NUM_DOC_GROUPS } from '../data/docs.upx'
+import { MathBlock, enhanceMathInDom } from '../components/MathBlock.upx'
 
 export func DocsPage({ slug, navigate, theme }) {
     const active = slug || "install"
     const isDark = theme === "dark"
     const suffix = isDark ? "dark" : "light"
     const showDiagrams = active === "getting-started" || active === "install"
+    const containerRef = useRef(null)
 
-    return <div>
+    useEffect(() => {
+        if containerRef.current {
+            const article = containerRef.current.querySelector(".docs-article")
+            if article {
+                enhanceMathInDom(article)
+            }
+        }
+    }, [active, theme])
+
+    const renderWidget = (widget) => {
+        if widget && widget.type === "math" {
+            return <MathBlock widget={widget} />
+        }
+        return null
+    }
+
+    return <div ref={containerRef}>
         <DocsLayout
             chapters={NUM_DOC_CHAPTERS}
             groups={NUM_DOC_GROUPS}
@@ -15,6 +34,7 @@ export func DocsPage({ slug, navigate, theme }) {
             docsBasePath="/docs"
             navigate={navigate}
             theme={theme}
+            renderWidget={renderWidget}
             editUrl="https://github.com/KennethanCeyer/up.num/edit/main/website/src/data/docs.upx"
             issueUrl="https://github.com/KennethanCeyer/up.num/issues/new"
             sidebarFooter={<div style={{ marginTop: "16px", paddingTop: "12px", borderTop: "1px solid var(--border-subtle)" }}>

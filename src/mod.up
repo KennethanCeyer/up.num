@@ -6,6 +6,7 @@ import blas
 import linalg
 import fft
 import random
+import stats
 import calculus
 import sparse
 import io

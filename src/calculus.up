@@ -650,3 +650,451 @@ func polyroots(coeffs: NdArray) -> NdArray {
     }
     return linalgEigvals(NdArray([deg, deg], comp))
 }
+
+## Optimization summary returned by BFGS and nonlinear Conjugate Gradient solvers.
+class OptResult {
+    x: List<float>
+    fun: float
+    nit: int
+    converged: bool
+
+    ## Construct an OptResult holding the optimal parameters, objective value, and convergence status.
+    ##
+    ## @param x Optimal parameter vector.
+    ## @param fun Objective function value at x.
+    ## @param nit Number of iterations executed.
+    ## @param converged True if the gradient norm fell below tolerance.
+    func init(x: List<float>, fun: float, nit: int, converged: bool) {
+        this.x = x
+        this.fun = fun
+        this.nit = nit
+        this.converged = converged
+    }
+}
+
+## Compute the central finite-difference gradient of a scalar multivariate objective f(x).
+##
+## @param f Objective callback taking a List<float> parameter vector.
+## @param x Evaluation point.
+## @param eps Finite-difference step size (default 1e-6).
+## @return Gradient vector of length len(x).
+func ndGradVec(f: (List<float>) -> float, x: List<float>, eps: float = 1e-6) -> List<float> {
+    n = len(x)
+    work = x.clone()
+    g = listFill(n, 0.0)
+    inv2e = 0.5 / eps
+    for i in range(n) {
+        orig = work[i]
+        work[i] = orig + eps
+        fp = f(work)
+        work[i] = orig - eps
+        fm = f(work)
+        work[i] = orig
+        g[i] = (fp - fm) * inv2e
+    }
+    return g
+}
+
+## Compute the m x n central finite-difference Jacobian matrix J[i, j] = df_i / dx_j.
+##
+## @param f Vector-valued function mapping List<float> of length n to List<float> of length m.
+## @param x Evaluation point of length n.
+## @param eps Finite-difference step size (default 1e-6).
+## @return 2D NdArray of shape [m, n].
+##
+## Example:
+##   j = ndJacobian((p: List<float>) -> List<float> => [p[0] * p[1], p[0] + p[1]], [2.0, 3.0])
+func ndJacobian(f: (List<float>) -> List<float>, x: List<float>, eps: float = 1e-6) -> NdArray {
+    n = len(x)
+    f0 = f(x)
+    m = len(f0)
+    work = x.clone()
+    out = listFill(m * n, 0.0)
+    inv2e = 0.5 / eps
+    for j in range(n) {
+        orig = work[j]
+        work[j] = orig + eps
+        fp = f(work)
+        work[j] = orig - eps
+        fm = f(work)
+        work[j] = orig
+        for i in range(m) {
+            out[i * n + j] = (fp[i] - fm[i]) * inv2e
+        }
+    }
+    return NdArray([m, n], out)
+}
+
+## Minimize a univariate scalar function f(x) on [a, b] via Brent's parabolic and golden-section method.
+##
+## Matches scipy.optimize.minimize_scalar(method="bounded") without requiring derivatives.
+##
+## @param f Scalar objective function.
+## @param a Left interval bound.
+## @param b Right interval bound (b > a).
+## @param tol Convergence tolerance on minimizer location (default 1e-8).
+## @param maxIter Maximum iterations (default 200).
+## @return Approximate minimizer x in [a, b].
+##
+## Example:
+##   xm = minimizeBrent((x: float) -> float => (x - 2.5) * (x - 2.5) + 1.0, 0.0, 5.0)
+func minimizeBrent(f: (float) -> float, a: float, b: float, tol: float = 1e-8, maxIter: int = 200) -> float {
+    cgold = 0.3819660112501051
+    lo = a
+    hi = b
+    if lo > hi {
+        tmp = lo; lo = hi; hi = tmp
+    }
+    x = lo + cgold * (hi - lo)
+    w = x
+    v = x
+    fx = f(x)
+    fw = fx
+    fv = fx
+    d = 0.0
+    e = 0.0
+    for iter in range(maxIter) {
+        xm = 0.5 * (lo + hi)
+        tol1 = tol * abs(x) + 1e-11
+        tol2 = 2.0 * tol1
+        if abs(x - xm) <= tol2 - 0.5 * (hi - lo) { return x }
+        useGolden = true
+        if abs(e) > tol1 {
+            r = (x - w) * (fx - fv)
+            q = (x - v) * (fx - fw)
+            p = (x - v) * q - (x - w) * r
+            q = 2.0 * (q - r)
+            if q > 0.0 { p = -p }
+            q = abs(q)
+            etemp = e
+            e = d
+            if abs(p) < abs(0.5 * q * etemp) && p > q * (lo - x) && p < q * (hi - x) {
+                d = p / q
+                uTry = x + d
+                if (uTry - lo) < tol2 || (hi - uTry) < tol2 {
+                    d = if x < xm { tol1 } else { -tol1 }
+                }
+                useGolden = false
+            }
+        }
+        if useGolden {
+            e = if x >= xm { lo - x } else { hi - x }
+            d = cgold * e
+        }
+        u = if abs(d) >= tol1 { x + d } else { x + (if d > 0.0 { tol1 } else { -tol1 }) }
+        fu = f(u)
+        if fu <= fx {
+            if u >= x { lo = x } else { hi = x }
+            v = w; fv = fw
+            w = x; fw = fx
+            x = u; fx = fu
+        } else {
+            if u < x { lo = u } else { hi = u }
+            if fu <= fw || w == x {
+                v = w; fv = fw
+                w = u; fw = fu
+            } else if fu <= fv || v == x || v == w {
+                v = u; fv = fu
+            }
+        }
+    }
+    return x
+}
+
+## Minimize a smooth multivariate objective f(x) via quasi-Newton BFGS with Armijo backtracking line search.
+##
+## Maintains an O(n^2) symmetric positive-definite inverse Hessian approximation H_k without
+## computing explicit second derivatives, achieving superlinear convergence near local minima.
+##
+## @param f Objective callback taking a List<float> parameter vector.
+## @param x0 Initial parameter vector.
+## @param tol Gradient L2 norm convergence threshold (default 1e-6).
+## @param maxIter Maximum BFGS iterations (default 200).
+## @return OptResult with optimal parameters x, final value fun, iteration count nit, and converged flag.
+##
+## Example:
+##   res = minimizeBfgs((p: List<float>) -> float => (p[0] - 1.0)*(p[0] - 1.0) + (p[1] + 2.0)*(p[1] + 2.0), [0.0, 0.0])
+func minimizeBfgs(f: (List<float>) -> float, x0: List<float>, tol: float = 1e-6, maxIter: int = 200) -> OptResult {
+    n = len(x0)
+    x = x0.clone()
+    fx = f(x)
+    g = ndGradVec(f, x, 1e-6)
+    hInv = listFill(n * n, 0.0)
+    for i in range(n) { hInv[i * n + i] = 1.0 }
+    converged = false
+    iters = 0
+    for iter in range(maxIter) {
+        gNormSq = 0.0
+        for i in range(n) { gNormSq += g[i] * g[i] }
+        if sqrt(gNormSq) <= tol {
+            converged = true
+            break
+        }
+        iters = iter + 1
+        p = listFill(n, 0.0)
+        slope = 0.0
+        for i in range(n) {
+            acc = 0.0
+            row = i * n
+            for j in range(n) { acc -= hInv[row + j] * g[j] }
+            p[i] = acc
+            slope += g[i] * acc
+        }
+        if slope >= 0.0 {
+            for i in range(n * n) { hInv[i] = 0.0 }
+            for i in range(n) {
+                hInv[i * n + i] = 1.0
+                p[i] = -g[i]
+            }
+            slope = -gNormSq
+        }
+        alpha = 1.0
+        xNew = listFill(n, 0.0)
+        fNew = fx
+        for ls in range(30) {
+            for i in range(n) { xNew[i] = x[i] + alpha * p[i] }
+            fNew = f(xNew)
+            if fNew <= fx + 1e-4 * alpha * slope { break }
+            alpha *= 0.5
+        }
+        s = listFill(n, 0.0)
+        for i in range(n) { s[i] = xNew[i] - x[i] }
+        gNew = ndGradVec(f, xNew, 1e-6)
+        y = listFill(n, 0.0)
+        sy = 0.0
+        for i in range(n) {
+            yi = gNew[i] - g[i]
+            y[i] = yi
+            sy += s[i] * yi
+        }
+        if sy > 1e-14 {
+            rho = 1.0 / sy
+            hy = listFill(n, 0.0)
+            yhy = 0.0
+            for i in range(n) {
+                acc = 0.0
+                row = i * n
+                for j in range(n) { acc += hInv[row + j] * y[j] }
+                hy[i] = acc
+                yhy += y[i] * acc
+            }
+            coef = (sy + yhy) * rho * rho
+            for i in range(n) {
+                row = i * n
+                si = s[i]
+                hyi = hy[i]
+                for j in range(n) {
+                    hInv[row + j] = hInv[row + j] + coef * si * s[j] - rho * (hyi * s[j] + si * hy[j])
+                }
+            }
+        }
+        x = xNew
+        fx = fNew
+        g = gNew
+    }
+    return OptResult(x, fx, iters, converged)
+}
+
+## Minimize a smooth multivariate objective f(x) via Polak-Ribiere+ Nonlinear Conjugate Gradient.
+##
+## Uses O(n) working memory and automatic steepest-descent restarts whenever conjugacy is lost.
+##
+## @param f Objective callback taking a List<float> parameter vector.
+## @param x0 Initial parameter vector.
+## @param tol Gradient L2 norm convergence threshold (default 1e-6).
+## @param maxIter Maximum CG iterations (default 300).
+## @return OptResult with optimal parameters x, final value fun, iteration count nit, and converged flag.
+##
+## Example:
+##   res = minimizeCg((p: List<float>) -> float => (p[0] - 3.0)*(p[0] - 3.0) + 4.0*(p[1] + 1.0)*(p[1] + 1.0), [0.0, 0.0])
+func minimizeCg(f: (List<float>) -> float, x0: List<float>, tol: float = 1e-6, maxIter: int = 300) -> OptResult {
+    n = len(x0)
+    x = x0.clone()
+    fx = f(x)
+    g = ndGradVec(f, x, 1e-6)
+    p = listFill(n, 0.0)
+    gNormSq = 0.0
+    for i in range(n) {
+        p[i] = -g[i]
+        gNormSq += g[i] * g[i]
+    }
+    converged = false
+    iters = 0
+    for iter in range(maxIter) {
+        if sqrt(gNormSq) <= tol {
+            converged = true
+            break
+        }
+        iters = iter + 1
+        slope = 0.0
+        for i in range(n) { slope += g[i] * p[i] }
+        if slope >= 0.0 {
+            for i in range(n) { p[i] = -g[i] }
+            slope = -gNormSq
+        }
+        alpha = 1.0
+        xNew = listFill(n, 0.0)
+        fNew = fx
+        for ls in range(30) {
+            for i in range(n) { xNew[i] = x[i] + alpha * p[i] }
+            fNew = f(xNew)
+            if fNew <= fx + 1e-4 * alpha * slope { break }
+            alpha *= 0.5
+        }
+        gNew = ndGradVec(f, xNew, 1e-6)
+        gNewNormSq = 0.0
+        prNum = 0.0
+        for i in range(n) {
+            gNewNormSq += gNew[i] * gNew[i]
+            prNum += gNew[i] * (gNew[i] - g[i])
+        }
+        beta = if gNormSq > 1e-30 { prNum / gNormSq } else { 0.0 }
+        if beta < 0.0 { beta = 0.0 }
+        for i in range(n) {
+            p[i] = -gNew[i] + beta * p[i]
+        }
+        x = xNew
+        fx = fNew
+        g = gNew
+        gNormSq = gNewNormSq
+    }
+    return OptResult(x, fx, iters, converged)
+}
+
+## Solve a coupled d-dimensional ODE system dy/dt = f(t, y) via classical 4th order Runge-Kutta (RK4).
+##
+## @param f Vector derivative callback f(t, y) returning a List<float> of length d.
+## @param y0 Initial state vector of length d at t0.
+## @param t0 Start time.
+## @param t1 End time.
+## @param steps Number of uniform integration steps.
+## @return 2D NdArray of shape [steps + 1, d] where row i holds y(t_i).
+##
+## Example:
+##   traj = odeRk4System((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0], 0.0, 1.0, 50)
+func odeRk4System(f: (float, List<float>) -> List<float>, y0: List<float>, t0: float, t1: float, steps: int) -> NdArray {
+    d = len(y0)
+    h = (t1 - t0) / float(steps)
+    out = listFill((steps + 1) * d, 0.0)
+    y = y0.clone()
+    t = t0
+    for j in range(d) { out[j] = y[j] }
+    ytmp = listFill(d, 0.0)
+    for step in range(steps) {
+        k1 = f(t, y)
+        for j in range(d) { ytmp[j] = y[j] + 0.5 * h * k1[j] }
+        k2 = f(t + 0.5 * h, ytmp)
+        for j in range(d) { ytmp[j] = y[j] + 0.5 * h * k2[j] }
+        k3 = f(t + 0.5 * h, ytmp)
+        for j in range(d) { ytmp[j] = y[j] + h * k3[j] }
+        k4 = f(t + h, ytmp)
+        base = (step + 1) * d
+        for j in range(d) {
+            y[j] += (h / 6.0) * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j])
+            out[base + j] = y[j]
+        }
+        t += h
+    }
+    return NdArray([steps + 1, d], out)
+}
+
+## Adaptive ODE integration result returned by Dormand-Prince RK4(5).
+class OdeResult {
+    t: NdArray
+    y: NdArray
+    steps: int
+    nfev: int
+
+    ## Construct an OdeResult holding accepted time points, state matrix, and step statistics.
+    ##
+    ## @param t 1D NdArray of accepted time coordinates of length steps + 1.
+    ## @param y 2D NdArray of state vectors of shape [steps + 1, d].
+    ## @param steps Number of accepted integration steps.
+    ## @param nfev Total derivative evaluations performed.
+    func init(t: NdArray, y: NdArray, steps: int, nfev: int) {
+        this.t = t
+        this.y = y
+        this.steps = steps
+        this.nfev = nfev
+    }
+}
+
+## Solve a coupled ODE system dy/dt = f(t, y) using adaptive Dormand-Prince RK4(5) step-size control.
+##
+## Computes embedded 5th and 4th order Runge-Kutta estimates sharing 7 stages (FSAL) and adjusts step
+## size h automatically to satisfy |err_i| <= atol + rtol * max(|y_i|, |y_next_i|).
+##
+## @param f Vector derivative callback f(t, y).
+## @param y0 Initial state vector of length d at t0.
+## @param t0 Start time.
+## @param t1 End time (t1 > t0).
+## @param rtol Relative error tolerance (default 1e-6).
+## @param atol Absolute error tolerance (default 1e-9).
+## @param maxSteps Maximum accepted steps (default 2000).
+## @return OdeResult containing accepted time grid t, state history y, step count, and nfev.
+##
+## Example:
+##   sol = odeRk45((t: float, y: List<float>) -> List<float> => [-0.5 * y[0]], [1.0], 0.0, 2.0)
+func odeRk45(f: (float, List<float>) -> List<float>, y0: List<float>, t0: float, t1: float, rtol: float = 1e-6, atol: float = 1e-9, maxSteps: int = 2000) -> OdeResult {
+    d = len(y0)
+    tHist = List<float>()
+    yHist = List<float>()
+    t = t0
+    y = y0.clone()
+    tHist.push(t)
+    for j in range(d) { yHist.push(y[j]) }
+    h = (t1 - t0) / 20.0
+    if h <= 0.0 { return OdeResult(NdArray([1], tHist), NdArray([1, d], yHist), 0, 0) }
+    k1 = f(t, y)
+    nfev = 1
+    accepted = 0
+    yt = listFill(d, 0.0)
+    yNew = listFill(d, 0.0)
+    while t < t1 && accepted < maxSteps {
+        if t + h > t1 { h = t1 - t }
+        for j in range(d) { yt[j] = y[j] + h * (0.2 * k1[j]) }
+        k2 = f(t + 0.2 * h, yt)
+        for j in range(d) { yt[j] = y[j] + h * (0.075 * k1[j] + 0.225 * k2[j]) }
+        k3 = f(t + 0.3 * h, yt)
+        for j in range(d) {
+            yt[j] = y[j] + h * ((44.0 / 45.0) * k1[j] - (56.0 / 15.0) * k2[j] + (32.0 / 9.0) * k3[j])
+        }
+        k4 = f(t + 0.8 * h, yt)
+        for j in range(d) {
+            yt[j] = y[j] + h * ((19372.0 / 6561.0) * k1[j] - (25360.0 / 2187.0) * k2[j] + (64448.0 / 6561.0) * k3[j] - (212.0 / 729.0) * k4[j])
+        }
+        k5 = f(t + (8.0 / 9.0) * h, yt)
+        for j in range(d) {
+            yt[j] = y[j] + h * ((9017.0 / 3168.0) * k1[j] - (355.0 / 33.0) * k2[j] + (46732.0 / 5247.0) * k3[j] + (49.0 / 176.0) * k4[j] - (5103.0 / 18656.0) * k5[j])
+        }
+        k6 = f(t + h, yt)
+        for j in range(d) {
+            yNew[j] = y[j] + h * ((35.0 / 384.0) * k1[j] + (500.0 / 1113.0) * k3[j] + (125.0 / 192.0) * k4[j] - (2187.0 / 6784.0) * k5[j] + (11.0 / 84.0) * k6[j])
+        }
+        k7 = f(t + h, yNew)
+        nfev += 6
+        errSq = 0.0
+        for j in range(d) {
+            ej = h * ((71.0 / 57600.0) * k1[j] - (71.0 / 16695.0) * k3[j] + (71.0 / 1920.0) * k4[j] - (17253.0 / 339200.0) * k5[j] + (22.0 / 525.0) * k6[j] - (1.0 / 40.0) * k7[j])
+            ay = abs(y[j])
+            an = abs(yNew[j])
+            sc = atol + rtol * (if ay > an { ay } else { an })
+            ratio = ej / sc
+            errSq += ratio * ratio
+        }
+        err = sqrt(errSq / float(d))
+        if err <= 1.0 || h <= 1e-12 {
+            t += h
+            y = yNew.clone()
+            k1 = k7
+            accepted += 1
+            tHist.push(t)
+            for j in range(d) { yHist.push(y[j]) }
+        }
+        factor = if err < 1e-12 { 5.0 } else { 0.9 * pow(err, -0.2) }
+        if factor < 0.2 { factor = 0.2 }
+        if factor > 5.0 { factor = 5.0 }
+        h *= factor
+    }
+    return OdeResult(NdArray([accepted + 1], tHist), NdArray([accepted + 1, d], yHist), accepted, nfev)
+}

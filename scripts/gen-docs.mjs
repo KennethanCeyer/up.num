@@ -60,19 +60,25 @@ const MODULE_META = [
     id: "random",
     file: "random.up",
     title: "Random Number Generation",
-    summary: "Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers."
+    summary: "Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers."
+  },
+  {
+    id: "stats",
+    file: "stats.up",
+    title: "Probability Distributions and Statistical Tests",
+    summary: "Special functions (lgamma, gammainc, betainc), Normal/Exponential/Student-t/Chi-squared PDF/CDF/PPF, moments, and hypothesis tests (t-tests, chi-squared, Spearman)."
   },
   {
     id: "calculus",
     file: "calculus.up",
-    title: "Calculus and ODE Solvers",
-    summary: "Polynomial fitting, discrete gradients, trapezoidal and adaptive Simpson quadrature, RK4 ODE integration, root finding, and optimization."
+    title: "Calculus, Optimization, and ODE Solvers",
+    summary: "Polynomial fitting, discrete gradients, Jacobian, adaptive Simpson quadrature, coupled RK4 and adaptive Dormand-Prince RK4(5) ODE solvers, root finding, and Brent/BFGS/CG/Nelder-Mead optimization."
   },
   {
     id: "sparse",
     file: "sparse.up",
     title: "Sparse Matrices",
-    summary: "Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, and Conjugate Gradient solver."
+    summary: "Coordinate (COO) and Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, Conjugate Gradient, and Jacobi-Preconditioned CG solvers."
   },
   {
     id: "io",

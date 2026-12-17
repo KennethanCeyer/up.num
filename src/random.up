@@ -784,3 +784,111 @@ class NumRng {
 func defaultRng(seed: int = 0) -> NumRng {
     return NumRng(seed)
 }
+
+## Deterministic PCG-style 64 bit LCG + RXS-M-XS permuted generator supporting independent stream IDs.
+class Pcg64Rng {
+    state: int
+    inc: int
+    hasSpare: bool
+    spare: float
+
+    ## Initialize a Pcg64Rng with an explicit seed and independent stream selector.
+    ##
+    ## @param seed 64 bit integer seed.
+    ## @param stream Independent stream identifier (produces statistically independent sequences for distinct values).
+    func init(seed: int, stream: int = 1) {
+        this.inc = (stream << 1) | 1
+        this.state = 0
+        this.hasSpare = false
+        this.spare = 0.0
+        _ = this.nextInt64()
+        this.state = this.state + seed
+        _ = this.nextInt64()
+    }
+
+    ## Advance the 64 bit LCG state and apply the PCG RXS-M-XS output permutation.
+    ##
+    ## @return Permuted 64 bit signed integer sample.
+    func nextInt64() -> int {
+        old = this.state
+        # Knuth / O'Neill 64 bit LCG multiplier 6364136223846793005
+        this.state = old * 6364136223846793005 + this.inc
+        shift = ((old >> 59) & 31) + 5
+        word = ((old >> shift) ^ old) * (-5840758589994634535)
+        return (word >> 43) ^ word
+    }
+
+    ## Draw a uniform float64 in [0.0, 1.0) with 53 bits of significand precision.
+    ##
+    ## @return Uniform sample in [0.0, 1.0).
+    func nextFloat() -> float {
+        u = (this.nextInt64() >> 11) & 9007199254740991
+        return float(u) / 9007199254740992.0
+    }
+
+    ## Draw a uniform float64 in [lo, hi).
+    ##
+    ## @param lo Lower bound (inclusive).
+    ## @param hi Upper bound (exclusive).
+    ## @return Uniform sample in [lo, hi).
+    func uniform(lo: float, hi: float) -> float {
+        return lo + (hi - lo) * this.nextFloat()
+    }
+
+    ## Draw a Gaussian sample N(mean, std^2) using the Box-Muller transform.
+    ##
+    ## @param mean Distribution mean.
+    ## @param std Standard deviation.
+    ## @return Normal sample.
+    func normal(mean: float, std: float) -> float {
+        if this.hasSpare {
+            this.hasSpare = false
+            return mean + std * this.spare
+        }
+        u1 = this.nextFloat()
+        while u1 <= 1e-15 { u1 = this.nextFloat() }
+        u2 = this.nextFloat()
+        mag = sqrt(-2.0 * math.log(u1))
+        ang = 6.28318530717958647692 * u2
+        this.spare = mag * math.sin(ang)
+        this.hasSpare = true
+        return mean + std * mag * math.cos(ang)
+    }
+
+    ## Fill a new NdArray with uniform samples in [lo, hi).
+    ##
+    ## @param shape Output array dimensions.
+    ## @param lo Lower bound (inclusive).
+    ## @param hi Upper bound (exclusive).
+    ## @return NdArray of uniform draws.
+    func ndUniform(shape: List<int>, lo: float, hi: float) -> NdArray {
+        sz = ndComputeSize(shape)
+        out = listFill(sz, 0.0)
+        for i in range(sz) { out[i] = this.uniform(lo, hi) }
+        return NdArray(shape, out)
+    }
+
+    ## Fill a new NdArray with standard normal N(0, 1) draws.
+    ##
+    ## @param shape Output array dimensions.
+    ## @return NdArray of standard normal draws.
+    func ndRandn(shape: List<int>) -> NdArray {
+        sz = ndComputeSize(shape)
+        out = listFill(sz, 0.0)
+        for i in range(sz) { out[i] = this.normal(0.0, 1.0) }
+        return NdArray(shape, out)
+    }
+}
+
+## Construct a deterministic PCG-style generator with independent stream selection.
+##
+## @param seed 64 bit integer seed (default 0).
+## @param stream Independent stream ID for multi-stream parallel reproducibility (default 1).
+## @return Initialized Pcg64Rng instance.
+##
+## Example:
+##   rng = pcgRng(42, 1)
+##   u = rng.ndUniform([4], 0.0, 1.0)
+func pcgRng(seed: int = 0, stream: int = 1) -> Pcg64Rng {
+    return Pcg64Rng(seed, stream)
+}

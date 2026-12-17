@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import katex from "katex";
 
 const rootDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const distDir = path.join(rootDir, "dist");
@@ -103,6 +104,43 @@ function injectSeo(templateHtml, route, ssrHtml, meta) {
   return html;
 }
 
+function renderMathInSsrHtml(html) {
+  // Render $...$ and $...$ inside text segments outside <pre>, <code>, <script>, <style>, and existing katex tags.
+  const tokenRe = /(<(?:pre|code|script|style)\b[^>]*>[\s\S]*?<\/(?:pre|code|script|style)>|<[^>]+>)/gi;
+  const parts = html.split(tokenRe);
+  for (let i = 0; i < parts.length; i += 2) {
+    let text = parts[i];
+    if (!text || !text.includes("$")) continue;
+    text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
+      try {
+        return `<span class="num-display-math">${katex.renderToString(tex.trim(), { displayMode: true, throwOnError: false, strict: "ignore" })}</span>`;
+      } catch {
+        return _;
+      }
+    });
+    text = text.replace(/\$([^\s$](?:[^$]*?[^\s$])?)\$/g, (full, tex) => {
+      try {
+        return `<span class="num-inline-math">${katex.renderToString(tex.trim(), { displayMode: false, throwOnError: false, strict: "ignore" })}</span>`;
+      } catch {
+        return full;
+      }
+    });
+    parts[i] = text;
+  }
+  return parts.join("");
+}
+
+function copyKatexAssets() {
+  const katexSrc = path.join(rootDir, "node_modules", "katex", "dist");
+  const katexDest = path.join(distDir, "katex");
+  const fontsDest = path.join(katexDest, "fonts");
+  fs.mkdirSync(fontsDest, { recursive: true });
+  fs.copyFileSync(path.join(katexSrc, "katex.min.css"), path.join(katexDest, "katex.min.css"));
+  for (const f of fs.readdirSync(path.join(katexSrc, "fonts"))) {
+    fs.copyFileSync(path.join(katexSrc, "fonts", f), path.join(fontsDest, f));
+  }
+}
+
 async function main() {
   const bin = await resolveBundler();
   fs.rmSync(distDir, { recursive: true, force: true });
@@ -127,6 +165,7 @@ async function main() {
     ],
     { cwd: rootDir, stdio: "inherit" }
   );
+  copyKatexAssets();
 
   console.log("[build] emitting SSR modules via emit-js");
   execFileSync(bin, ["emit-js", "src", "-o", ".ssr", "--no-check"], {
@@ -139,7 +178,7 @@ async function main() {
   const baseHtml = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
 
   for (const r of routes) {
-    const rendered = ssrMod.renderRoute(r.path);
+    const rendered = r.path.startsWith("/docs") ? renderMathInSsrHtml(ssrMod.renderRoute(r.path)) : ssrMod.renderRoute(r.path);
     const fullHtml = injectSeo(baseHtml, r.path, rendered, r);
     const outFile =
       r.path === "/"

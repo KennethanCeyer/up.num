@@ -1,0 +1,564 @@
+# up.num: Probability distributions (PDF/CDF/PPF), special math, moments, and statistical hypothesis tests
+
+import math
+import NdArray, NUM_PI from ndarray
+import ndErfScalar, ndArgsort, ndCorrcoef from ops
+
+## Compute the natural logarithm of the Gamma function ln(Gamma(x)) for x > 0 via the Lanczos approximation.
+##
+## @param x Positive real input.
+## @return Approximate value of ln(Gamma(x)) accurate to ~14 digits.
+##
+## Example:
+##   lg = lgamma(5.0)
+func lgamma(x: float) -> float {
+    if x <= 0.0 { throw Error("lgamma requires x > 0") }
+    p0 = 0.99999999999980993
+    p1 = 676.5203681218851
+    p2 = -1259.1392167224028
+    p3 = 771.32342877765313
+    p4 = -176.61502916214059
+    p5 = 12.507343278686905
+    p6 = -0.13857109526572012
+    p7 = 9.9843695780195716e-6
+    p8 = 1.5056327351493116e-7
+    z = x - 1.0
+    acc = p0
+    acc += p1 / (z + 1.0)
+    acc += p2 / (z + 2.0)
+    acc += p3 / (z + 3.0)
+    acc += p4 / (z + 4.0)
+    acc += p5 / (z + 5.0)
+    acc += p6 / (z + 6.0)
+    acc += p7 / (z + 7.0)
+    acc += p8 / (z + 8.0)
+    t = z + 7.5
+    return 0.5 * math.log(2.0 * NUM_PI) + (z + 0.5) * math.log(t) - t + math.log(acc)
+}
+
+## Compute the regularized lower incomplete gamma function P(a, x) = gamma(a, x) / Gamma(a).
+##
+## Uses the power series expansion for x < a + 1 and Lentz's continued fraction for x >= a + 1.
+##
+## @param a Positive shape parameter.
+## @param x Non-negative upper integration limit.
+## @return Probability value in [0.0, 1.0].
+##
+## Example:
+##   p = gammainc(2.0, 2.0)
+func gammainc(a: float, x: float) -> float {
+    if a <= 0.0 || x < 0.0 { throw Error("gammainc requires a > 0 and x >= 0") }
+    if x == 0.0 { return 0.0 }
+    gln = lgamma(a)
+    if x < a + 1.0 {
+        ap = a
+        term = 1.0 / a
+        total = term
+        for k in range(200) {
+            ap += 1.0
+            term *= x / ap
+            total += term
+            if abs(term) < abs(total) * 1e-14 { break }
+        }
+        res = total * math.exp(-x + a * math.log(x) - gln)
+        if res < 0.0 { return 0.0 }
+        if res > 1.0 { return 1.0 }
+        return res
+    }
+    # Continued fraction for Q(a, x) = 1 - P(a, x)
+    b = x + 1.0 - a
+    c = 1e30
+    d = 1.0 / b
+    h = d
+    for i in range(1, 200) {
+        an = -float(i) * (float(i) - a)
+        b += 2.0
+        d = an * d + b
+        if abs(d) < 1e-30 { d = 1e-30 }
+        c = b + an / c
+        if abs(c) < 1e-30 { c = 1e-30 }
+        d = 1.0 / d
+        del = d * c
+        h *= del
+        if abs(del - 1.0) < 1e-14 { break }
+    }
+    q = math.exp(-x + a * math.log(x) - gln) * h
+    res = 1.0 - q
+    if res < 0.0 { return 0.0 }
+    if res > 1.0 { return 1.0 }
+    return res
+}
+
+## Evaluate the continued fraction helper for the regularized incomplete beta function I_x(a, b).
+##
+## @param a First positive shape parameter.
+## @param b Second positive shape parameter.
+## @param x Point in (0, 1).
+## @return Continued fraction factor.
+func betaincCf(a: float, b: float, x: float) -> float {
+    qab = a + b
+    qap = a + 1.0
+    qam = a - 1.0
+    c = 1.0
+    d = 1.0 - qab * x / qap
+    if abs(d) < 1e-30 { d = 1e-30 }
+    d = 1.0 / d
+    h = d
+    for m in range(1, 200) {
+        mf = float(m)
+        m2 = 2.0 * mf
+        aa = mf * (b - mf) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        if abs(d) < 1e-30 { d = 1e-30 }
+        c = 1.0 + aa / c
+        if abs(c) < 1e-30 { c = 1e-30 }
+        d = 1.0 / d
+        h *= d * c
+        aa2 = -(a + mf) * (qab + mf) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa2 * d
+        if abs(d) < 1e-30 { d = 1e-30 }
+        c = 1.0 + aa2 / c
+        if abs(c) < 1e-30 { c = 1e-30 }
+        d = 1.0 / d
+        del = d * c
+        h *= del
+        if abs(del - 1.0) < 1e-14 { break }
+    }
+    return h
+}
+
+## Compute the regularized incomplete beta function I_x(a, b) for x in [0, 1].
+##
+## @param a First positive shape parameter.
+## @param b Second positive shape parameter.
+## @param x Evaluation point in [0.0, 1.0].
+## @return Regularized incomplete beta value in [0.0, 1.0].
+##
+## Example:
+##   ib = betainc(2.0, 2.0, 0.5)
+func betainc(a: float, b: float, x: float) -> float {
+    if a <= 0.0 || b <= 0.0 || x < 0.0 || x > 1.0 {
+        throw Error("betainc requires a > 0, b > 0, and x in [0, 1]")
+    }
+    if x == 0.0 { return 0.0 }
+    if x == 1.0 { return 1.0 }
+    bt = math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * math.log(x) + b * math.log(1.0 - x))
+    if x < (a + 1.0) / (a + b + 2.0) {
+        return bt * betaincCf(a, b, x) / a
+    }
+    return 1.0 - bt * betaincCf(b, a, 1.0 - x) / b
+}
+
+## Evaluate the Normal (Gaussian) probability density function N(mu, sigma^2) at x.
+##
+## @param x Evaluation point.
+## @param mu Mean (default 0.0).
+## @param sigma Positive standard deviation (default 1.0).
+## @return Density value >= 0.
+##
+## Example:
+##   d = normPdf(0.0, 0.0, 1.0)
+func normPdf(x: float, mu: float = 0.0, sigma: float = 1.0) -> float {
+    if sigma <= 0.0 { throw Error("normPdf requires sigma > 0") }
+    z = (x - mu) / sigma
+    return math.exp(-0.5 * z * z) / (sigma * sqrt(2.0 * NUM_PI))
+}
+
+## Evaluate the Normal (Gaussian) cumulative distribution function P(X <= x).
+##
+## @param x Evaluation point.
+## @param mu Mean (default 0.0).
+## @param sigma Positive standard deviation (default 1.0).
+## @return Cumulative probability in [0.0, 1.0].
+##
+## Example:
+##   p = normCdf(1.96, 0.0, 1.0)
+func normCdf(x: float, mu: float = 0.0, sigma: float = 1.0) -> float {
+    if sigma <= 0.0 { throw Error("normCdf requires sigma > 0") }
+    z = (x - mu) / (sigma * 1.4142135623730951)
+    return 0.5 * (1.0 + ndErfScalar(z))
+}
+
+## Evaluate the Normal quantile function (inverse CDF / PPF) via Acklam's rational approximation.
+##
+## @param p Probability strictly in (0.0, 1.0).
+## @param mu Mean (default 0.0).
+## @param sigma Positive standard deviation (default 1.0).
+## @return Quantile x such that normCdf(x, mu, sigma) == p.
+##
+## Example:
+##   z975 = normPpf(0.975, 0.0, 1.0)
+func normPpf(p: float, mu: float = 0.0, sigma: float = 1.0) -> float {
+    if p <= 0.0 || p >= 1.0 || sigma <= 0.0 {
+        throw Error("normPpf requires 0 < p < 1 and sigma > 0")
+    }
+    pLow = 0.02425
+    pHigh = 1.0 - pLow
+    z = 0.0
+    if p < pLow {
+        q = sqrt(-2.0 * math.log(p))
+        num = (((((-7.784894002430293e-3 * q - 0.3223964580411365) * q - 2.400758277161838) * q - 2.549732539343734) * q + 4.374664141464968) * q + 2.938163982698783)
+        den = ((((7.784695709041462e-3 * q + 0.3224671290700398) * q + 2.445134137142996) * q + 3.754408661907416) * q + 1.0)
+        z = num / den
+    } else if p <= pHigh {
+        q = p - 0.5
+        r = q * q
+        num = (((((-39.69683028665376 * r + 220.9460984245205) * r - 275.9285104469687) * r + 138.3577518672690) * r - 30.66479806614716) * r + 2.506628277459239) * q
+        den = (((((-54.47609879822406 * r + 161.5858368580409) * r - 155.6989798598866) * r + 66.80131188771972) * r - 13.28068155288572) * r + 1.0)
+        z = num / den
+    } else {
+        q = sqrt(-2.0 * math.log(1.0 - p))
+        num = (((((-7.784894002430293e-3 * q - 0.3223964580411365) * q - 2.400758277161838) * q - 2.549732539343734) * q + 4.374664141464968) * q + 2.938163982698783)
+        den = ((((7.784695709041462e-3 * q + 0.3224671290700398) * q + 2.445134137142996) * q + 3.754408661907416) * q + 1.0)
+        z = -num / den
+    }
+    return mu + sigma * z
+}
+
+## Evaluate the Exponential probability density function f(x) = rate * exp(-rate * x).
+##
+## @param x Evaluation point.
+## @param rate Positive rate parameter lambda (default 1.0).
+## @return Density value >= 0.
+func exponPdf(x: float, rate: float = 1.0) -> float {
+    if rate <= 0.0 { throw Error("exponPdf requires rate > 0") }
+    if x < 0.0 { return 0.0 }
+    return rate * math.exp(-rate * x)
+}
+
+## Evaluate the Exponential cumulative distribution function F(x) = 1 - exp(-rate * x).
+##
+## @param x Evaluation point.
+## @param rate Positive rate parameter lambda (default 1.0).
+## @return Cumulative probability in [0.0, 1.0].
+func exponCdf(x: float, rate: float = 1.0) -> float {
+    if rate <= 0.0 { throw Error("exponCdf requires rate > 0") }
+    if x <= 0.0 { return 0.0 }
+    return 1.0 - math.exp(-rate * x)
+}
+
+## Evaluate the Exponential quantile function (inverse CDF / PPF).
+##
+## @param p Probability in [0.0, 1.0).
+## @param rate Positive rate parameter lambda (default 1.0).
+## @return Quantile x >= 0.
+func exponPpf(p: float, rate: float = 1.0) -> float {
+    if rate <= 0.0 || p < 0.0 || p >= 1.0 {
+        throw Error("exponPpf requires rate > 0 and p in [0, 1)")
+    }
+    return -math.log(1.0 - p) / rate
+}
+
+## Evaluate the Student's t probability density function with df degrees of freedom.
+##
+## @param x Evaluation point.
+## @param df Positive degrees of freedom.
+## @return Density value >= 0.
+func tPdf(x: float, df: float) -> float {
+    if df <= 0.0 { throw Error("tPdf requires df > 0") }
+    logC = lgamma(0.5 * (df + 1.0)) - lgamma(0.5 * df) - 0.5 * math.log(df * NUM_PI)
+    return math.exp(logC - 0.5 * (df + 1.0) * math.log(1.0 + (x * x) / df))
+}
+
+## Evaluate the Student's t cumulative distribution function P(T <= x) via the regularized incomplete beta function.
+##
+## @param x Evaluation point.
+## @param df Positive degrees of freedom.
+## @return Cumulative probability in [0.0, 1.0].
+##
+## Example:
+##   p = tCdf(2.228, 10.0)
+func tCdf(x: float, df: float) -> float {
+    if df <= 0.0 { throw Error("tCdf requires df > 0") }
+    if x == 0.0 { return 0.5 }
+    tArg = df / (df + x * x)
+    ib = betainc(0.5 * df, 0.5, tArg)
+    if x > 0.0 { return 1.0 - 0.5 * ib }
+    return 0.5 * ib
+}
+
+## Evaluate the Chi-squared probability density function with df degrees of freedom.
+##
+## @param x Evaluation point.
+## @param df Positive degrees of freedom.
+## @return Density value >= 0.
+func chi2Pdf(x: float, df: float) -> float {
+    if df <= 0.0 { throw Error("chi2Pdf requires df > 0") }
+    if x <= 0.0 { return 0.0 }
+    k2 = 0.5 * df
+    return math.exp((k2 - 1.0) * math.log(x) - 0.5 * x - k2 * math.log(2.0) - lgamma(k2))
+}
+
+## Evaluate the Chi-squared cumulative distribution function P(X <= x) = gammainc(df / 2, x / 2).
+##
+## @param x Evaluation point.
+## @param df Positive degrees of freedom.
+## @return Cumulative probability in [0.0, 1.0].
+##
+## Example:
+##   p = chi2Cdf(3.8415, 1.0)
+func chi2Cdf(x: float, df: float) -> float {
+    if df <= 0.0 { throw Error("chi2Cdf requires df > 0") }
+    if x <= 0.0 { return 0.0 }
+    return gammainc(0.5 * df, 0.5 * x)
+}
+
+## Hypothesis test summary holding the test statistic, two-sided p-value, and degrees of freedom.
+class StatTestResult {
+    statistic: float
+    pvalue: float
+    df: float
+
+    ## Construct a StatTestResult.
+    ##
+    ## @param statistic Computed test statistic (t, chi2, or rho).
+    ## @param pvalue Associated p-value in [0.0, 1.0].
+    ## @param df Degrees of freedom used to compute pvalue.
+    func init(statistic: float, pvalue: float, df: float) {
+        this.statistic = statistic
+        this.pvalue = pvalue
+        this.df = df
+    }
+}
+
+## Run a 1 sample two-sided Student's t-test for the null hypothesis that mean(a) == popmean.
+##
+## @param a 1D sample NdArray with at least 2 observations.
+## @param popmean Hypothesized population mean (default 0.0).
+## @return StatTestResult with t-statistic, two-sided p-value, and df = n - 1.
+##
+## Example:
+##   res = ttest1Samp(ndVec([2.1, 2.3, 1.9, 2.5, 2.2]), 2.0)
+func ttest1Samp(a: NdArray, popmean: float = 0.0) -> StatTestResult {
+    x = a.flatten()
+    n = x.size
+    if n < 2 { throw Error("ttest1Samp requires at least 2 samples") }
+    nf = float(n)
+    meanVal = 0.0
+    for i in range(n) { meanVal += x.data[i] }
+    meanVal /= nf
+    ss = 0.0
+    for i in range(n) {
+        d = x.data[i] - meanVal
+        ss += d * d
+    }
+    varVal = ss / (nf - 1.0)
+    se = sqrt(varVal / nf)
+    df = nf - 1.0
+    if se <= 1e-15 {
+        return StatTestResult(0.0, 1.0, df)
+    }
+    tStat = (meanVal - popmean) / se
+    pval = 2.0 * (1.0 - tCdf(abs(tStat), df))
+    return StatTestResult(tStat, pval, df)
+}
+
+## Run a 2 sample independent t-test (Welch's t-test by default, or pooled Student's t-test when equalVar is true).
+##
+## @param a First sample NdArray (length >= 2).
+## @param b Second sample NdArray (length >= 2).
+## @param equalVar When true, assume equal population variances; default false (Welch).
+## @return StatTestResult with t-statistic, two-sided p-value, and degrees of freedom.
+##
+## Example:
+##   res = ttestInd(ndVec([10.1, 9.8, 10.4, 10.0]), ndVec([8.2, 8.5, 7.9, 8.1]))
+func ttestInd(a: NdArray, b: NdArray, equalVar: bool = false) -> StatTestResult {
+    xa = a.flatten()
+    xb = b.flatten()
+    na = xa.size
+    nb = xb.size
+    if na < 2 || nb < 2 { throw Error("ttestInd requires at least 2 samples in each group") }
+    naf = float(na)
+    nbf = float(nb)
+    ma = 0.0
+    for i in range(na) { ma += xa.data[i] }
+    ma /= naf
+    mb = 0.0
+    for i in range(nb) { mb += xb.data[i] }
+    mb /= nbf
+    ssa = 0.0
+    for i in range(na) {
+        d = xa.data[i] - ma
+        ssa += d * d
+    }
+    ssb = 0.0
+    for i in range(nb) {
+        d = xb.data[i] - mb
+        ssb += d * d
+    }
+    va = ssa / (naf - 1.0)
+    vb = ssb / (nbf - 1.0)
+    se = 0.0
+    df = 0.0
+    if equalVar {
+        df = naf + nbf - 2.0
+        sp2 = (ssa + ssb) / df
+        se = sqrt(sp2 * (1.0 / naf + 1.0 / nbf))
+    } else {
+        vn1 = va / naf
+        vn2 = vb / nbf
+        se = sqrt(vn1 + vn2)
+        denom = (vn1 * vn1) / (naf - 1.0) + (vn2 * vn2) / (nbf - 1.0)
+        df = if denom > 1e-30 { ((vn1 + vn2) * (vn1 + vn2)) / denom } else { naf + nbf - 2.0 }
+    }
+    if se <= 1e-15 { return StatTestResult(0.0, 1.0, df) }
+    tStat = (ma - mb) / se
+    pval = 2.0 * (1.0 - tCdf(abs(tStat), df))
+    return StatTestResult(tStat, pval, df)
+}
+
+## Run Pearson's Chi-squared goodness-of-fit test comparing observed category counts to expected counts.
+##
+## @param observed 1D NdArray of observed counts (length >= 2).
+## @param expected 1D NdArray of strictly positive expected counts matching observed.size.
+## @return StatTestResult with chi2 statistic, right-tail p-value, and df = k - 1.
+##
+## Example:
+##   res = chi2GoodnessOfFit(ndVec([18.0, 22.0, 20.0, 20.0]), ndVec([20.0, 20.0, 20.0, 20.0]))
+func chi2GoodnessOfFit(observed: NdArray, expected: NdArray) -> StatTestResult {
+    obs = observed.flatten()
+    expArr = expected.flatten()
+    k = obs.size
+    if k != expArr.size || k < 2 {
+        throw Error("chi2GoodnessOfFit requires matching arrays of length >= 2")
+    }
+    stat = 0.0
+    for i in range(k) {
+        e = expArr.data[i]
+        if e <= 0.0 { throw Error("chi2GoodnessOfFit expected counts must be > 0") }
+        d = obs.data[i] - e
+        stat += (d * d) / e
+    }
+    df = float(k - 1)
+    pval = 1.0 - chi2Cdf(stat, df)
+    return StatTestResult(stat, pval, df)
+}
+
+## Assign 1 based average fractional ranks to a 1D array for rank-based statistics.
+##
+## @param a 1D NdArray.
+## @return 1D NdArray of average ranks matching a.size.
+func ndRankData(a: NdArray) -> NdArray {
+    flat = a.flatten()
+    n = flat.size
+    order = ndArgsort(flat)
+    ranks = listFill(n, 0.0)
+    i = 0
+    while i < n {
+        j = i
+        v = flat.data[order[i]]
+        while j + 1 < n && flat.data[order[j + 1]] == v { j += 1 }
+        avgRank = 0.5 * float(i + j) + 1.0
+        for k in range(i, j + 1) {
+            ranks[order[k]] = avgRank
+        }
+        i = j + 1
+    }
+    return NdArray([n], ranks)
+}
+
+## Compute the Spearman rank-order correlation coefficient rho and two-sided t-approximation p-value.
+##
+## @param x First 1D NdArray (length >= 3).
+## @param y Second 1D NdArray matching x.size.
+## @return StatTestResult with rho in statistic, two-sided p-value, and df = n - 2.
+##
+## Example:
+##   res = spearmanr(ndVec([1.0, 2.0, 3.0, 4.0, 5.0]), ndVec([1.0, 4.0, 9.0, 16.0, 25.0]))
+func spearmanr(x: NdArray, y: NdArray) -> StatTestResult {
+    rx = ndRankData(x)
+    ry = ndRankData(y)
+    n = rx.size
+    if n != ry.size || n < 3 {
+        throw Error("spearmanr requires matching arrays of length >= 3")
+    }
+    rho = ndCorrcoef(rx, ry)
+    df = float(n - 2)
+    if abs(rho) >= 1.0 - 1e-12 {
+        return StatTestResult(rho, 0.0, df)
+    }
+    tStat = rho * sqrt(df / (1.0 - rho * rho))
+    pval = 2.0 * (1.0 - tCdf(abs(tStat), df))
+    return StatTestResult(rho, pval, df)
+}
+
+## Compute the sample skewness (third standardized central moment) of an NdArray.
+##
+## @param a Input NdArray with at least 2 elements.
+## @return Skewness scalar (0.0 for symmetric distributions).
+func ndSkew(a: NdArray) -> float {
+    flat = a.flatten()
+    n = flat.size
+    if n < 2 { return 0.0 }
+    nf = float(n)
+    m = 0.0
+    for i in range(n) { m += flat.data[i] }
+    m /= nf
+    m2 = 0.0
+    m3 = 0.0
+    for i in range(n) {
+        d = flat.data[i] - m
+        d2 = d * d
+        m2 += d2
+        m3 += d2 * d
+    }
+    m2 /= nf
+    m3 /= nf
+    if m2 <= 1e-30 { return 0.0 }
+    return m3 / pow(m2, 1.5)
+}
+
+## Compute the excess Fisher kurtosis (fourth standardized central moment minus 3.0) of an NdArray.
+##
+## @param a Input NdArray with at least 2 elements.
+## @return Excess kurtosis scalar (0.0 for a Gaussian distribution).
+func ndKurtosis(a: NdArray) -> float {
+    flat = a.flatten()
+    n = flat.size
+    if n < 2 { return 0.0 }
+    nf = float(n)
+    m = 0.0
+    for i in range(n) { m += flat.data[i] }
+    m /= nf
+    m2 = 0.0
+    m4 = 0.0
+    for i in range(n) {
+        d = flat.data[i] - m
+        d2 = d * d
+        m2 += d2
+        m4 += d2 * d2
+    }
+    m2 /= nf
+    m4 /= nf
+    if m2 <= 1e-30 { return 0.0 }
+    return (m4 / (m2 * m2)) - 3.0
+}
+
+## Standardize an NdArray elementwise to zero mean and unit standard deviation: (x - mean) / std.
+##
+## @param a Input NdArray.
+## @param ddof Delta degrees of freedom for standard deviation (default 0).
+## @return Standardized NdArray matching a.shape.
+func ndZscore(a: NdArray, ddof: int = 0) -> NdArray {
+    c = a.toContiguous()
+    n = c.size
+    if n == 0 { return NdArray(c.shape.clone(), List<float>()) }
+    nf = float(n)
+    m = 0.0
+    for i in range(n) { m += c.data[i] }
+    m /= nf
+    ss = 0.0
+    for i in range(n) {
+        d = c.data[i] - m
+        ss += d * d
+    }
+    denom = nf - float(ddof)
+    if denom <= 0.0 { denom = 1.0 }
+    sd = sqrt(ss / denom)
+    out = listFill(n, 0.0)
+    if sd > 1e-15 {
+        invSd = 1.0 / sd
+        for i in range(n) { out[i] = (c.data[i] - m) * invSd }
+    }
+    return NdArray(c.shape.clone(), out)
+}

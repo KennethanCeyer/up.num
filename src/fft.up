@@ -1330,3 +1330,79 @@ func ComplexVec.mul(other: ComplexVec) -> ComplexVec {
     }
     return ComplexVec(r, im)
 }
+
+## Power spectral density result returned by Welch's overlapped periodogram estimator.
+class WelchResult {
+    freqs: NdArray
+    psd: NdArray
+
+    ## Construct a WelchResult holding frequency bins and averaged power spectral density.
+    ##
+    ## @param freqs 1D NdArray of non-negative frequencies in Hz.
+    ## @param psd 1D NdArray of one-sided power spectral density estimates.
+    func init(freqs: NdArray, psd: NdArray) {
+        this.freqs = freqs
+        this.psd = psd
+    }
+}
+
+## Estimate the one-sided power spectral density using Welch's overlapped Hann-windowed periodogram.
+##
+## Divides the signal into 50% overlapping segments of length nperseg, removes segment means,
+## applies a Hann taper, and averages scaled |RFFT|^2 magnitudes to reduce variance.
+##
+## @param signal 1D real input NdArray.
+## @param fs Sampling frequency in Hz (default 1.0).
+## @param nperseg Segment length (clamped to signal.size, default 256).
+## @return WelchResult containing freqs and one-sided psd arrays of length nperseg / 2 + 1.
+##
+## Example:
+##   t = ndLinspace(0.0, 1.0, 256)
+##   sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0))
+##   w = welchPsd(sig, 256.0, 64)
+func welchPsd(signal: NdArray, fs: float = 1.0, nperseg: int = 256) -> WelchResult {
+    x = signal.flatten()
+    n = x.size
+    if n < 2 { throw Error("welchPsd requires at least 2 samples") }
+    segLen = nperseg
+    if segLen > n { segLen = n }
+    if segLen < 2 { segLen = 2 }
+    step = segLen / 2
+    if step < 1 { step = 1 }
+    win = windowHann(segLen)
+    winPow = 0.0
+    for i in range(segLen) {
+        wi = win.data[i]
+        winPow += wi * wi
+    }
+    if winPow <= 0.0 { winPow = 1.0 }
+    outLen = segLen / 2 + 1
+    acc = listFill(outLen, 0.0)
+    nSegs = 0
+    start = 0
+    while start + segLen <= n {
+        meanVal = 0.0
+        for i in range(segLen) { meanVal += x.data[start + i] }
+        meanVal /= float(segLen)
+        seg = listFill(segLen, 0.0)
+        for i in range(segLen) {
+            seg[i] = (x.data[start + i] - meanVal) * win.data[i]
+        }
+        spec = rfft(NdArray([segLen], seg))
+        for k in range(outLen) {
+            re = spec.re[k]
+            im = spec.im[k]
+            acc[k] += re * re + im * im
+        }
+        nSegs += 1
+        start += step
+    }
+    scale = 1.0 / (fs * winPow * float(nSegs))
+    for k in range(outLen) {
+        mult = 2.0
+        if k == 0 || (segLen % 2 == 0 && k == outLen - 1) { mult = 1.0 }
+        acc[k] *= scale * mult
+    }
+    freqs = rfftfreq(segLen, 1.0 / fs)
+    return WelchResult(freqs, NdArray([outLen], acc))
+}

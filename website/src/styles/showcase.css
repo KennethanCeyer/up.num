@@ -645,3 +645,95 @@
         gap: 8px;
     }
 }
+
+/* KaTeX mathematical formulation cards & inline math (flat monochrome light/dark tokens) */
+.num-math-card {
+    margin: 16px 0 20px;
+    padding: 16px 20px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+}
+
+.num-math-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.num-math-kicker {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-primary);
+}
+
+.num-math-badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-canvas);
+}
+
+.num-math-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.num-math-eq-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.num-math-eq-label {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.num-math-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 6px 4px;
+    color: var(--text-primary);
+}
+
+.num-math-display .katex-display {
+    margin: 0.25em 0;
+}
+
+.num-math-caption {
+    margin: 12px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--text-secondary);
+}
+
+.num-inline-math .katex,
+.num-display-math .katex,
+.num-math-card .katex {
+    color: var(--text-primary);
+    font-size: 1.02em;
+}
+
+.num-display-math {
+    display: block;
+    overflow-x: auto;
+    margin: 12px 0;
+}

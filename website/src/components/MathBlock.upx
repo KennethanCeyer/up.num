@@ -1,0 +1,125 @@
+import katex from 'katex'
+
+func escapeHtml(s) {
+    return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+}
+
+export func renderKatexHtml(tex, displayMode) {
+    try {
+        return katex.renderToString(String(tex || "").trim(), {
+            displayMode: Boolean(displayMode),
+            throwOnError: false,
+            strict: "ignore"
+        })
+    } catch (e) {
+        return escapeHtml(tex || "")
+    }
+}
+
+export func renderTextWithMathHtml(rawText) {
+    const str = String(rawText || "")
+    if str.indexOf("$") < 0 {
+        return escapeHtml(str)
+    }
+    const out = []
+    let i = 0
+    const n = str.length
+    while i < n {
+        if str[i] === "$" {
+            if i + 1 < n && str[i + 1] === "$" {
+                const endIdx = str.indexOf("$$", i + 2)
+                if endIdx > i + 2 {
+                    const tex = str.slice(i + 2, endIdx)
+                    out.push("<span class=\"num-display-math\">" + renderKatexHtml(tex, true) + "</span>")
+                    i = endIdx + 2
+                    continue
+                }
+            }
+            const endSingle = str.indexOf("$", i + 1)
+            if endSingle > i + 1 {
+                const tex = str.slice(i + 1, endSingle)
+                const trimmed = tex.trim()
+                if trimmed.length > 0 && tex[0] !== " " && tex[tex.length - 1] !== " " {
+                    out.push("<span class=\"num-inline-math\">" + renderKatexHtml(trimmed, false) + "</span>")
+                    i = endSingle + 1
+                    continue
+                }
+            }
+        }
+        out.push(escapeHtml(str[i]))
+        i = i + 1
+    }
+    return out.join("")
+}
+
+export func enhanceMathInDom(rootEl) {
+    if !rootEl || typeof document === "undefined" { return }
+    const skipTags = { PRE: true, CODE: true, SCRIPT: true, STYLE: true, TEXTAREA: true, INPUT: true, SVG: true }
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null)
+    const targets = []
+    let node = walker.nextNode()
+    while node != null {
+        const val = node.nodeValue || ""
+        if val.indexOf("$") >= 0 {
+            let skip = false
+            let cur = node.parentElement
+            while cur != null && cur !== rootEl {
+                if skipTags[cur.tagName] {
+                    skip = true
+                    break
+                }
+                const cls = typeof cur.className === "string" ? cur.className : ""
+                if cls.indexOf("katex") >= 0 || cls.indexOf("num-math-card") >= 0 || cls.indexOf("num-inline-math") >= 0 || cls.indexOf("num-display-math") >= 0 {
+                    skip = true
+                    break
+                }
+                cur = cur.parentElement
+            }
+            if !skip {
+                targets.push(node)
+            }
+        }
+        node = walker.nextNode()
+    }
+    for (let i = 0; i < targets.length; i = i + 1) {
+        const tNode = targets[i]
+        const raw = tNode.nodeValue || ""
+        const rendered = renderTextWithMathHtml(raw)
+        if rendered !== escapeHtml(raw) && tNode.parentNode {
+            const span = document.createElement("span")
+            span.className = "num-math-inline-wrap"
+            span.innerHTML = rendered
+            tNode.parentNode.replaceChild(span, tNode)
+        }
+    }
+}
+
+export func MathBlock({ widget }) {
+    if !widget { return null }
+    const formulas = widget.formulas && widget.formulas.length > 0
+        ? widget.formulas
+        : (widget.latex ? [{ label: "", latex: widget.latex }] : [])
+
+    return <div className="num-math-card" role="region" aria-label={widget.title || "Mathematical formulation"}>
+        <div className="num-math-head">
+            <span className="num-math-kicker">{widget.title || "Mathematical Formulation"}</span>
+            {widget.complexity && <span className="num-math-badge">{widget.complexity}</span>}
+        </div>
+        <div className="num-math-body">
+            {formulas.map((f, idx) => <div key={idx} className="num-math-eq-row">
+                {f.label && <div className="num-math-eq-label">{f.label}</div>}
+                <div
+                    className="num-math-display"
+                    dangerouslySetInnerHTML={{ __html: renderKatexHtml(f.latex, true) }}
+                />
+            </div>)}
+        </div>
+        {widget.caption && <p
+            className="num-math-caption"
+            dangerouslySetInnerHTML={{ __html: renderTextWithMathHtml(widget.caption) }}
+        />}
+    </div>
+}

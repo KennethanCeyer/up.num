@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 601 exported symbols across 12 modules.
+Complete API reference for `up.num` covering 666 exported symbols across 13 modules.
 
 ## Modules
 
@@ -10,11 +10,12 @@ Complete API reference for `up.num` covering 601 exported symbols across 12 modu
 | [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 98 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
 | [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 167 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
 | [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 22 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
-| [Linear Algebra](#linalg) | `src/linalg.up` | 71 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
-| [FFT and Spectral Analysis](#fft) | `src/fft.up` | 54 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
-| [Random Number Generation](#random) | `src/random.up` | 34 | Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
-| [Calculus and ODE Solvers](#calculus) | `src/calculus.up` | 24 | Polynomial fitting, discrete gradients, trapezoidal and adaptive Simpson quadrature, RK4 ODE integration, root finding, and optimization. |
-| [Sparse Matrices](#sparse) | `src/sparse.up` | 12 | Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, and Conjugate Gradient solver. |
+| [Linear Algebra](#linalg) | `src/linalg.up` | 75 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
+| [FFT and Spectral Analysis](#fft) | `src/fft.up` | 57 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
+| [Random Number Generation](#random) | `src/random.up` | 43 | Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
+| [Probability Distributions and Statistical Tests](#stats) | `src/stats.up` | 24 | Special functions (lgamma, gammainc, betainc), Normal/Exponential/Student-t/Chi-squared PDF/CDF/PPF, moments, and hypothesis tests (t-tests, chi-squared, Spearman). |
+| [Calculus, Optimization, and ODE Solvers](#calculus) | `src/calculus.up` | 35 | Polynomial fitting, discrete gradients, Jacobian, adaptive Simpson quadrature, coupled RK4 and adaptive Dormand-Prince RK4(5) ODE solvers, root finding, and Brent/BFGS/CG/Nelder-Mead optimization. |
+| [Sparse Matrices](#sparse) | `src/sparse.up` | 26 | Coordinate (COO) and Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, Conjugate Gradient, and Jacobi-Preconditioned CG solvers. |
 | [NumPy and CSV I/O](#io) | `src/io.up` | 23 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
 | [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 58 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
 | [Reactive Numeric Streams](#stream) | `src/stream.up` | 37 | Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts. |
@@ -4691,6 +4692,73 @@ Parameters:
 
 Returns: Non-negative scalar norm.
 
+### `solveTriangular`
+
+```up
+func solveTriangular(a: NdArray, b: NdArray, lower: bool = true) -> NdArray
+```
+
+Solve a triangular linear system A * x = b in O(n^2) time via forward or backward substitution.
+
+Parameters:
+- `a`: Square triangular 2D NdArray of shape [n, n].
+- `b`: Right-hand side 1D vector NdArray of length n.
+- `lower`: When true, treat a as lower triangular; when false, treat a as upper triangular (default true).
+
+Returns: Solution vector NdArray of shape [n].
+
+```up
+l = ndMat(2, 2, [2.0, 0.0, 1.0, 3.0])
+x = solveTriangular(l, ndVec([4.0, 5.0]), true)
+```
+
+### `choleskySolve`
+
+```up
+func choleskySolve(l: NdArray, b: NdArray) -> NdArray
+```
+
+Solve a symmetric positive definite linear system L * L^T * x = b using a precomputed lower Cholesky factor L. Runs forward substitution L * y = b followed by backward substitution L^T * x = y in O(n^2) time.
+
+Parameters:
+- `l`: Lower triangular Cholesky factor of shape [n, n] produced by cholesky(a).
+- `b`: Right-hand side 1D vector NdArray of length n.
+
+Returns: Solution vector NdArray of shape [n].
+
+```up
+a = ndMat(2, 2, [4.0, 2.0, 2.0, 3.0])
+l = cholesky(a)
+x = choleskySolve(l, ndVec([6.0, 5.0]))
+```
+
+### `NdArray.solveTriangular`
+
+```up
+func NdArray.solveTriangular(b: NdArray, lower: bool = true) -> NdArray
+```
+
+Fluent triangular system solver receiver calling solveTriangular(this, b, lower).
+
+Parameters:
+- `b`: Right-hand side 1D NdArray.
+- `lower`: True for lower triangular, false for upper triangular (default true).
+
+Returns: Solution vector NdArray.
+
+### `NdArray.choleskySolve`
+
+```up
+func NdArray.choleskySolve(b: NdArray) -> NdArray
+```
+
+Fluent Cholesky factor solve receiver calling choleskySolve(this, b).
+
+Parameters:
+- `b`: Right-hand side 1D NdArray.
+
+Returns: Solution vector NdArray.
+
 <a id="fft"></a>
 ## FFT and Spectral Analysis
 
@@ -5411,10 +5479,55 @@ Parameters:
 
 Returns: Product ComplexVec.
 
+### `WelchResult`
+
+```up
+class WelchResult
+```
+
+Power spectral density result returned by Welch's overlapped periodogram estimator.
+
+Fields:
+- `freqs: NdArray`
+- `psd: NdArray`
+
+### `WelchResult.init`
+
+```up
+func WelchResult.init(freqs: NdArray, psd: NdArray) -> WelchResult
+```
+
+Construct a WelchResult holding frequency bins and averaged power spectral density.
+
+Parameters:
+- `freqs`: 1D NdArray of non-negative frequencies in Hz.
+- `psd`: 1D NdArray of one-sided power spectral density estimates.
+
+### `welchPsd`
+
+```up
+func welchPsd(signal: NdArray, fs: float = 1.0, nperseg: int = 256) -> WelchResult
+```
+
+Estimate the one-sided power spectral density using Welch's overlapped Hann-windowed periodogram. Divides the signal into 50% overlapping segments of length nperseg, removes segment means, applies a Hann taper, and averages scaled |RFFT|^2 magnitudes to reduce variance.
+
+Parameters:
+- `signal`: 1D real input NdArray.
+- `fs`: Sampling frequency in Hz (default 1.0).
+- `nperseg`: Segment length (clamped to signal.size, default 256).
+
+Returns: WelchResult containing freqs and one-sided psd arrays of length nperseg / 2 + 1.
+
+```up
+t = ndLinspace(0.0, 1.0, 256)
+sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0))
+w = welchPsd(sig, 256.0, 64)
+```
+
 <a id="random"></a>
 ## Random Number Generation
 
-Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers.
+Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers.
 
 ### `rotl64`
 
@@ -5896,10 +6009,520 @@ rng = defaultRng(42)
 samples = rng.standardNormal([4])
 ```
 
-<a id="calculus"></a>
-## Calculus and ODE Solvers
+### `Pcg64Rng`
 
-Polynomial fitting, discrete gradients, trapezoidal and adaptive Simpson quadrature, RK4 ODE integration, root finding, and optimization.
+```up
+class Pcg64Rng
+```
+
+Deterministic PCG-style 64 bit LCG + RXS-M-XS permuted generator supporting independent stream IDs.
+
+Fields:
+- `state: int`
+- `inc: int`
+- `hasSpare: bool`
+- `spare: float`
+
+### `Pcg64Rng.init`
+
+```up
+func Pcg64Rng.init(seed: int, stream: int = 1) -> Pcg64Rng
+```
+
+Initialize a Pcg64Rng with an explicit seed and independent stream selector.
+
+Parameters:
+- `seed`: 64 bit integer seed.
+- `stream`: Independent stream identifier (produces statistically independent sequences for distinct values).
+
+### `Pcg64Rng.nextInt64`
+
+```up
+func Pcg64Rng.nextInt64() -> int
+```
+
+Advance the 64 bit LCG state and apply the PCG RXS-M-XS output permutation.
+
+Returns: Permuted 64 bit signed integer sample.
+
+### `Pcg64Rng.nextFloat`
+
+```up
+func Pcg64Rng.nextFloat() -> float
+```
+
+Draw a uniform float64 in [0.0, 1.0) with 53 bits of significand precision.
+
+Returns: Uniform sample in [0.0, 1.0).
+
+### `Pcg64Rng.uniform`
+
+```up
+func Pcg64Rng.uniform(lo: float, hi: float) -> float
+```
+
+Draw a uniform float64 in [lo, hi).
+
+Parameters:
+- `lo`: Lower bound (inclusive).
+- `hi`: Upper bound (exclusive).
+
+Returns: Uniform sample in [lo, hi).
+
+### `Pcg64Rng.normal`
+
+```up
+func Pcg64Rng.normal(mean: float, std: float) -> float
+```
+
+Draw a Gaussian sample N(mean, std^2) using the Box-Muller transform.
+
+Parameters:
+- `mean`: Distribution mean.
+- `std`: Standard deviation.
+
+Returns: Normal sample.
+
+### `Pcg64Rng.ndUniform`
+
+```up
+func Pcg64Rng.ndUniform(shape: List<int>, lo: float, hi: float) -> NdArray
+```
+
+Fill a new NdArray with uniform samples in [lo, hi).
+
+Parameters:
+- `shape`: Output array dimensions.
+- `lo`: Lower bound (inclusive).
+- `hi`: Upper bound (exclusive).
+
+Returns: NdArray of uniform draws.
+
+### `Pcg64Rng.ndRandn`
+
+```up
+func Pcg64Rng.ndRandn(shape: List<int>) -> NdArray
+```
+
+Fill a new NdArray with standard normal N(0, 1) draws.
+
+Parameters:
+- `shape`: Output array dimensions.
+
+Returns: NdArray of standard normal draws.
+
+### `pcgRng`
+
+```up
+func pcgRng(seed: int = 0, stream: int = 1) -> Pcg64Rng
+```
+
+Construct a deterministic PCG-style generator with independent stream selection.
+
+Parameters:
+- `seed`: 64 bit integer seed (default 0).
+- `stream`: Independent stream ID for multi-stream parallel reproducibility (default 1).
+
+Returns: Initialized Pcg64Rng instance.
+
+```up
+rng = pcgRng(42, 1)
+u = rng.ndUniform([4], 0.0, 1.0)
+```
+
+<a id="stats"></a>
+## Probability Distributions and Statistical Tests
+
+Special functions (lgamma, gammainc, betainc), Normal/Exponential/Student-t/Chi-squared PDF/CDF/PPF, moments, and hypothesis tests (t-tests, chi-squared, Spearman).
+
+### `lgamma`
+
+```up
+func lgamma(x: float) -> float
+```
+
+Compute the natural logarithm of the Gamma function ln(Gamma(x)) for x > 0 via the Lanczos approximation.
+
+Parameters:
+- `x`: Positive real input.
+
+Returns: Approximate value of ln(Gamma(x)) accurate to ~14 digits.
+
+```up
+lg = lgamma(5.0)
+```
+
+### `gammainc`
+
+```up
+func gammainc(a: float, x: float) -> float
+```
+
+Compute the regularized lower incomplete gamma function P(a, x) = gamma(a, x) / Gamma(a). Uses the power series expansion for x < a + 1 and Lentz's continued fraction for x >= a + 1.
+
+Parameters:
+- `a`: Positive shape parameter.
+- `x`: Non-negative upper integration limit.
+
+Returns: Probability value in [0.0, 1.0].
+
+```up
+p = gammainc(2.0, 2.0)
+```
+
+### `betaincCf`
+
+```up
+func betaincCf(a: float, b: float, x: float) -> float
+```
+
+Evaluate the continued fraction helper for the regularized incomplete beta function I_x(a, b).
+
+Parameters:
+- `a`: First positive shape parameter.
+- `b`: Second positive shape parameter.
+- `x`: Point in (0, 1).
+
+Returns: Continued fraction factor.
+
+### `betainc`
+
+```up
+func betainc(a: float, b: float, x: float) -> float
+```
+
+Compute the regularized incomplete beta function I_x(a, b) for x in [0, 1].
+
+Parameters:
+- `a`: First positive shape parameter.
+- `b`: Second positive shape parameter.
+- `x`: Evaluation point in [0.0, 1.0].
+
+Returns: Regularized incomplete beta value in [0.0, 1.0].
+
+```up
+ib = betainc(2.0, 2.0, 0.5)
+```
+
+### `normPdf`
+
+```up
+func normPdf(x: float, mu: float = 0.0, sigma: float = 1.0) -> float
+```
+
+Evaluate the Normal (Gaussian) probability density function N(mu, sigma^2) at x.
+
+Parameters:
+- `x`: Evaluation point.
+- `mu`: Mean (default 0.0).
+- `sigma`: Positive standard deviation (default 1.0).
+
+Returns: Density value >= 0.
+
+```up
+d = normPdf(0.0, 0.0, 1.0)
+```
+
+### `normCdf`
+
+```up
+func normCdf(x: float, mu: float = 0.0, sigma: float = 1.0) -> float
+```
+
+Evaluate the Normal (Gaussian) cumulative distribution function P(X <= x).
+
+Parameters:
+- `x`: Evaluation point.
+- `mu`: Mean (default 0.0).
+- `sigma`: Positive standard deviation (default 1.0).
+
+Returns: Cumulative probability in [0.0, 1.0].
+
+```up
+p = normCdf(1.96, 0.0, 1.0)
+```
+
+### `normPpf`
+
+```up
+func normPpf(p: float, mu: float = 0.0, sigma: float = 1.0) -> float
+```
+
+Evaluate the Normal quantile function (inverse CDF / PPF) via Acklam's rational approximation.
+
+Parameters:
+- `p`: Probability strictly in (0.0, 1.0).
+- `mu`: Mean (default 0.0).
+- `sigma`: Positive standard deviation (default 1.0).
+
+Returns: Quantile x such that normCdf(x, mu, sigma) == p.
+
+```up
+z975 = normPpf(0.975, 0.0, 1.0)
+```
+
+### `exponPdf`
+
+```up
+func exponPdf(x: float, rate: float = 1.0) -> float
+```
+
+Evaluate the Exponential probability density function f(x) = rate * exp(-rate * x).
+
+Parameters:
+- `x`: Evaluation point.
+- `rate`: Positive rate parameter lambda (default 1.0).
+
+Returns: Density value >= 0.
+
+### `exponCdf`
+
+```up
+func exponCdf(x: float, rate: float = 1.0) -> float
+```
+
+Evaluate the Exponential cumulative distribution function F(x) = 1 - exp(-rate * x).
+
+Parameters:
+- `x`: Evaluation point.
+- `rate`: Positive rate parameter lambda (default 1.0).
+
+Returns: Cumulative probability in [0.0, 1.0].
+
+### `exponPpf`
+
+```up
+func exponPpf(p: float, rate: float = 1.0) -> float
+```
+
+Evaluate the Exponential quantile function (inverse CDF / PPF).
+
+Parameters:
+- `p`: Probability in [0.0, 1.0).
+- `rate`: Positive rate parameter lambda (default 1.0).
+
+Returns: Quantile x >= 0.
+
+### `tPdf`
+
+```up
+func tPdf(x: float, df: float) -> float
+```
+
+Evaluate the Student's t probability density function with df degrees of freedom.
+
+Parameters:
+- `x`: Evaluation point.
+- `df`: Positive degrees of freedom.
+
+Returns: Density value >= 0.
+
+### `tCdf`
+
+```up
+func tCdf(x: float, df: float) -> float
+```
+
+Evaluate the Student's t cumulative distribution function P(T <= x) via the regularized incomplete beta function.
+
+Parameters:
+- `x`: Evaluation point.
+- `df`: Positive degrees of freedom.
+
+Returns: Cumulative probability in [0.0, 1.0].
+
+```up
+p = tCdf(2.228, 10.0)
+```
+
+### `chi2Pdf`
+
+```up
+func chi2Pdf(x: float, df: float) -> float
+```
+
+Evaluate the Chi-squared probability density function with df degrees of freedom.
+
+Parameters:
+- `x`: Evaluation point.
+- `df`: Positive degrees of freedom.
+
+Returns: Density value >= 0.
+
+### `chi2Cdf`
+
+```up
+func chi2Cdf(x: float, df: float) -> float
+```
+
+Evaluate the Chi-squared cumulative distribution function P(X <= x) = gammainc(df / 2, x / 2).
+
+Parameters:
+- `x`: Evaluation point.
+- `df`: Positive degrees of freedom.
+
+Returns: Cumulative probability in [0.0, 1.0].
+
+```up
+p = chi2Cdf(3.8415, 1.0)
+```
+
+### `StatTestResult`
+
+```up
+class StatTestResult
+```
+
+Hypothesis test summary holding the test statistic, two-sided p-value, and degrees of freedom.
+
+Fields:
+- `statistic: float`
+- `pvalue: float`
+- `df: float`
+
+### `StatTestResult.init`
+
+```up
+func StatTestResult.init(statistic: float, pvalue: float, df: float) -> StatTestResult
+```
+
+Construct a StatTestResult.
+
+Parameters:
+- `statistic`: Computed test statistic (t, chi2, or rho).
+- `pvalue`: Associated p-value in [0.0, 1.0].
+- `df`: Degrees of freedom used to compute pvalue.
+
+### `ttest1Samp`
+
+```up
+func ttest1Samp(a: NdArray, popmean: float = 0.0) -> StatTestResult
+```
+
+Run a 1 sample two-sided Student's t-test for the null hypothesis that mean(a) == popmean.
+
+Parameters:
+- `a`: 1D sample NdArray with at least 2 observations.
+- `popmean`: Hypothesized population mean (default 0.0).
+
+Returns: StatTestResult with t-statistic, two-sided p-value, and df = n - 1.
+
+```up
+res = ttest1Samp(ndVec([2.1, 2.3, 1.9, 2.5, 2.2]), 2.0)
+```
+
+### `ttestInd`
+
+```up
+func ttestInd(a: NdArray, b: NdArray, equalVar: bool = false) -> StatTestResult
+```
+
+Run a 2 sample independent t-test (Welch's t-test by default, or pooled Student's t-test when equalVar is true).
+
+Parameters:
+- `a`: First sample NdArray (length >= 2).
+- `b`: Second sample NdArray (length >= 2).
+- `equalVar`: When true, assume equal population variances; default false (Welch).
+
+Returns: StatTestResult with t-statistic, two-sided p-value, and degrees of freedom.
+
+```up
+res = ttestInd(ndVec([10.1, 9.8, 10.4, 10.0]), ndVec([8.2, 8.5, 7.9, 8.1]))
+```
+
+### `chi2GoodnessOfFit`
+
+```up
+func chi2GoodnessOfFit(observed: NdArray, expected: NdArray) -> StatTestResult
+```
+
+Run Pearson's Chi-squared goodness-of-fit test comparing observed category counts to expected counts.
+
+Parameters:
+- `observed`: 1D NdArray of observed counts (length >= 2).
+- `expected`: 1D NdArray of strictly positive expected counts matching observed.size.
+
+Returns: StatTestResult with chi2 statistic, right-tail p-value, and df = k - 1.
+
+```up
+res = chi2GoodnessOfFit(ndVec([18.0, 22.0, 20.0, 20.0]), ndVec([20.0, 20.0, 20.0, 20.0]))
+```
+
+### `ndRankData`
+
+```up
+func ndRankData(a: NdArray) -> NdArray
+```
+
+Assign 1 based average fractional ranks to a 1D array for rank-based statistics.
+
+Parameters:
+- `a`: 1D NdArray.
+
+Returns: 1D NdArray of average ranks matching a.size.
+
+### `spearmanr`
+
+```up
+func spearmanr(x: NdArray, y: NdArray) -> StatTestResult
+```
+
+Compute the Spearman rank-order correlation coefficient rho and two-sided t-approximation p-value.
+
+Parameters:
+- `x`: First 1D NdArray (length >= 3).
+- `y`: Second 1D NdArray matching x.size.
+
+Returns: StatTestResult with rho in statistic, two-sided p-value, and df = n - 2.
+
+```up
+res = spearmanr(ndVec([1.0, 2.0, 3.0, 4.0, 5.0]), ndVec([1.0, 4.0, 9.0, 16.0, 25.0]))
+```
+
+### `ndSkew`
+
+```up
+func ndSkew(a: NdArray) -> float
+```
+
+Compute the sample skewness (third standardized central moment) of an NdArray.
+
+Parameters:
+- `a`: Input NdArray with at least 2 elements.
+
+Returns: Skewness scalar (0.0 for symmetric distributions).
+
+### `ndKurtosis`
+
+```up
+func ndKurtosis(a: NdArray) -> float
+```
+
+Compute the excess Fisher kurtosis (fourth standardized central moment minus 3.0) of an NdArray.
+
+Parameters:
+- `a`: Input NdArray with at least 2 elements.
+
+Returns: Excess kurtosis scalar (0.0 for a Gaussian distribution).
+
+### `ndZscore`
+
+```up
+func ndZscore(a: NdArray, ddof: int = 0) -> NdArray
+```
+
+Standardize an NdArray elementwise to zero mean and unit standard deviation: (x - mean) / std.
+
+Parameters:
+- `a`: Input NdArray.
+- `ddof`: Delta degrees of freedom for standard deviation (default 0).
+
+Returns: Standardized NdArray matching a.shape.
+
+<a id="calculus"></a>
+## Calculus, Optimization, and ODE Solvers
+
+Polynomial fitting, discrete gradients, Jacobian, adaptive Simpson quadrature, coupled RK4 and adaptive Dormand-Prince RK4(5) ODE solvers, root finding, and Brent/BFGS/CG/Nelder-Mead optimization.
 
 ### `polyval`
 
@@ -6290,10 +6913,205 @@ Parameters:
 
 Returns: 1D NdArray of real roots.
 
+### `OptResult`
+
+```up
+class OptResult
+```
+
+Optimization summary returned by BFGS and nonlinear Conjugate Gradient solvers.
+
+Fields:
+- `x: List<float>`
+- `fun: float`
+- `nit: int`
+- `converged: bool`
+
+### `OptResult.init`
+
+```up
+func OptResult.init(x: List<float>, fun: float, nit: int, converged: bool) -> OptResult
+```
+
+Construct an OptResult holding the optimal parameters, objective value, and convergence status.
+
+Parameters:
+- `x`: Optimal parameter vector.
+- `fun`: Objective function value at x.
+- `nit`: Number of iterations executed.
+- `converged`: True if the gradient norm fell below tolerance.
+
+### `ndGradVec`
+
+```up
+func ndGradVec(f: (List<float>) -> float, x: List<float>, eps: float = 1e-6) -> List<float>
+```
+
+Compute the central finite-difference gradient of a scalar multivariate objective f(x).
+
+Parameters:
+- `f`: Objective callback taking a List<float> parameter vector.
+- `x`: Evaluation point.
+- `eps`: Finite-difference step size (default 1e-6).
+
+Returns: Gradient vector of length len(x).
+
+### `ndJacobian`
+
+```up
+func ndJacobian(f: (List<float>) -> List<float>, x: List<float>, eps: float = 1e-6) -> NdArray
+```
+
+Compute the m x n central finite-difference Jacobian matrix J[i, j] = df_i / dx_j.
+
+Parameters:
+- `f`: Vector-valued function mapping List<float> of length n to List<float> of length m.
+- `x`: Evaluation point of length n.
+- `eps`: Finite-difference step size (default 1e-6).
+
+Returns: 2D NdArray of shape [m, n].
+
+```up
+j = ndJacobian((p: List<float>) -> List<float> => [p[0] * p[1], p[0] + p[1]], [2.0, 3.0])
+```
+
+### `minimizeBrent`
+
+```up
+func minimizeBrent(f: (float) -> float, a: float, b: float, tol: float = 1e-8, maxIter: int = 200) -> float
+```
+
+Minimize a univariate scalar function f(x) on [a, b] via Brent's parabolic and golden-section method. Matches scipy.optimize.minimize_scalar(method="bounded") without requiring derivatives.
+
+Parameters:
+- `f`: Scalar objective function.
+- `a`: Left interval bound.
+- `b`: Right interval bound (b > a).
+- `tol`: Convergence tolerance on minimizer location (default 1e-8).
+- `maxIter`: Maximum iterations (default 200).
+
+Returns: Approximate minimizer x in [a, b].
+
+```up
+xm = minimizeBrent((x: float) -> float => (x - 2.5) * (x - 2.5) + 1.0, 0.0, 5.0)
+```
+
+### `minimizeBfgs`
+
+```up
+func minimizeBfgs(f: (List<float>) -> float, x0: List<float>, tol: float = 1e-6, maxIter: int = 200) -> OptResult
+```
+
+Minimize a smooth multivariate objective f(x) via quasi-Newton BFGS with Armijo backtracking line search. Maintains an O(n^2) symmetric positive-definite inverse Hessian approximation H_k without computing explicit second derivatives, achieving superlinear convergence near local minima.
+
+Parameters:
+- `f`: Objective callback taking a List<float> parameter vector.
+- `x0`: Initial parameter vector.
+- `tol`: Gradient L2 norm convergence threshold (default 1e-6).
+- `maxIter`: Maximum BFGS iterations (default 200).
+
+Returns: OptResult with optimal parameters x, final value fun, iteration count nit, and converged flag.
+
+```up
+res = minimizeBfgs((p: List<float>) -> float => (p[0] - 1.0)*(p[0] - 1.0) + (p[1] + 2.0)*(p[1] + 2.0), [0.0, 0.0])
+```
+
+### `minimizeCg`
+
+```up
+func minimizeCg(f: (List<float>) -> float, x0: List<float>, tol: float = 1e-6, maxIter: int = 300) -> OptResult
+```
+
+Minimize a smooth multivariate objective f(x) via Polak-Ribiere+ Nonlinear Conjugate Gradient. Uses O(n) working memory and automatic steepest-descent restarts whenever conjugacy is lost.
+
+Parameters:
+- `f`: Objective callback taking a List<float> parameter vector.
+- `x0`: Initial parameter vector.
+- `tol`: Gradient L2 norm convergence threshold (default 1e-6).
+- `maxIter`: Maximum CG iterations (default 300).
+
+Returns: OptResult with optimal parameters x, final value fun, iteration count nit, and converged flag.
+
+```up
+res = minimizeCg((p: List<float>) -> float => (p[0] - 3.0)*(p[0] - 3.0) + 4.0*(p[1] + 1.0)*(p[1] + 1.0), [0.0, 0.0])
+```
+
+### `odeRk4System`
+
+```up
+func odeRk4System(f: (float, List<float>) -> List<float>, y0: List<float>, t0: float, t1: float, steps: int) -> NdArray
+```
+
+Solve a coupled d-dimensional ODE system dy/dt = f(t, y) via classical 4th order Runge-Kutta (RK4).
+
+Parameters:
+- `f`: Vector derivative callback f(t, y) returning a List<float> of length d.
+- `y0`: Initial state vector of length d at t0.
+- `t0`: Start time.
+- `t1`: End time.
+- `steps`: Number of uniform integration steps.
+
+Returns: 2D NdArray of shape [steps + 1, d] where row i holds y(t_i).
+
+```up
+traj = odeRk4System((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0], 0.0, 1.0, 50)
+```
+
+### `OdeResult`
+
+```up
+class OdeResult
+```
+
+Adaptive ODE integration result returned by Dormand-Prince RK4(5).
+
+Fields:
+- `t: NdArray`
+- `y: NdArray`
+- `steps: int`
+- `nfev: int`
+
+### `OdeResult.init`
+
+```up
+func OdeResult.init(t: NdArray, y: NdArray, steps: int, nfev: int) -> OdeResult
+```
+
+Construct an OdeResult holding accepted time points, state matrix, and step statistics.
+
+Parameters:
+- `t`: 1D NdArray of accepted time coordinates of length steps + 1.
+- `y`: 2D NdArray of state vectors of shape [steps + 1, d].
+- `steps`: Number of accepted integration steps.
+- `nfev`: Total derivative evaluations performed.
+
+### `odeRk45`
+
+```up
+func odeRk45(f: (float, List<float>) -> List<float>, y0: List<float>, t0: float, t1: float, rtol: float = 1e-6, atol: float = 1e-9, maxSteps: int = 2000) -> OdeResult
+```
+
+Solve a coupled ODE system dy/dt = f(t, y) using adaptive Dormand-Prince RK4(5) step-size control. Computes embedded 5th and 4th order Runge-Kutta estimates sharing 7 stages (FSAL) and adjusts step size h automatically to satisfy |err_i| <= atol + rtol * max(|y_i|, |y_next_i|).
+
+Parameters:
+- `f`: Vector derivative callback f(t, y).
+- `y0`: Initial state vector of length d at t0.
+- `t0`: Start time.
+- `t1`: End time (t1 > t0).
+- `rtol`: Relative error tolerance (default 1e-6).
+- `atol`: Absolute error tolerance (default 1e-9).
+- `maxSteps`: Maximum accepted steps (default 2000).
+
+Returns: OdeResult containing accepted time grid t, state history y, step count, and nfev.
+
+```up
+sol = odeRk45((t: float, y: List<float>) -> List<float> => [-0.5 * y[0]], [1.0], 0.0, 2.0)
+```
+
 <a id="sparse"></a>
 ## Sparse Matrices
 
-Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, and Conjugate Gradient solver.
+Coordinate (COO) and Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, Conjugate Gradient, and Jacobi-Preconditioned CG solvers.
 
 ### `CsrMatrix`
 
@@ -6458,6 +7276,196 @@ Parameters:
 - `maxIter`: Maximum CG iterations (default 500).
 
 Returns: Solution vector NdArray.
+
+### `CooMatrix`
+
+```up
+class CooMatrix
+```
+
+Coordinate list (COO) sparse matrix storing (row, col, value) triplets for fast incremental assembly.
+
+Fields:
+- `rows: int`
+- `cols: int`
+- `rowIdx: List<int>`
+- `colIdx: List<int>`
+- `values: List<float>`
+
+### `CooMatrix.init`
+
+```up
+func CooMatrix.init(rows: int, cols: int, rowIdx: List<int>, colIdx: List<int>, values: List<float>) -> CooMatrix
+```
+
+Construct a COO sparse matrix from explicit dimensions and triplet arrays.
+
+Parameters:
+- `rows`: Number of matrix rows.
+- `cols`: Number of matrix columns.
+- `rowIdx`: Row index per stored entry.
+- `colIdx`: Column index per stored entry.
+- `values`: Nonzero values matching rowIdx and colIdx.
+
+### `CooMatrix.nnz`
+
+```up
+func CooMatrix.nnz() -> int
+```
+
+Return the number of stored triplet entries.
+
+Returns: Entry count.
+
+### `CooMatrix.density`
+
+```up
+func CooMatrix.density() -> float
+```
+
+Return the ratio of stored triplets to total matrix elements.
+
+Returns: Density ratio in [0.0, 1.0].
+
+### `CooMatrix.addEntry`
+
+```up
+func CooMatrix.addEntry(r: int, c: int, v: float) -> nil
+```
+
+Append a single (r, c, v) triplet to this COO matrix in O(1) amortized time.
+
+Parameters:
+- `r`: Row index in [0, rows).
+- `c`: Column index in [0, cols).
+- `v`: Entry value.
+
+### `CooMatrix.spmv`
+
+```up
+func CooMatrix.spmv(x: NdArray) -> NdArray
+```
+
+Multiply this COO matrix by a dense vector (y = A * x) in O(nnz) time.
+
+Parameters:
+- `x`: Input vector NdArray of length cols.
+
+Returns: Result vector NdArray of shape [rows].
+
+### `CooMatrix.toCsr`
+
+```up
+func CooMatrix.toCsr() -> CsrMatrix
+```
+
+Convert this COO matrix into a canonical CsrMatrix, sorting columns and summing duplicate (r, c) triplets.
+
+Returns: Canonical CsrMatrix of shape [rows, cols].
+
+### `CooMatrix.toDense`
+
+```up
+func CooMatrix.toDense() -> NdArray
+```
+
+Materialize this COO matrix into a dense 2D NdArray, summing any duplicate triplets.
+
+Returns: Dense NdArray of shape [rows, cols].
+
+### `cooFromTriplets`
+
+```up
+func cooFromTriplets(rows: int, cols: int, rowIdx: List<int>, colIdx: List<int>, values: List<float>) -> CooMatrix
+```
+
+Construct a CooMatrix from explicit dimensions and (rowIdx, colIdx, values) triplet lists.
+
+Parameters:
+- `rows`: Number of rows.
+- `cols`: Number of columns.
+- `rowIdx`: Row indices.
+- `colIdx`: Column indices.
+- `values`: Nonzero values.
+
+Returns: Initialized CooMatrix.
+
+```up
+coo = cooFromTriplets(2, 2, [0, 1], [0, 1], [4.0, 5.0])
+```
+
+### `cooFromDense`
+
+```up
+func cooFromDense(a: NdArray, tol: float = 1e-12) -> CooMatrix
+```
+
+Convert a dense 2D NdArray into a CooMatrix, dropping entries with |v| <= tol.
+
+Parameters:
+- `a`: Input 2D NdArray.
+- `tol`: Zero threshold (default 1e-12).
+
+Returns: CooMatrix representation of a.
+
+### `CsrMatrix.toCoo`
+
+```up
+func CsrMatrix.toCoo() -> CooMatrix
+```
+
+Convert this CsrMatrix back into a coordinate list CooMatrix.
+
+Returns: CooMatrix containing the same nonzero entries.
+
+### `csrPcgSolve`
+
+```up
+func csrPcgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray
+```
+
+Solve a symmetric positive definite sparse system A * x = b via Jacobi-Preconditioned Conjugate Gradient. Uses the diagonal preconditioner M = diag(A) to reduce the effective condition number on heterogeneous or anisotropic SPD systems while keeping O(nnz) cost per iteration.
+
+Parameters:
+- `a`: Symmetric positive definite CsrMatrix of shape [n, n].
+- `b`: Right-hand side vector NdArray of length n.
+- `tol`: Residual L2 norm stopping tolerance.
+- `maxIter`: Maximum number of PCG iterations.
+
+Returns: Approximate solution vector x of shape [n].
+
+```up
+sp = csrFromDense(ndDiag([10.0, 20.0, 30.0, 40.0]), 1e-12)
+x = csrPcgSolve(sp, ndOnes([4]), 1e-10, 200)
+```
+
+### `CsrMatrix.solvePcg`
+
+```up
+func CsrMatrix.solvePcg(b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray
+```
+
+Fluent Jacobi-Preconditioned Conjugate Gradient solver calling csrPcgSolve(this, b, tol, maxIter).
+
+Parameters:
+- `b`: Right-hand side vector NdArray.
+- `tol`: Residual tolerance (default 1e-10).
+- `maxIter`: Maximum PCG iterations (default 500).
+
+Returns: Solution vector NdArray.
+
+### `NdArray.toCoo`
+
+```up
+func NdArray.toCoo(tol: float = 1e-12) -> CooMatrix
+```
+
+Convert this dense 2D NdArray into a Coordinate list (COO) sparse matrix, dropping entries with |v| <= tol.
+
+Parameters:
+- `tol`: Zero-drop threshold (default 1e-12).
+
+Returns: CooMatrix representation.
 
 <a id="io"></a>
 ## NumPy and CSV I/O

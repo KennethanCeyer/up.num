@@ -1593,3 +1593,107 @@ func NdArray.matrixPower(n: int) -> NdArray => ndMatrixPower(this, n)
 ## @param ord Norm order string ("fro", "2", "1", "inf", "-inf", "nuc").
 ## @return Non-negative scalar norm.
 func NdArray.normOrd(ord: str = "fro") -> float => linalgNormOrder(this, ord)
+
+## Solve a triangular linear system A * x = b in O(n^2) time via forward or backward substitution.
+##
+## @param a Square triangular 2D NdArray of shape [n, n].
+## @param b Right-hand side 1D vector NdArray of length n.
+## @param lower When true, treat a as lower triangular; when false, treat a as upper triangular (default true).
+## @return Solution vector NdArray of shape [n].
+##
+## Example:
+##   l = ndMat(2, 2, [2.0, 0.0, 1.0, 3.0])
+##   x = solveTriangular(l, ndVec([4.0, 5.0]), true)
+func solveTriangular(a: NdArray, b: NdArray, lower: bool = true) -> NdArray {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("solveTriangular requires a square 2D matrix")
+    }
+    n = a.shape[0]
+    aa = a.asContiguous()
+    bb = b.flatten()
+    if bb.size != n { throw Error("solveTriangular dimension mismatch") }
+    ad = aa.data
+    bd = bb.data
+    x = listFill(n, 0.0)
+    if lower {
+        for i in range(n) {
+            s = bd[i]
+            row = i * n
+            for j in range(i) {
+                s -= ad[row + j] * x[j]
+            }
+            diag = ad[row + i]
+            if abs(diag) < 1e-15 { throw Error("solveTriangular singular diagonal") }
+            x[i] = s / diag
+        }
+    } else {
+        i = n - 1
+        while i >= 0 {
+            s = bd[i]
+            row = i * n
+            for j in range(i + 1, n) {
+                s -= ad[row + j] * x[j]
+            }
+            diag = ad[row + i]
+            if abs(diag) < 1e-15 { throw Error("solveTriangular singular diagonal") }
+            x[i] = s / diag
+            i -= 1
+        }
+    }
+    return NdArray([n], x)
+}
+
+## Solve a symmetric positive definite linear system L * L^T * x = b using a precomputed lower Cholesky factor L.
+##
+## Runs forward substitution L * y = b followed by backward substitution L^T * x = y in O(n^2) time.
+##
+## @param l Lower triangular Cholesky factor of shape [n, n] produced by cholesky(a).
+## @param b Right-hand side 1D vector NdArray of length n.
+## @return Solution vector NdArray of shape [n].
+##
+## Example:
+##   a = ndMat(2, 2, [4.0, 2.0, 2.0, 3.0])
+##   l = cholesky(a)
+##   x = choleskySolve(l, ndVec([6.0, 5.0]))
+func choleskySolve(l: NdArray, b: NdArray) -> NdArray {
+    if len(l.shape) != 2 || l.shape[0] != l.shape[1] {
+        throw Error("choleskySolve requires a square 2D lower triangular factor")
+    }
+    n = l.shape[0]
+    ll = l.asContiguous()
+    bb = b.flatten()
+    if bb.size != n { throw Error("choleskySolve dimension mismatch") }
+    ld = ll.data
+    bd = bb.data
+    y = listFill(n, 0.0)
+    for i in range(n) {
+        s = bd[i]
+        row = i * n
+        for j in range(i) { s -= ld[row + j] * y[j] }
+        diag = ld[row + i]
+        if abs(diag) < 1e-15 { throw Error("choleskySolve singular factor") }
+        y[i] = s / diag
+    }
+    x = listFill(n, 0.0)
+    i = n - 1
+    while i >= 0 {
+        s = y[i]
+        for j in range(i + 1, n) { s -= ld[j * n + i] * x[j] }
+        x[i] = s / ld[i * n + i]
+        i -= 1
+    }
+    return NdArray([n], x)
+}
+
+## Fluent triangular system solver receiver calling solveTriangular(this, b, lower).
+##
+## @param b Right-hand side 1D NdArray.
+## @param lower True for lower triangular, false for upper triangular (default true).
+## @return Solution vector NdArray.
+func NdArray.solveTriangular(b: NdArray, lower: bool = true) -> NdArray => solveTriangular(this, b, lower)
+
+## Fluent Cholesky factor solve receiver calling choleskySolve(this, b).
+##
+## @param b Right-hand side 1D NdArray.
+## @return Solution vector NdArray.
+func NdArray.choleskySolve(b: NdArray) -> NdArray => choleskySolve(this, b)

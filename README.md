@@ -21,7 +21,7 @@
   <img src="./docs/assets/demo_light.svg#gh-light-mode-only" width="680" alt="up.num demo" />
 </p>
 
-`up.num` gives `up` programs arrays, linear algebra, spectral analysis, statistics, ODE solvers, sparse linear systems, and NumPy file interop in a single native package. Code compiles directly through LLVM 18 with no Python, BLAS, or LAPACK runtime required. Browse interactive demos, guides, and the 601 symbol API reference at [num.uplang.dev](https://num.uplang.dev).
+`up.num` gives `up` programs arrays, linear algebra, spectral analysis, statistics, hypothesis tests, adaptive ODE solvers, nonlinear optimization, sparse linear systems, and NumPy file interop in a single native package. Code compiles directly through LLVM 18 with no Python, BLAS, or LAPACK runtime required. Browse interactive demos, LaTeX algorithm guides, and the 666 symbol API reference at [num.uplang.dev](https://num.uplang.dev).
 
 ## Installation
 
@@ -145,12 +145,14 @@ Toolchains compared: **`up.num`** (`up 0.2.0 -O3`, embedded libLLVM 18), **C++20
 
 | Guide | What it covers |
 | --- | --- |
-| [User Guide](./docs/GUIDE.md) | `NdArray` memory layout, broadcasting, `.lazy()` fusion, `upflow` parallelism, linear algebra, FFT, ODEs, sparse solvers, and `.npy` I/O |
+| [User Guide & Cross-Comparison](./docs/GUIDE.md) | NumPy / SciPy / PyTorch User Guide cross-comparison matrix, 4 stage learning roadmap, and package architecture |
+| [Step-by-Step LaTeX Algorithm Guides](./docs/guides/01_ndarray_layout_broadcasting.md) | 8 deep guides with LaTeX derivations and runnable `up` snippets: [Layout & Broadcasting](./docs/guides/01_ndarray_layout_broadcasting.md), [Einsum & Tensors](./docs/guides/02_einsum_tensor_contractions.md), [Linear Algebra](./docs/guides/03_linear_algebra_decompositions.md), [FFT & Welch PSD](./docs/guides/04_fft_spectral_analysis.md), [Calculus, Splines & RK45](./docs/guides/05_calculus_interpolation_ode.md), [Optimization (BFGS/CG/Brent)](./docs/guides/06_optimization_root_finding.md), [Stats, Tests & PCG64](./docs/guides/07_probability_stats_rng.md), [COO/CSR/PCG & Performance](./docs/guides/08_sparse_and_performance.md) |
 | [NumPy 1:1 Parity Matrix](./docs/numpy_parity.md) | Function-by-function mapping from NumPy/SciPy APIs to idiomatic `up.num` receivers and functions |
-| [API Reference (601 Symbols)](./docs/REFERENCE.md) | Complete module, class, method, and function signatures across all 12 `up.num` modules |
+| [Performance vs NumPy 2.5.5](./docs/PERFORMANCE.md) | 22-kernel comparison, LLVM IR analysis, Ziggurat/Householder/fusion optimizations, and runtime BLAS bridging |
+| [API Reference (666 Symbols)](./docs/REFERENCE.md) | Complete module, class, method, and function signatures across all 13 `up.num` modules |
 | [Examples Gallery](./examples/README.md) | 6 self-contained numerical programs with verified outputs and `up.plot` SVG visualizations |
 | [Data Visualization (`up.plot`)](https://plot.uplang.dev) | Companion native plotting library ([`KennethanCeyer/up.plot`](https://github.com/KennethanCeyer/up.plot)) powering every example chart |
-| [Interactive Website](https://num.uplang.dev) | Live browser playground, interactive benchmarks, and searchable docs at [num.uplang.dev](https://num.uplang.dev) |
+| [Interactive Website](https://num.uplang.dev) | Live browser playground, KaTeX rendered docs, interactive benchmarks, and searchable API at [num.uplang.dev](https://num.uplang.dev) |
 
 ## License
 
