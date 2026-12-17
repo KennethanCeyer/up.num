@@ -2,8 +2,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 340" width="880" height="340" role="img" aria-label="NdArray row-major memory layout and broadcasting diagram">
   <defs>
     <style>
-      .t-title { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; font-weight: 700; fill: #ffffff; }
-      .t-label { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 11px; font-weight: 600; fill: #a1a1aa; letter-spacing: 0.04em; text-transform: uppercase; }
+      .t-title { font-family: 'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; font-weight: 700; fill: #ffffff; }
+      .t-label { font-family: 'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 11px; font-weight: 600; fill: #a1a1aa; letter-spacing: 0.04em; text-transform: uppercase; }
       .t-mono { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; fill: #ffffff; }
       .t-mono-sm { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: #a1a1aa; }
       .t-inv { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; fill: #000000; }
