@@ -4285,36 +4285,36 @@ Parameters:
 - `n`: Order of the tile (<= 32).
 - `invD`: Output pointer [n] receiving 1.0 / U[k, k] for division-free triangular solves.
 
-### `choleskyTrsmRightSimd`
+### `choleskyTrsmLeftUpperSimd`
 
 ```up
-func choleskyTrsmRightSimd(rem: int, jb: int, pU11: Ptr, invD: Ptr, pX: Ptr, ldx: int) -> nil
+func choleskyTrsmLeftUpperSimd(jb: int, rem: int, pU11: Ptr, invD: Ptr, pX: Ptr, ldx: int) -> nil
 ```
 
-Division-free 4-row 8-wide <4 x double> SIMD right-triangular solve X * U = X using L1-resident U = L^T and precomputed invD.
+Division-free 4-row 8-wide <4 x double> SIMD left-triangular solve U11^T * X = X for upper-triangular Cholesky panels. Operates unit-stride across columns of X [jb, rem] using L1-resident U11 [jb, jb] and precomputed reciprocal diagonals invD.
 
 Parameters:
-- `rem`: Row count of panel X.
-- `jb`: Block width (order of upper-triangular U).
-- `pU11`: Pointer to contiguous upper-triangular U [jb * jb].
+- `jb`: Panel row count (order of upper-triangular U11).
+- `rem`: Panel column count.
+- `pU11`: Pointer to contiguous upper-triangular U11 [jb * jb].
 - `invD`: Pointer to precomputed reciprocal diagonals [jb].
-- `pX`: Pointer to panel X [rem, jb] (updated in place).
+- `pX`: Pointer to upper-right panel X [jb, rem] (updated in place).
 - `ldx`: Leading dimension of X.
 
-### `choleskySyrkLowerSimd`
+### `choleskySyrkUpper4x8Simd`
 
 ```up
-func choleskySyrkLowerSimd(rem: int, jb: int, pA: Ptr, lda: int, pC: Ptr, ldc: int) -> nil
+func choleskySyrkUpper4x8Simd(rem: int, jb: int, pU: Ptr, ldu: int, pC: Ptr, ldc: int) -> nil
 ```
 
-Pure-up 4-way <4 x double> SIMD lower-triangular symmetric rank-k update C -= A * A^T for small trailing blocks and pure-up fallback.
+Pure-up 4x8 register-blocked <4 x double> FMA upper-triangular symmetric rank-k update C -= U^T * U. Achieves 4.0 FMAs per vector load with zero horizontal reductions and zero panel transposes on unit-stride rows.
 
 Parameters:
-- `rem`: Order of lower-triangular trailing block C.
-- `jb`: Inner rank dimension of A [rem, jb].
-- `pA`: Pointer to panel A [rem, jb].
-- `lda`: Leading dimension of A.
-- `pC`: Pointer to lower-triangular C [rem, rem] (updated in place).
+- `rem`: Order of upper-triangular trailing block C.
+- `jb`: Inner rank dimension (row count of U [jb, rem]).
+- `pU`: Pointer to upper-right panel U [jb, rem].
+- `ldu`: Leading dimension of U.
+- `pC`: Pointer to upper-triangular C [rem, rem] (updated in place).
 - `ldc`: Leading dimension of C.
 
 ### `choleskyBlockedInto`
@@ -4323,14 +4323,14 @@ Parameters:
 func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, tileWork: List<float>, useBlas: bool) -> nil
 ```
 
-In-place blocked lower-triangular Cholesky factorization L * L^T = A with L1-tiled 32x32 SIMD leaves, division-free SIMD TRSM, and Level-3 CBLAS dsyrk. Eliminates both full-matrix transposes and tiny recursive BLAS calls, invoking at most floor(n/32) large CBLAS dsyrk updates.
+In-place blocked Cholesky factorization L * L^T = A using upper-triangular 4x8 SIMD SYRK/TRSM, L1-tiled 32x32 leaves, and optional CBLAS dsyrk for large n. Factors U^T * U = A in place with 100% unit-stride 4x8 register-blocked FMA kernels for L2-resident blocks (rem < 320), dispatches large trailing updates (rem >= 320) to CBLAS dsyrk when available, and finishes with an 8x8 cache-tiled in-place U -> L transpose.
 
 Parameters:
 - `aData`: Contiguous symmetric positive definite matrix data [n * n].
 - `n`: Square matrix order.
 - `outData`: Pre-allocated output float64 buffer [n * n] overwritten with lower factor L.
 - `tileWork`: Pre-allocated float64 scratch buffer of length >= 1056 (holds 32x32 tile + 32 reciprocal diagonals).
-- `useBlas`: When true, dispatches trailing symmetric rank-k updates (rem >= 48) to CBLAS dsyrk.
+- `useBlas`: When true, dispatches large trailing symmetric rank-k updates (rem >= 320) to CBLAS dsyrk.
 
 ### `luColApplyPivots`
 
@@ -4355,7 +4355,7 @@ Parameters:
 func luColTrsmSimd(w2: int, w1: int, pL11: Ptr, pB12: Ptr, ld: int) -> nil
 ```
 
-Pure-up 4-column <4 x double> SIMD unit-lower triangular solve L11 * X = B12 on column-major panels.
+Pure-up 4-column 8-wide <4 x double> SIMD unit-lower triangular solve L11 * X = B12 on column-major panels.
 
 Parameters:
 - `w2`: Number of RHS columns in B12.
@@ -4404,7 +4404,7 @@ Parameters:
 func luSolveBlockedInto(aData: List<float>, bData: List<float>, n: int, xOut: List<float>, aWork: List<float>, ipiv: List<int>, useBlas: bool) -> nil
 ```
 
-Blocked+recursive column-major LU solver A * x = b using zero-transpose B = A^T = P * L * U, pure-up SIMD panels, outer Level-3 CBLAS, and 8-wide SIMD triangular solves. Uses 48-wide panels factored via pure-up Toledo 4x8 SIMD recursion and dispatches only large trailing updates (rem >= 64) to CBLAS dtrsm/dgemm.
+Blocked+recursive column-major LU solver A * x = b using zero-transpose B = A^T = P * L * U, pure-up SIMD panels, outer Level-3 CBLAS, and 8-wide SIMD triangular solves. Uses 48-wide panels factored via pure-up Toledo 4x8 SIMD recursion and dispatches very large trailing updates (rem >= 320) to CBLAS dtrsm/dgemm.
 
 Parameters:
 - `aData`: Contiguous square matrix data [n * n].
@@ -4413,7 +4413,7 @@ Parameters:
 - `xOut`: Pre-allocated solution float64 buffer [n].
 - `aWork`: Pre-allocated float64 scratch buffer of length >= n * n.
 - `ipiv`: Pre-allocated int64 row pivot buffer [n].
-- `useBlas`: When true, dispatches large trailing updates (rem >= 64) to CBLAS Level-3 kernels.
+- `useBlas`: When true, dispatches large trailing updates (rem >= 320) to CBLAS Level-3 kernels.
 
 ### `qrApplyBlock`
 

@@ -139,13 +139,13 @@ func lazySumAffineAddClamp(src: List<float>, od: List<float>, n: int, preA: floa
     i = 0
     while i + 15 < n {
         x0 = Simd.loadPtr(ps, i); y0 = Simd.loadPtr(po, i)
-        acc0 = acc0 + (x0.fma(va, vb) + y0).clamp(lo, hi)
+        acc0 = acc0 + x0.fma(va, y0 + vb).clamp(lo, hi)
         x1 = Simd.loadPtr(ps, i + 4); y1 = Simd.loadPtr(po, i + 4)
-        acc1 = acc1 + (x1.fma(va, vb) + y1).clamp(lo, hi)
+        acc1 = acc1 + x1.fma(va, y1 + vb).clamp(lo, hi)
         x2 = Simd.loadPtr(ps, i + 8); y2 = Simd.loadPtr(po, i + 8)
-        acc2 = acc2 + (x2.fma(va, vb) + y2).clamp(lo, hi)
+        acc2 = acc2 + x2.fma(va, y2 + vb).clamp(lo, hi)
         x3 = Simd.loadPtr(ps, i + 12); y3 = Simd.loadPtr(po, i + 12)
-        acc3 = acc3 + (x3.fma(va, vb) + y3).clamp(lo, hi)
+        acc3 = acc3 + x3.fma(va, y3 + vb).clamp(lo, hi)
         i += 16
     }
     acc = ((acc0 + acc1) + (acc2 + acc3)).sum()
