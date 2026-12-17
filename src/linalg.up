@@ -33,12 +33,14 @@ class LinalgWorkspace {
         this.meta = listFill(8, 0)
     }
 
-    ## Ensure scratch buffers for an n x n linear solve.
+    ## Ensure scratch buffers for an n x n linear solve (with +8 column padding to avoid L1 set aliasing on powers of two).
     ##
     ## @param n Square system dimension.
     func ensureSolve(n: int) {
-        if len(this.workA) < n * n { this.workA = listFill(n * n, 0.0) }
+        need = n * (n + 8)
+        if len(this.workA) < need { this.workA = listFill(need, 0.0) }
         if len(this.ipiv) < n { this.ipiv = listFill(n, 0) }
+        if len(this.vec1) < n { this.vec1 = listFill(n, 0.0) }
     }
 
     ## Ensure scratch buffers for an m x n QR decomposition.
@@ -103,308 +105,332 @@ class LinalgWorkspace {
     }
 }
 
-## Right-looking row-major upper-triangular Cholesky leaf kernel (U^T * U = A) using 2-row <4 x double> SIMD FMA.
+## Right-looking in-place lower-triangular Cholesky leaf kernel (L * L^T = A) using contiguous colBuf and 2-row <4 x double> SIMD FMA.
 ##
-## @param pU Base float64 pointer to full n x n matrix buffer.
+## @param pL Base float64 pointer to full n x n matrix buffer.
 ## @param ld Leading dimension of matrix buffer.
 ## @param off Diagonal row/column offset of the active block.
 ## @param n Order of the block.
-func choleskyUpperLeafSimd(pU: Ptr, ld: int, off: int, n: int) {
+## @param colBuf Contiguous float64 scratch pointer of length >= n for the scaled column slice.
+func choleskyLowerLeafSimd(pL: Ptr, ld: int, off: int, n: int, colBuf: Ptr) {
     for k in range(n) {
-        rBase = (off + k) * ld + off
-        diag = pU.readF64((rBase + k) * 8)
-        if diag <= 0.0 { throw Error("matrix is not symmetric positive definite") }
-        sd = sqrt(diag); invSd = 1.0 / sd
-        pU.writeF64((rBase + k) * 8, sd)
-        vInv = Simd.splat(invSd)
-        j = k + 1
-        while j + 3 < n {
-            Simd.storePtr(pU, rBase + j, Simd.loadPtr(pU, rBase + j) * vInv)
-            j += 4
+        rK = (off + k) * ld + off
+        d = pL.readF64((rK + k) * 8)
+        if d <= 0.0 { throw Error("matrix is not symmetric positive definite") }
+        lk = sqrt(d); invD = 1.0 / lk
+        pL.writeF64((rK + k) * 8, lk)
+        for i in range(k + 1, n) {
+            v = pL.readF64(((off + i) * ld + off + k) * 8) * invD
+            pL.writeF64(((off + i) * ld + off + k) * 8, v)
+            colBuf.writeF64(i * 8, v)
         }
-        while j < n { pU.writeF64((rBase + j) * 8, pU.readF64((rBase + j) * 8) * invSd); j += 1 }
         i = k + 1
         while i + 1 < n {
             r0 = (off + i) * ld + off; r1 = r0 + ld
-            c0 = pU.readF64((rBase + i) * 8); c1 = pU.readF64((rBase + i + 1) * 8)
+            c0 = colBuf.readF64(i * 8); c1 = colBuf.readF64((i + 1) * 8)
             vc0 = Simd.splat(-c0); vc1 = Simd.splat(-c1)
-            pU.writeF64((r0 + i) * 8, pU.readF64((r0 + i) * 8) - c0 * c0)
-            j = i + 1
-            while j + 3 < n {
-                vu = Simd.loadPtr(pU, rBase + j)
-                Simd.storePtr(pU, r0 + j, vu.fma(vc0, Simd.loadPtr(pU, r0 + j)))
-                Simd.storePtr(pU, r1 + j, vu.fma(vc1, Simd.loadPtr(pU, r1 + j)))
+            j = k + 1
+            while j + 3 <= i {
+                vj = Simd.loadPtr(colBuf, j)
+                Simd.storePtr(pL, r0 + j, vj.fma(vc0, Simd.loadPtr(pL, r0 + j)))
+                Simd.storePtr(pL, r1 + j, vj.fma(vc1, Simd.loadPtr(pL, r1 + j)))
                 j += 4
             }
-            while j < n {
-                ukj = pU.readF64((rBase + j) * 8)
-                pU.writeF64((r0 + j) * 8, pU.readF64((r0 + j) * 8) - c0 * ukj)
-                pU.writeF64((r1 + j) * 8, pU.readF64((r1 + j) * 8) - c1 * ukj)
+            while j <= i {
+                cj = colBuf.readF64(j * 8)
+                pL.writeF64((r0 + j) * 8, pL.readF64((r0 + j) * 8) - c0 * cj)
+                pL.writeF64((r1 + j) * 8, pL.readF64((r1 + j) * 8) - c1 * cj)
                 j += 1
             }
+            pL.writeF64((r1 + i + 1) * 8, pL.readF64((r1 + i + 1) * 8) - c1 * c1)
             i += 2
         }
         while i < n {
-            r0 = (off + i) * ld + off
-            c0 = pU.readF64((rBase + i) * 8); vc0 = Simd.splat(-c0)
-            j = i
-            while j + 3 < n {
-                Simd.storePtr(pU, r0 + j, Simd.loadPtr(pU, rBase + j).fma(vc0, Simd.loadPtr(pU, r0 + j)))
-                j += 4
-            }
-            while j < n {
-                pU.writeF64((r0 + j) * 8, pU.readF64((r0 + j) * 8) - c0 * pU.readF64((rBase + j) * 8))
-                j += 1
-            }
+            r0 = (off + i) * ld + off; c0 = colBuf.readF64(i * 8); vc0 = Simd.splat(-c0); j = k + 1
+            while j + 3 <= i { Simd.storePtr(pL, r0 + j, Simd.loadPtr(colBuf, j).fma(vc0, Simd.loadPtr(pL, r0 + j))); j += 4 }
+            while j <= i { pL.writeF64((r0 + j) * 8, pL.readF64((r0 + j) * 8) - c0 * colBuf.readF64(j * 8)); j += 1 }
             i += 1
         }
     }
 }
 
-## Recursive cache-oblivious upper-triangular Cholesky step (U^T * U = A) with Level-3 CBLAS dtrsm/dsyrk and SIMD leaves.
+## Recursive cache-oblivious in-place lower-triangular Cholesky step (L * L^T = A) with Level-3 CBLAS dtrsm/dsyrk and SIMD leaves.
 ##
-## @param pU Base float64 pointer to full matrix buffer.
+## @param pL Base float64 pointer to full matrix buffer.
 ## @param ld Leading dimension of matrix buffer.
 ## @param off Diagonal offset of current subproblem.
 ## @param n Order of current subproblem.
-func choleskyUpperRecStep(pU: Ptr, ld: int, off: int, n: int) {
-    if n <= 48 { choleskyUpperLeafSimd(pU, ld, off, n); return }
+## @param colBuf Contiguous float64 scratch pointer of length >= n.
+func choleskyLowerRecStep(pL: Ptr, ld: int, off: int, n: int, colBuf: Ptr) {
+    if n <= 8 { choleskyLowerLeafSimd(pL, ld, off, n, colBuf); return }
     n1 = n / 2; n2 = n - n1
-    choleskyUpperRecStep(pU, ld, off, n1)
-    p11 = pU.offset((off * ld + off) * 8)
-    p12 = pU.offset((off * ld + off + n1) * 8)
-    p22 = pU.offset(((off + n1) * ld + off + n1) * 8)
-    blasDtrsmRaw(141, 121, 112, 131, n1, n2, 1.0, p11, ld, p12, ld)
-    blasDsyrkRaw(121, 112, n2, n1, -1.0, p12, ld, 1.0, p22, ld)
-    choleskyUpperRecStep(pU, ld, off + n1, n2)
+    choleskyLowerRecStep(pL, ld, off, n1, colBuf)
+    p11 = pL.offset((off * ld + off) * 8); p21 = pL.offset(((off + n1) * ld + off) * 8); p22 = pL.offset(((off + n1) * ld + off + n1) * 8)
+    blasDtrsmRaw(142, 122, 112, 131, n2, n1, 1.0, p11, ld, p21, ld); blasDsyrkRaw(122, 111, n2, n1, -1.0, p21, ld, 1.0, p22, ld)
+    choleskyLowerRecStep(pL, ld, off + n1, n2, colBuf)
 }
 
-## Recursive cache-oblivious row-major Cholesky factorization L * L^T = A using Level-3 CBLAS dtrsm/dsyrk or pure-up SIMD.
+## Blocked+recursive in-place lower-triangular Cholesky factorization L * L^T = A using Level-3 CBLAS dtrsm/dsyrk or pure-up SIMD.
 ##
-## Factors upper triangle U (U^T * U = A) in uWork using contiguous stride-1 SIMD leaves and Level-3 CBLAS,
-## then cache-tiled transposes U into lower-triangular L in outData while zeroing the strict upper triangle.
+## Factors L directly in place in outData with zero matrix transpose and zero n x n scratch copy,
+## using 64x64 outer panels, recursive leaf-8 diagonal blocks, and contiguous memset zeroing of the strict upper triangle.
 ##
 ## @param aData Contiguous symmetric positive definite matrix data [n * n].
 ## @param n Square matrix order.
 ## @param outData Pre-allocated output float64 buffer [n * n] overwritten with lower factor L.
-## @param uWork Pre-allocated float64 scratch buffer of length >= n * n.
+## @param colWork Pre-allocated float64 scratch vector of length >= n.
 ## @param useBlas When true, dispatches TRSM and SYRK steps to CBLAS Level-3 kernels.
-func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, uWork: List<float>, useBlas: bool) {
-    pU = uWork.cPtr(); pL = outData.cPtr()
-    pU.copyFrom(aData.cPtr(), n * n * 8)
-    if useBlas { choleskyUpperRecStep(pU, n, 0, n) } else { choleskyUpperLeafSimd(pU, n, 0, n) }
-    blasZeroF64(pL, n * n)
-    br = 0
-    while br < n {
-        rEnd = br + 8; if rEnd > n { rEnd = n }
-        bc = 0
-        while bc < rEnd {
-            cEnd = bc + 8; if cEnd > rEnd { cEnd = rEnd }
-            for i in range(br, rEnd) {
-                pLBase = i * n; lim = i + 1; if cEnd < lim { lim = cEnd }
-                for j in range(bc, lim) { pL.writeF64((pLBase + j) * 8, pU.readF64((j * n + i) * 8)) }
+func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, colWork: List<float>, useBlas: bool) {
+    pL = outData.cPtr(); pC = colWork.cPtr()
+    pL.copyFrom(aData.cPtr(), n * n * 8)
+    if useBlas {
+        k = 0
+        while k < n {
+            jb = n - k; if jb > 64 { jb = 64 }
+            choleskyLowerRecStep(pL, n, k, jb, pC)
+            rem = n - (k + jb)
+            if rem > 0 {
+                p11 = pL.offset((k * n + k) * 8); p21 = pL.offset(((k + jb) * n + k) * 8); p22 = pL.offset(((k + jb) * n + k + jb) * 8)
+                blasDtrsmRaw(142, 122, 112, 131, rem, jb, 1.0, p11, n, p21, n); blasDsyrkRaw(122, 111, rem, jb, -1.0, p21, n, 1.0, p22, n)
             }
-            bc += 8
+            k += jb
         }
-        br += 8
+    } else {
+        choleskyLowerLeafSimd(pL, n, 0, n, pC)
     }
+    for i in range(n - 1) { blasZeroF64(pL.offset((i * n + i + 1) * 8), n - 1 - i) }
 }
 
-## Apply delayed row pivot swaps stored in pp[r0..r0+k) to column slice [c0, c1) using <4 x double> SIMD.
+## Apply delayed row pivot swaps stored in pp[r0..r0+k) to column-major matrix B = A^T across columns [c0, c1).
 ##
-## @param pa Base float64 pointer to matrix buffer.
-## @param ld Leading dimension of matrix buffer.
+## @param pb Base float64 pointer to column-major matrix B (where column c is stored contiguously at row c * ld).
+## @param ld Leading dimension (padded stride) of each stored column of B.
 ## @param r0 Starting pivot row index.
 ## @param k Number of sequential pivots to apply.
 ## @param c0 Inclusive start column index.
 ## @param c1 Exclusive end column index.
 ## @param pp Pointer to int64 pivot row indices.
-func luApplyPivotsRange(pa: Ptr, ld: int, r0: int, k: int, c0: int, c1: int, pp: Ptr) {
-    width = c1 - c0
+func luColApplyPivots(pb: Ptr, ld: int, r0: int, k: int, c0: int, c1: int, pp: Ptr) {
     for j in range(k) {
         r = r0 + j
         pRow = pp.readI64(r * 8)
         if pRow != r {
-            b0 = r * ld + c0; b1 = pRow * ld + c0; c2 = 0
-            while c2 + 3 < width {
-                va = Simd.loadPtr(pa, b0 + c2); vb = Simd.loadPtr(pa, b1 + c2)
-                Simd.storePtr(pa, b0 + c2, vb); Simd.storePtr(pa, b1 + c2, va)
-                c2 += 4
+            c = c0
+            while c + 3 < c1 {
+                b0 = c * ld; b1 = b0 + ld; b2 = b1 + ld; b3 = b2 + ld
+                t0 = pb.readF64((b0 + r) * 8); pb.writeF64((b0 + r) * 8, pb.readF64((b0 + pRow) * 8)); pb.writeF64((b0 + pRow) * 8, t0)
+                t1 = pb.readF64((b1 + r) * 8); pb.writeF64((b1 + r) * 8, pb.readF64((b1 + pRow) * 8)); pb.writeF64((b1 + pRow) * 8, t1)
+                t2 = pb.readF64((b2 + r) * 8); pb.writeF64((b2 + r) * 8, pb.readF64((b2 + pRow) * 8)); pb.writeF64((b2 + pRow) * 8, t2)
+                t3 = pb.readF64((b3 + r) * 8); pb.writeF64((b3 + r) * 8, pb.readF64((b3 + pRow) * 8)); pb.writeF64((b3 + pRow) * 8, t3)
+                c += 4
             }
-            while c2 < width {
-                tv = pa.readF64((b0 + c2) * 8); pa.writeF64((b0 + c2) * 8, pa.readF64((b1 + c2) * 8)); pa.writeF64((b1 + c2) * 8, tv)
-                c2 += 1
+            while c < c1 {
+                base = c * ld
+                tv = pb.readF64((base + r) * 8)
+                pb.writeF64((base + r) * 8, pb.readF64((base + pRow) * 8))
+                pb.writeF64((base + pRow) * 8, tv)
+                c += 1
             }
         }
     }
 }
 
-## Toledo recursive row-major LU factorization on panel rows [r0..n), cols [c0..c0+w) with SIMD leaves and Level-3 CBLAS.
+## Unit-stride column-major Toledo recursive LU panel factorization on B = A^T (B = P * L * U) with <4 x double> SIMD leaves and Level-3 CBLAS.
 ##
-## @param pa Base float64 pointer to matrix buffer.
-## @param ld Leading dimension of matrix buffer.
+## @param pb Base float64 pointer to column-major matrix B (row-major A viewed as transposed without copying).
+## @param ld Padded stride between columns of B.
 ## @param n Total matrix order.
 ## @param r0 Starting row offset.
 ## @param c0 Starting column offset.
 ## @param w Panel column width.
 ## @param pp Pointer to int64 pivot row indices.
 ## @param useBlas When true, dispatches TRSM and Schur GEMM updates to CBLAS Level-3 kernels.
-func luRecPanel(pa: Ptr, ld: int, n: int, r0: int, c0: int, w: int, pp: Ptr, useBlas: bool) {
-    if w <= 16 {
+func luColRecPanel(pb: Ptr, ld: int, n: int, r0: int, c0: int, w: int, pp: Ptr, useBlas: bool) {
+    if w <= 8 {
         cEnd = c0 + w
         for j in range(w) {
-            col = c0 + j; r = r0 + j; rBase = r * ld
-            pRow = r; maxVal = abs(pa.readF64((rBase + col) * 8))
+            col = c0 + j; r = r0 + j; cBase = col * ld
+            pRow = r; maxVal = abs(pb.readF64((cBase + r) * 8))
             for i in range(r + 1, n) {
-                v = abs(pa.readF64((i * ld + col) * 8))
+                v = abs(pb.readF64((cBase + i) * 8))
                 if v > maxVal { maxVal = v; pRow = i }
             }
             if maxVal < 1e-15 { throw Error("singular matrix in linalgSolve") }
             pp.writeI64(r * 8, pRow)
             if pRow != r {
-                pBase = pRow * ld; c2 = c0
-                while c2 + 3 < cEnd {
-                    va = Simd.loadPtr(pa, rBase + c2); vb = Simd.loadPtr(pa, pBase + c2)
-                    Simd.storePtr(pa, rBase + c2, vb); Simd.storePtr(pa, pBase + c2, va)
-                    c2 += 4
-                }
-                while c2 < cEnd {
-                    tv = pa.readF64((rBase + c2) * 8); pa.writeF64((rBase + c2) * 8, pa.readF64((pBase + c2) * 8)); pa.writeF64((pBase + c2) * 8, tv)
-                    c2 += 1
+                for c in range(c0, cEnd) {
+                    b = c * ld
+                    tv = pb.readF64((b + r) * 8)
+                    pb.writeF64((b + r) * 8, pb.readF64((b + pRow) * 8))
+                    pb.writeF64((b + pRow) * 8, tv)
                 }
             }
-            invDiag = 1.0 / pa.readF64((rBase + col) * 8)
+            invDiag = 1.0 / pb.readF64((cBase + r) * 8)
+            vInv = Simd.splat(invDiag)
             i = r + 1
-            while i + 3 < n {
-                rA = i * ld; rB = rA + ld; rC = rB + ld; rD = rC + ld
-                l0 = pa.readF64((rA + col) * 8) * invDiag; l1 = pa.readF64((rB + col) * 8) * invDiag
-                l2 = pa.readF64((rC + col) * 8) * invDiag; l3 = pa.readF64((rD + col) * 8) * invDiag
-                pa.writeF64((rA + col) * 8, l0); pa.writeF64((rB + col) * 8, l1)
-                pa.writeF64((rC + col) * 8, l2); pa.writeF64((rD + col) * 8, l3)
-                vl0 = Simd.splat(-l0); vl1 = Simd.splat(-l1); vl2 = Simd.splat(-l2); vl3 = Simd.splat(-l3)
-                c2 = col + 1
-                while c2 + 3 < cEnd {
-                    vk = Simd.loadPtr(pa, rBase + c2)
-                    Simd.storePtr(pa, rA + c2, vk.fma(vl0, Simd.loadPtr(pa, rA + c2)))
-                    Simd.storePtr(pa, rB + c2, vk.fma(vl1, Simd.loadPtr(pa, rB + c2)))
-                    Simd.storePtr(pa, rC + c2, vk.fma(vl2, Simd.loadPtr(pa, rC + c2)))
-                    Simd.storePtr(pa, rD + c2, vk.fma(vl3, Simd.loadPtr(pa, rD + c2)))
-                    c2 += 4
+            while i + 3 < n { Simd.storePtr(pb, cBase + i, Simd.loadPtr(pb, cBase + i) * vInv); i += 4 }
+            while i < n { pb.writeF64((cBase + i) * 8, pb.readF64((cBase + i) * 8) * invDiag); i += 1 }
+            c2 = col + 1
+            while c2 + 3 < cEnd {
+                b0 = c2 * ld; b1 = b0 + ld; b2 = b1 + ld; b3 = b2 + ld
+                u0 = pb.readF64((b0 + r) * 8); u1 = pb.readF64((b1 + r) * 8)
+                u2 = pb.readF64((b2 + r) * 8); u3 = pb.readF64((b3 + r) * 8)
+                vu0 = Simd.splat(-u0); vu1 = Simd.splat(-u1); vu2 = Simd.splat(-u2); vu3 = Simd.splat(-u3)
+                i = r + 1
+                while i + 3 < n {
+                    vl = Simd.loadPtr(pb, cBase + i)
+                    Simd.storePtr(pb, b0 + i, vl.fma(vu0, Simd.loadPtr(pb, b0 + i)))
+                    Simd.storePtr(pb, b1 + i, vl.fma(vu1, Simd.loadPtr(pb, b1 + i)))
+                    Simd.storePtr(pb, b2 + i, vl.fma(vu2, Simd.loadPtr(pb, b2 + i)))
+                    Simd.storePtr(pb, b3 + i, vl.fma(vu3, Simd.loadPtr(pb, b3 + i)))
+                    i += 4
                 }
-                while c2 < cEnd {
-                    uk = pa.readF64((rBase + c2) * 8)
-                    pa.writeF64((rA + c2) * 8, pa.readF64((rA + c2) * 8) - l0 * uk)
-                    pa.writeF64((rB + c2) * 8, pa.readF64((rB + c2) * 8) - l1 * uk)
-                    pa.writeF64((rC + c2) * 8, pa.readF64((rC + c2) * 8) - l2 * uk)
-                    pa.writeF64((rD + c2) * 8, pa.readF64((rD + c2) * 8) - l3 * uk)
-                    c2 += 1
+                while i < n {
+                    lv = pb.readF64((cBase + i) * 8)
+                    pb.writeF64((b0 + i) * 8, pb.readF64((b0 + i) * 8) - u0 * lv)
+                    pb.writeF64((b1 + i) * 8, pb.readF64((b1 + i) * 8) - u1 * lv)
+                    pb.writeF64((b2 + i) * 8, pb.readF64((b2 + i) * 8) - u2 * lv)
+                    pb.writeF64((b3 + i) * 8, pb.readF64((b3 + i) * 8) - u3 * lv)
+                    i += 1
                 }
-                i += 4
+                c2 += 4
             }
-            while i < n {
-                rA = i * ld; l0 = pa.readF64((rA + col) * 8) * invDiag; pa.writeF64((rA + col) * 8, l0)
-                vl0 = Simd.splat(-l0); c2 = col + 1
-                while c2 + 3 < cEnd { Simd.storePtr(pa, rA + c2, Simd.loadPtr(pa, rBase + c2).fma(vl0, Simd.loadPtr(pa, rA + c2))); c2 += 4 }
-                while c2 < cEnd { pa.writeF64((rA + c2) * 8, pa.readF64((rA + c2) * 8) - l0 * pa.readF64((rBase + c2) * 8)); c2 += 1 }
-                i += 1
+            while c2 < cEnd {
+                b0 = c2 * ld; u0 = pb.readF64((b0 + r) * 8); vu0 = Simd.splat(-u0); i = r + 1
+                while i + 3 < n { Simd.storePtr(pb, b0 + i, Simd.loadPtr(pb, cBase + i).fma(vu0, Simd.loadPtr(pb, b0 + i))); i += 4 }
+                while i < n { pb.writeF64((b0 + i) * 8, pb.readF64((b0 + i) * 8) - u0 * pb.readF64((cBase + i) * 8)); i += 1 }
+                c2 += 1
             }
         }
         return
     }
     w1 = w / 2; w2 = w - w1
-    luRecPanel(pa, ld, n, r0, c0, w1, pp, useBlas)
-    luApplyPivotsRange(pa, ld, r0, w1, c0 + w1, c0 + w, pp)
+    luColRecPanel(pb, ld, n, r0, c0, w1, pp, useBlas)
+    luColApplyPivots(pb, ld, r0, w1, c0 + w1, c0 + w, pp)
     mRem = n - (r0 + w1)
     if useBlas {
-        pL11 = pa.offset((r0 * ld + c0) * 8)
-        pA12 = pa.offset((r0 * ld + c0 + w1) * 8)
-        pL21 = pa.offset(((r0 + w1) * ld + c0) * 8)
-        pA22 = pa.offset(((r0 + w1) * ld + c0 + w1) * 8)
-        blasDtrsmRaw(141, 122, 111, 132, w1, w2, 1.0, pL11, ld, pA12, ld)
-        if mRem > 0 {
-            blasDgemmRaw(111, 111, mRem, w2, w1, -1.0, pL21, ld, pA12, ld, 1.0, pA22, ld)
-        }
+        pL11 = pb.offset((c0 * ld + r0) * 8); pB12 = pb.offset(((c0 + w1) * ld + r0) * 8)
+        blasDtrsmRaw(142, 121, 111, 132, w2, w1, 1.0, pL11, ld, pB12, ld)
+        if mRem > 0 { blasDgemmRaw(111, 111, w2, mRem, w1, -1.0, pB12, ld, pb.offset((c0 * ld + r0 + w1) * 8), ld, 1.0, pb.offset(((c0 + w1) * ld + r0 + w1) * 8), ld) }
     } else {
-        cEnd = c0 + w
-        for r in range(1, w1) {
-            rBase = (r0 + r) * ld
-            for p in range(r) {
-                lrp = pa.readF64((rBase + c0 + p) * 8); vlrp = Simd.splat(-lrp); pBase = (r0 + p) * ld; c2 = c0 + w1
-                while c2 + 3 < cEnd { Simd.storePtr(pa, rBase + c2, Simd.loadPtr(pa, pBase + c2).fma(vlrp, Simd.loadPtr(pa, rBase + c2))); c2 += 4 }
-                while c2 < cEnd { pa.writeF64((rBase + c2) * 8, pa.readF64((rBase + c2) * 8) - lrp * pa.readF64((pBase + c2) * 8)); c2 += 1 }
+        for c in range(c0 + w1, c0 + w) {
+            cBase = c * ld
+            for p in range(w1) {
+                pCol = (c0 + p) * ld; uVal = pb.readF64((cBase + r0 + p) * 8); vu = Simd.splat(-uVal)
+                i = r0 + p + 1
+                while i + 3 < r0 + w1 { Simd.storePtr(pb, cBase + i, Simd.loadPtr(pb, pCol + i).fma(vu, Simd.loadPtr(pb, cBase + i))); i += 4 }
+                while i < r0 + w1 { pb.writeF64((cBase + i) * 8, pb.readF64((cBase + i) * 8) - uVal * pb.readF64((pCol + i) * 8)); i += 1 }
             }
         }
-        i = r0 + w1
-        while i + 1 < n {
-            rA = i * ld; rB = rA + ld
-            for p in range(w1) {
-                l0 = pa.readF64((rA + c0 + p) * 8); l1 = pa.readF64((rB + c0 + p) * 8)
-                vl0 = Simd.splat(-l0); vl1 = Simd.splat(-l1); uBase = (r0 + p) * ld; c2 = c0 + w1
-                while c2 + 3 < cEnd {
-                    vu = Simd.loadPtr(pa, uBase + c2)
-                    Simd.storePtr(pa, rA + c2, vu.fma(vl0, Simd.loadPtr(pa, rA + c2)))
-                    Simd.storePtr(pa, rB + c2, vu.fma(vl1, Simd.loadPtr(pa, rB + c2)))
-                    c2 += 4
+        if mRem > 0 {
+            c2 = c0 + w1; cEnd = c0 + w
+            while c2 + 1 < cEnd {
+                b0 = c2 * ld; b1 = b0 + ld
+                for p in range(w1) {
+                    pCol = (c0 + p) * ld
+                    u0 = pb.readF64((b0 + r0 + p) * 8); u1 = pb.readF64((b1 + r0 + p) * 8)
+                    vu0 = Simd.splat(-u0); vu1 = Simd.splat(-u1); i = r0 + w1
+                    while i + 3 < n {
+                        vl = Simd.loadPtr(pb, pCol + i)
+                        Simd.storePtr(pb, b0 + i, vl.fma(vu0, Simd.loadPtr(pb, b0 + i)))
+                        Simd.storePtr(pb, b1 + i, vl.fma(vu1, Simd.loadPtr(pb, b1 + i)))
+                        i += 4
+                    }
+                    while i < n {
+                        lv = pb.readF64((pCol + i) * 8)
+                        pb.writeF64((b0 + i) * 8, pb.readF64((b0 + i) * 8) - u0 * lv)
+                        pb.writeF64((b1 + i) * 8, pb.readF64((b1 + i) * 8) - u1 * lv)
+                        i += 1
+                    }
                 }
-                while c2 < cEnd {
-                    uu = pa.readF64((uBase + c2) * 8)
-                    pa.writeF64((rA + c2) * 8, pa.readF64((rA + c2) * 8) - l0 * uu)
-                    pa.writeF64((rB + c2) * 8, pa.readF64((rB + c2) * 8) - l1 * uu)
-                    c2 += 1
+                c2 += 2
+            }
+            while c2 < cEnd {
+                b0 = c2 * ld
+                for p in range(w1) {
+                    pCol = (c0 + p) * ld; u0 = pb.readF64((b0 + r0 + p) * 8); vu0 = Simd.splat(-u0); i = r0 + w1
+                    while i + 3 < n { Simd.storePtr(pb, b0 + i, Simd.loadPtr(pb, pCol + i).fma(vu0, Simd.loadPtr(pb, b0 + i))); i += 4 }
+                    while i < n { pb.writeF64((b0 + i) * 8, pb.readF64((b0 + i) * 8) - u0 * pb.readF64((pCol + i) * 8)); i += 1 }
                 }
+                c2 += 1
             }
-            i += 2
-        }
-        while i < n {
-            rA = i * ld
-            for p in range(w1) {
-                l0 = pa.readF64((rA + c0 + p) * 8); vl0 = Simd.splat(-l0); uBase = (r0 + p) * ld; c2 = c0 + w1
-                while c2 + 3 < cEnd { Simd.storePtr(pa, rA + c2, Simd.loadPtr(pa, uBase + c2).fma(vl0, Simd.loadPtr(pa, rA + c2))); c2 += 4 }
-                while c2 < cEnd { pa.writeF64((rA + c2) * 8, pa.readF64((rA + c2) * 8) - l0 * pa.readF64((uBase + c2) * 8)); c2 += 1 }
-            }
-            i += 1
         }
     }
     if mRem > 0 {
-        luRecPanel(pa, ld, n, r0 + w1, c0 + w1, w2, pp, useBlas)
-        luApplyPivotsRange(pa, ld, r0 + w1, w2, c0, c0 + w1, pp)
+        luColRecPanel(pb, ld, n, r0 + w1, c0 + w1, w2, pp, useBlas)
+        luColApplyPivots(pb, ld, r0 + w1, w2, c0, c0 + w1, pp)
     }
 }
 
-## Recursive cache-oblivious row-major LU solver A * x = b using Toledo recursive LU, Level-3 CBLAS dtrsm/dgemm, and stride-1 SIMD solves.
+## Blocked+recursive column-major LU solver A * x = b using zero-transpose B = A^T = P * L * U, +8 cache-conflict padding, Level-3 CBLAS, and 8-wide SIMD triangular solves.
 ##
 ## @param aData Contiguous square matrix data [n * n].
 ## @param bData Contiguous RHS vector data [n].
 ## @param n Square system order.
 ## @param xOut Pre-allocated solution float64 buffer [n].
-## @param aWork Pre-allocated float64 scratch buffer [n * n].
+## @param aWork Pre-allocated float64 scratch buffer of length >= n * (n + 8).
 ## @param ipiv Pre-allocated int64 row pivot buffer [n].
 ## @param useBlas When true, dispatches TRSM and Schur GEMM updates to CBLAS Level-3 kernels.
 func luSolveBlockedInto(aData: List<float>, bData: List<float>, n: int, xOut: List<float>, aWork: List<float>, ipiv: List<int>, useBlas: bool) {
-    pa = aWork.cPtr(); px = xOut.cPtr(); pb = bData.cPtr(); pp = ipiv.cPtr()
-    pa.copyFrom(aData.cPtr(), n * n * 8)
-    luRecPanel(pa, n, n, 0, 0, n, pp, useBlas)
-    px.copyFrom(pb, n * 8)
-    for i in range(n) {
-        pRow = pp.readI64(i * 8)
-        if pRow != i {
-            t = px.readF64(i * 8); px.writeF64(i * 8, px.readF64(pRow * 8)); px.writeF64(pRow * 8, t)
-        }
+    ld = n
+    if n >= 64 && (n % 64) == 0 && len(aWork) >= n * (n + 8) { ld = n + 8 }
+    pb = aWork.cPtr(); px = xOut.cPtr(); pA = aData.cPtr(); pp = ipiv.cPtr()
+    if ld != n {
+        for i in range(n) { pb.offset(i * ld * 8).copyFrom(pA.offset(i * n * 8), n * 8) }
+    } else {
+        pb.copyFrom(pA, n * n * 8)
     }
-    for i in range(1, n) {
-        rBase = i * n; vAcc = Simd.splat(0.0); j = 0
-        while j + 3 < i { vAcc = Simd.loadPtr(pa, rBase + j).fma(Simd.loadPtr(px, j), vAcc); j += 4 }
-        s = vAcc.sum()
-        while j < i { s += pa.readF64((rBase + j) * 8) * px.readF64(j * 8); j += 1 }
+    if useBlas {
+        k = 0
+        while k < n {
+            jb = n - k; if jb > 64 { jb = 64 }
+            luColRecPanel(pb, ld, n, k, k, jb, pp, true)
+            if k > 0 { luColApplyPivots(pb, ld, k, jb, 0, k, pp) }
+            rem = n - (k + jb)
+            if rem > 0 {
+                luColApplyPivots(pb, ld, k, jb, k + jb, n, pp)
+                pL11 = pb.offset((k * ld + k) * 8); pB12 = pb.offset(((k + jb) * ld + k) * 8)
+                blasDtrsmRaw(142, 121, 111, 132, rem, jb, 1.0, pL11, ld, pB12, ld)
+                blasDgemmRaw(111, 111, rem, rem, jb, -1.0, pB12, ld, pb.offset((k * ld + k + jb) * 8), ld, 1.0, pb.offset(((k + jb) * ld + k + jb) * 8), ld)
+            }
+            k += jb
+        }
+    } else {
+        luColRecPanel(pb, ld, n, 0, 0, n, pp, false)
+    }
+    px.copyFrom(bData.cPtr(), n * 8)
+    for i in range(n) {
+        cBase = i * ld; v0 = Simd.splat(0.0); v1 = Simd.splat(0.0); j = 0
+        while j + 7 < i {
+            v0 = Simd.loadPtr(pb, cBase + j).fma(Simd.loadPtr(px, j), v0)
+            v1 = Simd.loadPtr(pb, cBase + j + 4).fma(Simd.loadPtr(px, j + 4), v1)
+            j += 8
+        }
+        while j + 3 < i { v0 = Simd.loadPtr(pb, cBase + j).fma(Simd.loadPtr(px, j), v0); j += 4 }
+        s = (v0 + v1).sum()
+        while j < i { s += pb.readF64((cBase + j) * 8) * px.readF64(j * 8); j += 1 }
+        px.writeF64(i * 8, (px.readF64(i * 8) - s) / pb.readF64((cBase + i) * 8))
+    }
+    i = n - 2
+    while i >= 0 {
+        cBase = i * ld; v0 = Simd.splat(0.0); v1 = Simd.splat(0.0); j = i + 1
+        while j + 7 < n {
+            v0 = Simd.loadPtr(pb, cBase + j).fma(Simd.loadPtr(px, j), v0)
+            v1 = Simd.loadPtr(pb, cBase + j + 4).fma(Simd.loadPtr(px, j + 4), v1)
+            j += 8
+        }
+        while j + 3 < n { v0 = Simd.loadPtr(pb, cBase + j).fma(Simd.loadPtr(px, j), v0); j += 4 }
+        s = (v0 + v1).sum()
+        while j < n { s += pb.readF64((cBase + j) * 8) * px.readF64(j * 8); j += 1 }
         px.writeF64(i * 8, px.readF64(i * 8) - s)
+        i -= 1
     }
     i = n - 1
     while i >= 0 {
-        rBase = i * n; vAcc = Simd.splat(0.0); j = i + 1
-        while j + 3 < n { vAcc = Simd.loadPtr(pa, rBase + j).fma(Simd.loadPtr(px, j), vAcc); j += 4 }
-        s = vAcc.sum()
-        while j < n { s += pa.readF64((rBase + j) * 8) * px.readF64(j * 8); j += 1 }
-        px.writeF64(i * 8, (px.readF64(i * 8) - s) / pa.readF64((rBase + i) * 8))
+        pRow = pp.readI64(i * 8)
+        if pRow != i {
+            tv = px.readF64(i * 8); px.writeF64(i * 8, px.readF64(pRow * 8)); px.writeF64(pRow * 8, tv)
+        }
         i -= 1
     }
 }
@@ -2493,13 +2519,13 @@ func choleskyInto(a: NdArray, out: NdArray, ws: LinalgWorkspace) {
     if out.size != n * n { throw Error("choleskyInto output dimension mismatch") }
     aa = a.asContiguous()
     if n >= 32 {
-        ws.ensureSolve(n)
+        if len(ws.vec1) < n { ws.vec1 = listFill(n, 0.0) }
         if blasHasLevel3() {
-            choleskyBlockedInto(aa.data, n, out.data, ws.workA, true)
+            choleskyBlockedInto(aa.data, n, out.data, ws.vec1, true)
             return
         }
         if blasIsAvailable() && blasCholeskyInto(aa, out.data, ws.meta) { return }
-        choleskyBlockedInto(aa.data, n, out.data, ws.workA, false)
+        choleskyBlockedInto(aa.data, n, out.data, ws.vec1, false)
         return
     }
     res = cholesky(aa)

@@ -1536,13 +1536,20 @@ test "up.num: reusable FFT plans, LinalgWorkspace buffer reuse, LazyArray.evalIn
     # Explicit pure-up SIMD path verification (ensures full branch coverage even when native BLAS/Accelerate is active)
     wsB.ensureSolve(nB)
     wsB.ensureQr(nB, nB, false)
-    luSolveBlockedInto(aLuB.data, bLuB.data, nB, xLuB.data, wsB.workA, wsB.ipiv, false)
-    assertTrue(ndMatvec(aLuB, xLuB).allclose(bLuB, 1e-9))
+    # Row-reversed matrix forces partial pivoting (pRow != r) across all recursive/unrolled pivot swaps
+    aLuRev = ndZeros([nB, nB]); bLuRev = ndZeros([nB])
+    for i in range(nB) {
+        srcR = nB - 1 - i
+        bLuRev.data[i] = bLuB.data[srcR]
+        for j in range(nB) { aLuRev.data[i * nB + j] = aLuB.data[srcR * nB + j] }
+    }
+    luSolveBlockedInto(aLuRev.data, bLuRev.data, nB, xLuB.data, wsB.workA, wsB.ipiv, false)
+    assertTrue(ndMatvec(aLuRev, xLuB).allclose(bLuRev, 1e-9))
     choleskyBlockedInto(spdB.data, nB, lB.data, wsB.workA, false)
     assertTrue(ndMatmul(lB, lB.transpose2D()).allclose(spdB, 1e-9))
     qrBlockedInto(aQrB.data, nB, nB, qB.data, rB.data, wsB.workA, wsB.workB, wsB.workLapack, wsB.vec1, false)
     assertTrue(ndMatmul(qB, rB).allclose(aQrB, 1e-9))
-    # Recursive upper-Cholesky split verification (n = 53 > leaf 48)
+    # Recursive lower-Cholesky & padded n=64 LU verification (exercises nb=64 outer block, ld=n+8 padding, and leaf=8 split)
     n53 = 53
     ws53 = LinalgWorkspace(n53)
     m53 = rng.ndRandn([n53, n53])
@@ -1550,6 +1557,28 @@ test "up.num: reusable FFT plans, LinalgWorkspace buffer reuse, LazyArray.evalIn
     l53 = ndZeros([n53, n53])
     choleskyInto(spd53, l53, ws53)
     assertTrue(ndMatmul(l53, l53.transpose2D()).allclose(spd53, 1e-9))
+    n64 = 64
+    ws64 = LinalgWorkspace(n64)
+    a64 = ndAdd(rng.ndRandn([n64, n64]), ndMulScalar(ndEye(n64), 12.0))
+    b64 = rng.ndRandn([n64])
+    x64 = ndZeros([n64])
+    linalgSolveInto(a64, b64, x64, ws64)
+    assertTrue(ndMatvec(a64, x64).allclose(b64, 1e-9))
+    spd64 = ndAdd(ndMatmul(a64.transpose2D(), a64), ndMulScalar(ndEye(n64), 10.0))
+    l64 = ndZeros([n64, n64])
+    choleskyInto(spd64, l64, ws64)
+    assertTrue(ndMatmul(l64, l64.transpose2D()).allclose(spd64, 1e-9))
+    n72 = 72
+    ws72 = LinalgWorkspace(n72)
+    a72 = ndAdd(rng.ndRandn([n72, n72]), ndMulScalar(ndEye(n72), 14.0))
+    b72 = rng.ndRandn([n72])
+    x72 = ndZeros([n72])
+    linalgSolveInto(a72, b72, x72, ws72)
+    assertTrue(ndMatvec(a72, x72).allclose(b72, 1e-9))
+    spd72 = ndAdd(ndMatmul(a72.transpose2D(), a72), ndMulScalar(ndEye(n72), 10.0))
+    l72 = ndZeros([n72, n72])
+    choleskyInto(spd72, l72, ws72)
+    assertTrue(ndMatmul(l72, l72.transpose2D()).allclose(spd72, 1e-9))
     # Edge-case SVD & Eigh + row-broadcast arithmetic coverage
     svdInto(ndMat(3, 1, [3.0, 4.0, 0.0]), ndZeros([3, 1]), ndZeros([1]), ndZeros([1, 1]), ws)
     svdInto(ndZeros([3, 1]), ndZeros([3, 1]), ndZeros([1]), ndZeros([1, 1]), ws)

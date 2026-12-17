@@ -4229,7 +4229,7 @@ Parameters:
 func LinalgWorkspace.ensureSolve(n: int) -> nil
 ```
 
-Ensure scratch buffers for an n x n linear solve.
+Ensure scratch buffers for an n x n linear solve (with +8 column padding to avoid L1 set aliasing on powers of two).
 
 Parameters:
 - `n`: Square system dimension.
@@ -4272,77 +4272,79 @@ Parameters:
 - `n`: Column count.
 - `useLapack`: When true, sizes LAPACK dgesdd_ work arrays.
 
-### `choleskyUpperLeafSimd`
+### `choleskyLowerLeafSimd`
 
 ```up
-func choleskyUpperLeafSimd(pU: Ptr, ld: int, off: int, n: int) -> nil
+func choleskyLowerLeafSimd(pL: Ptr, ld: int, off: int, n: int, colBuf: Ptr) -> nil
 ```
 
-Right-looking row-major upper-triangular Cholesky leaf kernel (U^T * U = A) using 2-row <4 x double> SIMD FMA.
+Right-looking in-place lower-triangular Cholesky leaf kernel (L * L^T = A) using contiguous colBuf and 2-row <4 x double> SIMD FMA.
 
 Parameters:
-- `pU`: Base float64 pointer to full n x n matrix buffer.
+- `pL`: Base float64 pointer to full n x n matrix buffer.
 - `ld`: Leading dimension of matrix buffer.
 - `off`: Diagonal row/column offset of the active block.
 - `n`: Order of the block.
+- `colBuf`: Contiguous float64 scratch pointer of length >= n for the scaled column slice.
 
-### `choleskyUpperRecStep`
+### `choleskyLowerRecStep`
 
 ```up
-func choleskyUpperRecStep(pU: Ptr, ld: int, off: int, n: int) -> nil
+func choleskyLowerRecStep(pL: Ptr, ld: int, off: int, n: int, colBuf: Ptr) -> nil
 ```
 
-Recursive cache-oblivious upper-triangular Cholesky step (U^T * U = A) with Level-3 CBLAS dtrsm/dsyrk and SIMD leaves.
+Recursive cache-oblivious in-place lower-triangular Cholesky step (L * L^T = A) with Level-3 CBLAS dtrsm/dsyrk and SIMD leaves.
 
 Parameters:
-- `pU`: Base float64 pointer to full matrix buffer.
+- `pL`: Base float64 pointer to full matrix buffer.
 - `ld`: Leading dimension of matrix buffer.
 - `off`: Diagonal offset of current subproblem.
 - `n`: Order of current subproblem.
+- `colBuf`: Contiguous float64 scratch pointer of length >= n.
 
 ### `choleskyBlockedInto`
 
 ```up
-func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, uWork: List<float>, useBlas: bool) -> nil
+func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, colWork: List<float>, useBlas: bool) -> nil
 ```
 
-Recursive cache-oblivious row-major Cholesky factorization L * L^T = A using Level-3 CBLAS dtrsm/dsyrk or pure-up SIMD. Factors upper triangle U (U^T * U = A) in uWork using contiguous stride-1 SIMD leaves and Level-3 CBLAS, then cache-tiled transposes U into lower-triangular L in outData while zeroing the strict upper triangle.
+Blocked+recursive in-place lower-triangular Cholesky factorization L * L^T = A using Level-3 CBLAS dtrsm/dsyrk or pure-up SIMD. Factors L directly in place in outData with zero matrix transpose and zero n x n scratch copy, using 64x64 outer panels, recursive leaf-8 diagonal blocks, and contiguous memset zeroing of the strict upper triangle.
 
 Parameters:
 - `aData`: Contiguous symmetric positive definite matrix data [n * n].
 - `n`: Square matrix order.
 - `outData`: Pre-allocated output float64 buffer [n * n] overwritten with lower factor L.
-- `uWork`: Pre-allocated float64 scratch buffer of length >= n * n.
+- `colWork`: Pre-allocated float64 scratch vector of length >= n.
 - `useBlas`: When true, dispatches TRSM and SYRK steps to CBLAS Level-3 kernels.
 
-### `luApplyPivotsRange`
+### `luColApplyPivots`
 
 ```up
-func luApplyPivotsRange(pa: Ptr, ld: int, r0: int, k: int, c0: int, c1: int, pp: Ptr) -> nil
+func luColApplyPivots(pb: Ptr, ld: int, r0: int, k: int, c0: int, c1: int, pp: Ptr) -> nil
 ```
 
-Apply delayed row pivot swaps stored in pp[r0..r0+k) to column slice [c0, c1) using <4 x double> SIMD.
+Apply delayed row pivot swaps stored in pp[r0..r0+k) to column-major matrix B = A^T across columns [c0, c1).
 
 Parameters:
-- `pa`: Base float64 pointer to matrix buffer.
-- `ld`: Leading dimension of matrix buffer.
+- `pb`: Base float64 pointer to column-major matrix B (where column c is stored contiguously at row c * ld).
+- `ld`: Leading dimension (padded stride) of each stored column of B.
 - `r0`: Starting pivot row index.
 - `k`: Number of sequential pivots to apply.
 - `c0`: Inclusive start column index.
 - `c1`: Exclusive end column index.
 - `pp`: Pointer to int64 pivot row indices.
 
-### `luRecPanel`
+### `luColRecPanel`
 
 ```up
-func luRecPanel(pa: Ptr, ld: int, n: int, r0: int, c0: int, w: int, pp: Ptr, useBlas: bool) -> nil
+func luColRecPanel(pb: Ptr, ld: int, n: int, r0: int, c0: int, w: int, pp: Ptr, useBlas: bool) -> nil
 ```
 
-Toledo recursive row-major LU factorization on panel rows [r0..n), cols [c0..c0+w) with SIMD leaves and Level-3 CBLAS.
+Unit-stride column-major Toledo recursive LU panel factorization on B = A^T (B = P * L * U) with <4 x double> SIMD leaves and Level-3 CBLAS.
 
 Parameters:
-- `pa`: Base float64 pointer to matrix buffer.
-- `ld`: Leading dimension of matrix buffer.
+- `pb`: Base float64 pointer to column-major matrix B (row-major A viewed as transposed without copying).
+- `ld`: Padded stride between columns of B.
 - `n`: Total matrix order.
 - `r0`: Starting row offset.
 - `c0`: Starting column offset.
@@ -4356,14 +4358,14 @@ Parameters:
 func luSolveBlockedInto(aData: List<float>, bData: List<float>, n: int, xOut: List<float>, aWork: List<float>, ipiv: List<int>, useBlas: bool) -> nil
 ```
 
-Recursive cache-oblivious row-major LU solver A * x = b using Toledo recursive LU, Level-3 CBLAS dtrsm/dgemm, and stride-1 SIMD solves.
+Blocked+recursive column-major LU solver A * x = b using zero-transpose B = A^T = P * L * U, +8 cache-conflict padding, Level-3 CBLAS, and 8-wide SIMD triangular solves.
 
 Parameters:
 - `aData`: Contiguous square matrix data [n * n].
 - `bData`: Contiguous RHS vector data [n].
 - `n`: Square system order.
 - `xOut`: Pre-allocated solution float64 buffer [n].
-- `aWork`: Pre-allocated float64 scratch buffer [n * n].
+- `aWork`: Pre-allocated float64 scratch buffer of length >= n * (n + 8).
 - `ipiv`: Pre-allocated int64 row pivot buffer [n].
 - `useBlas`: When true, dispatches TRSM and Schur GEMM updates to CBLAS Level-3 kernels.
 
