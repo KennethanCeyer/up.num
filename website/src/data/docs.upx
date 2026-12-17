@@ -353,11 +353,11 @@ export const NUM_DOC_CHAPTERS = [
         ]
     },
     {
-        slug: "stats-rng",
+        slug: "rng",
         group: "Numerical Methods, Stats and Optimization",
-        title: "Probability, Statistical Tests, and RNG",
-        subtitle: "Xoshiro256** Ziggurat, multi-stream PCG64, Normal/t/Chi2 CDFs, and hypothesis tests",
-        description: "Generate bit-reproducible multi-stream random draws, evaluate analytical PDF/CDF/PPF functions, and run Welch t-tests, Chi-squared goodness-of-fit, and Spearman rank correlation.",
+        title: "Random Number Generators",
+        subtitle: "Xoshiro256** Ziggurat and multi-stream PCG64 reproducibility",
+        description: "Generate bit-reproducible multi-stream random draws across OSes and parallel worker threads.",
         sections: [
             {
                 id: "rng-reproducibility",
@@ -375,7 +375,16 @@ export const NUM_DOC_CHAPTERS = [
                 codeTitle: "Multi-stream PCG64 and parallel Xoshiro reproducibility",
                 codeLang: "up",
                 code: "import up.num\n\nfunc main() {\n    a1 = pcgRng(2026, 1).ndUniform([8], 0.0, 1.0)\n    a2 = pcgRng(2026, 1).ndUniform([8], 0.0, 1.0)\n    b1 = pcgRng(2026, 2).ndUniform([8], 0.0, 1.0)\n    print(\"same stream identical:\", a1.allclose(a2, atol = 1e-15), \"different stream:\", !a1.allclose(b1, atol = 1e-6))\n}"
-            },
+            }
+        ]
+    },
+    {
+        slug: "statistics",
+        group: "Numerical Methods, Stats and Optimization",
+        title: "Distributions & Hypothesis Tests",
+        subtitle: "Normal, t, Chi2 PDF/CDF/PPF, Welch t-test, Chi2, and Spearman",
+        description: "Evaluate analytical probability distributions and run Welch t-tests, Chi-squared goodness-of-fit, and Spearman rank correlation.",
+        sections: [
             {
                 id: "distributions-and-tests",
                 heading: "Analytical Distributions and Hypothesis Tests",
@@ -397,11 +406,11 @@ export const NUM_DOC_CHAPTERS = [
         ]
     },
     {
-        slug: "sparse-io",
+        slug: "sparse-matrices",
         group: "Sparse, Performance and Parity",
-        title: "Sparse Matrices, I/O, and Performance",
-        subtitle: "COO triplet assembly, CSR storage, Jacobi-Preconditioned CG, .npy/.npz I/O, and cache/lazy tuning",
-        description: "Assemble sparse PDE operators in COO format, convert to CSR, solve large SPD systems with Conjugate Gradient or Jacobi PCG, exchange .npy/.npz archives with Python, and maximize throughput.",
+        title: "Sparse Matrices",
+        subtitle: "COO triplet assembly, CSR SpMV, and Jacobi-Preconditioned CG",
+        description: "Assemble sparse PDE operators in COO format, convert to CSR, and solve large SPD systems with Conjugate Gradient or Jacobi PCG.",
         sections: [
             {
                 id: "coo-csr-pcg",
@@ -420,7 +429,16 @@ export const NUM_DOC_CHAPTERS = [
                 codeTitle: "COO assembly to CSR and Jacobi-Preconditioned CG solve",
                 codeLang: "up",
                 code: "import up.num\n\nfunc main() {\n    n = 16\n    coo = cooFromTriplets(n, n, List<int>(), List<int>(), List<float>())\n    for i in range(n) {\n        coo.addEntry(i, i, 2.0 + float(i) * 0.5)\n        if i > 0 { coo.addEntry(i, i - 1, -0.5) }\n        if i + 1 < n { coo.addEntry(i, i + 1, -0.5) }\n    }\n    csr = coo.toCsr()\n    rhs = ndOnes([n])\n    x = csr.solvePcg(rhs, tol = 1e-10, maxIter = 500)\n    print(\"nnz:\", csr.nnz(), \"residual:\", formatFloat(csr.spmv(x).sub(rhs).norm(), 10))\n}"
-            },
+            }
+        ]
+    },
+    {
+        slug: "file-io",
+        group: "Sparse, Performance and Parity",
+        title: "NumPy .npy/.npz & CSV I/O",
+        subtitle: "Lossless .npy/.npz binary archives and CSV/TSV exchange",
+        description: "Exchange single arrays and named multi-array datasets directly with Python NumPy via `.npy`, `.npz`, CSV, and TSV.",
+        sections: [
             {
                 id: "npy-npz-interop",
                 heading: "NumPy .npy, .npz Archives, and CSV/TSV Exchange",
@@ -493,9 +511,15 @@ export const NUM_DOC_CHAPTERS = [
     }
 ]
 
+const NUM_DOC_ALIASES = {
+    "stats-rng": "rng",
+    "sparse-io": "sparse-matrices"
+}
+
 export func findNumDocChapter(slug) {
+    const resolved = NUM_DOC_ALIASES[slug] || slug
     for (let i = 0; i < NUM_DOC_CHAPTERS.length; i = i + 1) {
-        if NUM_DOC_CHAPTERS[i].slug === slug {
+        if NUM_DOC_CHAPTERS[i].slug === resolved {
             return NUM_DOC_CHAPTERS[i]
         }
     }

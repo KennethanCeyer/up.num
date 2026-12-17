@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { CodeBlock, CopyButton, SegmentedControl, highlightCode } from 'wrapup'
+import { useEffect, useMemo, useState } from 'react'
+import { CodeBlock, CopyButton, HeadingAnchor, SegmentedControl, highlightCode, scrollToCurrentHash } from 'wrapup'
 import { REFERENCE_ITEMS, REFERENCE_MODULES, REFERENCE_STATS } from '../data/reference.upx'
 
 const KIND_OPTIONS = [
@@ -14,6 +14,10 @@ export func ReferencePage() {
     const [activeModule, setActiveModule] = useState("all")
     const [activeKind, setActiveKind] = useState("all")
     const [query, setQuery] = useState("")
+
+    useEffect(() => {
+        setTimeout(() => { scrollToCurrentHash(88) }, 40)
+    }, [])
 
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase()
@@ -80,10 +84,10 @@ export func ReferencePage() {
 
         <div className="num-ref-list">
             {filtered.map((item) => (
-                <article key={item.id} id={item.id} className="num-ref-card">
+                <article key={item.id} className="num-ref-card">
                     <div className="num-ref-card-head">
                         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", minWidth: 0 }}>
-                            <h2 className="num-h3 num-tnum">{item.name}</h2>
+                            <HeadingAnchor id={item.id} as="h2" title={item.name} className="num-h3 num-tnum">{item.name}</HeadingAnchor>
                             <span className="num-ref-tag">{item.kind}</span>
                             <span className="num-ref-tag">{item.file}:{String(item.line)}</span>
                         </div>
