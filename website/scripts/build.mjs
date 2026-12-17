@@ -33,7 +33,7 @@ async function resolveBundler() {
   }
   fs.mkdirSync(cacheDir, { recursive: true });
   const target = path.join(cacheDir, "uptrans");
-  const resp = await fetch("https://github.com/KennethanCeyer/uptrans/releases/download/v0.1.0/uptrans-linux-x86_64", {
+  const resp = await fetch("https://github.com/KennethanCeyer/uptrans/releases/download/v0.2.0/uptrans-linux-x86_64", {
     redirect: "follow"
   });
   if (!resp.ok) throw new Error("Failed to download uptrans: " + resp.status);
@@ -104,6 +104,17 @@ function injectSeo(templateHtml, route, ssrHtml, meta) {
   return html;
 }
 
+function unescapeHtmlEntities(s) {
+  return String(s)
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&#39;", "'")
+    .replaceAll("&apos;", "'")
+    .replaceAll("&quot;", "\"")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+}
+
 function renderMathInSsrHtml(html) {
   // Render $...$ and $...$ inside text segments outside <pre>, <code>, <script>, <style>, and existing katex tags.
   const tokenRe = /(<(?:pre|code|script|style)\b[^>]*>[\s\S]*?<\/(?:pre|code|script|style)>|<[^>]+>)/gi;
@@ -113,14 +124,14 @@ function renderMathInSsrHtml(html) {
     if (!text || !text.includes("$")) continue;
     text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
       try {
-        return `<span class="num-display-math">${katex.renderToString(tex.trim(), { displayMode: true, throwOnError: false, strict: "ignore" })}</span>`;
+        return `<span class="num-display-math">${katex.renderToString(unescapeHtmlEntities(tex.trim()), { displayMode: true, throwOnError: false, strict: "ignore" })}</span>`;
       } catch {
         return _;
       }
     });
     text = text.replace(/\$([^\s$](?:[^$]*?[^\s$])?)\$/g, (full, tex) => {
       try {
-        return `<span class="num-inline-math">${katex.renderToString(tex.trim(), { displayMode: false, throwOnError: false, strict: "ignore" })}</span>`;
+        return `<span class="num-inline-math">${katex.renderToString(unescapeHtmlEntities(tex.trim()), { displayMode: false, throwOnError: false, strict: "ignore" })}</span>`;
       } catch {
         return full;
       }
