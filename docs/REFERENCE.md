@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 740 exported symbols across 13 modules.
+Complete API reference for `up.num` covering 757 exported symbols across 13 modules.
 
 ## Modules
 
@@ -9,8 +9,8 @@ Complete API reference for `up.num` covering 740 exported symbols across 13 modu
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
 | [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 98 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
 | [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 166 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
-| [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 50 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
-| [Linear Algebra](#linalg) | `src/linalg.up` | 90 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
+| [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 61 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
+| [Linear Algebra](#linalg) | `src/linalg.up` | 96 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
 | [FFT and Spectral Analysis](#fft) | `src/fft.up` | 81 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
 | [Random Number Generation](#random) | `src/random.up` | 43 | Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
 | [Probability Distributions and Statistical Tests](#stats) | `src/stats.up` | 24 | Special functions (lgamma, gammainc, betainc), Normal/Exponential/Student-t/Chi-squared PDF/CDF/PPF, moments, and hypothesis tests (t-tests, chi-squared, Spearman). |
@@ -3578,6 +3578,54 @@ func extScipyDdot64(n: int64, x: Ptr, incx: int64, y: Ptr, incy: int64) -> float
 
 External ILP64 scipy-openblas64 double-precision dot product binding (scipy_cblas_ddot64_).
 
+### `extCblasDtrsm`
+
+```up
+func extCblasDtrsm(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32) -> nil
+```
+
+External LP64 CBLAS triangular matrix solve binding (cblas_dtrsm).
+
+### `extScipyDtrsm64`
+
+```up
+func extScipyDtrsm64(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64) -> nil
+```
+
+External ILP64 scipy-openblas64 triangular matrix solve binding (scipy_cblas_dtrsm64_).
+
+### `extCblasDsyrk`
+
+```up
+func extCblasDsyrk(order: int32, uplo: int32, trans: int32, n: int32, k: int32, alpha: float64, a: Ptr, lda: int32, beta: float64, cBuf: Ptr, ldc: int32) -> nil
+```
+
+External LP64 CBLAS symmetric rank-k update binding (cblas_dsyrk).
+
+### `extScipyDsyrk64`
+
+```up
+func extScipyDsyrk64(order: int32, uplo: int32, trans: int32, n: int64, k: int64, alpha: float64, a: Ptr, lda: int64, beta: float64, cBuf: Ptr, ldc: int64) -> nil
+```
+
+External ILP64 scipy-openblas64 symmetric rank-k update binding (scipy_cblas_dsyrk64_).
+
+### `extCblasDtrmm`
+
+```up
+func extCblasDtrmm(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32) -> nil
+```
+
+External LP64 CBLAS triangular matrix multiply binding (cblas_dtrmm).
+
+### `extScipyDtrmm64`
+
+```up
+func extScipyDtrmm64(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64) -> nil
+```
+
+External ILP64 scipy-openblas64 triangular matrix multiply binding (scipy_cblas_dtrmm64_).
+
 ### `extLapackDgetrf`
 
 ```up
@@ -3760,6 +3808,101 @@ func blasResetProbe() -> nil
 ```
 
 Reset the cached BLAS runtime probe state (useful after changing UP_NUM_NO_BLAS or UP_NUM_BLAS_LIB).
+
+### `blasHasLevel3`
+
+```up
+func blasHasLevel3() -> bool
+```
+
+Return true when Level-3 CBLAS kernels (dgemm, dtrsm, dsyrk, dtrmm) are available.
+
+Returns: True if Level-3 CBLAS blocked decompositions can be invoked.
+
+### `blasDgemmRaw`
+
+```up
+func blasDgemmRaw(ta: int, tb: int, m: int, n: int, k: int, alpha: float, pa: Ptr, lda: int, pb: Ptr, ldb: int, beta: float, pc: Ptr, ldc: int) -> nil
+```
+
+Dispatch raw row-major CBLAS dgemm (C = alpha * op(A) * op(B) + beta * C) across LP64 and ILP64 backends.
+
+Parameters:
+- `ta`: CBLAS transpose code for A (111=NoTrans, 112=Trans).
+- `tb`: CBLAS transpose code for B (111=NoTrans, 112=Trans).
+- `m`: Rows of op(A) and C.
+- `n`: Columns of op(B) and C.
+- `k`: Shared inner dimension.
+- `alpha`: Scalar multiplier for A * B.
+- `pa`: Raw pointer to A.
+- `lda`: Leading dimension of A.
+- `pb`: Raw pointer to B.
+- `ldb`: Leading dimension of B.
+- `beta`: Scalar multiplier for C.
+- `pc`: Raw pointer to C.
+- `ldc`: Leading dimension of C.
+
+### `blasDtrsmRaw`
+
+```up
+func blasDtrsmRaw(sd: int, uplo: int, ta: int, diag: int, m: int, n: int, alpha: float, pa: Ptr, lda: int, pb: Ptr, ldb: int) -> nil
+```
+
+Dispatch raw row-major CBLAS dtrsm triangular solve across LP64 and ILP64 backends.
+
+Parameters:
+- `sd`: CBLAS side code (141=Left, 142=Right).
+- `uplo`: CBLAS triangle code (121=Upper, 122=Lower).
+- `ta`: CBLAS transpose code (111=NoTrans, 112=Trans).
+- `diag`: CBLAS diagonal code (131=NonUnit, 132=Unit).
+- `m`: Rows of B.
+- `n`: Columns of B.
+- `alpha`: Scalar multiplier.
+- `pa`: Raw pointer to triangular matrix A.
+- `lda`: Leading dimension of A.
+- `pb`: Raw pointer to matrix B (overwritten with solution).
+- `ldb`: Leading dimension of B.
+
+### `blasDsyrkRaw`
+
+```up
+func blasDsyrkRaw(uplo: int, trans: int, n: int, k: int, alpha: float, pa: Ptr, lda: int, beta: float, pc: Ptr, ldc: int) -> nil
+```
+
+Dispatch raw row-major CBLAS dsyrk symmetric rank-k update across LP64 and ILP64 backends.
+
+Parameters:
+- `uplo`: CBLAS triangle code (121=Upper, 122=Lower).
+- `trans`: CBLAS transpose code (111=NoTrans, 112=Trans).
+- `n`: Order of symmetric matrix C.
+- `k`: Rank of update.
+- `alpha`: Scalar multiplier for A * A^T.
+- `pa`: Raw pointer to A.
+- `lda`: Leading dimension of A.
+- `beta`: Scalar multiplier for C.
+- `pc`: Raw pointer to C.
+- `ldc`: Leading dimension of C.
+
+### `blasDtrmmRaw`
+
+```up
+func blasDtrmmRaw(sd: int, uplo: int, ta: int, diag: int, m: int, n: int, alpha: float, pa: Ptr, lda: int, pb: Ptr, ldb: int) -> nil
+```
+
+Dispatch raw row-major CBLAS dtrmm triangular matrix multiply across LP64 and ILP64 backends.
+
+Parameters:
+- `sd`: CBLAS side code (141=Left, 142=Right).
+- `uplo`: CBLAS triangle code (121=Upper, 122=Lower).
+- `ta`: CBLAS transpose code (111=NoTrans, 112=Trans).
+- `diag`: CBLAS diagonal code (131=NonUnit, 132=Unit).
+- `m`: Rows of B.
+- `n`: Columns of B.
+- `alpha`: Scalar multiplier.
+- `pa`: Raw pointer to triangular matrix A.
+- `lda`: Leading dimension of A.
+- `pb`: Raw pointer to matrix B (overwritten with product).
+- `ldb`: Leading dimension of B.
 
 ### `blasIsAvailable`
 
@@ -4102,7 +4245,7 @@ Ensure scratch buffers for an m x n QR decomposition.
 Parameters:
 - `m`: Row count.
 - `n`: Column count.
-- `useLapack`: When true, also sizes the LAPACK work array.
+- `useLapack`: When true, also sizes the blocked/LAPACK work arrays.
 
 ### `LinalgWorkspace.ensureEigh`
 
@@ -4128,6 +4271,108 @@ Parameters:
 - `m`: Row count.
 - `n`: Column count.
 - `useLapack`: When true, sizes LAPACK dgesdd_ work arrays.
+
+### `choleskyLeaf`
+
+```up
+func choleskyLeaf(pL: Ptr, ld: int, off: int, n: int) -> nil
+```
+
+Unblocked row-major lower-triangular Cholesky kernel for small leaf blocks [n, n] within leading-dimension ld buffer.
+
+Parameters:
+- `pL`: Base float64 pointer to full n x n matrix buffer.
+- `ld`: Leading dimension of matrix buffer.
+- `off`: Diagonal row/column offset of the active block.
+- `n`: Order of the leaf block.
+
+### `choleskyRecStep`
+
+```up
+func choleskyRecStep(pL: Ptr, ld: int, off: int, n: int, useBlas: bool) -> nil
+```
+
+Recursive cache-oblivious Cholesky step partitioning [n, n] into halves with Level-3 CBLAS dtrsm/dsyrk or pure-up SIMD updates.
+
+Parameters:
+- `pL`: Base float64 pointer to full matrix buffer.
+- `ld`: Leading dimension of matrix buffer.
+- `off`: Diagonal offset of current subproblem.
+- `n`: Order of current subproblem.
+- `useBlas`: When true, dispatches off-diagonal TRSM and trailing SYRK to CBLAS Level-3 kernels.
+
+### `choleskyBlockedInto`
+
+```up
+func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, useBlas: bool) -> nil
+```
+
+Recursive cache-oblivious row-major Cholesky factorization L * L^T = A using Level-3 CBLAS dtrsm/dsyrk or pure-up SIMD.
+
+Parameters:
+- `aData`: Contiguous symmetric positive definite matrix data [n * n].
+- `n`: Square matrix order.
+- `outData`: Pre-allocated output float64 buffer [n * n] overwritten with lower factor L.
+- `useBlas`: When true, dispatches TRSM and SYRK steps to CBLAS Level-3 kernels.
+
+### `luSolveBlockedInto`
+
+```up
+func luSolveBlockedInto(aData: List<float>, bData: List<float>, n: int, xOut: List<float>, aWork: List<float>, ipiv: List<int>, useBlas: bool) -> nil
+```
+
+Blocked right-looking row-major LU solver A * x = b using <4 x double> SIMD panels, Level-3 CBLAS dtrsm/dgemm, and stride-1 SIMD triangular solves.
+
+Parameters:
+- `aData`: Contiguous square matrix data [n * n].
+- `bData`: Contiguous RHS vector data [n].
+- `n`: Square system order.
+- `xOut`: Pre-allocated solution float64 buffer [n].
+- `aWork`: Pre-allocated float64 scratch buffer [n * n].
+- `ipiv`: Pre-allocated int64 row permutation buffer [n].
+- `useBlas`: When true, dispatches trailing panel TRSM and Schur GEMM updates to CBLAS Level-3 kernels.
+
+### `qrApplyBlock`
+
+```up
+func qrApplyBlock(useBlas: bool, transT: int, mRem: int, nRem: int, jb: int, pY: Ptr, ldY: int, pT: Ptr, nb: int, pM: Ptr, ldM: int, pW: Ptr) -> nil
+```
+
+Apply a Compact WY block Householder reflector (I - Y * op(T) * Y^T) to matrix M [mRem, nRem] via Level-3 CBLAS or pure-up SIMD.
+
+Parameters:
+- `useBlas`: When true, dispatches to CBLAS dgemm/dtrmm; otherwise executes pure-up <4 x double> SIMD updates.
+- `transT`: CBLAS transpose code for upper-triangular T (111=NoTrans for Q, 112=Trans for R).
+- `mRem`: Row count of Y and M.
+- `nRem`: Column count of M.
+- `jb`: Block width (columns of Y, order of T).
+- `pY`: Pointer to Y [mRem, jb] with leading dimension ldY.
+- `ldY`: Leading dimension of Y.
+- `pT`: Pointer to upper-triangular T [jb, jb] with leading dimension nb.
+- `nb`: Leading dimension of T.
+- `pM`: Pointer to M [mRem, nRem] with leading dimension ldM (updated in place).
+- `ldM`: Leading dimension of M.
+- `pW`: Scratch buffer pointer of size >= jb * nRem.
+
+### `qrBlockedInto`
+
+```up
+func qrBlockedInto(aData: List<float>, m: int, n: int, qOut: List<float>, rOut: List<float>, yFlat: List<float>, tFlat: List<float>, wFlat: List<float>, zBuf: List<float>, useBlas: bool) -> nil
+```
+
+Blocked Compact WY Householder QR decomposition A = Q * R using <4 x double> SIMD panels and Level-3 CBLAS dgemm/dtrmm.
+
+Parameters:
+- `aData`: Contiguous row-major input matrix data [m * n].
+- `m`: Row count.
+- `n`: Column count.
+- `qOut`: Pre-allocated orthogonal Q buffer [m * m].
+- `rOut`: Pre-allocated upper-triangular R buffer [m * n].
+- `yFlat`: Pre-allocated scratch buffer [m * min(m, n)] for unit-lower reflector blocks Y.
+- `tFlat`: Pre-allocated scratch buffer [32 * (min(m, n) + 32)] for triangular T blocks.
+- `wFlat`: Pre-allocated scratch buffer [32 * max(m, n)] for block GEMM workspace W.
+- `zBuf`: Pre-allocated scratch vector [max(m, n)] for panel updates.
+- `useBlas`: When true, applies Compact WY blocks via Level-3 CBLAS dgemm/dtrmm.
 
 ### `qrSimdInto`
 
@@ -5202,7 +5447,7 @@ Parameters:
 func linalgSolveInto(a: NdArray, b: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil
 ```
 
-Solve A * x = b into pre-allocated vector out [n] reusing a LinalgWorkspace with zero heap allocations on BLAS/LAPACK paths.
+Solve A * x = b into pre-allocated vector out [n] reusing a LinalgWorkspace with zero heap allocations. Uses blocked right-looking row-major LU with <4 x double> SIMD panels and Level-3 CBLAS dtrsm/dgemm (falling back seamlessly to pure-up SIMD trailing updates when BLAS is unavailable).
 
 Parameters:
 - `a`: Square 2D coefficient matrix [n, n].
@@ -5216,7 +5461,7 @@ Parameters:
 func choleskyInto(a: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil
 ```
 
-Compute lower-triangular Cholesky factor L (A = L * L^T) into pre-allocated matrix out [n, n] reusing a LinalgWorkspace.
+Compute lower-triangular Cholesky factor L (A = L * L^T) into pre-allocated matrix out [n, n] reusing a LinalgWorkspace. Uses blocked right-looking row-major Cholesky with <4 x double> SIMD diagonal blocks and Level-3 CBLAS dtrsm/dsyrk.
 
 Parameters:
 - `a`: Square symmetric positive definite 2D matrix [n, n].
@@ -5229,7 +5474,7 @@ Parameters:
 func qrDecompInto(a: NdArray, qOut: NdArray, rOut: NdArray, ws: LinalgWorkspace) -> nil
 ```
 
-Compute Householder QR decomposition A = Q * R into pre-allocated qOut [m, m] and rOut [m, n] reusing a LinalgWorkspace. Uses 4-row <4 x double> SIMD FMA Householder reflectors for m, n <= 192 (beating Netlib Fortran dgeqrf_) and zero-copy LAPACK dgeqrf_/dorgqr_ for larger matrices when available.
+Compute Householder QR decomposition A = Q * R into pre-allocated qOut [m, m] and rOut [m, n] reusing a LinalgWorkspace. Uses Blocked Compact WY Householder QR with <4 x double> SIMD panels and Level-3 CBLAS dgemm/dtrmm for m, n >= 32, and unblocked 4-row SIMD Householder QR for smaller matrices.
 
 Parameters:
 - `a`: Input 2D matrix [m, n].

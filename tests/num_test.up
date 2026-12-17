@@ -4,7 +4,7 @@ import c
 import file
 import os
 import math
-import { CgWorkspace, CsrMatrix, Fft2Plan, FftPlan, LinalgWorkspace, NUM_PI, NdArray, NumRng, betainc, blasBackend, blasCholeskyInto, blasDot, blasEighInto, blasHasDot, blasHasEigh, blasHasQr, blasHasSvd, blasIsAvailable, blasProbeLapackFlags, blasQrInto, blasResetProbe, blasSolveInto, blasSvdInto, blasTransposePtr, blasZeroF64, chi2Cdf, chi2GoodnessOfFit, chi2Pdf, cholesky, choleskyInto, cooFromTriplets, correlate1d, csrCgSolve, csrCgSolveInto, csrFromDense, csvLoad, csvSave, cubicSplineFit, defaultRng, dftDirect, eigh, eighInto, exponCdf, exponPdf, exponPpf, fft, fft2, fftBatchParallel, fftFreq, fftNextPow2, fftShift, fftUnpackR2C1D, fftUnpackR2C2D, fftn, fftwBackend, fftwIsAvailable, fftwResetProbe, gammainc, ifft, ifft2, ifftn, ifftshift, interp1dCubic, interp1dLinear, irfft, irfft2, lgamma, linalgCond, linalgDet, linalgInv, linalgLstsq, linalgMatrixRank, linalgNorm, linalgNormFrob, linalgPinv, linalgSolve, linalgSolveInto, linalgTrace, loadtxt, minimizeBfgs, minimizeBrent, minimizeCg, minimizeGradDescent, minimizeNelderMead, ndAbs, ndAdd, ndAddScalar, ndAll, ndAllClose, ndAny, ndArange, ndArgmax, ndArgmin, ndArgpartition, ndArgsort, ndArgwhere, ndArraySplit, ndAverage, ndBincount, ndBmm, ndBroadcastArrays, ndBroadcastTo, ndCeil, ndChoose, ndClip, ndColumnStack, ndConvolve1D, ndCorrcoef, ndCorrcoefMatrix, ndCorrelate1D, ndCos, ndCosh, ndCovMatrix, ndCumprod, ndCumsum, ndDiag, ndDiff, ndDiffN, ndDigitize, ndDivScalar, ndDot, ndDstack, ndEdiff1d, ndEinsum, ndEq, ndErf, ndExp, ndEye, ndFlatnonzero, ndFloor, ndFma, ndFrom2D, ndFull, ndFullLike, ndGe, ndGradient, ndGt, ndHistogram, ndHistogram2d, ndHsplit, ndHstack, ndIdentity, ndInner, ndInterp, ndIntersect1d, ndIsfinite, ndIsin, ndIsinf, ndIsnan, ndJacobian, ndKron, ndKurtosis, ndLe, ndLinspace, ndLog, ndLog10, ndLog2, ndLogspace, ndLt, ndMaskSelect, ndMat, ndMatmul, ndMatmulInto, ndMatmulPar, ndMatvec, ndMax, ndMean, ndMeanAxis, ndMedian, ndMeshgrid, ndMgrid, ndMin, ndMul, ndMulScalar, ndMultiDot, ndNanToNum, ndNanmax, ndNanmean, ndNanmedian, ndNanmin, ndNanstd, ndNansum, ndNanvar, ndNeg, ndNonzero, ndOnes, ndOnesLike, ndOuter, ndPad1D, ndPad2D, ndPartition, ndPercentile, ndPow, ndPowScalar, ndProd, ndPut, ndRound, ndSearchsorted, ndSelect, ndSetdiff1d, ndSign, ndSin, ndSinh, ndSkew, ndSoftplus, ndSort, ndSplit, ndSqrt, ndStack, ndStd, ndSubScalar, ndSum, ndSumAxis, ndTake, ndTan, ndTanh, ndTensordot, ndTile, ndTri, ndTrimMemory, ndUnion1d, ndUnique, ndUniqueCounts, ndVar, ndVdot, ndVec, ndVsplit, ndVstack, ndWhere, ndZeros, ndZerosLike, ndZscore, normCdf, normPdf, normPpf, npyLoad, npySave, npzLoad, npzSave, odeRk4, odeRk45, odeRk4System, pcgRng, polyder, polyfit, polyint, polyroots, polyval, powerIteration, qrDecomp, qrDecompInto, quadAdaptive, rfft, rfft2, rfftPower, rfftfreq, rootBisect, rootBrentq, rootNewton, savetxt, simpson, spearmanr, svd, svdInto, tCdf, tPdf, toNdArray, trapezoid, trapz, ttest1Samp, ttestInd, upNumVersion, watchArray, watchValue, welchPsd, windowBlackman, windowHamming, windowHann } from mod
+import { CgWorkspace, CsrMatrix, Fft2Plan, FftPlan, LinalgWorkspace, NUM_PI, NdArray, NumRng, betainc, blasBackend, blasCholeskyInto, blasDot, blasEighInto, blasHasDot, blasHasEigh, blasHasLevel3, blasHasQr, blasHasSvd, blasIsAvailable, blasProbeLapackFlags, blasQrInto, blasResetProbe, blasSolveInto, blasSvdInto, blasTransposePtr, blasZeroF64, chi2Cdf, chi2GoodnessOfFit, chi2Pdf, cholesky, choleskyInto, cooFromTriplets, correlate1d, csrCgSolve, csrCgSolveInto, csrFromDense, csvLoad, csvSave, cubicSplineFit, defaultRng, dftDirect, eigh, eighInto, exponCdf, exponPdf, exponPpf, fft, fft2, fftBatchParallel, fftFreq, fftNextPow2, fftShift, fftUnpackR2C1D, fftUnpackR2C2D, fftn, fftwBackend, fftwIsAvailable, fftwResetProbe, gammainc, ifft, ifft2, ifftn, ifftshift, interp1dCubic, interp1dLinear, irfft, irfft2, lgamma, linalgCond, linalgDet, linalgInv, linalgLstsq, linalgMatrixRank, linalgNorm, linalgNormFrob, linalgPinv, linalgSolve, linalgSolveInto, linalgTrace, loadtxt, minimizeBfgs, minimizeBrent, minimizeCg, minimizeGradDescent, minimizeNelderMead, ndAbs, ndAdd, ndAddScalar, ndAll, ndAllClose, ndAny, ndArange, ndArgmax, ndArgmin, ndArgpartition, ndArgsort, ndArgwhere, ndArraySplit, ndAverage, ndBincount, ndBmm, ndBroadcastArrays, ndBroadcastTo, ndCeil, ndChoose, ndClip, ndColumnStack, ndConvolve1D, ndCorrcoef, ndCorrcoefMatrix, ndCorrelate1D, ndCos, ndCosh, ndCovMatrix, ndCumprod, ndCumsum, ndDiag, ndDiff, ndDiffN, ndDigitize, ndDivScalar, ndDot, ndDstack, ndEdiff1d, ndEinsum, ndEq, ndErf, ndExp, ndEye, ndFlatnonzero, ndFloor, ndFma, ndFrom2D, ndFull, ndFullLike, ndGe, ndGradient, ndGt, ndHistogram, ndHistogram2d, ndHsplit, ndHstack, ndIdentity, ndInner, ndInterp, ndIntersect1d, ndIsfinite, ndIsin, ndIsinf, ndIsnan, ndJacobian, ndKron, ndKurtosis, ndLe, ndLinspace, ndLog, ndLog10, ndLog2, ndLogspace, ndLt, ndMaskSelect, ndMat, ndMatmul, ndMatmulInto, ndMatmulPar, ndMatvec, ndMax, ndMean, ndMeanAxis, ndMedian, ndMeshgrid, ndMgrid, ndMin, ndMul, ndMulScalar, ndMultiDot, ndNanToNum, ndNanmax, ndNanmean, ndNanmedian, ndNanmin, ndNanstd, ndNansum, ndNanvar, ndNeg, ndNonzero, ndOnes, ndOnesLike, ndOuter, ndPad1D, ndPad2D, ndPartition, ndPercentile, ndPow, ndPowScalar, ndProd, ndPut, ndRound, ndSearchsorted, ndSelect, ndSetdiff1d, ndSign, ndSin, ndSinh, ndSkew, ndSoftplus, ndSort, ndSplit, ndSqrt, ndStack, ndStd, ndSubScalar, ndSum, ndSumAxis, ndTake, ndTan, ndTanh, ndTensordot, ndTile, ndTri, ndTrimMemory, ndUnion1d, ndUnique, ndUniqueCounts, ndVar, ndVdot, ndVec, ndVsplit, ndVstack, ndWhere, ndZeros, ndZerosLike, ndZscore, normCdf, normPdf, normPpf, npyLoad, npySave, npzLoad, npzSave, odeRk4, odeRk45, odeRk4System, pcgRng, polyder, polyfit, polyint, polyroots, polyval, powerIteration, qrDecomp, qrDecompInto, quadAdaptive, rfft, rfft2, rfftPower, rfftfreq, rootBisect, rootBrentq, rootNewton, savetxt, simpson, spearmanr, svd, svdInto, tCdf, tPdf, toNdArray, trapezoid, trapz, ttest1Samp, ttestInd, upNumVersion, watchArray, watchValue, welchPsd, windowBlackman, windowHamming, windowHann } from mod
 
 func assertNear(a: float, b: float, tol: float) -> nil {
     if abs(a - b) > tol {
@@ -1502,4 +1502,37 @@ test "up.num: reusable FFT plans, LinalgWorkspace buffer reuse, LazyArray.evalIn
     try { CsrMatrix(2, 2, [1.0], [0], [0, 5, 1]).validateIndices() } catch e { badCnt += 1 }
     try { CsrMatrix(2, 2, [1.0], [9], [0, 1, 1]).validateIndices() } catch e { badCnt += 1 }
     assertEq(badCnt, 26)
+
+    # 5. Blocked/recursive linear algebra paths (n = 37 > 32, exercises SIMD + scalar tail + pivoting + multi-block paths)
+    nB = 37
+    wsB = LinalgWorkspace(nB)
+    # Non-diagonally-dominant shifted matrix guarantees partial-pivoting row swaps (pRow != col)
+    aLuB = rng.ndRandn([nB, nB])
+    for i in range(nB) { aLuB.data[i * nB + ((i + 1) % nB)] += 12.0 }
+    bLuB = rng.ndRandn([nB])
+    xLuB = ndZeros([nB])
+    linalgSolveInto(aLuB, bLuB, xLuB, wsB)
+    assertTrue(ndMatvec(aLuB, xLuB).allclose(bLuB, 1e-9))
+    mSpdB = rng.ndRandn([nB, nB])
+    spdB = ndAdd(ndMatmul(mSpdB.transpose2D(), mSpdB), ndMulScalar(ndEye(nB), 8.0))
+    lB = ndZeros([nB, nB])
+    choleskyInto(spdB, lB, wsB)
+    assertTrue(ndMatmul(lB, lB.transpose2D()).allclose(spdB, 1e-9))
+    aQrB = rng.ndRandn([nB, nB])
+    qB = ndZeros([nB, nB]); rB = ndZeros([nB, nB])
+    qrDecompInto(aQrB, qB, rB, wsB)
+    assertTrue(ndMatmul(qB, rB).allclose(aQrB, 1e-9))
+    assertTrue(ndMatmul(qB.transpose2D(), qB).allclose(ndEye(nB), 1e-9))
+    # Zero column guard in blocked QR
+    aQrZ = aQrB.clone()
+    for i in range(nB) { aQrZ.data[i * nB + 2] = 0.0 }
+    qrDecompInto(aQrZ, qB, rB, wsB)
+    assertTrue(ndMatmul(qB, rB).allclose(aQrZ, 1e-9))
+    # Singular & non-SPD guard branches in blocked kernels
+    blkErr = 0
+    try { linalgSolveInto(ndZeros([nB, nB]), ndOnes([nB]), xLuB, wsB) } catch e { blkErr += 1 }
+    try { choleskyInto(ndMulScalar(ndEye(nB), -1.0), lB, wsB) } catch e { blkErr += 1 }
+    assertEq(blkErr, 2)
+    _ = blasHasLevel3()
+    _ = ndTrimMemory()
 }

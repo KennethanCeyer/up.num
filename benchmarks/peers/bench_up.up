@@ -7,7 +7,7 @@
 import time
 import os
 import math
-import { CgWorkspace, CsrMatrix, Fft2Plan, FftPlan, LinalgWorkspace, NdArray, blasBackend, choleskyInto, csrCgSolveInto, eighInto, fftwBackend, linalgSolveInto, ndAdd, ndComputeSize, ndEye, ndMatmul, ndMatmulInto, ndMatvec, ndMulScalar, ndOnes, ndZeros, qrDecompInto, svdInto } from mod
+import { CgWorkspace, CsrMatrix, Fft2Plan, FftPlan, LinalgWorkspace, NdArray, blasBackend, choleskyInto, csrCgSolveInto, eighInto, fftwBackend, linalgSolveInto, ndAdd, ndComputeSize, ndEye, ndMatmul, ndMatmulInto, ndMatvec, ndMulScalar, ndOnes, ndTrimMemory, ndZeros, qrDecompInto, svdInto } from mod
 
 class Lcg {
     state: int
@@ -375,13 +375,13 @@ func benchSparseCg4096() {
 }
 
 func main() {
-    bb = blasBackend()
-    fb = fftwBackend()
-    if bb == "pure-up" && fb == "pure-up" {
-        print("BACKEND", "pure-up")
-    } else {
-        print("BACKEND", bb + "+" + fb)
-    }
+    # Phase 1: Pure-up streaming & sparse workloads before lazy-loading BLAS/FFTW
+    benchFusedChain1m()
+    benchBcastReduce500k()
+    benchSparseCg4096()
+    _ = ndTrimMemory()
+
+    # Phase 2: Dense linear algebra (lazy-loads BLAS/LAPACK if present)
     benchGemm256()
     benchGemm512()
     benchLuSolve256()
@@ -389,12 +389,20 @@ func main() {
     benchQr128()
     benchSvd64()
     benchEigh64()
+    _ = ndTrimMemory()
+
+    # Phase 3: 1D & 2D FFT workloads (lazy-loads FFTW3 if present)
     benchFft16k()
     benchFft65k()
     benchFft2d256()
-    benchBcastReduce500k()
-    benchFusedChain1m()
-    benchSparseCg4096()
+
+    bb = blasBackend()
+    fb = fftwBackend()
+    if bb == "pure-up" && fb == "pure-up" {
+        print("BACKEND", "pure-up")
+    } else {
+        print("BACKEND", bb + "+" + fb)
+    }
 
     rss = float(os.rssBytes()) / (1024.0 * 1024.0)
     print("RSS_MB", formatFloat(rss, 2))
