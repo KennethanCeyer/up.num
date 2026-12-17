@@ -2,8 +2,8 @@
 
 export const REFERENCE_STATS = {
     "moduleCount": 13,
-    "totalSymbols": 759,
-    "documentedSymbols": 759,
+    "totalSymbols": 762,
+    "documentedSymbols": 762,
     "coveragePct": 100
 }
 
@@ -41,7 +41,7 @@ export const REFERENCE_MODULES = [
         "file": "src/linalg.up",
         "title": "Linear Algebra",
         "summary": "Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers.",
-        "count": 98
+        "count": 101
     },
     {
         "id": "fft",
@@ -7220,7 +7220,7 @@ export const REFERENCE_ITEMS = [
         "kind": "method",
         "name": "LinalgWorkspace.ensureSolve",
         "signature": "func LinalgWorkspace.ensureSolve(n: int) -> nil",
-        "summary": "Ensure scratch buffers for an n x n linear solve (with +8 column padding to avoid L1 set aliasing on powers of two).",
+        "summary": "Ensure scratch buffers for an n x n linear solve.",
         "params": [
             {
                 "name": "n",
@@ -7312,35 +7312,27 @@ export const REFERENCE_ITEMS = [
         "fields": []
     },
     {
-        "id": "linalg-choleskylowerleafsimd",
+        "id": "linalg-choleskytileuppersimd",
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 115,
+        "line": 113,
         "kind": "func",
-        "name": "choleskyLowerLeafSimd",
-        "signature": "func choleskyLowerLeafSimd(pL: Ptr, ld: int, off: int, n: int, colBuf: Ptr) -> nil",
-        "summary": "Right-looking in-place lower-triangular Cholesky leaf kernel (L * L^T = A) using contiguous colBuf and 2-row <4 x double> SIMD FMA.",
+        "name": "choleskyTileUpperSimd",
+        "signature": "func choleskyTileUpperSimd(pU: Ptr, n: int, invD: Ptr) -> nil",
+        "summary": "Right-looking 4-row <4 x double> SIMD upper Cholesky factorization on a contiguous L1-resident tile [n, n], recording reciprocal diagonals into invD.",
         "params": [
             {
-                "name": "pL",
-                "desc": "Base float64 pointer to full n x n matrix buffer."
-            },
-            {
-                "name": "ld",
-                "desc": "Leading dimension of matrix buffer."
-            },
-            {
-                "name": "off",
-                "desc": "Diagonal row/column offset of the active block."
+                "name": "pU",
+                "desc": "Pointer to contiguous square tile buffer [n * n] holding upper-triangle input (overwritten with U where U^T * U = A)."
             },
             {
                 "name": "n",
-                "desc": "Order of the block."
+                "desc": "Order of the tile (<= 32)."
             },
             {
-                "name": "colBuf",
-                "desc": "Contiguous float64 scratch pointer of length >= n for the scaled column slice."
+                "name": "invD",
+                "desc": "Output pointer [n] receiving 1.0 / U[k, k] for division-free triangular solves."
             }
         ],
         "returns": "",
@@ -7348,35 +7340,79 @@ export const REFERENCE_ITEMS = [
         "fields": []
     },
     {
-        "id": "linalg-choleskylowerrecstep",
+        "id": "linalg-choleskytrsmrightsimd",
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 164,
+        "line": 169,
         "kind": "func",
-        "name": "choleskyLowerRecStep",
-        "signature": "func choleskyLowerRecStep(pL: Ptr, ld: int, off: int, n: int, colBuf: Ptr) -> nil",
-        "summary": "Recursive cache-oblivious in-place lower-triangular Cholesky step (L * L^T = A) with Level-3 CBLAS dtrsm/dsyrk and SIMD leaves.",
+        "name": "choleskyTrsmRightSimd",
+        "signature": "func choleskyTrsmRightSimd(rem: int, jb: int, pU11: Ptr, invD: Ptr, pX: Ptr, ldx: int) -> nil",
+        "summary": "Division-free 4-row 8-wide <4 x double> SIMD right-triangular solve X * U = X using L1-resident U = L^T and precomputed invD.",
         "params": [
             {
-                "name": "pL",
-                "desc": "Base float64 pointer to full matrix buffer."
+                "name": "rem",
+                "desc": "Row count of panel X."
             },
             {
-                "name": "ld",
-                "desc": "Leading dimension of matrix buffer."
+                "name": "jb",
+                "desc": "Block width (order of upper-triangular U)."
             },
             {
-                "name": "off",
-                "desc": "Diagonal offset of current subproblem."
+                "name": "pU11",
+                "desc": "Pointer to contiguous upper-triangular U [jb * jb]."
             },
             {
-                "name": "n",
-                "desc": "Order of current subproblem."
+                "name": "invD",
+                "desc": "Pointer to precomputed reciprocal diagonals [jb]."
             },
             {
-                "name": "colBuf",
-                "desc": "Contiguous float64 scratch pointer of length >= n."
+                "name": "pX",
+                "desc": "Pointer to panel X [rem, jb] (updated in place)."
+            },
+            {
+                "name": "ldx",
+                "desc": "Leading dimension of X."
+            }
+        ],
+        "returns": "",
+        "example": "",
+        "fields": []
+    },
+    {
+        "id": "linalg-choleskysyrklowersimd",
+        "module": "linalg",
+        "moduleTitle": "Linear Algebra",
+        "file": "src/linalg.up",
+        "line": 232,
+        "kind": "func",
+        "name": "choleskySyrkLowerSimd",
+        "signature": "func choleskySyrkLowerSimd(rem: int, jb: int, pA: Ptr, lda: int, pC: Ptr, ldc: int) -> nil",
+        "summary": "Pure-up 4-way <4 x double> SIMD lower-triangular symmetric rank-k update C -= A * A^T for small trailing blocks and pure-up fallback.",
+        "params": [
+            {
+                "name": "rem",
+                "desc": "Order of lower-triangular trailing block C."
+            },
+            {
+                "name": "jb",
+                "desc": "Inner rank dimension of A [rem, jb]."
+            },
+            {
+                "name": "pA",
+                "desc": "Pointer to panel A [rem, jb]."
+            },
+            {
+                "name": "lda",
+                "desc": "Leading dimension of A."
+            },
+            {
+                "name": "pC",
+                "desc": "Pointer to lower-triangular C [rem, rem] (updated in place)."
+            },
+            {
+                "name": "ldc",
+                "desc": "Leading dimension of C."
             }
         ],
         "returns": "",
@@ -7388,11 +7424,11 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 183,
+        "line": 276,
         "kind": "func",
         "name": "choleskyBlockedInto",
-        "signature": "func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, colWork: List<float>, useBlas: bool) -> nil",
-        "summary": "Blocked+recursive in-place lower-triangular Cholesky factorization L * L^T = A using Level-3 CBLAS dtrsm/dsyrk or pure-up SIMD. Factors L directly in place in outData with zero matrix transpose and zero n x n scratch copy, using 64x64 outer panels, recursive leaf-8 diagonal blocks, and contiguous memset zeroing of the strict upper triangle.",
+        "signature": "func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, tileWork: List<float>, useBlas: bool) -> nil",
+        "summary": "In-place blocked lower-triangular Cholesky factorization L * L^T = A with L1-tiled 32x32 SIMD leaves, division-free SIMD TRSM, and Level-3 CBLAS dsyrk. Eliminates both full-matrix transposes and tiny recursive BLAS calls, invoking at most floor(n/32) large CBLAS dsyrk updates.",
         "params": [
             {
                 "name": "aData",
@@ -7407,12 +7443,12 @@ export const REFERENCE_ITEMS = [
                 "desc": "Pre-allocated output float64 buffer [n * n] overwritten with lower factor L."
             },
             {
-                "name": "colWork",
-                "desc": "Pre-allocated float64 scratch vector of length >= n."
+                "name": "tileWork",
+                "desc": "Pre-allocated float64 scratch buffer of length >= 1056 (holds 32x32 tile + 32 reciprocal diagonals)."
             },
             {
                 "name": "useBlas",
-                "desc": "When true, dispatches TRSM and SYRK steps to CBLAS Level-3 kernels."
+                "desc": "When true, dispatches trailing symmetric rank-k updates (rem >= 48) to CBLAS dsyrk."
             }
         ],
         "returns": "",
@@ -7424,11 +7460,11 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 213,
+        "line": 312,
         "kind": "func",
         "name": "luColApplyPivots",
         "signature": "func luColApplyPivots(pb: Ptr, ld: int, r0: int, k: int, c0: int, c1: int, pp: Ptr) -> nil",
-        "summary": "Apply delayed row pivot swaps stored in pp[r0..r0+k) to column-major matrix B = A^T across columns [c0, c1).",
+        "summary": "Apply delayed row pivot swaps stored in pp[r0..r0+k) to column-major matrix B = A^T across columns [c0, c1) in 16-column L1-resident tiles.",
         "params": [
             {
                 "name": "pb",
@@ -7436,7 +7472,7 @@ export const REFERENCE_ITEMS = [
             },
             {
                 "name": "ld",
-                "desc": "Leading dimension (padded stride) of each stored column of B."
+                "desc": "Leading dimension of each stored column of B."
             },
             {
                 "name": "r0",
@@ -7464,15 +7500,95 @@ export const REFERENCE_ITEMS = [
         "fields": []
     },
     {
+        "id": "linalg-lucoltrsmsimd",
+        "module": "linalg",
+        "moduleTitle": "Linear Algebra",
+        "file": "src/linalg.up",
+        "line": 345,
+        "kind": "func",
+        "name": "luColTrsmSimd",
+        "signature": "func luColTrsmSimd(w2: int, w1: int, pL11: Ptr, pB12: Ptr, ld: int) -> nil",
+        "summary": "Pure-up 4-column <4 x double> SIMD unit-lower triangular solve L11 * X = B12 on column-major panels.",
+        "params": [
+            {
+                "name": "w2",
+                "desc": "Number of RHS columns in B12."
+            },
+            {
+                "name": "w1",
+                "desc": "Order of unit-lower triangular L11."
+            },
+            {
+                "name": "pL11",
+                "desc": "Pointer to unit-lower triangular L11."
+            },
+            {
+                "name": "pB12",
+                "desc": "Pointer to RHS panel B12 (updated in place)."
+            },
+            {
+                "name": "ld",
+                "desc": "Leading dimension between columns."
+            }
+        ],
+        "returns": "",
+        "example": "",
+        "fields": []
+    },
+    {
+        "id": "linalg-lucolgemm4x8simd",
+        "module": "linalg",
+        "moduleTitle": "Linear Algebra",
+        "file": "src/linalg.up",
+        "line": 392,
+        "kind": "func",
+        "name": "luColGemm4x8Simd",
+        "signature": "func luColGemm4x8Simd(w2: int, mRem: int, w1: int, pU: Ptr, pL: Ptr, pC: Ptr, ld: int) -> nil",
+        "summary": "Pure-up 4x8 register-blocked <4 x double> FMA Schur complement update C -= L * U on column-major panels.",
+        "params": [
+            {
+                "name": "w2",
+                "desc": "Number of columns in U and C."
+            },
+            {
+                "name": "mRem",
+                "desc": "Number of rows in L and C."
+            },
+            {
+                "name": "w1",
+                "desc": "Inner contraction width."
+            },
+            {
+                "name": "pU",
+                "desc": "Pointer to upper factor block U [w2, w1]."
+            },
+            {
+                "name": "pL",
+                "desc": "Pointer to lower factor block L [w1, mRem]."
+            },
+            {
+                "name": "pC",
+                "desc": "Pointer to trailing block C [w2, mRem] (updated in place)."
+            },
+            {
+                "name": "ld",
+                "desc": "Leading dimension between columns."
+            }
+        ],
+        "returns": "",
+        "example": "",
+        "fields": []
+    },
+    {
         "id": "linalg-lucolrecpanel",
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 248,
+        "line": 463,
         "kind": "func",
         "name": "luColRecPanel",
-        "signature": "func luColRecPanel(pb: Ptr, ld: int, n: int, r0: int, c0: int, w: int, pp: Ptr, useBlas: bool) -> nil",
-        "summary": "Unit-stride column-major Toledo recursive LU panel factorization on B = A^T (B = P * L * U) with <4 x double> SIMD leaves and Level-3 CBLAS.",
+        "signature": "func luColRecPanel(pb: Ptr, ld: int, n: int, r0: int, c0: int, w: int, pp: Ptr) -> nil",
+        "summary": "Unit-stride column-major Toledo recursive LU panel factorization on B = A^T (B = P * L * U) using 100% pure-up 4x8 SIMD internally. Eliminates all small recursive BLAS dispatch overhead inside each panel while retaining cache-oblivious register reuse.",
         "params": [
             {
                 "name": "pb",
@@ -7480,7 +7596,7 @@ export const REFERENCE_ITEMS = [
             },
             {
                 "name": "ld",
-                "desc": "Padded stride between columns of B."
+                "desc": "Stride between columns of B."
             },
             {
                 "name": "n",
@@ -7501,10 +7617,6 @@ export const REFERENCE_ITEMS = [
             {
                 "name": "pp",
                 "desc": "Pointer to int64 pivot row indices."
-            },
-            {
-                "name": "useBlas",
-                "desc": "When true, dispatches TRSM and Schur GEMM updates to CBLAS Level-3 kernels."
             }
         ],
         "returns": "",
@@ -7516,11 +7628,11 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 374,
+        "line": 546,
         "kind": "func",
         "name": "luSolveBlockedInto",
         "signature": "func luSolveBlockedInto(aData: List<float>, bData: List<float>, n: int, xOut: List<float>, aWork: List<float>, ipiv: List<int>, useBlas: bool) -> nil",
-        "summary": "Blocked+recursive column-major LU solver A * x = b using zero-transpose B = A^T = P * L * U, +8 cache-conflict padding, Level-3 CBLAS, and 8-wide SIMD triangular solves.",
+        "summary": "Blocked+recursive column-major LU solver A * x = b using zero-transpose B = A^T = P * L * U, pure-up SIMD panels, outer Level-3 CBLAS, and 8-wide SIMD triangular solves. Uses 48-wide panels factored via pure-up Toledo 4x8 SIMD recursion and dispatches only large trailing updates (rem >= 64) to CBLAS dtrsm/dgemm.",
         "params": [
             {
                 "name": "aData",
@@ -7540,7 +7652,7 @@ export const REFERENCE_ITEMS = [
             },
             {
                 "name": "aWork",
-                "desc": "Pre-allocated float64 scratch buffer of length >= n * (n + 8)."
+                "desc": "Pre-allocated float64 scratch buffer of length >= n * n."
             },
             {
                 "name": "ipiv",
@@ -7548,7 +7660,7 @@ export const REFERENCE_ITEMS = [
             },
             {
                 "name": "useBlas",
-                "desc": "When true, dispatches TRSM and Schur GEMM updates to CBLAS Level-3 kernels."
+                "desc": "When true, dispatches large trailing updates (rem >= 64) to CBLAS Level-3 kernels."
             }
         ],
         "returns": "",
@@ -7560,7 +7672,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 452,
+        "line": 619,
         "kind": "func",
         "name": "qrApplyBlock",
         "signature": "func qrApplyBlock(useBlas: bool, transT: int, mRem: int, nRem: int, jb: int, pY: Ptr, ldY: int, pT: Ptr, nb: int, pM: Ptr, ldM: int, pW: Ptr) -> nil",
@@ -7624,7 +7736,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 519,
+        "line": 686,
         "kind": "func",
         "name": "qrBlockedInto",
         "signature": "func qrBlockedInto(aData: List<float>, m: int, n: int, qOut: List<float>, rOut: List<float>, yFlat: List<float>, tFlat: List<float>, wFlat: List<float>, zBuf: List<float>, useBlas: bool) -> nil",
@@ -7680,7 +7792,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 614,
+        "line": 781,
         "kind": "func",
         "name": "qrSimdInto",
         "signature": "func qrSimdInto(aData: List<float>, m: int, n: int, qOut: List<float>, rOut: List<float>, vsFlat: List<float>, betas: List<float>, vBuf: List<float>, wBuf: List<float>) -> nil",
@@ -7732,7 +7844,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 826,
+        "line": 993,
         "kind": "func",
         "name": "eighSimdCore",
         "signature": "func eighSimdCore(aData: List<float>, n: int, valsOut: List<float>, vecsOut: List<float>, zFlat: List<float>, qFlat: List<float>, eBuf: List<float>, orderBuf: List<int>, writeCols: bool) -> nil",
@@ -7784,7 +7896,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1030,
+        "line": 1197,
         "kind": "func",
         "name": "ndMatmulInto",
         "signature": "func ndMatmulInto(a: NdArray, b: NdArray, out: NdArray) -> nil",
@@ -7812,7 +7924,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1054,
+        "line": 1221,
         "kind": "func",
         "name": "ndDot",
         "signature": "func ndDot(a: NdArray, b: NdArray) -> float",
@@ -7836,7 +7948,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1069,
+        "line": 1236,
         "kind": "func",
         "name": "ndOuter",
         "signature": "func ndOuter(a: NdArray, b: NdArray) -> NdArray",
@@ -7860,7 +7972,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1090,
+        "line": 1257,
         "kind": "func",
         "name": "ndMatvec",
         "signature": "func ndMatvec(a: NdArray, x: NdArray) -> NdArray",
@@ -7884,7 +7996,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1139,
+        "line": 1306,
         "kind": "func",
         "name": "ndGemmStripPtr",
         "signature": "func ndGemmStripPtr(pa: Ptr, pb: Ptr, pc: Ptr, r0: int, r1: int, k: int, n: int) -> int",
@@ -7928,7 +8040,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1168,
+        "line": 1335,
         "kind": "func",
         "name": "ndMatmul",
         "signature": "func ndMatmul(a: NdArray, b: NdArray) -> NdArray",
@@ -7952,7 +8064,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1259,
+        "line": 1426,
         "kind": "func",
         "name": "ndMatmulPar",
         "signature": "func ndMatmulPar(a: NdArray, b: NdArray, workers: int) -> NdArray",
@@ -7980,7 +8092,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1296,
+        "line": 1463,
         "kind": "func",
         "name": "ndBmm",
         "signature": "func ndBmm(a: NdArray, b: NdArray) -> NdArray",
@@ -8004,7 +8116,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1327,
+        "line": 1494,
         "kind": "func",
         "name": "ndKron",
         "signature": "func ndKron(a: NdArray, b: NdArray) -> NdArray",
@@ -8028,7 +8140,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1348,
+        "line": 1515,
         "kind": "class",
         "name": "LuResult",
         "signature": "class LuResult",
@@ -8056,7 +8168,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1358,
+        "line": 1525,
         "kind": "method",
         "name": "LuResult.init",
         "signature": "func LuResult.init(lu: NdArray, piv: List<int>, sign: float) -> LuResult",
@@ -8084,7 +8196,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1369,
+        "line": 1536,
         "kind": "func",
         "name": "luDecomp",
         "signature": "func luDecomp(a: NdArray) -> LuResult",
@@ -8104,7 +8216,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1431,
+        "line": 1598,
         "kind": "func",
         "name": "linalgDet",
         "signature": "func linalgDet(a: NdArray) -> float",
@@ -8124,7 +8236,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1456,
+        "line": 1623,
         "kind": "func",
         "name": "linalgSolve",
         "signature": "func linalgSolve(a: NdArray, b: NdArray) -> NdArray",
@@ -8148,7 +8260,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1491,
+        "line": 1658,
         "kind": "func",
         "name": "linalgInv",
         "signature": "func linalgInv(a: NdArray) -> NdArray",
@@ -8168,7 +8280,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1553,
+        "line": 1720,
         "kind": "func",
         "name": "cholesky",
         "signature": "func cholesky(a: NdArray) -> NdArray",
@@ -8188,7 +8300,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1598,
+        "line": 1765,
         "kind": "class",
         "name": "QrResult",
         "signature": "class QrResult",
@@ -8212,7 +8324,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1606,
+        "line": 1773,
         "kind": "method",
         "name": "QrResult.init",
         "signature": "func QrResult.init(q: NdArray, r: NdArray) -> QrResult",
@@ -8236,7 +8348,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1616,
+        "line": 1783,
         "kind": "func",
         "name": "qrDecomp",
         "signature": "func qrDecomp(a: NdArray) -> QrResult",
@@ -8256,7 +8368,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1632,
+        "line": 1799,
         "kind": "func",
         "name": "linalgLstsq",
         "signature": "func linalgLstsq(a: NdArray, b: NdArray) -> NdArray",
@@ -8280,7 +8392,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1651,
+        "line": 1818,
         "kind": "class",
         "name": "EighResult",
         "signature": "class EighResult",
@@ -8304,7 +8416,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1659,
+        "line": 1826,
         "kind": "method",
         "name": "EighResult.init",
         "signature": "func EighResult.init(vals: NdArray, vecs: NdArray) -> EighResult",
@@ -8328,7 +8440,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1669,
+        "line": 1836,
         "kind": "func",
         "name": "eigh",
         "signature": "func eigh(a: NdArray) -> EighResult",
@@ -8348,7 +8460,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1684,
+        "line": 1851,
         "kind": "class",
         "name": "SvdResult",
         "signature": "class SvdResult",
@@ -8376,7 +8488,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1694,
+        "line": 1861,
         "kind": "method",
         "name": "SvdResult.init",
         "signature": "func SvdResult.init(u: NdArray, s: NdArray, vt: NdArray) -> SvdResult",
@@ -8404,7 +8516,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1705,
+        "line": 1872,
         "kind": "func",
         "name": "svd",
         "signature": "func svd(a: NdArray) -> SvdResult",
@@ -8424,7 +8536,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1723,
+        "line": 1890,
         "kind": "func",
         "name": "linalgPinv",
         "signature": "func linalgPinv(a: NdArray, rcond: float) -> NdArray",
@@ -8448,7 +8560,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1745,
+        "line": 1912,
         "kind": "func",
         "name": "linalgMatrixRank",
         "signature": "func linalgMatrixRank(a: NdArray, tol: float) -> int",
@@ -8472,7 +8584,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1758,
+        "line": 1925,
         "kind": "func",
         "name": "linalgCond",
         "signature": "func linalgCond(a: NdArray) -> float",
@@ -8492,7 +8604,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1771,
+        "line": 1938,
         "kind": "func",
         "name": "linalgNormFrob",
         "signature": "func linalgNormFrob(a: NdArray) -> float",
@@ -8512,7 +8624,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1782,
+        "line": 1949,
         "kind": "method",
         "name": "NdArray.matmul",
         "signature": "func NdArray.matmul(other: NdArray) -> NdArray",
@@ -8532,7 +8644,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1788,
+        "line": 1955,
         "kind": "method",
         "name": "NdArray.dot",
         "signature": "func NdArray.dot(other: NdArray) -> float",
@@ -8552,7 +8664,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1797,
+        "line": 1964,
         "kind": "func",
         "name": "linalgTrace",
         "signature": "func linalgTrace(a: NdArray) -> float",
@@ -8572,7 +8684,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1809,
+        "line": 1976,
         "kind": "func",
         "name": "linalgNorm",
         "signature": "func linalgNorm(a: NdArray, ord: str) -> float",
@@ -8596,7 +8708,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1833,
+        "line": 2000,
         "kind": "class",
         "name": "PowerIterResult",
         "signature": "class PowerIterResult",
@@ -8624,7 +8736,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1843,
+        "line": 2010,
         "kind": "method",
         "name": "PowerIterResult.init",
         "signature": "func PowerIterResult.init(eigenvalue: float, eigenvector: NdArray, iterations: int) -> PowerIterResult",
@@ -8652,7 +8764,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1859,
+        "line": 2026,
         "kind": "func",
         "name": "powerIteration",
         "signature": "func powerIteration(a: NdArray, tol: float, maxIter: int) -> PowerIterResult",
@@ -8680,7 +8792,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1892,
+        "line": 2059,
         "kind": "func",
         "name": "ndInner",
         "signature": "func ndInner(a: NdArray, b: NdArray) -> NdArray",
@@ -8704,7 +8816,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1907,
+        "line": 2074,
         "kind": "func",
         "name": "ndVdot",
         "signature": "func ndVdot(a: NdArray, b: NdArray) -> float",
@@ -8728,7 +8840,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1916,
+        "line": 2083,
         "kind": "func",
         "name": "ndCross",
         "signature": "func ndCross(a: NdArray, b: NdArray) -> NdArray",
@@ -8752,7 +8864,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1932,
+        "line": 2099,
         "kind": "func",
         "name": "ndTensordot",
         "signature": "func ndTensordot(a: NdArray, b: NdArray, axes: int = 1) -> NdArray",
@@ -8780,7 +8892,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 1984,
+        "line": 2151,
         "kind": "func",
         "name": "ndEinsum",
         "signature": "func ndEinsum(subscripts: str, a: NdArray, b: NdArray) -> NdArray",
@@ -8808,7 +8920,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2034,
+        "line": 2201,
         "kind": "func",
         "name": "ndMultiDot",
         "signature": "func ndMultiDot(mats: List<NdArray>) -> NdArray",
@@ -8828,7 +8940,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2049,
+        "line": 2216,
         "kind": "func",
         "name": "ndMatrixPower",
         "signature": "func ndMatrixPower(a: NdArray, n: int) -> NdArray",
@@ -8852,7 +8964,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2071,
+        "line": 2238,
         "kind": "class",
         "name": "SlogdetResult",
         "signature": "class SlogdetResult",
@@ -8876,7 +8988,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2079,
+        "line": 2246,
         "kind": "method",
         "name": "SlogdetResult.init",
         "signature": "func SlogdetResult.init(sign: float, logabsdet: float) -> SlogdetResult",
@@ -8900,7 +9012,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2089,
+        "line": 2256,
         "kind": "func",
         "name": "linalgSlogdet",
         "signature": "func linalgSlogdet(a: NdArray) -> SlogdetResult",
@@ -8920,7 +9032,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2113,
+        "line": 2280,
         "kind": "func",
         "name": "linalgEigvals",
         "signature": "func linalgEigvals(a: NdArray) -> NdArray",
@@ -8940,7 +9052,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2164,
+        "line": 2331,
         "kind": "func",
         "name": "linalgEig",
         "signature": "func linalgEig(a: NdArray) -> EighResult",
@@ -8960,7 +9072,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2211,
+        "line": 2378,
         "kind": "func",
         "name": "linalgNormOrder",
         "signature": "func linalgNormOrder(a: NdArray, ord: str = \"fro\") -> float",
@@ -8984,7 +9096,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2247,
+        "line": 2414,
         "kind": "method",
         "name": "NdArray.matmulPar",
         "signature": "func NdArray.matmulPar(other: NdArray, workers: int = 4) -> NdArray",
@@ -9008,7 +9120,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2253,
+        "line": 2420,
         "kind": "method",
         "name": "NdArray.solve",
         "signature": "func NdArray.solve(b: NdArray) -> NdArray",
@@ -9028,7 +9140,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2258,
+        "line": 2425,
         "kind": "method",
         "name": "NdArray.inv",
         "signature": "func NdArray.inv() -> NdArray",
@@ -9043,7 +9155,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2264,
+        "line": 2431,
         "kind": "method",
         "name": "NdArray.pinv",
         "signature": "func NdArray.pinv(rcond: float = 1e-12) -> NdArray",
@@ -9063,7 +9175,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2269,
+        "line": 2436,
         "kind": "method",
         "name": "NdArray.det",
         "signature": "func NdArray.det() -> float",
@@ -9078,7 +9190,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2274,
+        "line": 2441,
         "kind": "method",
         "name": "NdArray.slogdet",
         "signature": "func NdArray.slogdet() -> SlogdetResult",
@@ -9093,7 +9205,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2280,
+        "line": 2447,
         "kind": "method",
         "name": "NdArray.rank",
         "signature": "func NdArray.rank(tol: float = 1e-10) -> int",
@@ -9113,7 +9225,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2285,
+        "line": 2452,
         "kind": "method",
         "name": "NdArray.cond",
         "signature": "func NdArray.cond() -> float",
@@ -9128,7 +9240,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2290,
+        "line": 2457,
         "kind": "method",
         "name": "NdArray.svd",
         "signature": "func NdArray.svd() -> SvdResult",
@@ -9143,7 +9255,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2295,
+        "line": 2462,
         "kind": "method",
         "name": "NdArray.qr",
         "signature": "func NdArray.qr() -> QrResult",
@@ -9158,7 +9270,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2300,
+        "line": 2467,
         "kind": "method",
         "name": "NdArray.cholesky",
         "signature": "func NdArray.cholesky() -> NdArray",
@@ -9173,7 +9285,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2305,
+        "line": 2472,
         "kind": "method",
         "name": "NdArray.lu",
         "signature": "func NdArray.lu() -> LuResult",
@@ -9188,7 +9300,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2310,
+        "line": 2477,
         "kind": "method",
         "name": "NdArray.eigh",
         "signature": "func NdArray.eigh() -> EighResult",
@@ -9203,7 +9315,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2315,
+        "line": 2482,
         "kind": "method",
         "name": "NdArray.eig",
         "signature": "func NdArray.eig() -> EighResult",
@@ -9218,7 +9330,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2320,
+        "line": 2487,
         "kind": "method",
         "name": "NdArray.eigvals",
         "signature": "func NdArray.eigvals() -> NdArray",
@@ -9233,7 +9345,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2326,
+        "line": 2493,
         "kind": "method",
         "name": "NdArray.lstsq",
         "signature": "func NdArray.lstsq(b: NdArray) -> NdArray",
@@ -9253,7 +9365,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2332,
+        "line": 2499,
         "kind": "method",
         "name": "NdArray.kron",
         "signature": "func NdArray.kron(other: NdArray) -> NdArray",
@@ -9273,7 +9385,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2338,
+        "line": 2505,
         "kind": "method",
         "name": "NdArray.outer",
         "signature": "func NdArray.outer(other: NdArray) -> NdArray",
@@ -9293,7 +9405,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2344,
+        "line": 2511,
         "kind": "method",
         "name": "NdArray.inner",
         "signature": "func NdArray.inner(other: NdArray) -> NdArray",
@@ -9313,7 +9425,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2350,
+        "line": 2517,
         "kind": "method",
         "name": "NdArray.cross",
         "signature": "func NdArray.cross(other: NdArray) -> NdArray",
@@ -9333,7 +9445,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2356,
+        "line": 2523,
         "kind": "method",
         "name": "NdArray.matrixPower",
         "signature": "func NdArray.matrixPower(n: int) -> NdArray",
@@ -9353,7 +9465,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2362,
+        "line": 2529,
         "kind": "method",
         "name": "NdArray.normOrd",
         "signature": "func NdArray.normOrd(ord: str = \"fro\") -> float",
@@ -9373,7 +9485,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2374,
+        "line": 2541,
         "kind": "func",
         "name": "solveTriangular",
         "signature": "func solveTriangular(a: NdArray, b: NdArray, lower: bool = true) -> NdArray",
@@ -9401,7 +9513,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2425,
+        "line": 2592,
         "kind": "func",
         "name": "choleskySolve",
         "signature": "func choleskySolve(l: NdArray, b: NdArray) -> NdArray",
@@ -9425,7 +9537,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2460,
+        "line": 2627,
         "kind": "method",
         "name": "NdArray.solveTriangular",
         "signature": "func NdArray.solveTriangular(b: NdArray, lower: bool = true) -> NdArray",
@@ -9449,7 +9561,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2466,
+        "line": 2633,
         "kind": "method",
         "name": "NdArray.choleskySolve",
         "signature": "func NdArray.choleskySolve(b: NdArray) -> NdArray",
@@ -9469,7 +9581,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2472,
+        "line": 2639,
         "kind": "method",
         "name": "NdArray.matmulInto",
         "signature": "func NdArray.matmulInto(other: NdArray, out: NdArray) -> nil",
@@ -9493,7 +9605,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2485,
+        "line": 2652,
         "kind": "func",
         "name": "linalgSolveInto",
         "signature": "func linalgSolveInto(a: NdArray, b: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil",
@@ -9525,7 +9637,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2514,
+        "line": 2681,
         "kind": "func",
         "name": "choleskyInto",
         "signature": "func choleskyInto(a: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil",
@@ -9553,7 +9665,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2544,
+        "line": 2712,
         "kind": "func",
         "name": "qrDecompInto",
         "signature": "func qrDecompInto(a: NdArray, qOut: NdArray, rOut: NdArray, ws: LinalgWorkspace) -> nil",
@@ -9585,7 +9697,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2568,
+        "line": 2736,
         "kind": "func",
         "name": "svdInto",
         "signature": "func svdInto(a: NdArray, uOut: NdArray, sOut: NdArray, vtOut: NdArray, ws: LinalgWorkspace) -> nil",
@@ -9621,7 +9733,7 @@ export const REFERENCE_ITEMS = [
         "module": "linalg",
         "moduleTitle": "Linear Algebra",
         "file": "src/linalg.up",
-        "line": 2657,
+        "line": 2825,
         "kind": "func",
         "name": "eighInto",
         "signature": "func eighInto(a: NdArray, valsOut: NdArray, vecsOut: NdArray, ws: LinalgWorkspace) -> nil",
