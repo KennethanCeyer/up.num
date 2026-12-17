@@ -370,7 +370,7 @@ func npzDecode(raw: Bytes) -> NpzArchive {
         nmBytes = bytes.alloc(nameLen)
         _ = nmBytes.copyFrom(0, raw, nameStart, nameLen)
         nm = nmBytes.toStr()
-        if nm.endsWith(".npy") { nm = nm.slice(0, len(nm) - 4) }
+        if nm.endsWith(".npy") { nm = nm.readN(0, len(nm) - 4).toStr() }
         dataStart = nameStart + nameLen + extraLen
         payload = bytes.alloc(compSize)
         _ = payload.copyFrom(0, raw, dataStart, compSize)

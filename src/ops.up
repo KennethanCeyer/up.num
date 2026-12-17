@@ -2,7 +2,7 @@
 
 import math
 import c
-import NdArray, ndBroadcastShape, ndBroadcastTo, ndShapesEqual, ndZeros, ndComputeSize from ndarray
+import NdArray, ndBroadcastShape, ndBroadcastTo, ndShapesEqual, ndZeros, ndComputeSize, ndLinspace, ndConcat from ndarray
 
 ## Apply a binary arithmetic operation between a contiguous 2D matrix [m, n] and a 1D row vector [n].
 ##

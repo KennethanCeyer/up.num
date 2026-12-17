@@ -6,6 +6,7 @@ import up.num
 import up.plot
 
 func buildInteropFigure(npyBytes: int, npzBytes: int, csvBytes: int, err: float, th: PlotTheme) -> Figure {
+    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     labels = ["NumPy .npy (v1.0)", "NumPy .npz (ZIP)", "2D CSV Text"]
     sizes = [float(npyBytes), float(npzBytes), float(csvBytes)]
     sub = "4x4 float64 array | lossless roundtrip Frobenius err=" + formatFloat(err, 12)

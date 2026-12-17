@@ -104,6 +104,6 @@ gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main \
 All 4 compiler optimizations tracked for `up.num` shipped in `KennethanCeyer/up` (`e5d9785`, `up 0.3.0`):
 
 1. **Zero-copy `List<float>.cPtr()` / `List<int>.cPtr()`**: Eliminated `List <-> CMem` copies across `blasMatmul`, `blasMatvec`, `blasDot`, `blasSolve`, `blasDet`, `blasCholesky`, `blasInv`, and `ndMatmulPar`.
-2. **`-O3` FMA contraction (`fmul contract` / `fadd contract`)**: Unlocks hardware AVX2 `vfmadd231pd` / NEON `fmla` across all pure-`up` loops (`ndMatmul`, `ndMatvec`, `qrDecomp`, `eigh`, `fft`, `lazy`).
+2. **Strict IEEE-754 default at `-O3` + opt-in `--fp-contract` (`UP_FP_CONTRACT=1`)**: Preserves exact non-contracted IEEE-754 arithmetic by default at `-O3` and unlocks hardware AVX2 `vfmadd231pd` / NEON `fmla` (`fmul contract` / `fadd contract`) across pure-`up` loops when built with `--fp-contract`.
 3. **Zero-init `listFill(n, 0.0)` / `listFill(n, 0)` fast path**: Skips scalar initialization loops on `calloc`-backed lists.
-4. **Affine/compound bounds-check elision + `Simd` / `accel_simd.ll` wiring**: Powers 16-wide `<4 x double>` FMA reductions (`ndDot`, `ndSum`, `LazyArray.sum`) and zero-check inner loops across `up.num`.
+4. **Affine/compound bounds-check elision + `Simd` / `accel_simd.ll` wiring**: Powers explicit single-rounding `Simd.fma` and 16-wide `<4 x double>` FMA reductions (`ndDot`, `ndSum`, `LazyArray.sum`) with zero-check inner loops across `up.num`.

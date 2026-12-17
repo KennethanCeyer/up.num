@@ -9,6 +9,7 @@ import up.plot
 func fmt2(v: float) -> str => formatFloat(v, 2)
 
 func buildSpectrumFigure(labels: List<str>, svals: List<float>, subtitle: str, th: PlotTheme) -> Figure {
+    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     return figureSize(680, 380)
         .setTheme(th)
         .setTitle("Thin SVD Singular Spectrum")

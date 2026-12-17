@@ -1,7 +1,8 @@
 # up.num: Probability distributions (PDF/CDF/PPF), special math, moments, and statistical hypothesis tests
 
 import math
-import NdArray, NUM_PI from ndarray
+import NdArray from ndarray
+import NUM_PI from fft
 import ndErfScalar, ndArgsort, ndCorrcoef from ops
 
 ## Compute the natural logarithm of the Gamma function ln(Gamma(x)) for x > 0 via the Lanczos approximation.

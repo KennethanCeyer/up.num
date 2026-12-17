@@ -7,6 +7,7 @@ import up.num
 import up.plot
 
 func buildSpectrumFigure(freqs: List<float>, powers: List<float>, p1: int, p2: int, p3: int, subtitle: str, th: PlotTheme) -> Figure {
+    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     return figureSize(680, 400)
         .setTheme(th)
         .setTitle("Windowed RFFT Power Spectrum")

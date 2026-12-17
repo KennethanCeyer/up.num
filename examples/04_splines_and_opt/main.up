@@ -7,6 +7,7 @@ import up.num
 import up.plot
 
 func buildSplineFigure(kx: List<float>, ky: List<float>, qx: List<float>, qy: List<float>, subtitle: str, th: PlotTheme) -> Figure {
+    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     return figureSize(680, 400)
         .setTheme(th)
         .setTitle("Cubic Spline and Nelder-Mead Optimization")

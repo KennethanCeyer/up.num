@@ -383,7 +383,7 @@ function main() {
   // 1. Build and run up.num (-O3) — default auto backend AND pure-up baseline
   console.log("[peers] Compiling benchmarks/peers/bench_up.up (-O3)...");
   const upOutBin = path.join(binDir, "bench_peer_up");
-  runCmd(upBin, ["build", "-O3", "--no-cache", "-o", upOutBin, "benchmarks/peers/bench_up.up"], {
+  runCmd(upBin, ["build", "-O3", "--fp-contract", "--no-cache", "-o", upOutBin, "benchmarks/peers/bench_up.up"], {
     env: { ...baseEnv, UP_PATH: path.join(rootDir, "src") },
   });
 

@@ -7,6 +7,7 @@ import up.num
 import up.plot
 
 func buildTrajectoryFigure(ts: List<float>, osc: List<float>, env: List<float>, subtitle: str, th: PlotTheme) -> Figure {
+    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     return figureSize(680, 400)
         .setTheme(th)
         .setTitle("RK4 Damped Oscillator Trajectory")

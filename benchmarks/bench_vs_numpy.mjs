@@ -18,7 +18,7 @@ fs.mkdirSync(binDir, { recursive: true });
 const upBinOut = path.join(binDir, "bench_vs_numpy");
 
 const upBin = process.env.UP_BIN || "up";
-execFileSync(upBin, ["build", "-O3", "--no-cache", "-o", upBinOut, "benchmarks/bench_vs_numpy.up"], {
+execFileSync(upBin, ["build", "-O3", "--fp-contract", "--no-cache", "-o", upBinOut, "benchmarks/bench_vs_numpy.up"], {
   cwd: repoRoot,
   env: { ...process.env, UP_BACKEND: "embedded" },
   stdio: "inherit"
