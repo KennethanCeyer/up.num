@@ -1,11 +1,18 @@
 import { CodeBlock } from 'wrapup'
 import { BenchmarkChart } from '../components/BenchmarkChart.upx'
-import { BENCH_ENV, BENCH_META, BENCH_SUITES } from '../data/benchmarks.upx'
+import { BENCH_ENV, BENCH_META, BENCH_PURE_UP, BENCH_SUITES } from '../data/benchmarks.upx'
 
 func fmtVal(v) {
     if v < 10 { return v.toFixed(3) }
     if v < 100 { return v.toFixed(2) }
     return v.toFixed(1)
+}
+
+func findPeer(rows, matcher) {
+    for (let i = 0; i < rows.length; i = i + 1) {
+        if matcher(rows[i]) { return rows[i] }
+    }
+    return null
 }
 
 export func BenchmarksPage() {
@@ -15,7 +22,7 @@ export func BenchmarksPage() {
                 <p className="eco-eyebrow">GCP {BENCH_ENV.machineType}</p>
                 <h1 className="eco-h2">{BENCH_META.headline}</h1>
                 <p className="eco-sub">
-                    Every workload runs on an isolated ephemeral GCP {BENCH_ENV.machineType} ({BENCH_ENV.cpuPlatform}, {BENCH_ENV.vcpus} vCPU, {BENCH_ENV.memoryGb} GB RAM) with OS page caches dropped and verified checksums across all languages and peer libraries.
+                    Every workload runs on an isolated ephemeral GCP {BENCH_ENV.machineType} ({BENCH_ENV.cpuPlatform}, {BENCH_ENV.vcpus} vCPU, {BENCH_ENV.memoryGb} GB RAM) with 1 thread pinned across all targets, OS page caches dropped, warmup plus median of 7 to 11 runs, and strict residual and cross-peer checksum verification.
                 </p>
             </div>
             <a
@@ -32,36 +39,37 @@ export func BenchmarksPage() {
         <BenchmarkChart />
 
         <div style={{ marginTop: 40 }}>
-            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 14 }}>All Measured Workloads</h2>
+            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 14 }}>All 14 Measured Workloads</h2>
             <div className="eco-table-wrap">
                 <table className="eco-table">
                     <thead>
                         <tr>
                             <th>Workload</th>
-                            <th>Direction</th>
-                            <th style={{ textAlign: "right" }}>{BENCH_META.package} (-O3)</th>
-                            <th style={{ textAlign: "right" }}>Fastest Peer</th>
-                            <th>Peer Name</th>
+                            <th style={{ textAlign: "right" }}>up.num (-O3)</th>
+                            <th style={{ textAlign: "right" }}>up.num (pure)</th>
+                            <th style={{ textAlign: "right" }}>NumPy 2.5.5</th>
+                            <th style={{ textAlign: "right" }}>SciPy 1.18.1</th>
+                            <th style={{ textAlign: "right" }}>C++ Eigen/BLAS</th>
+                            <th style={{ textAlign: "right" }}>Rust faer</th>
                         </tr>
                     </thead>
                     <tbody>
                         {BENCH_SUITES.map((s) => {
-                            let upRow = s.rows[0]
-                            let bestPeer = null
-                            for (let i = 0; i < s.rows.length; i = i + 1) {
-                                const r = s.rows[i]
-                                if r.highlight {
-                                    upRow = r
-                                } else if bestPeer == null || (s.lowerIsBetter ? r.value < bestPeer.value : r.value > bestPeer.value) {
-                                    bestPeer = r
-                                }
-                            }
+                            const upRow = findPeer(s.rows, (r) => Boolean(r.highlight))
+                            const npRow = findPeer(s.rows, (r) => r.lang.indexOf("NumPy") >= 0)
+                            const spRow = findPeer(s.rows, (r) => r.lang.indexOf("SciPy") >= 0)
+                            const cppRow = findPeer(s.rows, (r) => r.lang.indexOf("C++") >= 0)
+                            const rsRow = findPeer(s.rows, (r) => r.lang.indexOf("Rust") >= 0)
+                            const pureEntry = BENCH_PURE_UP && BENCH_PURE_UP[s.id] ? BENCH_PURE_UP[s.id] : null
+                            const pureVal = pureEntry ? (pureEntry.medianMs !== undefined ? pureEntry.medianMs : pureEntry.mb) : null
                             return <tr key={s.id}>
                                 <td><strong>{s.title}</strong></td>
-                                <td>{s.lowerIsBetter ? "Lower is better" : "Higher is better"}</td>
-                                <td className="eco-num-cell"><strong>{fmtVal(upRow.value) + " " + s.unit}</strong></td>
-                                <td className="eco-num-cell">{bestPeer ? fmtVal(bestPeer.value) + " " + s.unit : "-"}</td>
-                                <td>{bestPeer ? bestPeer.lang : "-"}</td>
+                                <td className="eco-num-cell"><strong>{upRow ? fmtVal(upRow.value) + " " + s.unit : "-"}</strong></td>
+                                <td className="eco-num-cell">{pureVal != null ? fmtVal(pureVal) + " " + s.unit : "-"}</td>
+                                <td className="eco-num-cell">{npRow ? fmtVal(npRow.value) + " " + s.unit : "-"}</td>
+                                <td className="eco-num-cell">{spRow ? fmtVal(spRow.value) + " " + s.unit : "-"}</td>
+                                <td className="eco-num-cell">{cppRow ? fmtVal(cppRow.value) + " " + s.unit : "-"}</td>
+                                <td className="eco-num-cell">{rsRow ? fmtVal(rsRow.value) + " " + s.unit : "-"}</td>
                             </tr>
                         })}
                     </tbody>
@@ -74,11 +82,12 @@ export func BenchmarksPage() {
             <CodeBlock
                 title="reproduce.sh"
                 lang="bash"
-                code={`# Run locally on your machine
-node benchmarks/compare/run_compare.mjs
+                code={`# Run the fair peer-library suite locally
+node benchmarks/peers/run_peers.mjs
 
 # Or run the isolated GCP n2-standard-8 workflow
-gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main -f ref=main -f suite=ecosystem`}
+gh workflow run bench-n2-gcp.yml -R KennethanCeyer/up --ref main \\
+  -f ref=main -f suite=repo -f target_repo=up.num -f target_ref=main -f bench_profile=ml-audio`}
             />
         </div>
     </div>

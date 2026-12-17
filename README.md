@@ -117,27 +117,34 @@ Additional folders: [Splines and Optimization](./examples/04_splines_and_opt/) a
 ## Benchmarks
 
 > [!NOTE]
-> **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` (Intel Ice Lake Xeon @ 2.60 GHz, 8 vCPU, 32 GiB RAM, Ubuntu 24.04 LTS)** with OS page caches dropped before every suite and identical FP64 checksums verified across all targets ([CI run](https://github.com/KennethanCeyer/up/actions/runs/49846533007)).
+> **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` (Intel Ice Lake Xeon @ 2.60 GHz, 8 vCPU, 31.3 GB RAM, Ubuntu 24.04.5 LTS)** with 1 thread pinned across all peers (`OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `faer::Parallelism::None`, `workers=1`), OS page caches dropped, warmup plus median of 7 to 11 runs, and strict residual and cross-peer checksum verification ([CI run](https://github.com/KennethanCeyer/up/actions/runs/49958463264)).
 >
-> **Empirical validation posture:** `up.num` implements pure-`up` cache-blocked kernels without external C/Fortran BLAS; vendor-tuned OpenBLAS remains faster on dense GEMM, while `up.num` competes directly with C++20/Rust on FFT, sparse CG, and broadcasting. If you encounter numerical edge cases or workload discrepancies, please open an [issue](https://github.com/KennethanCeyer/up.num/issues).
+> **Empirical validation posture:** Every comparison runs against peer numerical libraries rather than hand-written scalar loops. `up.num` beats NumPy on fused pipelines (4.01x), 1D FFT (1.86x at 65K), broadcasting (1.14x), and Peak RSS (1.74x lower), beats SciPy and Rust on sparse CSR CG (1.96x / 1.13x), and beats Eigen JacobiSVD on 64x64 SVD (2.26x), while vendor-tuned BLAS/LAPACK and FFTW3 remain faster on dense GEMM and some matrix factorizations until zero-copy `List<float>.cPtr()` lands in `up`. If you encounter numerical edge cases or workload discrepancies, please open an [issue](https://github.com/KennethanCeyer/up.num/issues).
 
-Toolchains compared: **`up.num`** (`up 0.2.0 -O3`, embedded libLLVM 18), **C++20** (`g++ -O3 -march=native`), **Rust** (`-C opt-level=3 -C target-cpu=native`), **Go** (`go build`), **Java 21** (OpenJDK 21 HotSpot C2 JIT, warmed), and **NumPy 2.5.5** (OpenBLAS/LAPACK).
+Peer libraries compared: **`up.num`** (`up 0.2.0 -O3`, default runtime CBLAS plus `UP_NUM_NO_BLAS=1` pure-`up`), **NumPy 2.5.5** (OpenBLAS), **SciPy 1.18.1**, **C++20 Eigen 3.4.0 + OpenBLAS + FFTW3** (`g++ 13.3.0 -O3 -march=native`), and **Rust `faer 0.19` + `ndarray 0.16` + `rustfft 6.2`** (`rustc 1.100.1 --release -C target-cpu=native`).
 
 ![up.num GCP n2-standard-8 benchmarks](./docs/assets/bench_n2_dark.svg#gh-dark-mode-only)
 ![up.num GCP n2-standard-8 benchmarks](./docs/assets/bench_n2_light.svg#gh-light-mode-only)
 
 <details>
-<summary>Full measured results table on GCP n2-standard-8 (median ms, lower is better)</summary>
+<summary>Full measured results table on GCP n2-standard-8 (14 workloads, 1 thread pinned, lower is better)</summary>
 
-| Workload | `up.num` (`-O3`) | C++20 (`-O3 native`) | Rust (`-O3 native`) | Go | Java 21 JIT | NumPy 2.5.5 |
+| Workload | `up.num` (`-O3`) | `up.num` (pure) | NumPy 2.5.5 | SciPy 1.18.1 | C++ Eigen/BLAS/FFTW | Rust faer/ndarray |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Dense GEMM 256x256 | **1.800 ms** | 3.705 ms | 2.414 ms | 7.717 ms | 7.916 ms | 0.215 ms |
-| Dense GEMM 512x512 | **21.089 ms** | 33.584 ms | 19.641 ms | 63.337 ms | 65.618 ms | 1.830 ms |
-| 1D FFT 16,384 | **0.304 ms** | 0.410 ms | 0.492 ms | 0.573 ms | 0.762 ms | 0.349 ms |
-| 1D FFT 65,536 | **1.541 ms** | 1.952 ms | 2.295 ms | 2.368 ms | 2.083 ms | 3.588 ms |
-| LU Solve 256x256 | **1.550 ms** | 1.437 ms | 1.198 ms | 3.959 ms | 3.788 ms | 0.847 ms |
-| CSR Sparse CG 4,096 | **0.398 ms** | 0.381 ms | 0.513 ms | 0.683 ms | 1.482 ms | - |
-| Broadcast Add + Sum 500K | **0.777 ms** | 1.051 ms | 1.036 ms | 1.779 ms | 2.961 ms | - |
+| Dense GEMM 256x256 | **1.777 ms** | 1.812 ms | 0.640 ms | 0.626 ms | 0.643 ms | 0.895 ms |
+| Dense GEMM 512x512 | **7.455 ms** | 20.593 ms | 4.757 ms | 4.625 ms | 4.561 ms | 6.334 ms |
+| LU Solve 256x256 | **1.080 ms** | 1.299 ms | 0.710 ms | 1.015 ms | 0.674 ms | 0.503 ms |
+| Cholesky 256x256 | **0.686 ms** | 0.953 ms | 0.643 ms | 0.461 ms | 0.325 ms | 0.334 ms |
+| Householder QR 128x128 | **0.940 ms** | 1.032 ms | 0.934 ms | 0.739 ms | 0.452 ms | 0.441 ms |
+| Thin SVD 64x64 | **0.691 ms** | 0.694 ms | 0.626 ms | 0.626 ms | 1.562 ms | 0.576 ms |
+| Symmetric Eigh 64x64 | **0.533 ms** | 0.507 ms | 0.393 ms | 0.555 ms | 0.309 ms | 0.334 ms |
+| 1D FFT 16,384 | **0.194 ms** | 0.169 ms | 0.205 ms | 0.101 ms | 0.069 ms | 0.053 ms |
+| 1D FFT 65,536 | **0.753 ms** | 0.749 ms | 1.400 ms | 0.577 ms | 0.381 ms | 0.375 ms |
+| 2D FFT 256x256 | **1.010 ms** | 0.986 ms | 0.863 ms | 0.351 ms | 0.908 ms | 0.849 ms |
+| Broadcast Add + Sum 500K | **0.603 ms** | 0.604 ms | 0.685 ms | - | 0.596 ms | 0.596 ms |
+| Fused 5 Op Chain 1M | **1.780 ms** | 1.714 ms | 7.133 ms | - | 0.561 ms | 1.555 ms |
+| CSR Sparse CG 4,096 | **0.445 ms** | 0.415 ms | - | 0.870 ms | 0.348 ms | 0.502 ms |
+| Peak Process RSS | **47.62 MB** | 43.68 MB | 82.95 MB | 82.50 MB | 28.56 MB | 25.30 MB |
 
 </details>
 
@@ -148,7 +155,7 @@ Toolchains compared: **`up.num`** (`up 0.2.0 -O3`, embedded libLLVM 18), **C++20
 | [User Guide & Cross-Comparison](./docs/GUIDE.md) | NumPy / SciPy / PyTorch User Guide cross-comparison matrix, 4 stage learning roadmap, and package architecture |
 | [Step-by-Step LaTeX Algorithm Guides](./docs/guides/01_ndarray_layout_broadcasting.md) | 8 deep guides with LaTeX derivations and runnable `up` snippets: [Layout & Broadcasting](./docs/guides/01_ndarray_layout_broadcasting.md), [Einsum & Tensors](./docs/guides/02_einsum_tensor_contractions.md), [Linear Algebra](./docs/guides/03_linear_algebra_decompositions.md), [FFT & Welch PSD](./docs/guides/04_fft_spectral_analysis.md), [Calculus, Splines & RK45](./docs/guides/05_calculus_interpolation_ode.md), [Optimization (BFGS/CG/Brent)](./docs/guides/06_optimization_root_finding.md), [Stats, Tests & PCG64](./docs/guides/07_probability_stats_rng.md), [COO/CSR/PCG & Performance](./docs/guides/08_sparse_and_performance.md) |
 | [NumPy 1:1 Parity Matrix](./docs/numpy_parity.md) | Function-by-function mapping from NumPy/SciPy APIs to idiomatic `up.num` receivers and functions |
-| [Performance vs NumPy 2.5.5](./docs/PERFORMANCE.md) | 22-kernel comparison, LLVM IR analysis, Ziggurat/Householder/fusion optimizations, and runtime BLAS bridging |
+| [Performance & Fair Peer Benchmarks](./docs/PERFORMANCE.md) | Isolated GCP `n2-standard-8` benchmarks vs NumPy, SciPy, C++ Eigen/OpenBLAS/FFTW3, and Rust `faer`, plus LLVM IR analysis |
 | [API Reference (666 Symbols)](./docs/REFERENCE.md) | Complete module, class, method, and function signatures across all 13 `up.num` modules |
 | [Examples Gallery](./examples/README.md) | 6 self-contained numerical programs with verified outputs and `up.plot` SVG visualizations |
 | [Data Visualization (`up.plot`)](https://plot.uplang.dev) | Companion native plotting library ([`KennethanCeyer/up.plot`](https://github.com/KennethanCeyer/up.plot)) powering every example chart |

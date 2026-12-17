@@ -76,7 +76,7 @@ export func getRouteMeta(route) {
     if p === "/benchmarks" {
         return {
             title: "Benchmarks | up.num",
-            description: "Reproducible native LLVM 18 benchmarks comparing up.num -O3 against C++20, Rust, Go, and Java 21 across GEMM, LU, FFT, CSR CG, and broadcasting."
+            description: "Fair peer-library benchmarks on isolated GCP n2-standard-8 comparing up.num -O3 against NumPy 2.5.5, SciPy 1.18.1, C++20 Eigen/OpenBLAS/FFTW3, and Rust faer/ndarray."
         }
     }
     return {
@@ -111,7 +111,7 @@ export func App({ initialPath }) {
                 { id: "pg-examples", title: "Examples Gallery", excerpt: "6 runnable up.num + up.plot numerical demos with real outputs.", keywords: "examples up.plot svd fft ode spline sparse npy", path: "/examples", icon: "ri-gallery-line" },
                 { id: "pg-play", title: "Interactive Playground", excerpt: "Explore Matrix SVD, FFT spectra, and RK4 ODE trajectories live.", keywords: "playground matrix svd fft ode rk4", path: "/playground", icon: "ri-sliders-line" },
                 { id: "pg-ref", title: "API Reference", excerpt: "Search all " + String(REFERENCE_STATS.totalSymbols) + " documented up.num symbols across " + String(REFERENCE_STATS.moduleCount) + " modules.", keywords: "api reference functions classes", path: "/reference", icon: "ri-code-s-slash-line" },
-                { id: "pg-bench", title: "Benchmarks", excerpt: "Measured up.num -O3 vs C++20, Rust, Go, and Java 21 charts and tables.", keywords: "benchmarks gemm fft sparse lu cpp rust go java", path: "/benchmarks", icon: "ri-bar-chart-horizontal-line" }
+                { id: "pg-bench", title: "Benchmarks", excerpt: "Isolated GCP n2-standard-8 benchmarks vs NumPy 2.5.5, SciPy 1.18.1, C++ Eigen/OpenBLAS/FFTW3, and Rust faer/ndarray.", keywords: "benchmarks gemm fft sparse lu cholesky qr svd eigh numpy scipy eigen openblas fftw faer ndarray rust cpp rss", path: "/benchmarks", icon: "ri-bar-chart-horizontal-line" }
             ].concat(refPages),
             chapters: NUM_DOC_CHAPTERS,
             docsBasePath: "/docs"

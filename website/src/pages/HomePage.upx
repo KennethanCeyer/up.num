@@ -80,7 +80,7 @@ export func HomePage({ navigate, theme }) {
                     </div>
                     <div className="eco-hero-stats">
                         <div className="eco-stat">
-                            <span className="eco-stat-val">0.304 ms</span>
+                            <span className="eco-stat-val">0.194 ms</span>
                             <span className="eco-stat-lbl">16K FFT (n2-standard-8)</span>
                         </div>
                         <div className="eco-stat">
@@ -171,7 +171,7 @@ export func HomePage({ navigate, theme }) {
                         <p className="eco-eyebrow">Standard Hardware Benchmarks</p>
                         <h2 className="eco-h2">Measured on isolated GCP n2-standard-8.</h2>
                         <p className="eco-sub">
-                            Intel Ice Lake 8 vCPU VM with OS page-cache drops and identical FP64 checksums across up.num, C++20, Rust, Go, Java 21, and NumPy 2.5.5.
+                            Intel Ice Lake 8 vCPU VM with 1 thread pinned across all targets, OS page-cache drops, and verified numerical accuracy against NumPy 2.5.5, SciPy 1.18.1, C++20 Eigen/OpenBLAS/FFTW3, and Rust faer/ndarray.
                         </p>
                     </div>
                     <a href="/benchmarks" onClick={go("/benchmarks")} className="eco-btn-secondary">

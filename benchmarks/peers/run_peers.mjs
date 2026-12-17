@@ -681,6 +681,8 @@ function main() {
     "",
     `export const BENCH_SUITES = ${JSON.stringify(suites, null, 4)}`,
     "",
+    `export const BENCH_PURE_UP = ${JSON.stringify(payload.pureUpMetrics || {}, null, 4)}`,
+    "",
     `export const BENCH_META = ${JSON.stringify(
       {
         package: payload.package,
