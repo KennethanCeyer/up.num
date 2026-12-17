@@ -381,10 +381,10 @@ function main() {
   const peers = {};
 
   // 1. Build and run up.num (-O3) — default auto backend AND pure-up baseline
-  console.log("[peers] Compiling benchmarks/peers/bench_up.up (-O3)...");
+  console.log("[peers] Compiling benchmarks/peers/bench_up.up (-O3 --fp-contract, single-module LTO)...");
   const upOutBin = path.join(binDir, "bench_peer_up");
   runCmd(upBin, ["build", "-O3", "--fp-contract", "--no-cache", "-o", upOutBin, "benchmarks/peers/bench_up.up"], {
-    env: { ...baseEnv, UP_PATH: path.join(rootDir, "src") },
+    env: { ...baseEnv, UP_NO_SPLIT: "1", UP_PATH: path.join(rootDir, "src") },
   });
 
   console.log("[peers] Running up.num (-O3, default backend)...");
@@ -393,7 +393,7 @@ function main() {
   console.log(`[peers] up.num backend=${peers.up.backend}, peakRSS=${peers.up.rssMb} MB`);
 
   console.log("[peers] Running up.num (-O3, pure-up baseline)...");
-  const upPureRun = runTimedWithRss(upOutBin, [], { env: { ...baseEnv, UP_NUM_NO_BLAS: "1" } });
+  const upPureRun = runTimedWithRss(upOutBin, [], { env: { ...baseEnv, UP_NUM_NO_BLAS: "1", UP_NUM_NO_FFTW: "1" } });
   peers.upPure = parsePeerOutput(upPureRun.stdout, upPureRun.rssMb);
   console.log(`[peers] up.num pure-up peakRSS=${peers.upPure.rssMb} MB`);
 

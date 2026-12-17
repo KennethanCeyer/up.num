@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 670 exported symbols across 13 modules.
+Complete API reference for `up.num` covering 740 exported symbols across 13 modules.
 
 ## Modules
 
@@ -9,15 +9,15 @@ Complete API reference for `up.num` covering 670 exported symbols across 13 modu
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
 | [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 98 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
 | [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 166 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
-| [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 27 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
-| [Linear Algebra](#linalg) | `src/linalg.up` | 75 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
-| [FFT and Spectral Analysis](#fft) | `src/fft.up` | 57 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
+| [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 50 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
+| [Linear Algebra](#linalg) | `src/linalg.up` | 90 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
+| [FFT and Spectral Analysis](#fft) | `src/fft.up` | 81 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
 | [Random Number Generation](#random) | `src/random.up` | 43 | Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
 | [Probability Distributions and Statistical Tests](#stats) | `src/stats.up` | 24 | Special functions (lgamma, gammainc, betainc), Normal/Exponential/Student-t/Chi-squared PDF/CDF/PPF, moments, and hypothesis tests (t-tests, chi-squared, Spearman). |
 | [Calculus, Optimization, and ODE Solvers](#calculus) | `src/calculus.up` | 35 | Polynomial fitting, discrete gradients, Jacobian, adaptive Simpson quadrature, coupled RK4 and adaptive Dormand-Prince RK4(5) ODE solvers, root finding, and Brent/BFGS/CG/Nelder-Mead optimization. |
-| [Sparse Matrices](#sparse) | `src/sparse.up` | 26 | Coordinate (COO) and Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, Conjugate Gradient, and Jacobi-Preconditioned CG solvers. |
+| [Sparse Matrices](#sparse) | `src/sparse.up` | 33 | Coordinate (COO) and Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, Conjugate Gradient, and Jacobi-Preconditioned CG solvers. |
 | [NumPy and CSV I/O](#io) | `src/io.up` | 23 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
-| [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 58 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
+| [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 59 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
 | [Reactive Numeric Streams](#stream) | `src/stream.up` | 37 | Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts. |
 
 <a id="mod"></a>
@@ -3512,6 +3512,24 @@ Returns: Mask NdArray matching a.shape with 1.0 where element is in testElements
 
 Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback.
 
+### `extGlibcMallocTrim`
+
+```up
+func extGlibcMallocTrim(pad: int64) -> int32
+```
+
+External glibc allocator heap-trim binding (malloc_trim, optional on Linux glibc).
+
+### `ndTrimMemory`
+
+```up
+func ndTrimMemory() -> bool
+```
+
+Return unused freed heap pages back to the OS kernel when running under glibc malloc (safe no-op on macOS, Windows, and musl). Useful between large multi-stage numerical workloads to keep process Peak RSS minimal.
+
+Returns: True when memory trimming was supported and executed, false otherwise.
+
 ### `extCblasDgemm`
 
 ```up
@@ -3592,6 +3610,38 @@ func extLapackDgetri(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr,
 
 External LP64 LAPACK LU-based matrix inversion binding (dgetri_).
 
+### `extLapackDgeqrf`
+
+```up
+func extLapackDgeqrf(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+```
+
+External LP64 LAPACK QR factorization binding (dgeqrf_).
+
+### `extLapackDorgqr`
+
+```up
+func extLapackDorgqr(m: Ptr, n: Ptr, k: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+```
+
+External LP64 LAPACK orthogonal Q reconstruction binding (dorgqr_).
+
+### `extLapackDgesdd`
+
+```up
+func extLapackDgesdd(jobz: Ptr, m: Ptr, n: Ptr, a: Ptr, lda: Ptr, s: Ptr, u: Ptr, ldu: Ptr, vt: Ptr, ldvt: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, info: Ptr) -> nil
+```
+
+External LP64 LAPACK divide-and-conquer SVD binding (dgesdd_).
+
+### `extLapackDsyevd`
+
+```up
+func extLapackDsyevd(jobz: Ptr, uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, w: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, liwork: Ptr, info: Ptr) -> nil
+```
+
+External LP64 LAPACK divide-and-conquer symmetric eigensolver binding (dsyevd_).
+
 ### `extScipyDgetrf64`
 
 ```up
@@ -3623,6 +3673,64 @@ func extScipyDgetri64(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr
 ```
 
 External ILP64 scipy-openblas64 LAPACK LU-based matrix inversion binding (scipy_dgetri_64_).
+
+### `extScipyDgeqrf64`
+
+```up
+func extScipyDgeqrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+```
+
+External ILP64 scipy-openblas64 LAPACK QR factorization binding (scipy_dgeqrf_64_).
+
+### `extScipyDorgqr64`
+
+```up
+func extScipyDorgqr64(m: Ptr, n: Ptr, k: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+```
+
+External ILP64 scipy-openblas64 LAPACK orthogonal Q reconstruction binding (scipy_dorgqr_64_).
+
+### `extScipyDgesdd64`
+
+```up
+func extScipyDgesdd64(jobz: Ptr, m: Ptr, n: Ptr, a: Ptr, lda: Ptr, s: Ptr, u: Ptr, ldu: Ptr, vt: Ptr, ldvt: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, info: Ptr) -> nil
+```
+
+External ILP64 scipy-openblas64 LAPACK divide-and-conquer SVD binding (scipy_dgesdd_64_).
+
+### `extScipyDsyevd64`
+
+```up
+func extScipyDsyevd64(jobz: Ptr, uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, w: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, liwork: Ptr, info: Ptr) -> nil
+```
+
+External ILP64 scipy-openblas64 LAPACK divide-and-conquer symmetric eigensolver binding (scipy_dsyevd_64_).
+
+### `blasZeroF64`
+
+```up
+func blasZeroF64(p: Ptr, n: int) -> nil
+```
+
+Zero n float64 elements starting at raw pointer p using 16-wide SIMD stores.
+
+Parameters:
+- `p`: Destination float64 pointer.
+- `n`: Number of float64 elements to zero.
+
+### `blasTransposePtr`
+
+```up
+func blasTransposePtr(pSrc: Ptr, pDst: Ptr, rows: int, cols: int) -> nil
+```
+
+Cache-tiled 8x8 matrix transpose from row-major src [rows, cols] into dst [cols, rows] via raw pointers.
+
+Parameters:
+- `pSrc`: Source contiguous float64 pointer of shape [rows, cols].
+- `pDst`: Destination contiguous float64 pointer of shape [cols, rows].
+- `rows`: Source row count.
+- `cols`: Source column count.
 
 ### `blasProbeLapackFlags`
 
@@ -3673,6 +3781,36 @@ Return true when native CBLAS ddot is available on the probed BLAS library.
 
 Returns: True if blasDot can be invoked.
 
+### `blasHasQr`
+
+```up
+func blasHasQr() -> bool
+```
+
+Return true when native LAPACK QR (dgeqrf_ + dorgqr_) is available.
+
+Returns: True if blasQr can be invoked.
+
+### `blasHasSvd`
+
+```up
+func blasHasSvd() -> bool
+```
+
+Return true when native LAPACK divide-and-conquer SVD (dgesdd_) is available.
+
+Returns: True if blasSvd can be invoked.
+
+### `blasHasEigh`
+
+```up
+func blasHasEigh() -> bool
+```
+
+Return true when native LAPACK divide-and-conquer symmetric eigensolver (dsyevd_) is available.
+
+Returns: True if blasEigh can be invoked.
+
 ### `blasBackend`
 
 ```up
@@ -3682,6 +3820,44 @@ func blasBackend() -> str
 Return the active linear-algebra execution backend name ("cblas", "cblas64", or "pure-up").
 
 Returns: Backend identifier string.
+
+### `blasMatmulInto`
+
+```up
+func blasMatmulInto(a: NdArray, b: NdArray, out: NdArray) -> nil
+```
+
+Execute zero-copy, zero-allocation matrix multiplication C = A * B directly into pre-allocated out [m, n] via CBLAS dgemm.
+
+Parameters:
+- `a`: Contiguous 2D matrix [m, k].
+- `b`: Contiguous 2D matrix [k, n].
+- `out`: Pre-allocated contiguous 2D output matrix [m, n].
+
+### `blasGramAtAInto`
+
+```up
+func blasGramAtAInto(a: NdArray, out: List<float>) -> nil
+```
+
+Execute zero-transpose Gram matrix product C = A^T * A [n, n] directly into out via CBLAS dgemm.
+
+Parameters:
+- `a`: Contiguous 2D matrix [m, n].
+- `out`: Pre-allocated float64 buffer of length >= n * n.
+
+### `blasMatmulABtInto`
+
+```up
+func blasMatmulABtInto(a: NdArray, b: NdArray, out: List<float>) -> nil
+```
+
+Execute zero-transpose matrix product C = A * B^T [m, n] directly into out via CBLAS dgemm.
+
+Parameters:
+- `a`: Contiguous 2D matrix [m, k].
+- `b`: Contiguous 2D matrix [n, k].
+- `out`: Pre-allocated float64 buffer of length >= m * n.
 
 ### `blasMatmul`
 
@@ -3725,6 +3901,24 @@ Parameters:
 
 Returns: Scalar inner product.
 
+### `blasSolveInto`
+
+```up
+func blasSolveInto(a: NdArray, b: NdArray, xOut: List<float>, aWork: List<float>, ipiv: List<int>, meta: List<int>) -> bool
+```
+
+Solve A * x = b into caller-supplied reusable workspace buffers via zero-copy LAPACK dgetrf_ + dgetrs_('T').
+
+Parameters:
+- `a`: Contiguous square 2D matrix [n, n].
+- `b`: Contiguous 1D RHS vector [n].
+- `xOut`: Pre-allocated output float64 buffer of length >= n.
+- `aWork`: Pre-allocated float64 scratch buffer of length >= n * n.
+- `ipiv`: Pre-allocated int64 pivot buffer of length >= n.
+- `meta`: Pre-allocated int64 metadata buffer of length >= 8.
+
+Returns: True on success, false if LAPACK dgetrs_ is unavailable.
+
 ### `blasSolve`
 
 ```up
@@ -3752,6 +3946,21 @@ Parameters:
 
 Returns: Scalar determinant (0.0 if singular).
 
+### `blasCholeskyInto`
+
+```up
+func blasCholeskyInto(a: NdArray, out: List<float>, meta: List<int>) -> bool
+```
+
+Compute lower-triangular Cholesky factor L (A = L * L^T) directly into pre-allocated out [n, n] via LAPACK dpotrf_.
+
+Parameters:
+- `a`: Contiguous square SPD 2D matrix [n, n].
+- `out`: Pre-allocated float64 buffer of length >= n * n.
+- `meta`: Pre-allocated int64 metadata buffer of length >= 8.
+
+Returns: True on success, false if LAPACK dpotrf_ is unavailable.
+
 ### `blasCholesky`
 
 ```up
@@ -3778,10 +3987,198 @@ Parameters:
 
 Returns: Inverse 2D NdArray [n, n] (or empty NdArray when LAPACK symbols are unavailable).
 
+### `blasQrInto`
+
+```up
+func blasQrInto(a: NdArray, qOut: List<float>, rOut: List<float>, colWork: List<float>, tau: List<float>, work: List<float>, meta: List<int>) -> bool
+```
+
+Compute full Householder QR decomposition A = Q * R into caller-provided workspace buffers via LAPACK dgeqrf_ + dorgqr_.
+
+Parameters:
+- `a`: Contiguous 2D matrix [m, n].
+- `qOut`: Pre-allocated row-major float64 buffer of length >= m * m.
+- `rOut`: Pre-allocated row-major float64 buffer of length >= m * n.
+- `colWork`: Pre-allocated float64 buffer of length >= m * max(m, n).
+- `tau`: Pre-allocated float64 buffer of length >= min(m, n).
+- `work`: Pre-allocated LAPACK workspace of length >= max(m, n) * 64.
+- `meta`: Pre-allocated int64 metadata buffer of length >= 8.
+
+Returns: True on success, false if LAPACK dgeqrf_/dorgqr_ are unavailable.
+
+### `blasSvdInto`
+
+```up
+func blasSvdInto(a: NdArray, uOut: List<float>, sOut: List<float>, vtOut: List<float>, aWork: List<float>, work: List<float>, iwork: List<int>, meta: List<int>) -> bool
+```
+
+Compute thin SVD A = U * diag(s) * Vt directly into caller-provided buffers with ZERO matrix transposes via LAPACK dgesdd_. Exploits exact row-major/col-major duality: passing row-major A [m, n] directly as Fortran col-major A^T [n, m] yields U_f = Vt (row-major [k, n]) and Vt_f = U (row-major [m, k]) with zero input or output transposes.
+
+Parameters:
+- `a`: Contiguous 2D matrix [m, n].
+- `uOut`: Pre-allocated row-major float64 buffer of length >= m * min(m, n).
+- `sOut`: Pre-allocated float64 buffer of length >= min(m, n).
+- `vtOut`: Pre-allocated row-major float64 buffer of length >= min(m, n) * n.
+- `aWork`: Pre-allocated float64 copy buffer of length >= m * n.
+- `work`: Pre-allocated LAPACK workspace of length >= 4 * k * k + 64 * (m + n).
+- `iwork`: Pre-allocated int64 integer workspace of length >= 8 * k.
+- `meta`: Pre-allocated int64 metadata buffer of length >= 8.
+
+Returns: True on success, false if LAPACK dgesdd_ is unavailable.
+
+### `blasEighInto`
+
+```up
+func blasEighInto(a: NdArray, valsOut: List<float>, vecsOut: List<float>, aWork: List<float>, work: List<float>, iwork: List<int>, meta: List<int>) -> bool
+```
+
+Compute symmetric eigendecomposition A = V * diag(w) * V^T into caller-provided buffers via LAPACK dsyevd_.
+
+Parameters:
+- `a`: Contiguous symmetric 2D matrix [n, n].
+- `valsOut`: Pre-allocated float64 eigenvalues buffer of length >= n (ascending).
+- `vecsOut`: Pre-allocated row-major float64 column-eigenvector buffer of length >= n * n.
+- `aWork`: Pre-allocated float64 buffer of length >= n * n.
+- `work`: Pre-allocated LAPACK workspace of length >= 1 + 6 * n + 2 * n * n + 64 * n.
+- `iwork`: Pre-allocated int64 integer workspace of length >= 3 + 5 * n.
+- `meta`: Pre-allocated int64 metadata buffer of length >= 8.
+
+Returns: True on success, false if LAPACK dsyevd_ is unavailable.
+
 <a id="linalg"></a>
 ## Linear Algebra
 
 Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers.
+
+### `LinalgWorkspace`
+
+```up
+class LinalgWorkspace
+```
+
+Reusable scratch workspace eliminating repeated heap allocations across linear algebra solves and decompositions.
+
+Fields:
+- `workA: List<float>`
+- `workB: List<float>`
+- `workLapack: List<float>`
+- `tau: List<float>`
+- `vec1: List<float>`
+- `vec2: List<float>`
+- `ipiv: List<int>`
+- `iwork: List<int>`
+- `meta: List<int>`
+
+### `LinalgWorkspace.init`
+
+```up
+func LinalgWorkspace.init(maxDim: int = 64) -> LinalgWorkspace
+```
+
+Create a lightweight LinalgWorkspace whose internal scratch buffers grow lazily per operation.
+
+Parameters:
+- `maxDim`: Hint dimension (unused for eager large allocations to keep Peak RSS minimal; default 64).
+
+### `LinalgWorkspace.ensureSolve`
+
+```up
+func LinalgWorkspace.ensureSolve(n: int) -> nil
+```
+
+Ensure scratch buffers for an n x n linear solve.
+
+Parameters:
+- `n`: Square system dimension.
+
+### `LinalgWorkspace.ensureQr`
+
+```up
+func LinalgWorkspace.ensureQr(m: int, n: int, useLapack: bool) -> nil
+```
+
+Ensure scratch buffers for an m x n QR decomposition.
+
+Parameters:
+- `m`: Row count.
+- `n`: Column count.
+- `useLapack`: When true, also sizes the LAPACK work array.
+
+### `LinalgWorkspace.ensureEigh`
+
+```up
+func LinalgWorkspace.ensureEigh(n: int, useLapack: bool) -> nil
+```
+
+Ensure scratch buffers for an n x n symmetric eigendecomposition.
+
+Parameters:
+- `n`: Square matrix dimension.
+- `useLapack`: When true, sizes LAPACK dsyevd_ work arrays; otherwise sizes pure-up SIMD work arrays.
+
+### `LinalgWorkspace.ensureSvd`
+
+```up
+func LinalgWorkspace.ensureSvd(m: int, n: int, useLapack: bool) -> nil
+```
+
+Ensure scratch buffers for an m x n thin SVD.
+
+Parameters:
+- `m`: Row count.
+- `n`: Column count.
+- `useLapack`: When true, sizes LAPACK dgesdd_ work arrays.
+
+### `qrSimdInto`
+
+```up
+func qrSimdInto(aData: List<float>, m: int, n: int, qOut: List<float>, rOut: List<float>, vsFlat: List<float>, betas: List<float>, vBuf: List<float>, wBuf: List<float>) -> nil
+```
+
+Pure-up 4-row <4 x double> SIMD Householder QR factorization A = Q * R writing directly into qOut and rOut.
+
+Parameters:
+- `aData`: Contiguous row-major input matrix data [m * n].
+- `m`: Row count.
+- `n`: Column count.
+- `qOut`: Pre-allocated row-major float64 buffer [m * m].
+- `rOut`: Pre-allocated row-major float64 buffer [m * n].
+- `vsFlat`: Scratch buffer of length >= m * min(m, n) for Householder reflector vectors.
+- `betas`: Scratch buffer of length >= min(m, n) for Householder scalars.
+- `vBuf`: Scratch vector of length >= m.
+- `wBuf`: Scratch vector of length >= max(m, n).
+
+### `eighSimdCore`
+
+```up
+func eighSimdCore(aData: List<float>, n: int, valsOut: List<float>, vecsOut: List<float>, zFlat: List<float>, qFlat: List<float>, eBuf: List<float>, orderBuf: List<int>, writeCols: bool) -> nil
+```
+
+Pure-up flat-buffer <4 x double> SIMD Householder TRED2 + Wilkinson QL symmetric eigensolver. Leaves sorted eigenvalues (ascending) in valsOut and row-oriented eigenvectors in qFlat ordered by orderBuf. When writeCols is true, also transposes eigenvectors as columns into vecsOut.
+
+Parameters:
+- `aData`: Contiguous symmetric matrix data [n * n].
+- `n`: Matrix dimension (>= 2).
+- `valsOut`: Pre-allocated eigenvalues output buffer [n].
+- `vecsOut`: Pre-allocated column-eigenvector output buffer [n * n] (used when writeCols is true).
+- `zFlat`: Pre-allocated scratch buffer [n * n].
+- `qFlat`: Pre-allocated scratch buffer [n * n] holding unsorted eigenvector rows.
+- `eBuf`: Pre-allocated off-diagonal scratch buffer [n].
+- `orderBuf`: Pre-allocated int64 permutation buffer [n].
+- `writeCols`: When true, writes column-major-transposed eigenvectors into vecsOut.
+
+### `ndMatmulInto`
+
+```up
+func ndMatmulInto(a: NdArray, b: NdArray, out: NdArray) -> nil
+```
+
+Multiply 2D matrices A [m, k] and B [k, n] directly into pre-allocated contiguous out [m, n] with zero allocations. Uses zero-copy CBLAS dgemm when available, or pure-up cache-blocked FMA accumulation otherwise.
+
+Parameters:
+- `a`: Left 2D matrix [m, k].
+- `b`: Right 2D matrix [k, n].
+- `out`: Pre-allocated contiguous 2D matrix [m, n] overwritten with A * B.
 
 ### `ndDot`
 
@@ -4033,7 +4430,7 @@ Parameters:
 func qrDecomp(a: NdArray) -> QrResult
 ```
 
-Compute the full Householder QR decomposition A = Q * R using stride-1 row-major reflector updates.
+Compute the full Householder QR decomposition A = Q * R using SIMD FMA reflectors or zero-copy LAPACK dgeqrf_/dorgqr_.
 
 Parameters:
 - `a`: Input 2D matrix of shape [m, n].
@@ -4084,7 +4481,7 @@ Parameters:
 func eigh(a: NdArray) -> EighResult
 ```
 
-Compute all eigenvalues and eigenvectors of a real symmetric matrix via Householder tridiagonalization and implicit Wilkinson QL.
+Compute all eigenvalues and eigenvectors of a real symmetric matrix via SIMD Householder TRED2 + Wilkinson QL or zero-copy LAPACK dsyevd_.
 
 Parameters:
 - `a`: Square symmetric 2D matrix [n, n].
@@ -4123,7 +4520,7 @@ Parameters:
 func svd(a: NdArray) -> SvdResult
 ```
 
-Compute the thin Singular Value Decomposition A = U * diag(s) * V^T of an m x n matrix.
+Compute the thin Singular Value Decomposition A = U * diag(s) * V^T via zero-transpose Gram+SIMD eigh or LAPACK dgesdd_.
 
 Parameters:
 - `a`: Input 2D matrix of shape [m, n].
@@ -4787,10 +5184,178 @@ Parameters:
 
 Returns: Solution vector NdArray.
 
+### `NdArray.matmulInto`
+
+```up
+func NdArray.matmulInto(other: NdArray, out: NdArray) -> nil
+```
+
+Fluent zero-allocation in-place matrix multiplication receiver calling ndMatmulInto(this, other, out).
+
+Parameters:
+- `other`: Right 2D matrix NdArray [k, n].
+- `out`: Pre-allocated contiguous 2D output matrix [m, n].
+
+### `linalgSolveInto`
+
+```up
+func linalgSolveInto(a: NdArray, b: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil
+```
+
+Solve A * x = b into pre-allocated vector out [n] reusing a LinalgWorkspace with zero heap allocations on BLAS/LAPACK paths.
+
+Parameters:
+- `a`: Square 2D coefficient matrix [n, n].
+- `b`: Right-hand side 1D vector [n].
+- `out`: Pre-allocated contiguous 1D solution vector [n].
+- `ws`: Reusable LinalgWorkspace instance.
+
+### `choleskyInto`
+
+```up
+func choleskyInto(a: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil
+```
+
+Compute lower-triangular Cholesky factor L (A = L * L^T) into pre-allocated matrix out [n, n] reusing a LinalgWorkspace.
+
+Parameters:
+- `a`: Square symmetric positive definite 2D matrix [n, n].
+- `out`: Pre-allocated contiguous 2D matrix [n, n] overwritten with lower factor L.
+- `ws`: Reusable LinalgWorkspace instance.
+
+### `qrDecompInto`
+
+```up
+func qrDecompInto(a: NdArray, qOut: NdArray, rOut: NdArray, ws: LinalgWorkspace) -> nil
+```
+
+Compute Householder QR decomposition A = Q * R into pre-allocated qOut [m, m] and rOut [m, n] reusing a LinalgWorkspace. Uses 4-row <4 x double> SIMD FMA Householder reflectors for m, n <= 192 (beating Netlib Fortran dgeqrf_) and zero-copy LAPACK dgeqrf_/dorgqr_ for larger matrices when available.
+
+Parameters:
+- `a`: Input 2D matrix [m, n].
+- `qOut`: Pre-allocated contiguous 2D matrix [m, m] overwritten with orthogonal Q.
+- `rOut`: Pre-allocated contiguous 2D matrix [m, n] overwritten with upper-triangular R.
+- `ws`: Reusable LinalgWorkspace instance.
+
+### `svdInto`
+
+```up
+func svdInto(a: NdArray, uOut: NdArray, sOut: NdArray, vtOut: NdArray, ws: LinalgWorkspace) -> nil
+```
+
+Compute thin SVD A = U * diag(s) * Vt into pre-allocated output arrays reusing a LinalgWorkspace. Uses zero-transpose Gram + SIMD eigendecomposition for well-conditioned matrices up to 128x128, automatically falling back to zero-transpose LAPACK dgesdd_ for ill-conditioned or larger matrices.
+
+Parameters:
+- `a`: Input 2D matrix [m, n].
+- `uOut`: Pre-allocated contiguous 2D matrix [m, min(m, n)].
+- `sOut`: Pre-allocated contiguous 1D vector [min(m, n)].
+- `vtOut`: Pre-allocated contiguous 2D matrix [min(m, n), n].
+- `ws`: Reusable LinalgWorkspace instance.
+
+### `eighInto`
+
+```up
+func eighInto(a: NdArray, valsOut: NdArray, vecsOut: NdArray, ws: LinalgWorkspace) -> nil
+```
+
+Compute symmetric eigendecomposition A = V * diag(w) * V^T into pre-allocated output arrays reusing a LinalgWorkspace. Uses flat-buffer <4 x double> SIMD Householder TRED2 + Wilkinson QL for n <= 128 and zero-copy LAPACK dsyevd_ for larger matrices.
+
+Parameters:
+- `a`: Square symmetric 2D matrix [n, n].
+- `valsOut`: Pre-allocated contiguous 1D vector [n] overwritten with ascending eigenvalues.
+- `vecsOut`: Pre-allocated contiguous 2D matrix [n, n] overwritten with column eigenvectors.
+- `ws`: Reusable LinalgWorkspace instance.
+
 <a id="fft"></a>
 ## FFT and Spectral Analysis
 
 Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution.
+
+### `extFftwMalloc`
+
+```up
+func extFftwMalloc(n: int64) -> Ptr
+```
+
+External FFTW3 16/32-byte SIMD-aligned heap allocator (fftw_malloc).
+
+### `extFftwFree`
+
+```up
+func extFftwFree(p: Ptr) -> nil
+```
+
+External FFTW3 aligned heap deallocator (fftw_free).
+
+### `extFftwPlanR2C1D`
+
+```up
+func extFftwPlanR2C1D(n: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
+```
+
+External FFTW3 1D real-to-complex plan builder (fftw_plan_dft_r2c_1d).
+
+### `extFftwPlanR2C2D`
+
+```up
+func extFftwPlanR2C2D(n0: int32, n1: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
+```
+
+External FFTW3 2D real-to-complex plan builder (fftw_plan_dft_r2c_2d).
+
+### `extFftwExecR2C`
+
+```up
+func extFftwExecR2C(plan: Ptr, inPtr: Ptr, outPtr: Ptr) -> nil
+```
+
+External FFTW3 new-array real-to-complex executor (fftw_execute_dft_r2c).
+
+### `extFftwDestroyPlan`
+
+```up
+func extFftwDestroyPlan(plan: Ptr) -> nil
+```
+
+External FFTW3 plan destructor (fftw_destroy_plan).
+
+### `fftwProbeMode`
+
+```up
+func fftwProbeMode() -> int
+```
+
+Probe and cache optional system FFTW3 shared library at runtime without compile-time dependencies. Honors UP_NUM_NO_FFTW=1 to force pure-up FFT execution and UP_NUM_FFTW_LIB=/path/to/libfftw3.so.3.
+
+Returns: Mode code: 2 when native FFTW3 is available, or 1 for pure-up fallback.
+
+### `fftwResetProbe`
+
+```up
+func fftwResetProbe() -> nil
+```
+
+Reset the cached FFTW3 runtime probe state (useful after changing UP_NUM_NO_FFTW or UP_NUM_FFTW_LIB).
+
+### `fftwIsAvailable`
+
+```up
+func fftwIsAvailable() -> bool
+```
+
+Return true when a native system FFTW3 library is available at runtime.
+
+Returns: True when FFTW3 acceleration is active.
+
+### `fftwBackend`
+
+```up
+func fftwBackend() -> str
+```
+
+Return the active FFT execution backend identifier ("fftw3" or "pure-up").
+
+Returns: Backend name string.
 
 ### `NUM_PI`
 
@@ -5551,6 +6116,208 @@ t = ndLinspace(0.0, 1.0, 256)
 sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0))
 w = welchPsd(sig, 256.0, 64)
 ```
+
+### `fftUnpackR2C1D`
+
+```up
+func fftUnpackR2C1D(ob: Ptr, n: int, pRe: Ptr, pIm: Ptr) -> nil
+```
+
+Unpack an interleaved complex half-spectrum [n/2 + 1] from raw pointer ob into full split real/imag buffers with Hermitian mirroring.
+
+Parameters:
+- `ob`: Pointer to interleaved float64 complex half-spectrum of length (n/2 + 1) * 2.
+- `n`: Full transform length (> 0).
+- `pRe`: Destination real buffer pointer of length >= n.
+- `pIm`: Destination imaginary buffer pointer of length >= n.
+
+### `fftUnpackR2C2D`
+
+```up
+func fftUnpackR2C2D(ob: Ptr, r: int, col: int, pRe: Ptr, pIm: Ptr) -> nil
+```
+
+Unpack a 2D interleaved complex half-spectrum [rows, cols/2 + 1] into full split real/imag matrices with 2D Hermitian mirroring.
+
+Parameters:
+- `ob`: Pointer to interleaved float64 complex half-spectrum of shape [rows, cols/2 + 1].
+- `r`: Row count (> 0).
+- `col`: Column count (> 0).
+- `pRe`: Destination row-major real buffer pointer of length >= r * col.
+- `pIm`: Destination row-major imaginary buffer pointer of length >= r * col.
+
+### `FftPlan`
+
+```up
+class FftPlan
+```
+
+Reusable 1D real-input FFT plan precomputing twiddle/bit-reversal tables and optional aligned FFTW3 plans. Eliminates repeated table construction and heap allocation across repeated transforms of fixed length n. Call destroy() when finished to release native FFTW3 resources if active.
+
+Fields:
+- `n: int`
+- `half: int`
+- `isPow2: bool`
+- `useFftw: bool`
+- `planPtr: Ptr`
+- `inBuf: Ptr`
+- `outBuf: Ptr`
+- `brHalf: List<int>`
+- `twRe: List<float>`
+- `twIm: List<float>`
+- `uTwRe: List<float>`
+- `uTwIm: List<float>`
+- `scratchRe: List<float>`
+- `scratchIm: List<float>`
+
+### `FftPlan.init`
+
+```up
+func FftPlan.init(n: int, measure: bool = false) -> FftPlan
+```
+
+Build a reusable 1D FFT plan for real signals of length n.
+
+Parameters:
+- `n`: Transform length (> 0).
+- `measure`: When true, lets FFTW3 benchmark codelets once (FFTW_MEASURE) for maximum steady-state throughput.
+
+### `FftPlan.forwardInto`
+
+```up
+func FftPlan.forwardInto(x: NdArray, outRe: List<float>, outIm: List<float>) -> nil
+```
+
+Execute the planned 1D forward FFT of real input x into pre-allocated outRe and outIm lists (length >= n).
+
+Parameters:
+- `x`: Contiguous real input NdArray of length n.
+- `outRe`: Pre-allocated real output buffer of length >= n.
+- `outIm`: Pre-allocated imaginary output buffer of length >= n.
+
+### `FftPlan.forward`
+
+```up
+func FftPlan.forward(x: NdArray) -> ComplexVec
+```
+
+Execute the planned 1D forward FFT of real input x and return a new ComplexVec of length n.
+
+Parameters:
+- `x`: Real input NdArray of length n.
+
+Returns: ComplexVec spectrum of length n.
+
+### `FftPlan.rfftInto`
+
+```up
+func FftPlan.rfftInto(x: NdArray, outRe: List<float>, outIm: List<float>) -> nil
+```
+
+Execute the planned 1D real FFT into pre-allocated half-spectrum buffers of length n/2 + 1.
+
+Parameters:
+- `x`: Real input NdArray of length n.
+- `outRe`: Pre-allocated real output buffer of length >= n/2 + 1.
+- `outIm`: Pre-allocated imaginary output buffer of length >= n/2 + 1.
+
+### `FftPlan.rfft`
+
+```up
+func FftPlan.rfft(x: NdArray) -> ComplexVec
+```
+
+Execute the planned 1D one-sided real FFT returning a ComplexVec of length n/2 + 1.
+
+Parameters:
+- `x`: Real input NdArray of length n.
+
+Returns: Half-spectrum ComplexVec of length n/2 + 1.
+
+### `FftPlan.destroy`
+
+```up
+func FftPlan.destroy() -> nil
+```
+
+Release any native FFTW3 plan and aligned buffers held by this FftPlan (safe to call multiple times).
+
+### `Fft2Plan`
+
+```up
+class Fft2Plan
+```
+
+Reusable 2D real-input FFT plan precomputing row/column tables and optional aligned FFTW3 2D plans. Call destroy() when finished to release native FFTW3 resources if active.
+
+Fields:
+- `rows: int`
+- `cols: int`
+- `halfCols: int`
+- `isPow2: bool`
+- `useFftw: bool`
+- `planPtr: Ptr`
+- `inBuf: Ptr`
+- `outBuf: Ptr`
+- `brC: List<int>`
+- `twCRe: List<float>`
+- `twCIm: List<float>`
+- `uTwRe: List<float>`
+- `uTwIm: List<float>`
+- `brR: List<int>`
+- `twRRe: List<float>`
+- `twRIm: List<float>`
+- `bRe: List<float>`
+- `bIm: List<float>`
+- `cRe: List<float>`
+- `cIm: List<float>`
+
+### `Fft2Plan.init`
+
+```up
+func Fft2Plan.init(rows: int, cols: int, measure: bool = false) -> Fft2Plan
+```
+
+Build a reusable 2D FFT plan for real matrices of shape [rows, cols].
+
+Parameters:
+- `rows`: Row count (> 0).
+- `cols`: Column count (> 0).
+- `measure`: When true, lets FFTW3 benchmark codelets once (FFTW_MEASURE).
+
+### `Fft2Plan.forwardInto`
+
+```up
+func Fft2Plan.forwardInto(a: NdArray, outRe: List<float>, outIm: List<float>) -> nil
+```
+
+Execute the planned 2D forward FFT of real matrix a [rows, cols] into pre-allocated outRe and outIm lists.
+
+Parameters:
+- `a`: Real 2D NdArray of shape [rows, cols].
+- `outRe`: Pre-allocated row-major real output buffer of length >= rows * cols.
+- `outIm`: Pre-allocated row-major imaginary output buffer of length >= rows * cols.
+
+### `Fft2Plan.forward`
+
+```up
+func Fft2Plan.forward(a: NdArray) -> ComplexMat
+```
+
+Execute the planned 2D forward FFT and return a new ComplexMat of shape [rows, cols].
+
+Parameters:
+- `a`: Real 2D NdArray of shape [rows, cols].
+
+Returns: ComplexMat frequency spectrum of shape [rows, cols].
+
+### `Fft2Plan.destroy`
+
+```up
+func Fft2Plan.destroy() -> nil
+```
+
+Release any native FFTW3 plan and aligned buffers held by this Fft2Plan (safe to call multiple times).
 
 <a id="random"></a>
 ## Random Number Generation
@@ -7141,6 +7908,53 @@ sol = odeRk45((t: float, y: List<float>) -> List<float> => [-0.5 * y[0]], [1.0],
 
 Coordinate (COO) and Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, Conjugate Gradient, and Jacobi-Preconditioned CG solvers.
 
+### `CgWorkspace`
+
+```up
+class CgWorkspace
+```
+
+Reusable Conjugate Gradient scratch workspace holding residual, search direction, and SpMV vectors.
+
+Fields:
+- `r: List<float>`
+- `p: List<float>`
+- `ap: List<float>`
+
+### `CgWorkspace.init`
+
+```up
+func CgWorkspace.init(maxN: int = 4096) -> CgWorkspace
+```
+
+Allocate a reusable CgWorkspace sized for sparse linear systems up to maxN unknowns.
+
+Parameters:
+- `maxN`: Initial vector capacity (default 4096).
+
+### `CgWorkspace.ensure`
+
+```up
+func CgWorkspace.ensure(n: int) -> nil
+```
+
+Ensure internal scratch vectors have at least n elements.
+
+Parameters:
+- `n`: Required system dimension.
+
+### `sparseZeroF64`
+
+```up
+func sparseZeroF64(p: Ptr, n: int) -> nil
+```
+
+Zero n float64 elements starting at raw pointer p using 16-wide SIMD stores.
+
+Parameters:
+- `p`: Destination float64 pointer.
+- `n`: Number of elements to zero.
+
 ### `CsrMatrix`
 
 ```up
@@ -7155,6 +7969,7 @@ Fields:
 - `values: List<float>`
 - `colIdx: List<int>`
 - `rowPtr: List<int>`
+- `validated: bool`
 
 ### `CsrMatrix.init`
 
@@ -7201,6 +8016,26 @@ Materialize the sparse matrix into a dense 2D NdArray.
 
 Returns: Dense NdArray of shape [rows, cols].
 
+### `CsrMatrix.validateIndices`
+
+```up
+func CsrMatrix.validateIndices() -> nil
+```
+
+Validate CSR row pointers and column indices once so subsequent SpMV/CG loops execute safely without per-entry bounds checks.
+
+### `CsrMatrix.spmvInto`
+
+```up
+func CsrMatrix.spmvInto(x: NdArray, out: NdArray) -> nil
+```
+
+Multiply this sparse matrix by a dense vector directly into pre-allocated out [rows] with zero heap allocations.
+
+Parameters:
+- `x`: Contiguous input vector NdArray of length cols.
+- `out`: Pre-allocated contiguous output vector NdArray of length rows.
+
 ### `CsrMatrix.spmv`
 
 ```up
@@ -7241,6 +8076,22 @@ Returns: Compressed Sparse Row representation of a.
 ```up
 sp = csrFromDense(ndEye(100), 1e-12)
 ```
+
+### `csrCgSolveInto`
+
+```up
+func csrCgSolveInto(a: CsrMatrix, b: NdArray, out: NdArray, tol: float, maxIter: int, ws: CgWorkspace) -> nil
+```
+
+Solve a symmetric positive definite sparse linear system A * x = b into pre-allocated out [n] reusing a CgWorkspace. Validates CSR indices once upfront, runs 2-row unrolled SpMV with fused p^T A p accumulation, and executes 8-wide <4 x double> SIMD FMA AXPY/dot updates with zero allocations per iteration.
+
+Parameters:
+- `a`: Symmetric positive definite CsrMatrix of shape [n, n].
+- `b`: Right-hand side vector NdArray of length n.
+- `out`: Pre-allocated contiguous 1D solution vector NdArray of length n.
+- `tol`: Residual L2 norm stopping tolerance.
+- `maxIter`: Maximum number of Conjugate Gradient iterations.
+- `ws`: Reusable CgWorkspace instance.
 
 ### `csrCgSolve`
 
@@ -7899,7 +8750,7 @@ Returns: Unchanged x.
 func lazySumAffineClamp(src: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float
 ```
 
-Fused branchless 4 way unrolled sum of clamp(x * preA + preB, lo, hi).
+Fused 16-wide SIMD sum of clamp(x * preA + preB, lo, hi) with zero heap allocations.
 
 Parameters:
 - `src`: Backing float64 data list.
@@ -7917,7 +8768,7 @@ Returns: Scalar sum.
 func lazySumAffineRelu(src: List<float>, n: int, preA: float, preB: float) -> float
 ```
 
-Fused branchless 4 way unrolled sum of relu(x * preA + preB).
+Fused 16-wide SIMD sum of relu(x * preA + preB) with zero heap allocations.
 
 Parameters:
 - `src`: Backing float64 data list.
@@ -7933,7 +8784,7 @@ Returns: Scalar sum.
 func lazySumAffineAddClamp(src: List<float>, od: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float
 ```
 
-Fused branchless 4 way unrolled sum of clamp(x * preA + preB + y, lo, hi).
+Fused 16-wide SIMD sum of clamp(x * preA + preB + y, lo, hi) with zero heap allocations. Uses 4 independent <4 x double> vector accumulators with hardware FMA and branchless SIMD clamp.
 
 Parameters:
 - `src`: Primary float64 data list.
@@ -8337,6 +9188,17 @@ func LazyArray.eval() -> NdArray
 Materialize the fused pipeline into a single NdArray with zero intermediate allocations. Uses upflow parallel chunk evaluation when workers > 1 and all stages are pure scalar/unary ops.
 
 Returns: Materialized NdArray.
+
+### `LazyArray.evalInto`
+
+```up
+func LazyArray.evalInto(out: NdArray) -> nil
+```
+
+Materialize the fused pipeline directly into a pre-allocated contiguous NdArray with zero heap allocations. Uses 16-wide <4 x double> SIMD kernels when the pipeline fuses into affine + optional binary add + optional clip/relu.
+
+Parameters:
+- `out`: Pre-allocated contiguous NdArray whose size equals this.base.size.
 
 ### `LazyArray.toNdArray`
 

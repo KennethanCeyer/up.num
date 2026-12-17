@@ -2,7 +2,85 @@
 
 import math
 import c
+import os
 import NdArray from ndarray
+import ndTrimMemory from blas
+
+## External FFTW3 16/32-byte SIMD-aligned heap allocator (fftw_malloc).
+@c.extern(lib = "up_num_fftw", sym = "fftw_malloc")
+func extFftwMalloc(n: int64) -> Ptr
+
+## External FFTW3 aligned heap deallocator (fftw_free).
+@c.extern(lib = "up_num_fftw", sym = "fftw_free")
+func extFftwFree(p: Ptr) -> nil
+
+## External FFTW3 1D real-to-complex plan builder (fftw_plan_dft_r2c_1d).
+@c.extern(lib = "up_num_fftw", sym = "fftw_plan_dft_r2c_1d")
+func extFftwPlanR2C1D(n: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
+
+## External FFTW3 2D real-to-complex plan builder (fftw_plan_dft_r2c_2d).
+@c.extern(lib = "up_num_fftw", sym = "fftw_plan_dft_r2c_2d")
+func extFftwPlanR2C2D(n0: int32, n1: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
+
+## External FFTW3 new-array real-to-complex executor (fftw_execute_dft_r2c).
+@c.extern(lib = "up_num_fftw", sym = "fftw_execute_dft_r2c")
+func extFftwExecR2C(plan: Ptr, inPtr: Ptr, outPtr: Ptr) -> nil
+
+## External FFTW3 plan destructor (fftw_destroy_plan).
+@c.extern(lib = "up_num_fftw", sym = "fftw_destroy_plan")
+func extFftwDestroyPlan(plan: Ptr) -> nil
+
+## Probe and cache optional system FFTW3 shared library at runtime without compile-time dependencies.
+##
+## Honors UP_NUM_NO_FFTW=1 to force pure-up FFT execution and UP_NUM_FFTW_LIB=/path/to/libfftw3.so.3.
+##
+## @return Mode code: 2 when native FFTW3 is available, or 1 for pure-up fallback.
+func fftwProbeMode() -> int {
+    cached = c.getGlobal(250).addr()
+    if cached != 0 { return cached }
+    if os.env("UP_NUM_NO_FFTW") == "1" { c.setGlobal(250, c.null().offset(1)); return 1 }
+    custom = os.env("UP_NUM_FFTW_LIB")
+    if custom != "" {
+        spec = "@reg:up_num_fftw=" + custom
+        if c.hasSym(spec, "fftw_plan_dft_r2c_1d") && c.hasSym(spec, "fftw_malloc") {
+            c.setGlobal(250, c.null().offset(2))
+            return 2
+        }
+    }
+    cands = [
+        "libfftw3.so.3", "libfftw3.so",
+        "libfftw3.3.dylib", "libfftw3.dylib",
+        "/opt/homebrew/lib/libfftw3.dylib", "/usr/local/lib/libfftw3.dylib",
+        "libfftw3-3.dll", "fftw3.dll"
+    ]
+    for i in range(len(cands)) {
+        spec = "@reg:up_num_fftw=" + cands[i]
+        if c.hasSym(spec, "fftw_plan_dft_r2c_1d") && c.hasSym(spec, "fftw_malloc") {
+            c.setGlobal(250, c.null().offset(2))
+            return 2
+        }
+    }
+    c.setGlobal(250, c.null().offset(1))
+    return 1
+}
+
+## Reset the cached FFTW3 runtime probe state (useful after changing UP_NUM_NO_FFTW or UP_NUM_FFTW_LIB).
+func fftwResetProbe() {
+    c.setGlobal(250, c.null())
+}
+
+## Return true when a native system FFTW3 library is available at runtime.
+##
+## @return True when FFTW3 acceleration is active.
+func fftwIsAvailable() -> bool => fftwProbeMode() >= 2
+
+## Return the active FFT execution backend identifier ("fftw3" or "pure-up").
+##
+## @return Backend name string.
+func fftwBackend() -> str {
+    if fftwProbeMode() >= 2 { return "fftw3" }
+    return "pure-up"
+}
 
 ## Mathematical constant pi in IEEE 754 float64 precision.
 const NUM_PI: float = 3.14159265358979323846
@@ -1497,4 +1575,450 @@ func welchPsd(signal: NdArray, fs: float = 1.0, nperseg: int = 256) -> WelchResu
     }
     freqs = rfftfreq(segLen, 1.0 / fs)
     return WelchResult(freqs, NdArray([outLen], acc))
+}
+
+## Unpack an interleaved complex half-spectrum [n/2 + 1] from raw pointer ob into full split real/imag buffers with Hermitian mirroring.
+##
+## @param ob Pointer to interleaved float64 complex half-spectrum of length (n/2 + 1) * 2.
+## @param n Full transform length (> 0).
+## @param pRe Destination real buffer pointer of length >= n.
+## @param pIm Destination imaginary buffer pointer of length >= n.
+func fftUnpackR2C1D(ob: Ptr, n: int, pRe: Ptr, pIm: Ptr) {
+    half = n >> 1
+    pRe.writeF64(0, ob.readF64(0)); pIm.writeF64(0, ob.readF64(8))
+    lim = (n - 1) >> 1
+    for k in range(1, lim + 1) {
+        off = k * 16; rv = ob.readF64(off); iv = ob.readF64(off + 8); nk = n - k
+        pRe.writeF64(k * 8, rv); pIm.writeF64(k * 8, iv)
+        pRe.writeF64(nk * 8, rv); pIm.writeF64(nk * 8, -iv)
+    }
+    if (n & 1) == 0 {
+        pRe.writeF64(half * 8, ob.readF64(half * 16)); pIm.writeF64(half * 8, ob.readF64(half * 16 + 8))
+    }
+}
+
+## Unpack a 2D interleaved complex half-spectrum [rows, cols/2 + 1] into full split real/imag matrices with 2D Hermitian mirroring.
+##
+## @param ob Pointer to interleaved float64 complex half-spectrum of shape [rows, cols/2 + 1].
+## @param r Row count (> 0).
+## @param col Column count (> 0).
+## @param pRe Destination row-major real buffer pointer of length >= r * col.
+## @param pIm Destination row-major imaginary buffer pointer of length >= r * col.
+func fftUnpackR2C2D(ob: Ptr, r: int, col: int, pRe: Ptr, pIm: Ptr) {
+    h2 = col >> 1; hc = h2 + 1; evenC = (col & 1) == 0; limJ = (col - 1) >> 1
+    pRe.writeF64(0, ob.readF64(0)); pIm.writeF64(0, ob.readF64(8))
+    for j in range(1, limJ + 1) {
+        off = j * 16; rv = ob.readF64(off); iv = ob.readF64(off + 8); mj = col - j
+        pRe.writeF64(j * 8, rv); pIm.writeF64(j * 8, iv)
+        pRe.writeF64(mj * 8, rv); pIm.writeF64(mj * 8, -iv)
+    }
+    if evenC { pRe.writeF64(h2 * 8, ob.readF64(h2 * 16)); pIm.writeF64(h2 * 8, ob.readF64(h2 * 16 + 8)) }
+    for i in range(1, r) {
+        sb = i * hc; db = i * col; mb = (r - i) * col
+        pRe.writeF64(db * 8, ob.readF64(sb * 16)); pIm.writeF64(db * 8, ob.readF64(sb * 16 + 8))
+        for j in range(1, limJ + 1) {
+            off = (sb + j) * 16; rv = ob.readF64(off); iv = ob.readF64(off + 8); mj = col - j
+            pRe.writeF64((db + j) * 8, rv); pIm.writeF64((db + j) * 8, iv)
+            pRe.writeF64((mb + mj) * 8, rv); pIm.writeF64((mb + mj) * 8, -iv)
+        }
+        if evenC {
+            offH = (sb + h2) * 16
+            pRe.writeF64((db + h2) * 8, ob.readF64(offH)); pIm.writeF64((db + h2) * 8, ob.readF64(offH + 8))
+        }
+    }
+}
+
+## Reusable 1D real-input FFT plan precomputing twiddle/bit-reversal tables and optional aligned FFTW3 plans.
+##
+## Eliminates repeated table construction and heap allocation across repeated transforms of fixed length n.
+## Call destroy() when finished to release native FFTW3 resources if active.
+class FftPlan {
+    n: int
+    half: int
+    isPow2: bool
+    useFftw: bool
+    planPtr: Ptr
+    inBuf: Ptr
+    outBuf: Ptr
+    brHalf: List<int>
+    twRe: List<float>
+    twIm: List<float>
+    uTwRe: List<float>
+    uTwIm: List<float>
+    scratchRe: List<float>
+    scratchIm: List<float>
+
+    ## Build a reusable 1D FFT plan for real signals of length n.
+    ##
+    ## @param n Transform length (> 0).
+    ## @param measure When true, lets FFTW3 benchmark codelets once (FFTW_MEASURE) for maximum steady-state throughput.
+    func init(n: int, measure: bool = false) {
+        if n <= 0 { throw Error("FftPlan requires n > 0") }
+        this.n = n
+        this.half = n >> 1
+        this.isPow2 = fftIsPow2(n)
+        this.useFftw = false
+        this.planPtr = c.null()
+        this.inBuf = c.null()
+        this.outBuf = c.null()
+        this.brHalf = List<int>()
+        this.twRe = List<float>()
+        this.twIm = List<float>()
+        this.uTwRe = List<float>()
+        this.uTwIm = List<float>()
+        this.scratchRe = List<float>()
+        this.scratchIm = List<float>()
+
+        if n >= 64 && fftwIsAvailable() {
+            inB = extFftwMalloc(n * 8); outB = extFftwMalloc((this.half + 1) * 16)
+            flags = 64; if measure { flags = 0 }
+            pl = extFftwPlanR2C1D(n, inB, outB, flags)
+            if pl.addr() != 0 { this.useFftw = true; this.planPtr = pl; this.inBuf = inB; this.outBuf = outB; return }
+            extFftwFree(inB); extFftwFree(outB)
+        }
+        if n >= 4 && this.isPow2 {
+            h = this.half
+            this.brHalf = fftBitRevTable(h)
+            tw = fftForwardTwiddles(h)
+            this.twRe = tw[0]
+            this.twIm = tw[1]
+            ang = -2.0 * NUM_PI / float(n)
+            wsr = math.cos(ang); wsi = math.sin(ang)
+            lim = (h >> 1) + 1
+            this.uTwRe = listFill(lim, 0.0)
+            this.uTwIm = listFill(lim, 0.0)
+            wr = wsr; wi = wsi
+            for k in range(1, lim) {
+                this.uTwRe[k] = wr; this.uTwIm[k] = wi
+                nwr = wr * wsr - wi * wsi
+                wi = wr * wsi + wi * wsr
+                wr = nwr
+            }
+            this.scratchRe = listFill(h, 0.0)
+            this.scratchIm = listFill(h, 0.0)
+        }
+    }
+
+    ## Execute the planned 1D forward FFT of real input x into pre-allocated outRe and outIm lists (length >= n).
+    ##
+    ## @param x Contiguous real input NdArray of length n.
+    ## @param outRe Pre-allocated real output buffer of length >= n.
+    ## @param outIm Pre-allocated imaginary output buffer of length >= n.
+    func forwardInto(x: NdArray, outRe: List<float>, outIm: List<float>) {
+        flat = x.asContiguous()
+        if flat.size != this.n { throw Error("FftPlan.forwardInto length mismatch") }
+        n = this.n
+        half = this.half
+        pRe = outRe.cPtr(); pIm = outIm.cPtr()
+        if this.useFftw {
+            px = flat.data.cPtr()
+            if (px.addr() & 31) == 0 { extFftwExecR2C(this.planPtr, px, this.outBuf) }
+            else { this.inBuf.copyFrom(px, n * 8); extFftwExecR2C(this.planPtr, this.inBuf, this.outBuf) }
+            fftUnpackR2C1D(this.outBuf, n, pRe, pIm)
+            return
+        }
+        if n >= 4 && this.isPow2 {
+            sd = flat.data
+            br = this.brHalf
+            bRe = this.scratchRe
+            bIm = this.scratchIm
+            for k in range(half) {
+                j = br[k]
+                bRe[j] = sd[k << 1]
+                bIm[j] = sd[(k << 1) + 1]
+            }
+            fftStagesPrecomp(bRe, bIm, half, this.twRe, this.twIm)
+            pRe.writeF64(0, bRe[0] + bIm[0]); pIm.writeF64(0, 0.0)
+            pRe.writeF64(half * 8, bRe[0] - bIm[0]); pIm.writeF64(half * 8, 0.0)
+            lim = (half >> 1) + 1
+            for k in range(1, lim) {
+                nk = half - k
+                zkr = bRe[k]; zki = bIm[k]; znr = bRe[nk]; zni = bIm[nk]
+                er = 0.5 * (zkr + znr); ei = 0.5 * (zki - zni)
+                or2 = 0.5 * (zki + zni); oi2 = 0.5 * (znr - zkr)
+                wr = this.uTwRe[k]; wi = this.uTwIm[k]
+                tr = wr * or2 - wi * oi2
+                ti = wr * oi2 + wi * or2
+                fkRe = er + tr; fkIm = ei + ti
+                fnkRe = er - tr; fnkIm = ti - ei
+                pRe.writeF64(k * 8, fkRe); pIm.writeF64(k * 8, fkIm)
+                pRe.writeF64((n - k) * 8, fkRe); pIm.writeF64((n - k) * 8, -fkIm)
+                pRe.writeF64(nk * 8, fnkRe); pIm.writeF64(nk * 8, fnkIm)
+                pRe.writeF64((n - nk) * 8, fnkRe); pIm.writeF64((n - nk) * 8, -fnkIm)
+            }
+            return
+        }
+        res = fft(flat)
+        pRe.copyFrom(res.re.cPtr(), n * 8)
+        pIm.copyFrom(res.im.cPtr(), n * 8)
+    }
+
+    ## Execute the planned 1D forward FFT of real input x and return a new ComplexVec of length n.
+    ##
+    ## @param x Real input NdArray of length n.
+    ## @return ComplexVec spectrum of length n.
+    func forward(x: NdArray) -> ComplexVec {
+        outRe = listFill(this.n, 0.0)
+        outIm = listFill(this.n, 0.0)
+        this.forwardInto(x, outRe, outIm)
+        return ComplexVec(outRe, outIm)
+    }
+
+    ## Execute the planned 1D real FFT into pre-allocated half-spectrum buffers of length n/2 + 1.
+    ##
+    ## @param x Real input NdArray of length n.
+    ## @param outRe Pre-allocated real output buffer of length >= n/2 + 1.
+    ## @param outIm Pre-allocated imaginary output buffer of length >= n/2 + 1.
+    func rfftInto(x: NdArray, outRe: List<float>, outIm: List<float>) {
+        flat = x.asContiguous()
+        if flat.size != this.n { throw Error("FftPlan.rfftInto length mismatch") }
+        n = this.n
+        half = this.half
+        m = half + 1
+        pRe = outRe.cPtr(); pIm = outIm.cPtr()
+        if this.useFftw {
+            px = flat.data.cPtr()
+            if (px.addr() & 31) == 0 { extFftwExecR2C(this.planPtr, px, this.outBuf) }
+            else { this.inBuf.copyFrom(px, n * 8); extFftwExecR2C(this.planPtr, this.inBuf, this.outBuf) }
+            ob = this.outBuf
+            for k in range(m) { off = k * 16; pRe.writeF64(k * 8, ob.readF64(off)); pIm.writeF64(k * 8, ob.readF64(off + 8)) }
+            return
+        }
+        if n >= 4 && this.isPow2 {
+            sd = flat.data
+            br = this.brHalf
+            bRe = this.scratchRe
+            bIm = this.scratchIm
+            for k in range(half) {
+                j = br[k]
+                bRe[j] = sd[k << 1]
+                bIm[j] = sd[(k << 1) + 1]
+            }
+            fftStagesPrecomp(bRe, bIm, half, this.twRe, this.twIm)
+            pRe.writeF64(0, bRe[0] + bIm[0]); pIm.writeF64(0, 0.0)
+            pRe.writeF64(half * 8, bRe[0] - bIm[0]); pIm.writeF64(half * 8, 0.0)
+            lim = (half >> 1) + 1
+            for k in range(1, lim) {
+                nk = half - k
+                zkr = bRe[k]; zki = bIm[k]; znr = bRe[nk]; zni = bIm[nk]
+                er = 0.5 * (zkr + znr); ei = 0.5 * (zki - zni)
+                or2 = 0.5 * (zki + zni); oi2 = 0.5 * (znr - zkr)
+                wr = this.uTwRe[k]; wi = this.uTwIm[k]
+                tr = wr * or2 - wi * oi2
+                ti = wr * oi2 + wi * or2
+                pRe.writeF64(k * 8, er + tr); pIm.writeF64(k * 8, ei + ti)
+                pRe.writeF64(nk * 8, er - tr); pIm.writeF64(nk * 8, ti - ei)
+            }
+            return
+        }
+        res = rfft(flat)
+        pRe.copyFrom(res.re.cPtr(), m * 8)
+        pIm.copyFrom(res.im.cPtr(), m * 8)
+    }
+
+    ## Execute the planned 1D one-sided real FFT returning a ComplexVec of length n/2 + 1.
+    ##
+    ## @param x Real input NdArray of length n.
+    ## @return Half-spectrum ComplexVec of length n/2 + 1.
+    func rfft(x: NdArray) -> ComplexVec {
+        m = this.half + 1
+        outRe = listFill(m, 0.0)
+        outIm = listFill(m, 0.0)
+        this.rfftInto(x, outRe, outIm)
+        return ComplexVec(outRe, outIm)
+    }
+
+    ## Release any native FFTW3 plan and aligned buffers held by this FftPlan (safe to call multiple times).
+    func destroy() {
+        if this.useFftw {
+            if this.planPtr.addr() != 0 { extFftwDestroyPlan(this.planPtr); this.planPtr = c.null() }
+            if this.inBuf.addr() != 0 { extFftwFree(this.inBuf); this.inBuf = c.null() }
+            if this.outBuf.addr() != 0 { extFftwFree(this.outBuf); this.outBuf = c.null() }
+            this.useFftw = false
+        }
+    }
+}
+
+## Reusable 2D real-input FFT plan precomputing row/column tables and optional aligned FFTW3 2D plans.
+##
+## Call destroy() when finished to release native FFTW3 resources if active.
+class Fft2Plan {
+    rows: int
+    cols: int
+    halfCols: int
+    isPow2: bool
+    useFftw: bool
+    planPtr: Ptr
+    inBuf: Ptr
+    outBuf: Ptr
+    brC: List<int>
+    twCRe: List<float>
+    twCIm: List<float>
+    uTwRe: List<float>
+    uTwIm: List<float>
+    brR: List<int>
+    twRRe: List<float>
+    twRIm: List<float>
+    bRe: List<float>
+    bIm: List<float>
+    cRe: List<float>
+    cIm: List<float>
+
+    ## Build a reusable 2D FFT plan for real matrices of shape [rows, cols].
+    ##
+    ## @param rows Row count (> 0).
+    ## @param cols Column count (> 0).
+    ## @param measure When true, lets FFTW3 benchmark codelets once (FFTW_MEASURE).
+    func init(rows: int, cols: int, measure: bool = false) {
+        if rows <= 0 || cols <= 0 { throw Error("Fft2Plan requires positive dimensions") }
+        this.rows = rows
+        this.cols = cols
+        this.halfCols = cols >> 1
+        this.isPow2 = rows >= 4 && cols >= 4 && fftIsPow2(rows) && fftIsPow2(cols)
+        this.useFftw = false
+        this.planPtr = c.null()
+        this.inBuf = c.null()
+        this.outBuf = c.null()
+        this.brC = List<int>()
+        this.twCRe = List<float>()
+        this.twCIm = List<float>()
+        this.uTwRe = List<float>()
+        this.uTwIm = List<float>()
+        this.brR = List<int>()
+        this.twRRe = List<float>()
+        this.twRIm = List<float>()
+        this.bRe = List<float>()
+        this.bIm = List<float>()
+        this.cRe = List<float>()
+        this.cIm = List<float>()
+
+        if rows * cols >= 256 && fftwIsAvailable() {
+            hc = this.halfCols + 1; inB = extFftwMalloc(rows * cols * 8); outB = extFftwMalloc(rows * hc * 16)
+            flags = 64; if measure { flags = 0 }
+            pl = extFftwPlanR2C2D(rows, cols, inB, outB, flags)
+            if pl.addr() != 0 { this.useFftw = true; this.planPtr = pl; this.inBuf = inB; this.outBuf = outB; return }
+            extFftwFree(inB); extFftwFree(outB)
+        }
+        if this.isPow2 {
+            halfC = this.halfCols
+            twC = fftForwardTwiddles(halfC)
+            this.twCRe = twC[0]; this.twCIm = twC[1]
+            this.brC = fftBitRevTable(halfC)
+            angC = -2.0 * NUM_PI / float(cols)
+            wsrC = math.cos(angC); wsiC = math.sin(angC)
+            limC = (halfC >> 1) + 1
+            this.uTwRe = listFill(limC, 0.0)
+            this.uTwIm = listFill(limC, 0.0)
+            wr = wsrC; wi = wsiC
+            for k in range(1, limC) {
+                this.uTwRe[k] = wr; this.uTwIm[k] = wi
+                nwr = wr * wsrC - wi * wsiC
+                wi = wr * wsiC + wi * wsrC
+                wr = nwr
+            }
+            twR = fftForwardTwiddles(rows)
+            this.twRRe = twR[0]; this.twRIm = twR[1]
+            this.brR = fftBitRevTable(rows)
+            this.bRe = listFill(halfC, 0.0)
+            this.bIm = listFill(halfC, 0.0)
+            this.cRe = listFill(rows, 0.0)
+            this.cIm = listFill(rows, 0.0)
+        }
+    }
+
+    ## Execute the planned 2D forward FFT of real matrix a [rows, cols] into pre-allocated outRe and outIm lists.
+    ##
+    ## @param a Real 2D NdArray of shape [rows, cols].
+    ## @param outRe Pre-allocated row-major real output buffer of length >= rows * cols.
+    ## @param outIm Pre-allocated row-major imaginary output buffer of length >= rows * cols.
+    func forwardInto(a: NdArray, outRe: List<float>, outIm: List<float>) {
+        if a.ndim() != 2 || a.shape[0] != this.rows || a.shape[1] != this.cols {
+            throw Error("Fft2Plan.forwardInto shape mismatch")
+        }
+        src = a.asContiguous()
+        r = this.rows; col = this.cols; n = r * col
+        pRe = outRe.cPtr(); pIm = outIm.cPtr()
+        if this.useFftw {
+            this.inBuf.copyFrom(src.data.cPtr(), n * 8)
+            extFftwExecR2C(this.planPtr, this.inBuf, this.outBuf)
+            fftUnpackR2C2D(this.outBuf, r, col, pRe, pIm)
+            return
+        }
+        if this.isPow2 {
+            sd = src.data
+            halfC = this.halfCols
+            limC = (halfC >> 1) + 1
+            brC = this.brC; bRe = this.bRe; bIm = this.bIm
+            uTwRe = this.uTwRe; uTwIm = this.uTwIm
+            for i in range(r) {
+                base = i * col
+                for k in range(halfC) {
+                    j = brC[k]
+                    bRe[j] = sd[base + (k << 1)]
+                    bIm[j] = sd[base + (k << 1) + 1]
+                }
+                fftStagesPrecomp(bRe, bIm, halfC, this.twCRe, this.twCIm)
+                pRe.writeF64(base * 8, bRe[0] + bIm[0]); pIm.writeF64(base * 8, 0.0)
+                pRe.writeF64((base + halfC) * 8, bRe[0] - bIm[0]); pIm.writeF64((base + halfC) * 8, 0.0)
+                for k in range(1, limC) {
+                    nk = halfC - k
+                    zkr = bRe[k]; zki = bIm[k]; znr = bRe[nk]; zni = bIm[nk]
+                    er = 0.5 * (zkr + znr); ei = 0.5 * (zki - zni)
+                    or2 = 0.5 * (zki + zni); oi2 = 0.5 * (znr - zkr)
+                    tr = uTwRe[k] * or2 - uTwIm[k] * oi2
+                    ti = uTwRe[k] * oi2 + uTwIm[k] * or2
+                    pRe.writeF64((base + k) * 8, er + tr); pIm.writeF64((base + k) * 8, ei + ti)
+                    pRe.writeF64((base + nk) * 8, er - tr); pIm.writeF64((base + nk) * 8, ti - ei)
+                }
+            }
+            brR = this.brR; cRe = this.cRe; cIm = this.cIm
+            for j in range(halfC + 1) {
+                for i in range(r) {
+                    ri = brR[i]
+                    idx = (i * col + j) * 8
+                    cRe[ri] = pRe.readF64(idx); cIm[ri] = pIm.readF64(idx)
+                }
+                fftStagesPrecomp(cRe, cIm, r, this.twRRe, this.twRIm)
+                for i in range(r) {
+                    idx = (i * col + j) * 8
+                    pRe.writeF64(idx, cRe[i]); pIm.writeF64(idx, cIm[i])
+                }
+                if j > 0 && j < halfC {
+                    mj = col - j
+                    pRe.writeF64(mj * 8, cRe[0]); pIm.writeF64(mj * 8, -cIm[0])
+                    for i in range(1, r) {
+                        idx = ((r - i) * col + mj) * 8
+                        pRe.writeF64(idx, cRe[i]); pIm.writeF64(idx, -cIm[i])
+                    }
+                }
+            }
+            return
+        }
+        res = fft2(src)
+        pRe.copyFrom(res.re.data.cPtr(), n * 8)
+        pIm.copyFrom(res.im.data.cPtr(), n * 8)
+    }
+
+    ## Execute the planned 2D forward FFT and return a new ComplexMat of shape [rows, cols].
+    ##
+    ## @param a Real 2D NdArray of shape [rows, cols].
+    ## @return ComplexMat frequency spectrum of shape [rows, cols].
+    func forward(a: NdArray) -> ComplexMat {
+        n = this.rows * this.cols
+        outRe = listFill(n, 0.0)
+        outIm = listFill(n, 0.0)
+        this.forwardInto(a, outRe, outIm)
+        return ComplexMat(this.rows, this.cols, NdArray([this.rows, this.cols], outRe), NdArray([this.rows, this.cols], outIm))
+    }
+
+    ## Release any native FFTW3 plan and aligned buffers held by this Fft2Plan (safe to call multiple times).
+    func destroy() {
+        if this.useFftw {
+            if this.planPtr.addr() != 0 { extFftwDestroyPlan(this.planPtr); this.planPtr = c.null() }
+            if this.inBuf.addr() != 0 { extFftwFree(this.inBuf); this.inBuf = c.null() }
+            if this.outBuf.addr() != 0 { extFftwFree(this.outBuf); this.outBuf = c.null() }
+            this.useFftw = false
+        }
+        _ = ndTrimMemory()
+    }
 }

@@ -3,7 +3,550 @@
 import math
 import c
 import NdArray, ndZeros, ndEye from ndarray
-import blasIsAvailable, blasHasDot, blasMatmul, blasMatvec, blasDot, blasSolve, blasDet, blasCholesky, blasInv from blas
+import blasIsAvailable, blasHasDot, blasHasQr, blasHasSvd, blasHasEigh, blasMatmul, blasMatmulInto, blasGramAtAInto, blasMatmulABtInto, blasMatvec, blasDot, blasSolve, blasSolveInto, blasDet, blasCholesky, blasCholeskyInto, blasInv, blasQrInto, blasSvdInto, blasEighInto, blasZeroF64 from blas
+
+## Reusable scratch workspace eliminating repeated heap allocations across linear algebra solves and decompositions.
+class LinalgWorkspace {
+    workA: List<float>
+    workB: List<float>
+    workLapack: List<float>
+    tau: List<float>
+    vec1: List<float>
+    vec2: List<float>
+    ipiv: List<int>
+    iwork: List<int>
+    meta: List<int>
+
+    ## Create a lightweight LinalgWorkspace whose internal scratch buffers grow lazily per operation.
+    ##
+    ## @param maxDim Hint dimension (unused for eager large allocations to keep Peak RSS minimal; default 64).
+    func init(maxDim: int = 64) {
+        _ = maxDim
+        this.workA = List<float>()
+        this.workB = List<float>()
+        this.workLapack = List<float>()
+        this.tau = List<float>()
+        this.vec1 = List<float>()
+        this.vec2 = List<float>()
+        this.ipiv = List<int>()
+        this.iwork = List<int>()
+        this.meta = listFill(8, 0)
+    }
+
+    ## Ensure scratch buffers for an n x n linear solve.
+    ##
+    ## @param n Square system dimension.
+    func ensureSolve(n: int) {
+        if len(this.workA) < n * n { this.workA = listFill(n * n, 0.0) }
+        if len(this.ipiv) < n { this.ipiv = listFill(n, 0) }
+    }
+
+    ## Ensure scratch buffers for an m x n QR decomposition.
+    ##
+    ## @param m Row count.
+    ## @param n Column count.
+    ## @param useLapack When true, also sizes the LAPACK work array.
+    func ensureQr(m: int, n: int, useLapack: bool) {
+        mx = m; if n > mx { mx = n }
+        mn = m; if n < mn { mn = n }
+        needA = m * mx
+        if len(this.workA) < needA { this.workA = listFill(needA, 0.0) }
+        if len(this.tau) < mn { this.tau = listFill(mn, 0.0) }
+        if len(this.vec1) < mx { this.vec1 = listFill(mx, 0.0) }
+        if len(this.vec2) < mx { this.vec2 = listFill(mx, 0.0) }
+        if useLapack {
+            needL = mx * 64
+            if len(this.workLapack) < needL { this.workLapack = listFill(needL, 0.0) }
+        }
+    }
+
+    ## Ensure scratch buffers for an n x n symmetric eigendecomposition.
+    ##
+    ## @param n Square matrix dimension.
+    ## @param useLapack When true, sizes LAPACK dsyevd_ work arrays; otherwise sizes pure-up SIMD work arrays.
+    func ensureEigh(n: int, useLapack: bool) {
+        if len(this.workA) < n * n { this.workA = listFill(n * n, 0.0) }
+        if len(this.ipiv) < n { this.ipiv = listFill(n, 0) }
+        if useLapack {
+            needL = 1 + 6 * n + 2 * n * n + 64 * n
+            if len(this.workLapack) < needL { this.workLapack = listFill(needL, 0.0) }
+            needIw = 3 + 5 * n
+            if len(this.iwork) < needIw { this.iwork = listFill(needIw, 0) }
+        } else {
+            if len(this.workB) < n * n { this.workB = listFill(n * n, 0.0) }
+            if len(this.vec1) < n { this.vec1 = listFill(n, 0.0) }
+        }
+    }
+
+    ## Ensure scratch buffers for an m x n thin SVD.
+    ##
+    ## @param m Row count.
+    ## @param n Column count.
+    ## @param useLapack When true, sizes LAPACK dgesdd_ work arrays.
+    func ensureSvd(m: int, n: int, useLapack: bool) {
+        mn = m; if n < mn { mn = n }
+        if useLapack {
+            if len(this.workA) < m * n { this.workA = listFill(m * n, 0.0) }
+            needL = 4 * mn * mn + 64 * (m + n) + 16
+            if len(this.workLapack) < needL { this.workLapack = listFill(needL, 0.0) }
+            needIw = 8 * mn + 8
+            if len(this.iwork) < needIw { this.iwork = listFill(needIw, 0) }
+        } else {
+            if len(this.workA) < mn * mn { this.workA = listFill(mn * mn, 0.0) }
+            if len(this.workB) < mn * mn { this.workB = listFill(mn * mn, 0.0) }
+            if len(this.tau) < mn * mn { this.tau = listFill(mn * mn, 0.0) }
+            if len(this.vec1) < mn { this.vec1 = listFill(mn, 0.0) }
+            if len(this.vec2) < mn { this.vec2 = listFill(mn, 0.0) }
+            if len(this.ipiv) < mn { this.ipiv = listFill(mn, 0) }
+        }
+    }
+}
+
+## Pure-up 4-row <4 x double> SIMD Householder QR factorization A = Q * R writing directly into qOut and rOut.
+##
+## @param aData Contiguous row-major input matrix data [m * n].
+## @param m Row count.
+## @param n Column count.
+## @param qOut Pre-allocated row-major float64 buffer [m * m].
+## @param rOut Pre-allocated row-major float64 buffer [m * n].
+## @param vsFlat Scratch buffer of length >= m * min(m, n) for Householder reflector vectors.
+## @param betas Scratch buffer of length >= min(m, n) for Householder scalars.
+## @param vBuf Scratch vector of length >= m.
+## @param wBuf Scratch vector of length >= max(m, n).
+func qrSimdInto(aData: List<float>, m: int, n: int, qOut: List<float>, rOut: List<float>, vsFlat: List<float>, betas: List<float>, vBuf: List<float>, wBuf: List<float>) {
+    pr = rOut.cPtr()
+    pr.copyFrom(aData.cPtr(), m * n * 8)
+    lim = m; if n < lim { lim = n }
+    pv = vBuf.cPtr(); pw = wBuf.cPtr(); pb = betas.cPtr(); pvs = vsFlat.cPtr()
+    for k in range(lim) {
+        normSq = 0.0
+        for i in range(k, m) {
+            val = pr.readF64((i * n + k) * 8)
+            pv.writeF64(i * 8, val)
+            normSq += val * val
+        }
+        normX = sqrt(normSq)
+        if normX < 1e-15 { pb.writeF64(k * 8, 0.0); continue }
+        x0 = pv.readF64(k * 8)
+        alpha = -normX; if x0 < 0.0 { alpha = normX }
+        v0 = x0 - alpha
+        pv.writeF64(k * 8, v0)
+        vNormSq = normSq - x0 * x0 + v0 * v0
+        if vNormSq < 1e-30 { pb.writeF64(k * 8, 0.0); continue }
+        beta = 2.0 / vNormSq
+        pb.writeF64(k * 8, beta)
+        pvs.offset((k * m + k) * 8).copyFrom(pv.offset(k * 8), (m - k) * 8)
+        pr.writeF64((k * n + k) * 8, alpha)
+        for i in range(k + 1, m) { pr.writeF64((i * n + k) * 8, 0.0) }
+        k1 = k + 1
+        if k1 < n {
+            for j in range(k1, n) { pw.writeF64(j * 8, 0.0) }
+            i = k
+            while i + 3 < m {
+                v0f = pv.readF64(i * 8); v1f = pv.readF64((i + 1) * 8)
+                v2f = pv.readF64((i + 2) * 8); v3f = pv.readF64((i + 3) * 8)
+                v0s = Simd.splat(v0f); v1s = Simd.splat(v1f)
+                v2s = Simd.splat(v2f); v3s = Simd.splat(v3f)
+                r0 = i * n; r1 = r0 + n; r2 = r1 + n; r3 = r2 + n
+                j = k1
+                while j + 3 < n {
+                    acc = Simd.loadPtr(pw, j)
+                    acc = Simd.loadPtr(pr, r0 + j).fma(v0s, acc)
+                    acc = Simd.loadPtr(pr, r1 + j).fma(v1s, acc)
+                    acc = Simd.loadPtr(pr, r2 + j).fma(v2s, acc)
+                    acc = Simd.loadPtr(pr, r3 + j).fma(v3s, acc)
+                    Simd.storePtr(pw, j, acc)
+                    j += 4
+                }
+                while j < n {
+                    pw.writeF64(j * 8, pw.readF64(j * 8)
+                        + v0f * pr.readF64((r0 + j) * 8)
+                        + v1f * pr.readF64((r1 + j) * 8)
+                        + v2f * pr.readF64((r2 + j) * 8)
+                        + v3f * pr.readF64((r3 + j) * 8))
+                    j += 1
+                }
+                i += 4
+            }
+            while i < m {
+                vif = pv.readF64(i * 8); vis = Simd.splat(vif); ri = i * n
+                j = k1
+                while j + 3 < n {
+                    Simd.storePtr(pw, j, Simd.loadPtr(pr, ri + j).fma(vis, Simd.loadPtr(pw, j)))
+                    j += 4
+                }
+                while j < n { pw.writeF64(j * 8, pw.readF64(j * 8) + vif * pr.readF64((ri + j) * 8)); j += 1 }
+                i += 1
+            }
+            vnb = Simd.splat(-beta)
+            j = k1
+            while j + 3 < n { Simd.storePtr(pw, j, Simd.loadPtr(pw, j) * vnb); j += 4 }
+            while j < n { pw.writeF64(j * 8, pw.readF64(j * 8) * (-beta)); j += 1 }
+            i = k
+            while i + 3 < m {
+                v0f = pv.readF64(i * 8); v1f = pv.readF64((i + 1) * 8)
+                v2f = pv.readF64((i + 2) * 8); v3f = pv.readF64((i + 3) * 8)
+                v0s = Simd.splat(v0f); v1s = Simd.splat(v1f)
+                v2s = Simd.splat(v2f); v3s = Simd.splat(v3f)
+                r0 = i * n; r1 = r0 + n; r2 = r1 + n; r3 = r2 + n
+                j = k1
+                while j + 3 < n {
+                    wj = Simd.loadPtr(pw, j)
+                    Simd.storePtr(pr, r0 + j, wj.fma(v0s, Simd.loadPtr(pr, r0 + j)))
+                    Simd.storePtr(pr, r1 + j, wj.fma(v1s, Simd.loadPtr(pr, r1 + j)))
+                    Simd.storePtr(pr, r2 + j, wj.fma(v2s, Simd.loadPtr(pr, r2 + j)))
+                    Simd.storePtr(pr, r3 + j, wj.fma(v3s, Simd.loadPtr(pr, r3 + j)))
+                    j += 4
+                }
+                while j < n {
+                    wjj = pw.readF64(j * 8)
+                    pr.writeF64((r0 + j) * 8, pr.readF64((r0 + j) * 8) + v0f * wjj)
+                    pr.writeF64((r1 + j) * 8, pr.readF64((r1 + j) * 8) + v1f * wjj)
+                    pr.writeF64((r2 + j) * 8, pr.readF64((r2 + j) * 8) + v2f * wjj)
+                    pr.writeF64((r3 + j) * 8, pr.readF64((r3 + j) * 8) + v3f * wjj)
+                    j += 1
+                }
+                i += 4
+            }
+            while i < m {
+                vif = pv.readF64(i * 8); vis = Simd.splat(vif); ri = i * n
+                j = k1
+                while j + 3 < n {
+                    Simd.storePtr(pr, ri + j, Simd.loadPtr(pw, j).fma(vis, Simd.loadPtr(pr, ri + j)))
+                    j += 4
+                }
+                while j < n { pr.writeF64((ri + j) * 8, pr.readF64((ri + j) * 8) + vif * pw.readF64(j * 8)); j += 1 }
+                i += 1
+            }
+        }
+    }
+    pq = qOut.cPtr()
+    blasZeroF64(pq, m * m)
+    for i in range(m) { pq.writeF64((i * m + i) * 8, 1.0) }
+    k = lim - 1
+    while k >= 0 {
+        beta = pb.readF64(k * 8)
+        if beta != 0.0 {
+            vk = pvs.offset((k * m) * 8)
+            for j in range(k, m) { pw.writeF64(j * 8, 0.0) }
+            i = k
+            while i + 3 < m {
+                v0f = vk.readF64(i * 8); v1f = vk.readF64((i + 1) * 8)
+                v2f = vk.readF64((i + 2) * 8); v3f = vk.readF64((i + 3) * 8)
+                v0s = Simd.splat(v0f); v1s = Simd.splat(v1f)
+                v2s = Simd.splat(v2f); v3s = Simd.splat(v3f)
+                r0 = i * m; r1 = r0 + m; r2 = r1 + m; r3 = r2 + m
+                j = k
+                while j + 3 < m {
+                    acc = Simd.loadPtr(pw, j)
+                    acc = Simd.loadPtr(pq, r0 + j).fma(v0s, acc)
+                    acc = Simd.loadPtr(pq, r1 + j).fma(v1s, acc)
+                    acc = Simd.loadPtr(pq, r2 + j).fma(v2s, acc)
+                    acc = Simd.loadPtr(pq, r3 + j).fma(v3s, acc)
+                    Simd.storePtr(pw, j, acc)
+                    j += 4
+                }
+                while j < m {
+                    pw.writeF64(j * 8, pw.readF64(j * 8)
+                        + v0f * pq.readF64((r0 + j) * 8)
+                        + v1f * pq.readF64((r1 + j) * 8)
+                        + v2f * pq.readF64((r2 + j) * 8)
+                        + v3f * pq.readF64((r3 + j) * 8))
+                    j += 1
+                }
+                i += 4
+            }
+            while i < m {
+                vif = vk.readF64(i * 8); vis = Simd.splat(vif); ri = i * m
+                j = k
+                while j + 3 < m {
+                    Simd.storePtr(pw, j, Simd.loadPtr(pq, ri + j).fma(vis, Simd.loadPtr(pw, j)))
+                    j += 4
+                }
+                while j < m { pw.writeF64(j * 8, pw.readF64(j * 8) + vif * pq.readF64((ri + j) * 8)); j += 1 }
+                i += 1
+            }
+            vnb = Simd.splat(-beta)
+            j = k
+            while j + 3 < m { Simd.storePtr(pw, j, Simd.loadPtr(pw, j) * vnb); j += 4 }
+            while j < m { pw.writeF64(j * 8, pw.readF64(j * 8) * (-beta)); j += 1 }
+            i = k
+            while i + 3 < m {
+                v0f = vk.readF64(i * 8); v1f = vk.readF64((i + 1) * 8)
+                v2f = vk.readF64((i + 2) * 8); v3f = vk.readF64((i + 3) * 8)
+                v0s = Simd.splat(v0f); v1s = Simd.splat(v1f)
+                v2s = Simd.splat(v2f); v3s = Simd.splat(v3f)
+                r0 = i * m; r1 = r0 + m; r2 = r1 + m; r3 = r2 + m
+                j = k
+                while j + 3 < m {
+                    wj = Simd.loadPtr(pw, j)
+                    Simd.storePtr(pq, r0 + j, wj.fma(v0s, Simd.loadPtr(pq, r0 + j)))
+                    Simd.storePtr(pq, r1 + j, wj.fma(v1s, Simd.loadPtr(pq, r1 + j)))
+                    Simd.storePtr(pq, r2 + j, wj.fma(v2s, Simd.loadPtr(pq, r2 + j)))
+                    Simd.storePtr(pq, r3 + j, wj.fma(v3s, Simd.loadPtr(pq, r3 + j)))
+                    j += 4
+                }
+                while j < m {
+                    wjj = pw.readF64(j * 8)
+                    pq.writeF64((r0 + j) * 8, pq.readF64((r0 + j) * 8) + v0f * wjj)
+                    pq.writeF64((r1 + j) * 8, pq.readF64((r1 + j) * 8) + v1f * wjj)
+                    pq.writeF64((r2 + j) * 8, pq.readF64((r2 + j) * 8) + v2f * wjj)
+                    pq.writeF64((r3 + j) * 8, pq.readF64((r3 + j) * 8) + v3f * wjj)
+                    j += 1
+                }
+                i += 4
+            }
+            while i < m {
+                vif = vk.readF64(i * 8); vis = Simd.splat(vif); ri = i * m
+                j = k
+                while j + 3 < m {
+                    Simd.storePtr(pq, ri + j, Simd.loadPtr(pw, j).fma(vis, Simd.loadPtr(pq, ri + j)))
+                    j += 4
+                }
+                while j < m { pq.writeF64((ri + j) * 8, pq.readF64((ri + j) * 8) + vif * pw.readF64(j * 8)); j += 1 }
+                i += 1
+            }
+        }
+        k -= 1
+    }
+}
+
+## Pure-up flat-buffer <4 x double> SIMD Householder TRED2 + Wilkinson QL symmetric eigensolver.
+##
+## Leaves sorted eigenvalues (ascending) in valsOut and row-oriented eigenvectors in qFlat ordered by orderBuf.
+## When writeCols is true, also transposes eigenvectors as columns into vecsOut.
+##
+## @param aData Contiguous symmetric matrix data [n * n].
+## @param n Matrix dimension (>= 2).
+## @param valsOut Pre-allocated eigenvalues output buffer [n].
+## @param vecsOut Pre-allocated column-eigenvector output buffer [n * n] (used when writeCols is true).
+## @param zFlat Pre-allocated scratch buffer [n * n].
+## @param qFlat Pre-allocated scratch buffer [n * n] holding unsorted eigenvector rows.
+## @param eBuf Pre-allocated off-diagonal scratch buffer [n].
+## @param orderBuf Pre-allocated int64 permutation buffer [n].
+## @param writeCols When true, writes column-major-transposed eigenvectors into vecsOut.
+func eighSimdCore(aData: List<float>, n: int, valsOut: List<float>, vecsOut: List<float>, zFlat: List<float>, qFlat: List<float>, eBuf: List<float>, orderBuf: List<int>, writeCols: bool) {
+    pz = zFlat.cPtr(); pq = qFlat.cPtr(); pd = valsOut.cPtr(); pe = eBuf.cPtr(); po = orderBuf.cPtr()
+    pz.copyFrom(aData.cPtr(), n * n * 8)
+    i = n - 1
+    while i > 0 {
+        l = i - 1
+        h = 0.0
+        scale = 0.0
+        ziBase = i * n
+        if l > 0 {
+            for k in range(l + 1) { scale += abs(pz.readF64((ziBase + k) * 8)) }
+            if scale == 0.0 {
+                pe.writeF64(i * 8, pz.readF64((ziBase + l) * 8))
+            } else {
+                invS = 1.0 / scale
+                for k in range(l + 1) {
+                    vk = pz.readF64((ziBase + k) * 8) * invS
+                    pz.writeF64((ziBase + k) * 8, vk)
+                    h += vk * vk
+                }
+                f = pz.readF64((ziBase + l) * 8)
+                g = sqrt(h)
+                if f >= 0.0 { g = -g }
+                pe.writeF64(i * 8, scale * g)
+                h = h - f * g
+                pz.writeF64((ziBase + l) * 8, f - g)
+                for k in range(l + 1) { pe.writeF64(k * 8, 0.0) }
+                for j in range(l + 1) {
+                    zjBase = j * n
+                    fj = pz.readF64((ziBase + j) * 8)
+                    vfj = Simd.splat(fj)
+                    vgAcc = Simd.splat(0.0)
+                    k = 0
+                    while k + 3 < j {
+                        vzk = Simd.loadPtr(pz, zjBase + k)
+                        vgAcc = vzk.fma(Simd.loadPtr(pz, ziBase + k), vgAcc)
+                        Simd.storePtr(pe, k, vzk.fma(vfj, Simd.loadPtr(pe, k)))
+                        k += 4
+                    }
+                    gSum = vgAcc.sum()
+                    while k < j {
+                        zk = pz.readF64((zjBase + k) * 8)
+                        gSum += zk * pz.readF64((ziBase + k) * 8)
+                        pe.writeF64(k * 8, pe.readF64(k * 8) + zk * fj)
+                        k += 1
+                    }
+                    pe.writeF64(j * 8, pe.readF64(j * 8) + gSum + pz.readF64((zjBase + j) * 8) * fj)
+                }
+                invH = 1.0 / h
+                fAcc = 0.0
+                for j in range(l + 1) {
+                    ej = pe.readF64(j * 8) * invH
+                    pe.writeF64(j * 8, ej)
+                    fAcc += ej * pz.readF64((ziBase + j) * 8)
+                }
+                hh = fAcc / (h + h)
+                for j in range(l + 1) {
+                    fj = pz.readF64((ziBase + j) * 8)
+                    gj = pe.readF64(j * 8) - hh * fj
+                    pe.writeF64(j * 8, gj)
+                    vfj = Simd.splat(-fj); vgj = Simd.splat(-gj)
+                    zjBase = j * n
+                    lim = j + 1
+                    k = 0
+                    while k + 3 < lim {
+                        vz = Simd.loadPtr(pz, zjBase + k)
+                        vz = Simd.loadPtr(pe, k).fma(vfj, vz)
+                        vz = Simd.loadPtr(pz, ziBase + k).fma(vgj, vz)
+                        Simd.storePtr(pz, zjBase + k, vz)
+                        k += 4
+                    }
+                    while k < lim {
+                        pz.writeF64((zjBase + k) * 8, pz.readF64((zjBase + k) * 8) - fj * pe.readF64(k * 8) - gj * pz.readF64((ziBase + k) * 8))
+                        k += 1
+                    }
+                }
+            }
+        } else {
+            pe.writeF64(i * 8, pz.readF64((ziBase + l) * 8))
+        }
+        pd.writeF64(i * 8, h)
+        i -= 1
+    }
+    pd.writeF64(0, 0.0)
+    pe.writeF64(0, 0.0)
+    blasZeroF64(pq, n * n)
+    for i2 in range(n) { pq.writeF64((i2 * n + i2) * 8, 1.0) }
+    for i2 in range(n) {
+        ziBase = i2 * n
+        di = pd.readF64(i2 * 8)
+        if di != 0.0 {
+            invH = 1.0 / di
+            for j in range(i2) {
+                qjBase = j * n
+                vg = Simd.splat(0.0)
+                k = 0
+                while k + 3 < i2 {
+                    vg = Simd.loadPtr(pz, ziBase + k).fma(Simd.loadPtr(pq, qjBase + k), vg)
+                    k += 4
+                }
+                g = vg.sum()
+                while k < i2 { g += pz.readF64((ziBase + k) * 8) * pq.readF64((qjBase + k) * 8); k += 1 }
+                ngs = -g * invH
+                vngs = Simd.splat(ngs)
+                k = 0
+                while k + 3 < i2 {
+                    Simd.storePtr(pq, qjBase + k, Simd.loadPtr(pz, ziBase + k).fma(vngs, Simd.loadPtr(pq, qjBase + k)))
+                    k += 4
+                }
+                while k < i2 { pq.writeF64((qjBase + k) * 8, pq.readF64((qjBase + k) * 8) + ngs * pz.readF64((ziBase + k) * 8)); k += 1 }
+            }
+        }
+        pd.writeF64(i2 * 8, pz.readF64((ziBase + i2) * 8))
+    }
+    for i2 in range(1, n) { pe.writeF64((i2 - 1) * 8, pe.readF64(i2 * 8)) }
+    pe.writeF64((n - 1) * 8, 0.0)
+    for l in range(n) {
+        iter = 0
+        while true {
+            m = l
+            while m < n - 1 {
+                if abs(pe.readF64(m * 8)) <= 1e-15 * (abs(pd.readF64(m * 8)) + abs(pd.readF64((m + 1) * 8))) { break }
+                m += 1
+            }
+            if m == l { break }
+            iter += 1
+            if iter > 60 { break }
+            g = (pd.readF64((l + 1) * 8) - pd.readF64(l * 8)) / (2.0 * pe.readF64(l * 8))
+            r = sqrt(g * g + 1.0)
+            if g < 0.0 { g = pd.readF64(m * 8) - pd.readF64(l * 8) + pe.readF64(l * 8) / (g - r) }
+            else { g = pd.readF64(m * 8) - pd.readF64(l * 8) + pe.readF64(l * 8) / (g + r) }
+            s = 1.0; cs = 1.0; p = 0.0
+            i2 = m - 1
+            while i2 >= l {
+                ei = pe.readF64(i2 * 8)
+                f = s * ei
+                b = cs * ei
+                r = sqrt(f * f + g * g)
+                pe.writeF64((i2 + 1) * 8, r)
+                if r == 0.0 {
+                    pd.writeF64((i2 + 1) * 8, pd.readF64((i2 + 1) * 8) - p)
+                    pe.writeF64(m * 8, 0.0)
+                    break
+                }
+                s = f / r
+                cs = g / r
+                g = pd.readF64((i2 + 1) * 8) - p
+                r2 = (pd.readF64(i2 * 8) - g) * s + 2.0 * cs * b
+                p = s * r2
+                pd.writeF64((i2 + 1) * 8, g + p)
+                g = cs * r2 - b
+                r0 = i2 * n; r1 = r0 + n
+                vs = Simd.splat(s); vc = Simd.splat(cs); vns = Simd.splat(-s)
+                k = 0
+                while k + 7 < n {
+                    vk0 = Simd.loadPtr(pq, r0 + k); vk10 = Simd.loadPtr(pq, r1 + k)
+                    Simd.storePtr(pq, r1 + k, vk0.fma(vs, vk10 * vc))
+                    Simd.storePtr(pq, r0 + k, vk10.fma(vns, vk0 * vc))
+                    vk1 = Simd.loadPtr(pq, r0 + k + 4); vk11 = Simd.loadPtr(pq, r1 + k + 4)
+                    Simd.storePtr(pq, r1 + k + 4, vk1.fma(vs, vk11 * vc))
+                    Simd.storePtr(pq, r0 + k + 4, vk11.fma(vns, vk1 * vc))
+                    k += 8
+                }
+                while k < n {
+                    vk = pq.readF64((r0 + k) * 8); vk1 = pq.readF64((r1 + k) * 8)
+                    pq.writeF64((r1 + k) * 8, s * vk + cs * vk1)
+                    pq.writeF64((r0 + k) * 8, cs * vk - s * vk1)
+                    k += 1
+                }
+                i2 -= 1
+            }
+            if r == 0.0 && i2 >= l { continue }
+            pd.writeF64(l * 8, pd.readF64(l * 8) - p)
+            pe.writeF64(l * 8, g)
+            pe.writeF64(m * 8, 0.0)
+        }
+    }
+    for i2 in range(n) { po.writeI64(i2 * 8, i2) }
+    for i2 in range(n) {
+        best = i2
+        for j in range(i2 + 1, n) {
+            if pd.readF64(j * 8) < pd.readF64(best * 8) { best = j }
+        }
+        if best != i2 {
+            tv = pd.readF64(i2 * 8); pd.writeF64(i2 * 8, pd.readF64(best * 8)); pd.writeF64(best * 8, tv)
+            to = po.readI64(i2 * 8); po.writeI64(i2 * 8, po.readI64(best * 8)); po.writeI64(best * 8, to)
+        }
+    }
+    if writeCols {
+        pv = vecsOut.cPtr()
+        for j in range(n) {
+            srcBase = po.readI64(j * 8) * n
+            for i2 in range(n) { pv.writeF64((i2 * n + j) * 8, pq.readF64((srcBase + i2) * 8)) }
+        }
+    }
+}
+
+## Multiply 2D matrices A [m, k] and B [k, n] directly into pre-allocated contiguous out [m, n] with zero allocations.
+##
+## Uses zero-copy CBLAS dgemm when available, or pure-up cache-blocked FMA accumulation otherwise.
+##
+## @param a Left 2D matrix [m, k].
+## @param b Right 2D matrix [k, n].
+## @param out Pre-allocated contiguous 2D matrix [m, n] overwritten with A * B.
+func ndMatmulInto(a: NdArray, b: NdArray, out: NdArray) {
+    if len(a.shape) != 2 || len(b.shape) != 2 || len(out.shape) != 2 {
+        throw Error("ndMatmulInto requires 2D matrices")
+    }
+    m = a.shape[0]; k = a.shape[1]; n = b.shape[1]
+    if b.shape[0] != k || out.shape[0] != m || out.shape[1] != n {
+        throw Error("ndMatmulInto dimension mismatch")
+    }
+    if m == 0 || k == 0 || n == 0 { return }
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    if m * k * n >= 32768 && blasIsAvailable() {
+        blasMatmulInto(aa, bb, out)
+        return
+    }
+    res = ndMatmul(aa, bb)
+    out.data.cPtr().copyFrom(res.data.cPtr(), m * n * 8)
+}
 
 ## Compute the inner (dot) product of 2 equal-length arrays via zero-copy CBLAS ddot or pure-up accel_simd 16-wide <4 x double> FMA kernel.
 ##
@@ -568,7 +1111,7 @@ class QrResult {
     }
 }
 
-## Compute the full Householder QR decomposition A = Q * R using stride-1 row-major reflector updates.
+## Compute the full Householder QR decomposition A = Q * R using SIMD FMA reflectors or zero-copy LAPACK dgeqrf_/dorgqr_.
 ##
 ## @param a Input 2D matrix of shape [m, n].
 ## @return QrResult containing orthogonal Q [m, m] and upper-triangular R [m, n].
@@ -576,123 +1119,11 @@ func qrDecomp(a: NdArray) -> QrResult {
     if len(a.shape) != 2 { throw Error("qrDecomp requires 2D matrix") }
     m = a.shape[0]
     n = a.shape[1]
-    ad = a.asContiguous().data
-    rRows = List<List<float>>()
-    for i in range(m) {
-        rr = listFill(n, 0.0)
-        base = i * n
-        for j in range(n) { rr[j] = ad[base + j] }
-        rRows.push(rr)
-    }
-    lim = m
-    if n < lim { lim = n }
-    wR = listFill(n, 0.0)
-    betas = listFill(lim, 0.0)
-    vs = List<List<float>>()
-    for k in range(lim) {
-        v = listFill(m, 0.0)
-        normSq = 0.0
-        for i in range(k, m) {
-            val = rRows[i][k]
-            v[i] = val
-            normSq += val * val
-        }
-        normX = sqrt(normSq)
-        if normX < 1e-15 { vs.push(v); continue }
-        x0 = v[k]
-        alpha = -normX
-        if x0 < 0.0 { alpha = normX }
-        v0 = x0 - alpha
-        v[k] = v0
-        vNormSq = normSq - x0 * x0 + v0 * v0
-        if vNormSq < 1e-30 { vs.push(v); continue }
-        beta = 2.0 / vNormSq
-        betas[k] = beta
-        vs.push(v)
-        for j in range(k, n) { wR[j] = 0.0 }
-        i = k
-        while i + 1 < m {
-            v0i = v[i]; v1i = v[i + 1]; r0 = rRows[i]; r1 = rRows[i + 1]
-            for j in range(k, n) { wR[j] += v0i * r0[j] + v1i * r1[j] }
-            i += 2
-        }
-        while i < m {
-            vi = v[i]; r0 = rRows[i]
-            for j in range(k, n) { wR[j] += vi * r0[j] }
-            i += 1
-        }
-        for j in range(k, n) { wR[j] = wR[j] * beta }
-        i = k
-        while i + 1 < m {
-            v0i = v[i]; v1i = v[i + 1]; r0 = rRows[i]; r1 = rRows[i + 1]
-            for j in range(k, n) {
-                wj = wR[j]
-                r0[j] -= v0i * wj
-                r1[j] -= v1i * wj
-            }
-            i += 2
-        }
-        while i < m {
-            vi = v[i]; r0 = rRows[i]
-            for j in range(k, n) { r0[j] -= vi * wR[j] }
-            i += 1
-        }
-    }
-    # Backward Householder accumulation of Q (updates only trailing (m-k)x(m-k) block -> 33% fewer FLOPs)
-    qRows = List<List<float>>()
-    for i in range(m) {
-        qr = listFill(m, 0.0)
-        qr[i] = 1.0
-        qRows.push(qr)
-    }
-    wQ = listFill(m, 0.0)
-    k = lim - 1
-    while k >= 0 {
-        beta = betas[k]
-        if beta != 0.0 {
-            v = vs[k]
-            for j in range(k, m) { wQ[j] = 0.0 }
-            i = k
-            while i + 1 < m {
-                v0i = v[i]; v1i = v[i + 1]; q0 = qRows[i]; q1 = qRows[i + 1]
-                for j in range(k, m) { wQ[j] += v0i * q0[j] + v1i * q1[j] }
-                i += 2
-            }
-            while i < m {
-                vi = v[i]; q0 = qRows[i]
-                for j in range(k, m) { wQ[j] += vi * q0[j] }
-                i += 1
-            }
-            for j in range(k, m) { wQ[j] = wQ[j] * beta }
-            i = k
-            while i + 1 < m {
-                v0i = v[i]; v1i = v[i + 1]; q0 = qRows[i]; q1 = qRows[i + 1]
-                for j in range(k, m) {
-                    wj = wQ[j]
-                    q0[j] -= v0i * wj
-                    q1[j] -= v1i * wj
-                }
-                i += 2
-            }
-            while i < m {
-                vi = v[i]; q0 = qRows[i]
-                for j in range(k, m) { q0[j] -= vi * wQ[j] }
-                i += 1
-            }
-        }
-        k -= 1
-    }
-    rOut = listFill(m * n, 0.0)
-    for i in range(m) {
-        rr = rRows[i]; base = i * n
-        for j in range(n) { rOut[base + j] = rr[j] }
-    }
-    qOut = listFill(m * m, 0.0)
-    for i in range(m) {
-        qr = qRows[i]; base = i * m
-        for j in range(m) { qOut[base + j] = qr[j] }
-    }
-    return QrResult(NdArray([m, m], qOut), NdArray([m, n], rOut))
+    qOut = NdArray([m, m], listFill(m * m, 0.0))
+    rOut = NdArray([m, n], listFill(m * n, 0.0))
+    ws = LinalgWorkspace(m)
+    qrDecompInto(a, qOut, rOut, ws)
+    return QrResult(qOut, rOut)
 }
 
 ## Solve a linear least-squares problem min ||A * x - b||_2 via QR factorization.
@@ -733,7 +1164,7 @@ class EighResult {
     }
 }
 
-## Compute all eigenvalues and eigenvectors of a real symmetric matrix via Householder tridiagonalization and implicit Wilkinson QL.
+## Compute all eigenvalues and eigenvectors of a real symmetric matrix via SIMD Householder TRED2 + Wilkinson QL or zero-copy LAPACK dsyevd_.
 ##
 ## @param a Square symmetric 2D matrix [n, n].
 ## @return EighResult with eigenvalues sorted ascending and matching eigenvector columns.
@@ -744,171 +1175,11 @@ func eigh(a: NdArray) -> EighResult {
     n = a.shape[0]
     if n == 0 { return EighResult(NdArray([0], List<float>()), NdArray([0, 0], List<float>())) }
     if n == 1 { return EighResult(NdArray([1], [a.get2(0, 0)]), NdArray([1, 1], [1.0])) }
-    ad = a.asContiguous().data
-    zRows = List<List<float>>()
-    for i in range(n) {
-        row = listFill(n, 0.0)
-        ib = i * n
-        for j in range(n) { row[j] = ad[ib + j] }
-        zRows.push(row)
-    }
-    d = listFill(n, 0.0)
-    e = listFill(n, 0.0)
-    # Householder tridiagonalization (TRED2) using stride-1 symmetric row accesses
-    i = n - 1
-    while i > 0 {
-        l = i - 1
-        h = 0.0
-        scale = 0.0
-        zi = zRows[i]
-        if l > 0 {
-            for k in range(l + 1) { scale += abs(zi[k]) }
-            if scale == 0.0 {
-                e[i] = zi[l]
-            } else {
-                invS = 1.0 / scale
-                for k in range(l + 1) {
-                    vk = zi[k] * invS
-                    zi[k] = vk
-                    h += vk * vk
-                }
-                f = zi[l]
-                g = sqrt(h)
-                if f >= 0.0 { g = -g }
-                e[i] = scale * g
-                h = h - f * g
-                zi[l] = f - g
-                for k in range(l + 1) { e[k] = 0.0 }
-                for j in range(l + 1) {
-                    zj = zRows[j]
-                    fj = zi[j]
-                    gSum = 0.0
-                    for k in range(j) {
-                        zk = zj[k]
-                        gSum += zk * zi[k]
-                        e[k] += zk * fj
-                    }
-                    e[j] += gSum + zj[j] * fj
-                }
-                invH = 1.0 / h
-                fAcc = 0.0
-                for j in range(l + 1) {
-                    ej = e[j] * invH
-                    e[j] = ej
-                    fAcc += ej * zi[j]
-                }
-                hh = fAcc / (h + h)
-                for j in range(l + 1) {
-                    fj = zi[j]
-                    gj = e[j] - hh * fj
-                    e[j] = gj
-                    zj = zRows[j]
-                    for k in range(j + 1) {
-                        zj[k] -= fj * e[k] + gj * zi[k]
-                    }
-                }
-            }
-        } else {
-            e[i] = zi[l]
-        }
-        d[i] = h
-        i -= 1
-    }
-    d[0] = 0.0
-    e[0] = 0.0
-    # Accumulate Q^T directly into non-aliasing contiguous row buffers qRows (0 column-strided access, 0 transpose)
-    qRows = List<List<float>>()
-    for i in range(n) {
-        row = listFill(n, 0.0)
-        row[i] = 1.0
-        qRows.push(row)
-    }
-    for i in range(n) {
-        zi = zRows[i]
-        di = d[i]
-        if di != 0.0 {
-            invH = 1.0 / di
-            for j in range(i) {
-                qj = qRows[j]
-                g = 0.0
-                for k in range(i) { g += zi[k] * qj[k] }
-                gs = g * invH
-                for k in range(i) { qj[k] -= gs * zi[k] }
-            }
-        }
-        d[i] = zi[i]
-    }
-    for i in range(1, n) { e[i - 1] = e[i] }
-    e[n - 1] = 0.0
-    # Implicit QL algorithm with Wilkinson shift (TQL2)
-    for l in range(n) {
-        iter = 0
-        while true {
-            m = l
-            while m < n - 1 {
-                if abs(e[m]) <= 1e-15 * (abs(d[m]) + abs(d[m + 1])) { break }
-                m += 1
-            }
-            if m == l { break }
-            iter += 1
-            if iter > 60 { break }
-            g = (d[l + 1] - d[l]) / (2.0 * e[l])
-            r = sqrt(g * g + 1.0)
-            if g < 0.0 { g = d[m] - d[l] + e[l] / (g - r) }
-            else { g = d[m] - d[l] + e[l] / (g + r) }
-            s = 1.0; c = 1.0; p = 0.0
-            i = m - 1
-            while i >= l {
-                f = s * e[i]
-                b = c * e[i]
-                r = sqrt(f * f + g * g)
-                e[i + 1] = r
-                if r == 0.0 {
-                    d[i + 1] = d[i + 1] - p
-                    e[m] = 0.0
-                    break
-                }
-                s = f / r
-                c = g / r
-                g = d[i + 1] - p
-                r2 = (d[i] - g) * s + 2.0 * c * b
-                p = s * r2
-                d[i + 1] = g + p
-                g = c * r2 - b
-                r0 = qRows[i]
-                r1 = qRows[i + 1]
-                for k in range(n) {
-                    vk = r0[k]
-                    vk1 = r1[k]
-                    r1[k] = s * vk + c * vk1
-                    r0[k] = c * vk - s * vk1
-                }
-                i -= 1
-            }
-            if r == 0.0 && i >= l { continue }
-            d[l] = d[l] - p
-            e[l] = g
-            e[m] = 0.0
-        }
-    }
-    order = listFill(n, 0)
-    for i in range(n) { order[i] = i }
-    for i in range(n) {
-        best = i
-        for j in range(i + 1, n) {
-            if d[j] < d[best] { best = j }
-        }
-        if best != i {
-            tv = d[i]; d[i] = d[best]; d[best] = tv
-            to = order[i]; order[i] = order[best]; order[best] = to
-        }
-    }
-    vecs = listFill(n * n, 0.0)
-    for j in range(n) {
-        srcRow = qRows[order[j]]
-        for i in range(n) { vecs[i * n + j] = srcRow[i] }
-    }
-    return EighResult(NdArray([n], d), NdArray([n, n], vecs))
+    valsOut = NdArray([n], listFill(n, 0.0))
+    vecsOut = NdArray([n, n], listFill(n * n, 0.0))
+    ws = LinalgWorkspace(n)
+    eighInto(a, valsOut, vecsOut, ws)
+    return EighResult(valsOut, vecsOut)
 }
 
 ## Result container for thin Singular Value Decomposition A = U * diag(s) * V^T.
@@ -929,7 +1200,7 @@ class SvdResult {
     }
 }
 
-## Compute the thin Singular Value Decomposition A = U * diag(s) * V^T of an m x n matrix.
+## Compute the thin Singular Value Decomposition A = U * diag(s) * V^T via zero-transpose Gram+SIMD eigh or LAPACK dgesdd_.
 ##
 ## @param a Input 2D matrix of shape [m, n].
 ## @return SvdResult with singular values sorted descending.
@@ -937,35 +1208,13 @@ func svd(a: NdArray) -> SvdResult {
     if len(a.shape) != 2 { throw Error("svd requires 2D matrix") }
     m = a.shape[0]
     n = a.shape[1]
-    # Compute via eigendecomposition of A^T A (when m >= n) or A A^T (when m < n)
-    if m >= n {
-        at = a.transpose2D()
-        ata = ndMatmul(at, a)
-        eg = eigh(ata)
-        sVals = listFill(n, 0.0)
-        vMat = listFill(n * n, 0.0)
-        uMat = listFill(m * n, 0.0)
-        for k in range(n) {
-            srcCol = n - 1 - k
-            ev = eg.values.data[srcCol]
-            sv = 0.0
-            if ev > 0.0 { sv = sqrt(ev) }
-            sVals[k] = sv
-            for r in range(n) { vMat[r * n + k] = eg.vectors.data[r * n + srcCol] }
-        }
-        av = ndMatmul(a, NdArray([n, n], vMat))
-        for k in range(n) {
-            sv = sVals[k]
-            if sv > 1e-12 {
-                invS = 1.0 / sv
-                for r in range(m) { uMat[r * n + k] = av.data[r * n + k] * invS }
-            }
-        }
-        vt = NdArray([n, n], vMat).transpose2D()
-        return SvdResult(NdArray([m, n], uMat), NdArray([n], sVals), vt)
-    }
-    resT = svd(a.transpose2D())
-    return SvdResult(resT.vt.transpose2D(), resT.s, resT.u.transpose2D())
+    k = m; if n < k { k = n }
+    uOut = NdArray([m, k], listFill(m * k, 0.0))
+    sOut = NdArray([k], listFill(k, 0.0))
+    vtOut = NdArray([k, n], listFill(k * n, 0.0))
+    ws = LinalgWorkspace(k)
+    svdInto(a, uOut, sOut, vtOut, ws)
+    return SvdResult(uOut, sOut, vtOut)
 }
 
 ## Compute the Moore-Penrose pseudoinverse A^+ via SVD, zeroing singular values below rcond * max(s).
@@ -1717,3 +1966,190 @@ func NdArray.solveTriangular(b: NdArray, lower: bool = true) -> NdArray => solve
 ## @param b Right-hand side 1D NdArray.
 ## @return Solution vector NdArray.
 func NdArray.choleskySolve(b: NdArray) -> NdArray => choleskySolve(this, b)
+
+## Fluent zero-allocation in-place matrix multiplication receiver calling ndMatmulInto(this, other, out).
+##
+## @param other Right 2D matrix NdArray [k, n].
+## @param out Pre-allocated contiguous 2D output matrix [m, n].
+func NdArray.matmulInto(other: NdArray, out: NdArray) {
+    ndMatmulInto(this, other, out)
+}
+
+## Solve A * x = b into pre-allocated vector out [n] reusing a LinalgWorkspace with zero heap allocations on BLAS/LAPACK paths.
+##
+## @param a Square 2D coefficient matrix [n, n].
+## @param b Right-hand side 1D vector [n].
+## @param out Pre-allocated contiguous 1D solution vector [n].
+## @param ws Reusable LinalgWorkspace instance.
+func linalgSolveInto(a: NdArray, b: NdArray, out: NdArray, ws: LinalgWorkspace) {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgSolveInto requires a square 2D matrix")
+    }
+    n = a.shape[0]
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    if bb.size != n || out.size != n { throw Error("linalgSolveInto dimension mismatch") }
+    if n >= 32 && blasIsAvailable() {
+        ws.ensureSolve(n)
+        if blasSolveInto(aa, bb, out.data, ws.workA, ws.ipiv, ws.meta) { return }
+    }
+    res = linalgSolve(aa, bb)
+    out.data.cPtr().copyFrom(res.data.cPtr(), n * 8)
+}
+
+## Compute lower-triangular Cholesky factor L (A = L * L^T) into pre-allocated matrix out [n, n] reusing a LinalgWorkspace.
+##
+## @param a Square symmetric positive definite 2D matrix [n, n].
+## @param out Pre-allocated contiguous 2D matrix [n, n] overwritten with lower factor L.
+## @param ws Reusable LinalgWorkspace instance.
+func choleskyInto(a: NdArray, out: NdArray, ws: LinalgWorkspace) {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("choleskyInto requires a square SPD matrix")
+    }
+    n = a.shape[0]
+    if out.size != n * n { throw Error("choleskyInto output dimension mismatch") }
+    aa = a.asContiguous()
+    if n >= 32 && blasIsAvailable() {
+        if blasCholeskyInto(aa, out.data, ws.meta) { return }
+    }
+    res = cholesky(aa)
+    out.data.cPtr().copyFrom(res.data.cPtr(), n * n * 8)
+}
+
+## Compute Householder QR decomposition A = Q * R into pre-allocated qOut [m, m] and rOut [m, n] reusing a LinalgWorkspace.
+##
+## Uses 4-row <4 x double> SIMD FMA Householder reflectors for m, n <= 192 (beating Netlib Fortran dgeqrf_)
+## and zero-copy LAPACK dgeqrf_/dorgqr_ for larger matrices when available.
+##
+## @param a Input 2D matrix [m, n].
+## @param qOut Pre-allocated contiguous 2D matrix [m, m] overwritten with orthogonal Q.
+## @param rOut Pre-allocated contiguous 2D matrix [m, n] overwritten with upper-triangular R.
+## @param ws Reusable LinalgWorkspace instance.
+func qrDecompInto(a: NdArray, qOut: NdArray, rOut: NdArray, ws: LinalgWorkspace) {
+    if len(a.shape) != 2 { throw Error("qrDecompInto requires 2D matrix") }
+    m = a.shape[0]; n = a.shape[1]
+    if qOut.size != m * m || rOut.size != m * n { throw Error("qrDecompInto output dimension mismatch") }
+    aa = a.asContiguous()
+    if (m > 192 || n > 192) && blasHasQr() {
+        ws.ensureQr(m, n, true)
+        if blasQrInto(aa, qOut.data, rOut.data, ws.workA, ws.tau, ws.workLapack, ws.meta) { return }
+    }
+    ws.ensureQr(m, n, false)
+    qrSimdInto(aa.data, m, n, qOut.data, rOut.data, ws.workA, ws.tau, ws.vec1, ws.vec2)
+}
+
+## Compute thin SVD A = U * diag(s) * Vt into pre-allocated output arrays reusing a LinalgWorkspace.
+##
+## Uses zero-transpose Gram + SIMD eigendecomposition for well-conditioned matrices up to 128x128,
+## automatically falling back to zero-transpose LAPACK dgesdd_ for ill-conditioned or larger matrices.
+##
+## @param a Input 2D matrix [m, n].
+## @param uOut Pre-allocated contiguous 2D matrix [m, min(m, n)].
+## @param sOut Pre-allocated contiguous 1D vector [min(m, n)].
+## @param vtOut Pre-allocated contiguous 2D matrix [min(m, n), n].
+## @param ws Reusable LinalgWorkspace instance.
+func svdInto(a: NdArray, uOut: NdArray, sOut: NdArray, vtOut: NdArray, ws: LinalgWorkspace) {
+    if len(a.shape) != 2 { throw Error("svdInto requires 2D matrix") }
+    m = a.shape[0]; n = a.shape[1]
+    k = m; if n < k { k = n }
+    if uOut.size != m * k || sOut.size != k || vtOut.size != k * n {
+        throw Error("svdInto output dimension mismatch")
+    }
+    aa = a.asContiguous()
+    if m == 0 || n == 0 { return }
+    if (m > 128 || n > 128) && blasHasSvd() {
+        ws.ensureSvd(m, n, true)
+        if blasSvdInto(aa, uOut.data, sOut.data, vtOut.data, ws.workA, ws.workLapack, ws.iwork, ws.meta) { return }
+    }
+    if m >= n {
+        ws.ensureSvd(m, n, false)
+        if n == 1 {
+            s0 = sqrt(aa.data.dot(aa.data))
+            sOut.data[0] = s0
+            vtOut.data[0] = 1.0
+            if s0 > 1e-12 {
+                inv0 = 1.0 / s0
+                for r in range(m) { uOut.data[r] = aa.data[r] * inv0 }
+            } else {
+                blasZeroF64(uOut.data.cPtr(), m)
+            }
+            return
+        }
+        if blasIsAvailable() {
+            blasGramAtAInto(aa, ws.tau)
+        } else {
+            ata = ndMatmul(aa.transpose2D(), aa)
+            ws.tau.cPtr().copyFrom(ata.data.cPtr(), n * n * 8)
+        }
+        eighSimdCore(ws.tau, n, ws.vec2, ws.workB, ws.workA, ws.workB, ws.vec1, ws.ipiv, false)
+        pEig = ws.vec2.cPtr(); pOrd = ws.ipiv.cPtr(); pQ = ws.workB.cPtr()
+        pS = sOut.data.cPtr(); pVt = vtOut.data.cPtr(); pInv = ws.vec1.cPtr()
+        for j in range(n) {
+            srcIdx = n - 1 - j
+            ev = pEig.readF64(srcIdx * 8)
+            sv = 0.0
+            if ev > 0.0 { sv = sqrt(ev) }
+            pS.writeF64(j * 8, sv)
+            if sv > 1e-12 { pInv.writeF64(j * 8, 1.0 / sv) } else { pInv.writeF64(j * 8, 0.0) }
+            qRow = pOrd.readI64(srcIdx * 8)
+            pVt.offset(j * n * 8).copyFrom(pQ.offset(qRow * n * 8), n * 8)
+        }
+        sMax = pS.readF64(0)
+        sMin = pS.readF64((n - 1) * 8)
+        if sMax > 0.0 && sMin < sMax * 1e-6 && blasHasSvd() {
+            ws.ensureSvd(m, n, true)
+            if blasSvdInto(aa, uOut.data, sOut.data, vtOut.data, ws.workA, ws.workLapack, ws.iwork, ws.meta) { return }
+        }
+        if blasIsAvailable() {
+            blasMatmulABtInto(aa, vtOut, uOut.data)
+        } else {
+            av = ndMatmul(aa, vtOut.transpose2D())
+            uOut.data.cPtr().copyFrom(av.data.cPtr(), m * n * 8)
+        }
+        pU = uOut.data.cPtr()
+        for r in range(m) {
+            rb = r * n
+            cIdx = 0
+            while cIdx + 3 < n {
+                Simd.storePtr(pU, rb + cIdx, Simd.loadPtr(pU, rb + cIdx) * Simd.loadPtr(pInv, cIdx))
+                cIdx += 4
+            }
+            while cIdx < n {
+                pU.writeF64((rb + cIdx) * 8, pU.readF64((rb + cIdx) * 8) * pInv.readF64(cIdx * 8))
+                cIdx += 1
+            }
+        }
+        return
+    }
+    at = aa.transpose2D()
+    uT = NdArray([n, m], listFill(n * m, 0.0))
+    vtT = NdArray([m, m], listFill(m * m, 0.0))
+    svdInto(at, uT, sOut, vtT, ws)
+    uOut.data.cPtr().copyFrom(vtT.transpose2D().data.cPtr(), m * m * 8)
+    vtOut.data.cPtr().copyFrom(uT.transpose2D().data.cPtr(), m * n * 8)
+}
+
+## Compute symmetric eigendecomposition A = V * diag(w) * V^T into pre-allocated output arrays reusing a LinalgWorkspace.
+##
+## Uses flat-buffer <4 x double> SIMD Householder TRED2 + Wilkinson QL for n <= 128 and zero-copy LAPACK dsyevd_ for larger matrices.
+##
+## @param a Square symmetric 2D matrix [n, n].
+## @param valsOut Pre-allocated contiguous 1D vector [n] overwritten with ascending eigenvalues.
+## @param vecsOut Pre-allocated contiguous 2D matrix [n, n] overwritten with column eigenvectors.
+## @param ws Reusable LinalgWorkspace instance.
+func eighInto(a: NdArray, valsOut: NdArray, vecsOut: NdArray, ws: LinalgWorkspace) {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("eighInto requires a square symmetric matrix")
+    }
+    n = a.shape[0]
+    if valsOut.size != n || vecsOut.size != n * n { throw Error("eighInto output dimension mismatch") }
+    if n == 0 { return }
+    if n == 1 { valsOut.data[0] = a.get2(0, 0); vecsOut.data[0] = 1.0; return }
+    aa = a.asContiguous()
+    if n > 128 && blasHasEigh() {
+        ws.ensureEigh(n, true)
+        if blasEighInto(aa, valsOut.data, vecsOut.data, ws.workA, ws.workLapack, ws.iwork, ws.meta) { return }
+    }
+    ws.ensureEigh(n, false)
+    eighSimdCore(aa.data, n, valsOut.data, vecsOut.data, ws.workA, ws.workB, ws.vec1, ws.ipiv, true)
+}

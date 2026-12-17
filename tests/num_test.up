@@ -4,7 +4,7 @@ import c
 import file
 import os
 import math
-import { NUM_PI, NdArray, NumRng, betainc, blasBackend, blasDot, blasHasDot, blasIsAvailable, blasProbeLapackFlags, blasResetProbe, chi2Cdf, chi2GoodnessOfFit, chi2Pdf, cholesky, cooFromTriplets, correlate1d, csrCgSolve, csrFromDense, csvLoad, csvSave, cubicSplineFit, defaultRng, dftDirect, eigh, exponCdf, exponPdf, exponPpf, fft, fft2, fftBatchParallel, fftFreq, fftNextPow2, fftShift, fftn, gammainc, ifft, ifft2, ifftn, ifftshift, interp1dCubic, interp1dLinear, irfft, irfft2, lgamma, linalgCond, linalgDet, linalgInv, linalgLstsq, linalgMatrixRank, linalgNorm, linalgNormFrob, linalgPinv, linalgSolve, linalgTrace, loadtxt, minimizeBfgs, minimizeBrent, minimizeCg, minimizeGradDescent, minimizeNelderMead, ndAbs, ndAdd, ndAddScalar, ndAll, ndAllClose, ndAny, ndArange, ndArgmax, ndArgmin, ndArgpartition, ndArgsort, ndArgwhere, ndArraySplit, ndAverage, ndBincount, ndBmm, ndBroadcastArrays, ndBroadcastTo, ndCeil, ndChoose, ndClip, ndColumnStack, ndConvolve1D, ndCorrcoef, ndCorrcoefMatrix, ndCorrelate1D, ndCos, ndCosh, ndCovMatrix, ndCumprod, ndCumsum, ndDiag, ndDiff, ndDiffN, ndDigitize, ndDivScalar, ndDot, ndDstack, ndEdiff1d, ndEinsum, ndEq, ndErf, ndExp, ndEye, ndFlatnonzero, ndFloor, ndFma, ndFrom2D, ndFull, ndFullLike, ndGe, ndGradient, ndGt, ndHistogram, ndHistogram2d, ndHsplit, ndHstack, ndIdentity, ndInner, ndInterp, ndIntersect1d, ndIsfinite, ndIsin, ndIsinf, ndIsnan, ndJacobian, ndKron, ndKurtosis, ndLe, ndLinspace, ndLog, ndLog10, ndLog2, ndLogspace, ndLt, ndMaskSelect, ndMat, ndMatmul, ndMatmulPar, ndMatvec, ndMax, ndMean, ndMeanAxis, ndMedian, ndMeshgrid, ndMgrid, ndMin, ndMul, ndMulScalar, ndMultiDot, ndNanToNum, ndNanmax, ndNanmean, ndNanmedian, ndNanmin, ndNanstd, ndNansum, ndNanvar, ndNeg, ndNonzero, ndOnes, ndOnesLike, ndOuter, ndPad1D, ndPad2D, ndPartition, ndPercentile, ndPow, ndPowScalar, ndProd, ndPut, ndRound, ndSearchsorted, ndSelect, ndSetdiff1d, ndSign, ndSin, ndSinh, ndSkew, ndSoftplus, ndSort, ndSplit, ndSqrt, ndStack, ndStd, ndSubScalar, ndSum, ndSumAxis, ndTake, ndTan, ndTanh, ndTensordot, ndTile, ndTri, ndUnion1d, ndUnique, ndUniqueCounts, ndVar, ndVdot, ndVec, ndVsplit, ndVstack, ndWhere, ndZeros, ndZerosLike, ndZscore, normCdf, normPdf, normPpf, npyLoad, npySave, npzLoad, npzSave, odeRk4, odeRk45, odeRk4System, pcgRng, polyder, polyfit, polyint, polyroots, polyval, powerIteration, qrDecomp, quadAdaptive, rfft, rfft2, rfftPower, rfftfreq, rootBisect, rootBrentq, rootNewton, savetxt, simpson, spearmanr, svd, tCdf, tPdf, toNdArray, trapezoid, trapz, ttest1Samp, ttestInd, upNumVersion, watchArray, watchValue, welchPsd, windowBlackman, windowHamming, windowHann } from mod
+import { CgWorkspace, CsrMatrix, Fft2Plan, FftPlan, LinalgWorkspace, NUM_PI, NdArray, NumRng, betainc, blasBackend, blasCholeskyInto, blasDot, blasEighInto, blasHasDot, blasHasEigh, blasHasQr, blasHasSvd, blasIsAvailable, blasProbeLapackFlags, blasQrInto, blasResetProbe, blasSolveInto, blasSvdInto, blasTransposePtr, blasZeroF64, chi2Cdf, chi2GoodnessOfFit, chi2Pdf, cholesky, choleskyInto, cooFromTriplets, correlate1d, csrCgSolve, csrCgSolveInto, csrFromDense, csvLoad, csvSave, cubicSplineFit, defaultRng, dftDirect, eigh, eighInto, exponCdf, exponPdf, exponPpf, fft, fft2, fftBatchParallel, fftFreq, fftNextPow2, fftShift, fftUnpackR2C1D, fftUnpackR2C2D, fftn, fftwBackend, fftwIsAvailable, fftwResetProbe, gammainc, ifft, ifft2, ifftn, ifftshift, interp1dCubic, interp1dLinear, irfft, irfft2, lgamma, linalgCond, linalgDet, linalgInv, linalgLstsq, linalgMatrixRank, linalgNorm, linalgNormFrob, linalgPinv, linalgSolve, linalgSolveInto, linalgTrace, loadtxt, minimizeBfgs, minimizeBrent, minimizeCg, minimizeGradDescent, minimizeNelderMead, ndAbs, ndAdd, ndAddScalar, ndAll, ndAllClose, ndAny, ndArange, ndArgmax, ndArgmin, ndArgpartition, ndArgsort, ndArgwhere, ndArraySplit, ndAverage, ndBincount, ndBmm, ndBroadcastArrays, ndBroadcastTo, ndCeil, ndChoose, ndClip, ndColumnStack, ndConvolve1D, ndCorrcoef, ndCorrcoefMatrix, ndCorrelate1D, ndCos, ndCosh, ndCovMatrix, ndCumprod, ndCumsum, ndDiag, ndDiff, ndDiffN, ndDigitize, ndDivScalar, ndDot, ndDstack, ndEdiff1d, ndEinsum, ndEq, ndErf, ndExp, ndEye, ndFlatnonzero, ndFloor, ndFma, ndFrom2D, ndFull, ndFullLike, ndGe, ndGradient, ndGt, ndHistogram, ndHistogram2d, ndHsplit, ndHstack, ndIdentity, ndInner, ndInterp, ndIntersect1d, ndIsfinite, ndIsin, ndIsinf, ndIsnan, ndJacobian, ndKron, ndKurtosis, ndLe, ndLinspace, ndLog, ndLog10, ndLog2, ndLogspace, ndLt, ndMaskSelect, ndMat, ndMatmul, ndMatmulInto, ndMatmulPar, ndMatvec, ndMax, ndMean, ndMeanAxis, ndMedian, ndMeshgrid, ndMgrid, ndMin, ndMul, ndMulScalar, ndMultiDot, ndNanToNum, ndNanmax, ndNanmean, ndNanmedian, ndNanmin, ndNanstd, ndNansum, ndNanvar, ndNeg, ndNonzero, ndOnes, ndOnesLike, ndOuter, ndPad1D, ndPad2D, ndPartition, ndPercentile, ndPow, ndPowScalar, ndProd, ndPut, ndRound, ndSearchsorted, ndSelect, ndSetdiff1d, ndSign, ndSin, ndSinh, ndSkew, ndSoftplus, ndSort, ndSplit, ndSqrt, ndStack, ndStd, ndSubScalar, ndSum, ndSumAxis, ndTake, ndTan, ndTanh, ndTensordot, ndTile, ndTri, ndTrimMemory, ndUnion1d, ndUnique, ndUniqueCounts, ndVar, ndVdot, ndVec, ndVsplit, ndVstack, ndWhere, ndZeros, ndZerosLike, ndZscore, normCdf, normPdf, normPpf, npyLoad, npySave, npzLoad, npzSave, odeRk4, odeRk45, odeRk4System, pcgRng, polyder, polyfit, polyint, polyroots, polyval, powerIteration, qrDecomp, qrDecompInto, quadAdaptive, rfft, rfft2, rfftPower, rfftfreq, rootBisect, rootBrentq, rootNewton, savetxt, simpson, spearmanr, svd, svdInto, tCdf, tPdf, toNdArray, trapezoid, trapz, ttest1Samp, ttestInd, upNumVersion, watchArray, watchValue, welchPsd, windowBlackman, windowHamming, windowHann } from mod
 
 func assertNear(a: float, b: float, tol: float) -> nil {
     if abs(a - b) > tol {
@@ -1228,4 +1228,278 @@ test "up.num: up 0.3.0 Simd.fma and accel_simd parity" {
     }
     assertNear(ndDot(ndVec(xs), ndVec(ys)), refDot, 1e-11)
     assertNear(ndSum(ndVec(xs)), refSum, 1e-11)
+}
+
+test "up.num: reusable FFT plans, LinalgWorkspace buffer reuse, LazyArray.evalInto, and CgWorkspace" {
+    # 1. Reusable LinalgWorkspace & in-place linear algebra APIs
+    ws = LinalgWorkspace(32)
+    rng = defaultRng(2026)
+    a16 = rng.ndRandn([16, 16])
+    b16 = rng.ndRandn([16, 16])
+    c16 = ndZeros([16, 16])
+    a16.matmulInto(b16, c16)
+    cRef = ndMatmul(a16, b16)
+    assertTrue(c16.allclose(cRef, 1e-9))
+
+    # Solve into reusable output buffer
+    aLu = ndAdd(a16, ndMulScalar(ndEye(16), 12.0))
+    rhs = rng.ndRandn([16])
+    xOut = ndZeros([16])
+    linalgSolveInto(aLu, rhs, xOut, ws)
+    assertTrue(ndMatvec(aLu, xOut).allclose(rhs, 1e-9))
+
+    # Cholesky into reusable output buffer
+    spd = ndAdd(ndMatmul(a16.transpose2D(), a16), ndMulScalar(ndEye(16), 5.0))
+    lOut = ndZeros([16, 16])
+    choleskyInto(spd, lOut, ws)
+    assertTrue(ndMatmul(lOut, lOut.transpose2D()).allclose(spd, 1e-9))
+
+    # QR into reusable output buffers (square, tall m > n, wide m < n, and 20x18 non-multiple-of-4)
+    q16 = ndZeros([16, 16]); r16 = ndZeros([16, 16])
+    qrDecompInto(a16, q16, r16, ws)
+    assertTrue(ndMatmul(q16, r16).allclose(a16, 1e-9))
+    aTall = rng.ndRandn([19, 11])
+    qT = ndZeros([19, 19]); rT = ndZeros([19, 11])
+    qrDecompInto(aTall, qT, rT, ws)
+    assertTrue(ndMatmul(qT, rT).allclose(aTall, 1e-9))
+
+    # SVD into reusable output buffers (square, tall, wide, rank-1)
+    u16 = ndZeros([16, 16]); s16 = ndZeros([16]); vt16 = ndZeros([16, 16])
+    svdInto(a16, u16, s16, vt16, ws)
+    us16 = ndMatmul(u16, s16.diag())
+    assertTrue(ndMatmul(us16, vt16).allclose(a16, 1e-8))
+    aWide = rng.ndRandn([6, 10])
+    uW = ndZeros([6, 6]); sW = ndZeros([6]); vtW = ndZeros([6, 10])
+    svdInto(aWide, uW, sW, vtW, ws)
+    assertTrue(ndMatmul(ndMatmul(uW, sW.diag()), vtW).allclose(aWide, 1e-8))
+    aCol = ndMat(4, 1, [3.0, 4.0, 0.0, 0.0])
+    uC = ndZeros([4, 1]); sC = ndZeros([1]); vtC = ndZeros([1, 1])
+    svdInto(aCol, uC, sC, vtC, ws)
+    assertNear(sC.data[0], 5.0, 1e-9)
+
+    # Eigh into reusable output buffers (n=0, n=1, n=18)
+    e0v = ndZeros([0]); e0m = ndZeros([0, 0])
+    eighInto(NdArray([0, 0], List<float>()), e0v, e0m, ws)
+    e1v = ndZeros([1]); e1m = ndZeros([1, 1])
+    eighInto(ndMat(1, 1, [9.5]), e1v, e1m, ws)
+    assertNear(e1v.data[0], 9.5, 1e-12)
+    sym18 = rng.ndRandn([18, 18])
+    sym18 = ndAdd(sym18, sym18.transpose2D())
+    ev18 = ndZeros([18]); vec18 = ndZeros([18, 18])
+    eighInto(sym18, ev18, vec18, ws)
+    assertTrue(ndMatmul(sym18, vec18).allclose(ndMatmul(vec18, ev18.diag()), 1e-8))
+
+    # Exercise LAPACK workspace sizing helpers + transpose/zero + memory trim + probe queries + unavailable-symbol guards
+    ws.ensureSolve(16)
+    ws.ensureQr(20, 16, true)
+    ws.ensureEigh(16, true)
+    ws.ensureSvd(16, 16, true)
+    _ = blasHasQr(); _ = blasHasSvd(); _ = blasHasEigh()
+    prevNoBlas = os.env("UP_NUM_NO_BLAS"); prevBlasLib = os.env("UP_NUM_BLAS_LIB")
+    os.setEnv("UP_NUM_NO_BLAS", ""); os.setEnv("UP_NUM_BLAS_LIB", "__nonexistent_blas_lib__")
+    blasResetProbe()
+    _ = blasBackend()
+    blasProbeLapackFlags(false); blasProbeLapackFlags(true)
+    if !blasIsAvailable() {
+        dummy = listFill(16, 0.0); dInt = listFill(8, 0)
+        assertTrue(!blasSolveInto(ndEye(4), ndOnes([4]), dummy, dummy, dInt, dInt))
+        assertTrue(!blasCholeskyInto(ndEye(4), dummy, dInt))
+        assertTrue(!blasQrInto(ndEye(4), dummy, dummy, dummy, dummy, dummy, dInt))
+        assertTrue(!blasSvdInto(ndEye(4), dummy, dummy, dummy, dummy, dummy, dInt, dInt))
+        assertTrue(!blasEighInto(ndEye(4), dummy, dummy, dummy, dummy, dInt, dInt))
+    }
+    os.setEnv("UP_NUM_NO_BLAS", prevNoBlas); os.setEnv("UP_NUM_BLAS_LIB", prevBlasLib)
+    blasResetProbe()
+    srcT = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    dstT = listFill(18, 0.0)
+    blasTransposePtr(srcT.cPtr(), dstT.cPtr(), 2, 3)
+    assertNear(dstT[1], 4.0, 1e-12)
+    blasZeroF64(dstT.cPtr(), 18)
+    assertNear(dstT[1], 0.0, 1e-12)
+    _ = ndTrimMemory()
+
+    # Zero-column QR + diagonal eigh + zero-col SVD edge cases
+    zCol = ndMat(5, 5, [
+        0.0, 1.0, 2.0, 3.0, 4.0,
+        0.0, 2.0, 1.0, 0.0, 1.0,
+        0.0, 0.0, 3.0, 1.0, 2.0,
+        0.0, 1.0, 0.0, 2.0, 1.0,
+        0.0, 0.0, 1.0, 1.0, 3.0
+    ])
+    qZ = ndZeros([5, 5]); rZ = ndZeros([5, 5])
+    qrDecompInto(zCol, qZ, rZ, ws)
+    assertTrue(ndMatmul(qZ, rZ).allclose(zCol, 1e-9))
+    diagMat = ndDiag([3.0, 1.0, 4.0, 2.0, 5.0])
+    dEv = ndZeros([5]); dVec = ndZeros([5, 5])
+    eighInto(diagMat, dEv, dVec, ws)
+    assertNear(dEv.data[0], 1.0, 1e-9)
+    zCol1 = ndMat(4, 1, [0.0, 0.0, 0.0, 0.0])
+    uZ1 = ndZeros([4, 1]); sZ1 = ndZeros([1]); vtZ1 = ndZeros([1, 1])
+    svdInto(zCol1, uZ1, sZ1, vtZ1, ws)
+    assertNear(sZ1.data[0], 0.0, 1e-12)
+
+    # 2. Reusable 1D & 2D FFT plans (power-of-2, non-power-of-2, FFTW3 + pure-up parity, 0-byte leak destroy)
+    fb = fftwBackend()
+    assertTrue(fb == "fftw3" || fb == "pure-up")
+    sig128 = rng.ndRandn([128])
+    refFft = fft(sig128)
+    refRfft = rfft(sig128)
+    p1d = FftPlan(128, false)
+    gotFft = p1d.forward(sig128)
+    gotRfft = p1d.rfft(sig128)
+    for k in range(128) {
+        assertNear(gotFft.re[k], refFft.re[k], 1e-8)
+        assertNear(gotFft.im[k], refFft.im[k], 1e-8)
+    }
+    for k in range(65) {
+        assertNear(gotRfft.re[k], refRfft.re[k], 1e-8)
+        assertNear(gotRfft.im[k], refRfft.im[k], 1e-8)
+    }
+    p1d.destroy()
+    p1d.destroy()
+
+    # Small non-power-of-2 & pure-up 1D plan paths
+    sig12 = rng.ndRandn([12])
+    p12 = FftPlan(12, false)
+    f12 = p12.forward(sig12)
+    r12 = p12.rfft(sig12)
+    ref12 = fft(sig12)
+    assertNear(f12.re[3], ref12.re[3], 1e-9)
+    assertEq(r12.len(), 7)
+    p12.destroy()
+
+    # Pure-up 1D & 2D power-of-2 plans via UP_NUM_NO_FFTW=1
+    prevNoFftw = os.env("UP_NUM_NO_FFTW")
+    os.setEnv("UP_NUM_NO_FFTW", "1")
+    fftwResetProbe()
+    assertEq(fftwBackend(), "pure-up")
+    pPure = FftPlan(128, false)
+    gPure = pPure.forward(sig128)
+    gPureR = pPure.rfft(sig128)
+    assertNear(gPure.re[11], refFft.re[11], 1e-8)
+    assertNear(gPureR.im[11], refRfft.im[11], 1e-8)
+    pPure.destroy()
+
+    img16 = rng.ndRandn([16, 16])
+    ref2d = fft2(img16)
+    p2Pure = Fft2Plan(16, 16, false)
+    g2Pure = p2Pure.forward(img16)
+    assertNear(g2Pure.re.data[3 * 16 + 5], ref2d.re.data[3 * 16 + 5], 1e-8)
+    assertNear(g2Pure.im.data[3 * 16 + 5], ref2d.im.data[3 * 16 + 5], 1e-8)
+    p2Pure.destroy()
+    p2Small = Fft2Plan(3, 3, false)
+    g2Small = p2Small.forward(ndOnes([3, 3]))
+    assertNear(g2Small.re.data[0], 9.0, 1e-9)
+    p2Small.destroy()
+
+    os.setEnv("UP_NUM_NO_FFTW", prevNoFftw)
+    prevFftwLib = os.env("UP_NUM_FFTW_LIB")
+    os.setEnv("UP_NUM_NO_FFTW", ""); os.setEnv("UP_NUM_FFTW_LIB", "__nonexistent_fftw__")
+    fftwResetProbe()
+    _ = fftwBackend()
+    os.setEnv("UP_NUM_NO_FFTW", prevNoFftw); os.setEnv("UP_NUM_FFTW_LIB", prevFftwLib)
+    fftwResetProbe()
+    if fftwIsAvailable() {
+        p2Fast = Fft2Plan(16, 16, false)
+        g2Fast = p2Fast.forward(img16)
+        assertNear(g2Fast.re.data[3 * 16 + 5], ref2d.re.data[3 * 16 + 5], 1e-8)
+        assertNear(g2Fast.im.data[3 * 16 + 5], ref2d.im.data[3 * 16 + 5], 1e-8)
+        p2Fast.destroy()
+    }
+    # Directly unit-test Hermitian r2c 1D and 2D unpack helpers (runs on every platform including without FFTW3)
+    inter1d = [10.0, 0.0, 2.0, -3.0, 4.0, 0.0]
+    uRe1 = listFill(4, 0.0); uIm1 = listFill(4, 0.0)
+    fftUnpackR2C1D(inter1d.cPtr(), 4, uRe1.cPtr(), uIm1.cPtr())
+    assertNear(uRe1[3], 2.0, 1e-12)
+    assertNear(uIm1[3], 3.0, 1e-12)
+    inter2d = [
+        1.0, 0.0, 2.0, 3.0, 4.0, 0.0,
+        5.0, 1.0, 6.0, -2.0, 7.0, 0.5,
+        8.0, 0.0, 9.0, 4.0, 10.0, 0.0,
+        5.0, -1.0, 11.0, 1.5, 7.0, -0.5
+    ]
+    uRe2 = listFill(16, 0.0); uIm2 = listFill(16, 0.0)
+    fftUnpackR2C2D(inter2d.cPtr(), 4, 4, uRe2.cPtr(), uIm2.cPtr())
+    assertNear(uRe2[3], 2.0, 1e-12)
+    assertNear(uIm2[3], -3.0, 1e-12)
+    assertNear(uRe2[3 * 4 + 3], 6.0, 1e-12)
+    assertNear(uIm2[3 * 4 + 3], 2.0, 1e-12)
+
+    # 3. LazyArray.evalInto zero-allocation SIMD fused materialization
+    va = rng.ndRandn([35])
+    vb = rng.ndRandn([35])
+    oLazy = ndZeros([35])
+    va.lazy().mulScalar(1.5).addScalar(-0.2).evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().mulScalar(1.5).addScalar(-0.2).eval(), 1e-11))
+    va.lazy().mulScalar(1.25).clip(-1.0, 1.0).evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().mulScalar(1.25).clip(-1.0, 1.0).eval(), 1e-11))
+    va.lazy().mulScalar(1.25).relu().evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().mulScalar(1.25).relu().eval(), 1e-11))
+    va.lazy().mulScalar(1.25).add(vb).evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().mulScalar(1.25).add(vb).eval(), 1e-11))
+    va.lazy().subScalar(0.1).mulScalar(1.25).add(vb).clip(-2.0, 2.0).relu().evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().subScalar(0.1).mulScalar(1.25).add(vb).clip(-2.0, 2.0).relu().eval(), 1e-11))
+    va.lazy().add(vb).relu().evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().add(vb).relu().eval(), 1e-11))
+    va.lazy().divScalar(2.0).relu().clip(-0.5, 1.5).clip(0.1, 1.0).evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().divScalar(2.0).relu().clip(-0.5, 1.5).clip(0.1, 1.0).eval(), 1e-11))
+    va.lazy().map((x: float) -> float => x * x + 1.0).evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().map((x: float) -> float => x * x + 1.0).eval(), 1e-11))
+
+    # 4. CgWorkspace, CsrMatrix.spmvInto, csrCgSolveInto (including >16 SIMD + tail & zero RHS)
+    nCg = 19
+    cgVals = List<float>(); cgCols = List<int>(); cgRptr = listFill(nCg + 1, 0)
+    for i in range(nCg) {
+        if i > 0 { cgVals.push(-1.0); cgCols.push(i - 1) }
+        cgVals.push(4.0); cgCols.push(i)
+        if i + 1 < nCg { cgVals.push(-1.0); cgCols.push(i + 1) }
+        cgRptr[i + 1] = len(cgVals)
+    }
+    spMat = CsrMatrix(nCg, nCg, cgVals, cgCols, cgRptr)
+    bCg = ndOnes([nCg])
+    cgWs = CgWorkspace(8)
+    xCg = ndZeros([nCg])
+    csrCgSolveInto(spMat, bCg, xCg, 1e-11, 200, cgWs)
+    yCg = ndZeros([nCg])
+    spMat.spmvInto(xCg, yCg)
+    assertTrue(yCg.allclose(bCg, 1e-9))
+    csrCgSolveInto(spMat, ndZeros([nCg]), xCg, 1e-11, 200, cgWs)
+    assertNear(xCg.norm(), 0.0, 1e-12)
+
+    # Error-guard branch coverage for *Into helpers
+    badCnt = 0
+    try { ndMatmulInto(ndOnes([2]), ndOnes([2, 2]), ndZeros([2, 2])) } catch e { badCnt += 1 }
+    try { ndMatmulInto(ndOnes([2, 3]), ndOnes([2, 2]), ndZeros([2, 2])) } catch e { badCnt += 1 }
+    ndMatmulInto(ndZeros([0, 2]), ndZeros([2, 0]), ndZeros([0, 0]))
+    try { linalgSolveInto(ndOnes([2, 3]), ndOnes([2]), ndZeros([2]), ws) } catch e { badCnt += 1 }
+    try { linalgSolveInto(ndEye(2), ndOnes([3]), ndZeros([2]), ws) } catch e { badCnt += 1 }
+    try { choleskyInto(ndOnes([2, 3]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    try { choleskyInto(ndEye(2), ndZeros([3, 3]), ws) } catch e { badCnt += 1 }
+    try { qrDecompInto(ndOnes([2]), ndZeros([2, 2]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    try { qrDecompInto(ndEye(2), ndZeros([3, 3]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    try { svdInto(ndOnes([2]), ndZeros([2, 2]), ndZeros([2]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    try { svdInto(ndEye(2), ndZeros([3, 3]), ndZeros([2]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    svdInto(ndZeros([0, 2]), ndZeros([0, 0]), ndZeros([0]), ndZeros([0, 2]), ws)
+    try { eighInto(ndOnes([2, 3]), ndZeros([2]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    try { eighInto(ndEye(2), ndZeros([3]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    try { _ = FftPlan(0, false) } catch e { badCnt += 1 }
+    try { _ = Fft2Plan(0, 4, false) } catch e { badCnt += 1 }
+    pErr = FftPlan(8, false)
+    try { pErr.forwardInto(ndOnes([4]), listFill(8, 0.0), listFill(8, 0.0)) } catch e { badCnt += 1 }
+    try { pErr.rfftInto(ndOnes([4]), listFill(5, 0.0), listFill(5, 0.0)) } catch e { badCnt += 1 }
+    pErr.destroy()
+    p2Err = Fft2Plan(4, 4, false)
+    try { p2Err.forwardInto(ndOnes([2, 2]), listFill(16, 0.0), listFill(16, 0.0)) } catch e { badCnt += 1 }
+    p2Err.destroy()
+    try { va.lazy().evalInto(ndZeros([3])) } catch e { badCnt += 1 }
+    ndZeros([0]).lazy().evalInto(ndZeros([0]))
+    try { spMat.spmvInto(ndOnes([3]), ndZeros([nCg])) } catch e { badCnt += 1 }
+    try { csrCgSolveInto(CsrMatrix(2, 3, [1.0], [0], [0, 1, 1]), ndOnes([2]), ndZeros([2]), 1e-9, 10, cgWs) } catch e { badCnt += 1 }
+    try { csrCgSolveInto(spMat, ndOnes([3]), ndZeros([nCg]), 1e-9, 10, cgWs) } catch e { badCnt += 1 }
+    try { CsrMatrix(2, 2, [1.0], [0, 1], [0, 1, 1]).validateIndices() } catch e { badCnt += 1 }
+    try { CsrMatrix(2, 2, [1.0], [0], [0, 1]).validateIndices() } catch e { badCnt += 1 }
+    try { CsrMatrix(2, 2, [1.0], [0], [-1, 1, 1]).validateIndices() } catch e { badCnt += 1 }
+    try { CsrMatrix(2, 2, [1.0], [0], [0, 5, 1]).validateIndices() } catch e { badCnt += 1 }
+    try { CsrMatrix(2, 2, [1.0], [9], [0, 1, 1]).validateIndices() } catch e { badCnt += 1 }
+    assertEq(badCnt, 26)
 }

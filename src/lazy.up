@@ -57,7 +57,7 @@ func lazyIdentity(x: float) -> float {
     return x
 }
 
-## Fused branchless 4 way unrolled sum of clamp(x * preA + preB, lo, hi).
+## Fused 16-wide SIMD sum of clamp(x * preA + preB, lo, hi) with zero heap allocations.
 ##
 ## @param src Backing float64 data list.
 ## @param n Element count.
@@ -67,30 +67,30 @@ func lazyIdentity(x: float) -> float {
 ## @param hi Upper clamp bound.
 ## @return Scalar sum.
 func lazySumAffineClamp(src: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float {
-    mid = 0.5 * (lo + hi)
-    a0 = 0.0; a1 = 0.0; a2 = 0.0; a3 = 0.0
+    ps = src.cPtr()
+    va = Simd.splat(preA); vb = Simd.splat(preB)
+    acc0 = Simd.splat(0.0); acc1 = Simd.splat(0.0)
+    acc2 = Simd.splat(0.0); acc3 = Simd.splat(0.0)
     i = 0
-    while i + 3 < n {
-        v0 = src[i] * preA + preB
-        a0 += 0.5 * (abs(v0 - lo) - abs(v0 - hi)) + mid
-        v1 = src[i + 1] * preA + preB
-        a1 += 0.5 * (abs(v1 - lo) - abs(v1 - hi)) + mid
-        v2 = src[i + 2] * preA + preB
-        a2 += 0.5 * (abs(v2 - lo) - abs(v2 - hi)) + mid
-        v3 = src[i + 3] * preA + preB
-        a3 += 0.5 * (abs(v3 - lo) - abs(v3 - hi)) + mid
-        i += 4
+    while i + 15 < n {
+        acc0 = acc0 + Simd.loadPtr(ps, i).fma(va, vb).clamp(lo, hi)
+        acc1 = acc1 + Simd.loadPtr(ps, i + 4).fma(va, vb).clamp(lo, hi)
+        acc2 = acc2 + Simd.loadPtr(ps, i + 8).fma(va, vb).clamp(lo, hi)
+        acc3 = acc3 + Simd.loadPtr(ps, i + 12).fma(va, vb).clamp(lo, hi)
+        i += 16
     }
-    acc = (a0 + a1) + (a2 + a3)
+    acc = ((acc0 + acc1) + (acc2 + acc3)).sum()
     while i < n {
-        v0 = src[i] * preA + preB
-        acc += 0.5 * (abs(v0 - lo) - abs(v0 - hi)) + mid
+        v = ps.readF64(i * 8) * preA + preB
+        if v < lo { v = lo }
+        if v > hi { v = hi }
+        acc += v
         i += 1
     }
     return acc
 }
 
-## Fused branchless 4 way unrolled sum of relu(x * preA + preB).
+## Fused 16-wide SIMD sum of relu(x * preA + preB) with zero heap allocations.
 ##
 ## @param src Backing float64 data list.
 ## @param n Element count.
@@ -98,24 +98,30 @@ func lazySumAffineClamp(src: List<float>, n: int, preA: float, preB: float, lo: 
 ## @param preB Affine bias offset.
 ## @return Scalar sum.
 func lazySumAffineRelu(src: List<float>, n: int, preA: float, preB: float) -> float {
-    a0 = 0.0; a1 = 0.0; a2 = 0.0; a3 = 0.0
+    ps = src.cPtr()
+    va = Simd.splat(preA); vb = Simd.splat(preB)
+    acc0 = Simd.splat(0.0); acc1 = Simd.splat(0.0)
+    acc2 = Simd.splat(0.0); acc3 = Simd.splat(0.0)
     i = 0
-    while i + 3 < n {
-        v0 = src[i] * preA + preB; a0 += 0.5 * (v0 + abs(v0))
-        v1 = src[i + 1] * preA + preB; a1 += 0.5 * (v1 + abs(v1))
-        v2 = src[i + 2] * preA + preB; a2 += 0.5 * (v2 + abs(v2))
-        v3 = src[i + 3] * preA + preB; a3 += 0.5 * (v3 + abs(v3))
-        i += 4
+    while i + 15 < n {
+        acc0 = acc0 + Simd.loadPtr(ps, i).fma(va, vb).relu()
+        acc1 = acc1 + Simd.loadPtr(ps, i + 4).fma(va, vb).relu()
+        acc2 = acc2 + Simd.loadPtr(ps, i + 8).fma(va, vb).relu()
+        acc3 = acc3 + Simd.loadPtr(ps, i + 12).fma(va, vb).relu()
+        i += 16
     }
-    acc = (a0 + a1) + (a2 + a3)
+    acc = ((acc0 + acc1) + (acc2 + acc3)).sum()
     while i < n {
-        v0 = src[i] * preA + preB; acc += 0.5 * (v0 + abs(v0))
+        v = ps.readF64(i * 8) * preA + preB
+        if v > 0.0 { acc += v }
         i += 1
     }
     return acc
 }
 
-## Fused branchless 4 way unrolled sum of clamp(x * preA + preB + y, lo, hi).
+## Fused 16-wide SIMD sum of clamp(x * preA + preB + y, lo, hi) with zero heap allocations.
+##
+## Uses 4 independent <4 x double> vector accumulators with hardware FMA and branchless SIMD clamp.
 ##
 ## @param src Primary float64 data list.
 ## @param od Secondary float64 data list of matching length n.
@@ -126,11 +132,29 @@ func lazySumAffineRelu(src: List<float>, n: int, preA: float, preB: float) -> fl
 ## @param hi Upper clamp bound.
 ## @return Scalar sum.
 func lazySumAffineAddClamp(src: List<float>, od: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float {
-    mid = 0.5 * (lo + hi)
-    acc = 0.0
-    for i in range(n) {
-        v0 = src[i] * preA + preB + od[i]
-        acc += 0.5 * (abs(v0 - lo) - abs(v0 - hi)) + mid
+    ps = src.cPtr(); po = od.cPtr()
+    va = Simd.splat(preA); vb = Simd.splat(preB)
+    acc0 = Simd.splat(0.0); acc1 = Simd.splat(0.0)
+    acc2 = Simd.splat(0.0); acc3 = Simd.splat(0.0)
+    i = 0
+    while i + 15 < n {
+        x0 = Simd.loadPtr(ps, i); y0 = Simd.loadPtr(po, i)
+        acc0 = acc0 + (x0.fma(va, vb) + y0).clamp(lo, hi)
+        x1 = Simd.loadPtr(ps, i + 4); y1 = Simd.loadPtr(po, i + 4)
+        acc1 = acc1 + (x1.fma(va, vb) + y1).clamp(lo, hi)
+        x2 = Simd.loadPtr(ps, i + 8); y2 = Simd.loadPtr(po, i + 8)
+        acc2 = acc2 + (x2.fma(va, vb) + y2).clamp(lo, hi)
+        x3 = Simd.loadPtr(ps, i + 12); y3 = Simd.loadPtr(po, i + 12)
+        acc3 = acc3 + (x3.fma(va, vb) + y3).clamp(lo, hi)
+        i += 16
+    }
+    acc = ((acc0 + acc1) + (acc2 + acc3)).sum()
+    while i < n {
+        v = ps.readF64(i * 8) * preA + preB + po.readF64(i * 8)
+        if v < lo { v = lo }
+        if v > hi { v = hi }
+        acc += v
+        i += 1
     }
     return acc
 }
@@ -575,6 +599,144 @@ class LazyArray {
             out[i] = this.evalAt(i)
         }
         return NdArray(this.base.shape.clone(), out)
+    }
+
+    ## Materialize the fused pipeline directly into a pre-allocated contiguous NdArray with zero heap allocations.
+    ##
+    ## Uses 16-wide <4 x double> SIMD kernels when the pipeline fuses into affine + optional binary add + optional clip/relu.
+    ##
+    ## @param out Pre-allocated contiguous NdArray whose size equals this.base.size.
+    func evalInto(out: NdArray) {
+        n = this.base.size
+        if out.size != n { throw Error("LazyArray.evalInto size mismatch") }
+        ns = len(this.stages)
+        if n == 0 { return }
+        hasFn = false
+        otherCount = 0
+        otherIdx = -1
+        for s in range(ns) {
+            if this.stages[s].hasFn { hasFn = true; break }
+            if this.stages[s].hasOther { otherCount += 1; otherIdx = s }
+        }
+        if !hasFn && otherCount <= 1 {
+            preA = 1.0; preB = 0.0; binOp = 0
+            hasClamp = false; lo = -1e308; hi = 1e308; hasReluOnly = false
+            canFuse = true
+            for s in range(ns) {
+                op = this.stages[s].op
+                if binOp == 0 && !hasClamp && !hasReluOnly && op >= 1 && op <= 4 {
+                    cs = this.stages[s].s1
+                    if op == 1 { preB = preB + cs }
+                    else if op == 2 { preB = preB - cs }
+                    else if op == 3 { preA = preA * cs; preB = preB * cs }
+                    else { preA = preA / cs; preB = preB / cs }
+                } else if binOp == 0 && !hasClamp && !hasReluOnly && op == 20 {
+                    binOp = 20
+                } else if op == 6 {
+                    sLo = this.stages[s].s1; sHi = this.stages[s].s2
+                    if !hasClamp {
+                        lo = sLo; hi = sHi; hasClamp = true
+                        if hasReluOnly {
+                            if lo < 0.0 { lo = 0.0 }
+                            hasReluOnly = false
+                        }
+                    } else {
+                        if sLo > lo { lo = sLo }
+                        if sHi < hi { hi = sHi }
+                    }
+                } else if op == 7 {
+                    if hasClamp { if lo < 0.0 { lo = 0.0 } }
+                    else { hasReluOnly = true }
+                } else {
+                    canFuse = false
+                    break
+                }
+            }
+            if canFuse && !(hasClamp && lo > hi) {
+                ps = this.base.data.cPtr()
+                pd = out.data.cPtr()
+                va = Simd.splat(preA); vb = Simd.splat(preB)
+                if binOp == 0 {
+                    i = 0
+                    if hasClamp {
+                        while i + 7 < n {
+                            Simd.storePtr(pd, i, Simd.loadPtr(ps, i).fma(va, vb).clamp(lo, hi))
+                            Simd.storePtr(pd, i + 4, Simd.loadPtr(ps, i + 4).fma(va, vb).clamp(lo, hi))
+                            i += 8
+                        }
+                        while i < n {
+                            v = ps.readF64(i * 8) * preA + preB
+                            if v < lo { v = lo }
+                            if v > hi { v = hi }
+                            pd.writeF64(i * 8, v); i += 1
+                        }
+                        return
+                    }
+                    if hasReluOnly {
+                        while i + 7 < n {
+                            Simd.storePtr(pd, i, Simd.loadPtr(ps, i).fma(va, vb).relu())
+                            Simd.storePtr(pd, i + 4, Simd.loadPtr(ps, i + 4).fma(va, vb).relu())
+                            i += 8
+                        }
+                        while i < n {
+                            v = ps.readF64(i * 8) * preA + preB
+                            if v < 0.0 { v = 0.0 }
+                            pd.writeF64(i * 8, v); i += 1
+                        }
+                        return
+                    }
+                    while i + 7 < n {
+                        Simd.storePtr(pd, i, Simd.loadPtr(ps, i).fma(va, vb))
+                        Simd.storePtr(pd, i + 4, Simd.loadPtr(ps, i + 4).fma(va, vb))
+                        i += 8
+                    }
+                    while i < n { pd.writeF64(i * 8, ps.readF64(i * 8) * preA + preB); i += 1 }
+                    return
+                }
+                od = this.stages[otherIdx].otherData
+                olen = this.stages[otherIdx].otherLen
+                if olen == n {
+                    po = od.cPtr()
+                    i = 0
+                    if hasClamp {
+                        while i + 7 < n {
+                            Simd.storePtr(pd, i, (Simd.loadPtr(ps, i).fma(va, vb) + Simd.loadPtr(po, i)).clamp(lo, hi))
+                            Simd.storePtr(pd, i + 4, (Simd.loadPtr(ps, i + 4).fma(va, vb) + Simd.loadPtr(po, i + 4)).clamp(lo, hi))
+                            i += 8
+                        }
+                        while i < n {
+                            v = ps.readF64(i * 8) * preA + preB + po.readF64(i * 8)
+                            if v < lo { v = lo }
+                            if v > hi { v = hi }
+                            pd.writeF64(i * 8, v); i += 1
+                        }
+                        return
+                    }
+                    if hasReluOnly {
+                        while i + 7 < n {
+                            Simd.storePtr(pd, i, (Simd.loadPtr(ps, i).fma(va, vb) + Simd.loadPtr(po, i)).relu())
+                            Simd.storePtr(pd, i + 4, (Simd.loadPtr(ps, i + 4).fma(va, vb) + Simd.loadPtr(po, i + 4)).relu())
+                            i += 8
+                        }
+                        while i < n {
+                            v = ps.readF64(i * 8) * preA + preB + po.readF64(i * 8)
+                            if v < 0.0 { v = 0.0 }
+                            pd.writeF64(i * 8, v); i += 1
+                        }
+                        return
+                    }
+                    while i + 7 < n {
+                        Simd.storePtr(pd, i, Simd.loadPtr(ps, i).fma(va, vb) + Simd.loadPtr(po, i))
+                        Simd.storePtr(pd, i + 4, Simd.loadPtr(ps, i + 4).fma(va, vb) + Simd.loadPtr(po, i + 4))
+                        i += 8
+                    }
+                    while i < n { pd.writeF64(i * 8, ps.readF64(i * 8) * preA + preB + po.readF64(i * 8)); i += 1 }
+                    return
+                }
+            }
+        }
+        pd = out.data.cPtr()
+        for i in range(n) { pd.writeF64(i * 8, this.evalAt(i)) }
     }
 
     ## Alias for eval(), materializing the fused pipeline into an NdArray.

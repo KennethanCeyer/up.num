@@ -4,6 +4,33 @@ import c
 import os
 import NdArray from ndarray
 
+## External glibc allocator heap-trim binding (malloc_trim, optional on Linux glibc).
+@c.extern(lib = "up_num_libc", sym = "malloc_trim")
+func extGlibcMallocTrim(pad: int64) -> int32
+
+## Return unused freed heap pages back to the OS kernel when running under glibc malloc (safe no-op on macOS, Windows, and musl).
+##
+## Useful between large multi-stage numerical workloads to keep process Peak RSS minimal.
+##
+## @return True when memory trimming was supported and executed, false otherwise.
+func ndTrimMemory() -> bool {
+    cached = c.getGlobal(249).addr()
+    if cached == 0 {
+        if c.hasSym("@reg:up_num_libc=libc.so.6", "malloc_trim") {
+            c.setGlobal(249, c.null().offset(2))
+            cached = 2
+        } else {
+            c.setGlobal(249, c.null().offset(1))
+            cached = 1
+        }
+    }
+    if cached == 2 {
+        _ = extGlibcMallocTrim(0)
+        return true
+    }
+    return false
+}
+
 ## External LP64 CBLAS double-precision GEMM binding (cblas_dgemm).
 @c.extern(lib = "up_num_blas", sym = "cblas_dgemm")
 func extCblasDgemm(order: int32, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: float64, cBuf: Ptr, ldc: int32) -> nil
@@ -44,6 +71,22 @@ func extLapackDpotrf(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
 @c.extern(lib = "up_num_blas", sym = "dgetri_")
 func extLapackDgetri(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
 
+## External LP64 LAPACK QR factorization binding (dgeqrf_).
+@c.extern(lib = "up_num_blas", sym = "dgeqrf_")
+func extLapackDgeqrf(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+
+## External LP64 LAPACK orthogonal Q reconstruction binding (dorgqr_).
+@c.extern(lib = "up_num_blas", sym = "dorgqr_")
+func extLapackDorgqr(m: Ptr, n: Ptr, k: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+
+## External LP64 LAPACK divide-and-conquer SVD binding (dgesdd_).
+@c.extern(lib = "up_num_blas", sym = "dgesdd_")
+func extLapackDgesdd(jobz: Ptr, m: Ptr, n: Ptr, a: Ptr, lda: Ptr, s: Ptr, u: Ptr, ldu: Ptr, vt: Ptr, ldvt: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, info: Ptr) -> nil
+
+## External LP64 LAPACK divide-and-conquer symmetric eigensolver binding (dsyevd_).
+@c.extern(lib = "up_num_blas", sym = "dsyevd_")
+func extLapackDsyevd(jobz: Ptr, uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, w: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, liwork: Ptr, info: Ptr) -> nil
+
 ## External ILP64 scipy-openblas64 LAPACK LU factorization binding (scipy_dgetrf_64_).
 @c.extern(lib = "up_num_blas", sym = "scipy_dgetrf_64_")
 func extScipyDgetrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> nil
@@ -60,17 +103,82 @@ func extScipyDpotrf64(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
 @c.extern(lib = "up_num_blas", sym = "scipy_dgetri_64_")
 func extScipyDgetri64(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
 
+## External ILP64 scipy-openblas64 LAPACK QR factorization binding (scipy_dgeqrf_64_).
+@c.extern(lib = "up_num_blas", sym = "scipy_dgeqrf_64_")
+func extScipyDgeqrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+
+## External ILP64 scipy-openblas64 LAPACK orthogonal Q reconstruction binding (scipy_dorgqr_64_).
+@c.extern(lib = "up_num_blas", sym = "scipy_dorgqr_64_")
+func extScipyDorgqr64(m: Ptr, n: Ptr, k: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+
+## External ILP64 scipy-openblas64 LAPACK divide-and-conquer SVD binding (scipy_dgesdd_64_).
+@c.extern(lib = "up_num_blas", sym = "scipy_dgesdd_64_")
+func extScipyDgesdd64(jobz: Ptr, m: Ptr, n: Ptr, a: Ptr, lda: Ptr, s: Ptr, u: Ptr, ldu: Ptr, vt: Ptr, ldvt: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, info: Ptr) -> nil
+
+## External ILP64 scipy-openblas64 LAPACK divide-and-conquer symmetric eigensolver binding (scipy_dsyevd_64_).
+@c.extern(lib = "up_num_blas", sym = "scipy_dsyevd_64_")
+func extScipyDsyevd64(jobz: Ptr, uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, w: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, liwork: Ptr, info: Ptr) -> nil
+
+## Zero n float64 elements starting at raw pointer p using 16-wide SIMD stores.
+##
+## @param p Destination float64 pointer.
+## @param n Number of float64 elements to zero.
+func blasZeroF64(p: Ptr, n: int) {
+    z = Simd.splat(0.0)
+    i = 0
+    while i + 15 < n {
+        Simd.storePtr(p, i, z)
+        Simd.storePtr(p, i + 4, z)
+        Simd.storePtr(p, i + 8, z)
+        Simd.storePtr(p, i + 12, z)
+        i += 16
+    }
+    while i < n { p.writeF64(i * 8, 0.0); i += 1 }
+}
+
+## Cache-tiled 8x8 matrix transpose from row-major src [rows, cols] into dst [cols, rows] via raw pointers.
+##
+## @param pSrc Source contiguous float64 pointer of shape [rows, cols].
+## @param pDst Destination contiguous float64 pointer of shape [cols, rows].
+## @param rows Source row count.
+## @param cols Source column count.
+func blasTransposePtr(pSrc: Ptr, pDst: Ptr, rows: int, cols: int) {
+    br = 0
+    while br < rows {
+        rEnd = br + 8; if rEnd > rows { rEnd = rows }
+        bc = 0
+        while bc < cols {
+            cEnd = bc + 8; if cEnd > cols { cEnd = cols }
+            for i in range(br, rEnd) {
+                sBase = i * cols
+                for j in range(bc, cEnd) { pDst.writeF64((j * rows + i) * 8, pSrc.readF64((sBase + j) * 8)) }
+            }
+            bc += 8
+        }
+        br += 8
+    }
+}
+
 ## Register optional CBLAS/LAPACK routine flags for an already-loaded BLAS library alias.
 ##
 ## @param is64 True for ILP64 scipy-openblas64 symbols, false for standard LP64 CBLAS/LAPACK symbols.
 func blasProbeLapackFlags(is64: bool) {
     sSolve = "dgetrs_"; sChol = "dpotrf_"; sInv = "dgetri_"; sMv = "cblas_dgemv"; sDot = "cblas_ddot"
-    if is64 { sSolve = "scipy_dgetrs_64_"; sChol = "scipy_dpotrf_64_"; sInv = "scipy_dgetri_64_"; sMv = "scipy_cblas_dgemv64_"; sDot = "scipy_cblas_ddot64_" }
+    sQr1 = "dgeqrf_"; sQr2 = "dorgqr_"; sSvd = "dgesdd_"; sEigh = "dsyevd_"
+    if is64 {
+        sSolve = "scipy_dgetrs_64_"; sChol = "scipy_dpotrf_64_"; sInv = "scipy_dgetri_64_"
+        sMv = "scipy_cblas_dgemv64_"; sDot = "scipy_cblas_ddot64_"
+        sQr1 = "scipy_dgeqrf_64_"; sQr2 = "scipy_dorgqr_64_"
+        sSvd = "scipy_dgesdd_64_"; sEigh = "scipy_dsyevd_64_"
+    }
     if c.hasSym("up_num_blas", sSolve) { c.setGlobal(241, c.null().offset(1)) }
     if c.hasSym("up_num_blas", sChol) { c.setGlobal(242, c.null().offset(1)) }
     if c.hasSym("up_num_blas", sInv) { c.setGlobal(243, c.null().offset(1)) }
     if c.hasSym("up_num_blas", sMv) { c.setGlobal(244, c.null().offset(1)) }
     if c.hasSym("up_num_blas", sDot) { c.setGlobal(245, c.null().offset(1)) }
+    if c.hasSym("up_num_blas", sQr1) && c.hasSym("up_num_blas", sQr2) { c.setGlobal(246, c.null().offset(1)) }
+    if c.hasSym("up_num_blas", sSvd) { c.setGlobal(247, c.null().offset(1)) }
+    if c.hasSym("up_num_blas", sEigh) { c.setGlobal(248, c.null().offset(1)) }
 }
 
 ## Probe and cache optional high-performance system BLAS/LAPACK libraries at runtime without compile-time dependencies.
@@ -104,6 +212,7 @@ func blasProbeMode() -> int {
 func blasResetProbe() {
     c.setGlobal(240, c.null()); c.setGlobal(241, c.null()); c.setGlobal(242, c.null())
     c.setGlobal(243, c.null()); c.setGlobal(244, c.null()); c.setGlobal(245, c.null())
+    c.setGlobal(246, c.null()); c.setGlobal(247, c.null()); c.setGlobal(248, c.null())
 }
 
 ## Return true when a high-performance native BLAS backend (Accelerate, OpenBLAS, MKL, or BLIS) is active.
@@ -116,6 +225,21 @@ func blasIsAvailable() -> bool => blasProbeMode() >= 2
 ## @return True if blasDot can be invoked.
 func blasHasDot() -> bool => blasProbeMode() >= 2 && c.getGlobal(245).addr() != 0
 
+## Return true when native LAPACK QR (dgeqrf_ + dorgqr_) is available.
+##
+## @return True if blasQr can be invoked.
+func blasHasQr() -> bool => blasProbeMode() >= 2 && c.getGlobal(246).addr() != 0
+
+## Return true when native LAPACK divide-and-conquer SVD (dgesdd_) is available.
+##
+## @return True if blasSvd can be invoked.
+func blasHasSvd() -> bool => blasProbeMode() >= 2 && c.getGlobal(247).addr() != 0
+
+## Return true when native LAPACK divide-and-conquer symmetric eigensolver (dsyevd_) is available.
+##
+## @return True if blasEigh can be invoked.
+func blasHasEigh() -> bool => blasProbeMode() >= 2 && c.getGlobal(248).addr() != 0
+
 ## Return the active linear-algebra execution backend name ("cblas", "cblas64", or "pure-up").
 ##
 ## @return Backend identifier string.
@@ -126,19 +250,49 @@ func blasBackend() -> str {
     return "pure-up"
 }
 
+## Execute zero-copy, zero-allocation matrix multiplication C = A * B directly into pre-allocated out [m, n] via CBLAS dgemm.
+##
+## @param a Contiguous 2D matrix [m, k].
+## @param b Contiguous 2D matrix [k, n].
+## @param out Pre-allocated contiguous 2D output matrix [m, n].
+func blasMatmulInto(a: NdArray, b: NdArray, out: NdArray) {
+    mode = blasProbeMode(); m = a.shape[0]; k = a.shape[1]; n = b.shape[1]
+    pa = a.data.cPtr(); pb = b.data.cPtr(); pc = out.data.cPtr()
+    if mode == 2 { extCblasDgemm(101, 111, 111, m, n, k, 1.0, pa, k, pb, n, 0.0, pc, n) }
+    else { extScipyDgemm64(101, 111, 111, m, n, k, 1.0, pa, k, pb, n, 0.0, pc, n) }
+}
+
+## Execute zero-transpose Gram matrix product C = A^T * A [n, n] directly into out via CBLAS dgemm.
+##
+## @param a Contiguous 2D matrix [m, n].
+## @param out Pre-allocated float64 buffer of length >= n * n.
+func blasGramAtAInto(a: NdArray, out: List<float>) {
+    mode = blasProbeMode(); m = a.shape[0]; n = a.shape[1]; pa = a.data.cPtr(); pc = out.cPtr()
+    if mode == 2 { extCblasDgemm(101, 112, 111, n, n, m, 1.0, pa, n, pa, n, 0.0, pc, n) }
+    else { extScipyDgemm64(101, 112, 111, n, n, m, 1.0, pa, n, pa, n, 0.0, pc, n) }
+}
+
+## Execute zero-transpose matrix product C = A * B^T [m, n] directly into out via CBLAS dgemm.
+##
+## @param a Contiguous 2D matrix [m, k].
+## @param b Contiguous 2D matrix [n, k].
+## @param out Pre-allocated float64 buffer of length >= m * n.
+func blasMatmulABtInto(a: NdArray, b: NdArray, out: List<float>) {
+    mode = blasProbeMode(); m = a.shape[0]; k = a.shape[1]; n = b.shape[0]; pa = a.data.cPtr(); pb = b.data.cPtr(); pc = out.cPtr()
+    if mode == 2 { extCblasDgemm(101, 111, 112, m, n, k, 1.0, pa, k, pb, k, 0.0, pc, n) }
+    else { extScipyDgemm64(101, 111, 112, m, n, k, 1.0, pa, k, pb, k, 0.0, pc, n) }
+}
+
 ## Execute zero-copy contiguous float64 matrix multiplication C = A * B via native CBLAS dgemm.
 ##
 ## @param a Contiguous 2D matrix [m, k].
 ## @param b Contiguous 2D matrix [k, n].
 ## @return Product 2D NdArray [m, n].
 func blasMatmul(a: NdArray, b: NdArray) -> NdArray {
-    mode = blasProbeMode()
-    m = a.shape[0]; k = a.shape[1]; n = b.shape[1]
-    out = listFill(m * n, 0.0)
-    pa = a.data.cPtr(); pb = b.data.cPtr(); pc = out.cPtr()
-    if mode == 2 { extCblasDgemm(101, 111, 111, m, n, k, 1.0, pa, k, pb, n, 0.0, pc, n) }
-    else { extScipyDgemm64(101, 111, 111, m, n, k, 1.0, pa, k, pb, n, 0.0, pc, n) }
-    return NdArray([m, n], out)
+    m = a.shape[0]; n = b.shape[1]
+    out = NdArray([m, n], listFill(m * n, 0.0))
+    blasMatmulInto(a, b, out)
+    return out
 }
 
 ## Execute zero-copy contiguous float64 matrix-vector multiplication y = A * x via native CBLAS dgemv.
@@ -170,19 +324,19 @@ func blasDot(a: NdArray, b: NdArray) -> float {
     return extScipyDdot64(n, pa, 1, pb, 1)
 }
 
-## Solve a square linear system A * x = b via zero-copy LAPACK dgetrf_ + transpose dgetrs_('T') with zero matrix transpose.
+## Solve A * x = b into caller-supplied reusable workspace buffers via zero-copy LAPACK dgetrf_ + dgetrs_('T').
 ##
 ## @param a Contiguous square 2D matrix [n, n].
 ## @param b Contiguous 1D RHS vector [n].
-## @return Solution vector NdArray [n] (or empty NdArray when LAPACK symbols are unavailable).
-func blasSolve(a: NdArray, b: NdArray) -> NdArray {
-    mode = blasProbeMode()
-    if c.getGlobal(241).addr() == 0 { return NdArray([0], List<float>()) }
-    n = a.shape[0]
-    aWork = a.data.clone(); xOut = b.data.clone(); ipiv = listFill(n, 0); meta = listFill(4, 0)
-    pa = aWork.cPtr(); pb = xOut.cPtr(); pp = ipiv.cPtr(); pm = meta.cPtr()
-    pm.writeI8(24, 84); pm.writeI8(25, 0)
-    info = 0
+## @param xOut Pre-allocated output float64 buffer of length >= n.
+## @param aWork Pre-allocated float64 scratch buffer of length >= n * n.
+## @param ipiv Pre-allocated int64 pivot buffer of length >= n.
+## @param meta Pre-allocated int64 metadata buffer of length >= 8.
+## @return True on success, false if LAPACK dgetrs_ is unavailable.
+func blasSolveInto(a: NdArray, b: NdArray, xOut: List<float>, aWork: List<float>, ipiv: List<int>, meta: List<int>) -> bool {
+    mode = blasProbeMode(); if c.getGlobal(241).addr() == 0 { return false }
+    n = a.shape[0]; pa = aWork.cPtr(); pb = xOut.cPtr(); pp = ipiv.cPtr(); pm = meta.cPtr()
+    pa.copyFrom(a.data.cPtr(), n * n * 8); pb.copyFrom(b.data.cPtr(), n * 8); pm.writeI8(24, 84); pm.writeI8(25, 0); info = 0
     if mode == 2 {
         pm.writeI32(0, n); pm.writeI32(4, 1); pm.writeI32(8, 0)
         extLapackDgetrf(pm, pm, pa, pm, pp, pm.offset(8)); info = pm.readI32(8)
@@ -193,6 +347,18 @@ func blasSolve(a: NdArray, b: NdArray) -> NdArray {
         if info == 0 { extScipyDgetrs64(pm.offset(24), pm, pm.offset(8), pa, pm, pp, pb, pm, pm.offset(16)); info = pm.readI64(16) }
     }
     if info != 0 { throw Error("singular matrix in linalgSolve") }
+    return true
+}
+
+## Solve a square linear system A * x = b via zero-copy LAPACK dgetrf_ + transpose dgetrs_('T') with zero matrix transpose.
+##
+## @param a Contiguous square 2D matrix [n, n].
+## @param b Contiguous 1D RHS vector [n].
+## @return Solution vector NdArray [n] (or empty NdArray when LAPACK symbols are unavailable).
+func blasSolve(a: NdArray, b: NdArray) -> NdArray {
+    if c.getGlobal(241).addr() == 0 { return NdArray([0], List<float>()) }
+    n = a.shape[0]; aWork = listFill(n * n, 0.0); xOut = listFill(n, 0.0); ipiv = listFill(n, 0); meta = listFill(8, 0)
+    if !blasSolveInto(a, b, xOut, aWork, ipiv, meta) { return NdArray([0], List<float>()) }
     return NdArray([n], xOut)
 }
 
@@ -201,26 +367,30 @@ func blasSolve(a: NdArray, b: NdArray) -> NdArray {
 ## @param a Contiguous square 2D matrix [n, n].
 ## @return Scalar determinant (0.0 if singular).
 func blasDet(a: NdArray) -> float {
-    mode = blasProbeMode()
-    n = a.shape[0]
-    work = a.data.clone(); ipiv = listFill(n, 0); meta = listFill(4, 0)
-    pa = work.cPtr(); pp = ipiv.cPtr(); pm = meta.cPtr()
-    info = 0
-    if mode == 2 {
-        pm.writeI32(0, n); pm.writeI32(4, 0)
-        extLapackDgetrf(pm, pm, pa, pm, pp, pm.offset(4)); info = pm.readI32(4)
-    } else {
-        pm.writeI64(0, n); pm.writeI64(8, 0)
-        extScipyDgetrf64(pm, pm, pa, pm, pp, pm.offset(8)); info = pm.readI64(8)
-    }
+    mode = blasProbeMode(); n = a.shape[0]; work = listFill(n * n, 0.0); ipiv = listFill(n, 0); meta = listFill(8, 0)
+    pa = work.cPtr(); pp = ipiv.cPtr(); pm = meta.cPtr(); pa.copyFrom(a.data.cPtr(), n * n * 8); info = 0
+    if mode == 2 { pm.writeI32(0, n); pm.writeI32(4, 0); extLapackDgetrf(pm, pm, pa, pm, pp, pm.offset(4)); info = pm.readI32(4) }
+    else { pm.writeI64(0, n); pm.writeI64(8, 0); extScipyDgetrf64(pm, pm, pa, pm, pp, pm.offset(8)); info = pm.readI64(8) }
     if info != 0 { return 0.0 }
     d = 1.0
-    for i in range(n) {
-        d *= work[i * n + i]
-        piv = if mode == 2 { pp.readI32(i * 4) } else { ipiv[i] }
-        if piv != i + 1 { d = -d }
-    }
+    for i in range(n) { d *= pa.readF64((i * n + i) * 8); piv = if mode == 2 { pp.readI32(i * 4) } else { ipiv[i] }; if piv != i + 1 { d = -d } }
     return d
+}
+
+## Compute lower-triangular Cholesky factor L (A = L * L^T) directly into pre-allocated out [n, n] via LAPACK dpotrf_.
+##
+## @param a Contiguous square SPD 2D matrix [n, n].
+## @param out Pre-allocated float64 buffer of length >= n * n.
+## @param meta Pre-allocated int64 metadata buffer of length >= 8.
+## @return True on success, false if LAPACK dpotrf_ is unavailable.
+func blasCholeskyInto(a: NdArray, out: List<float>, meta: List<int>) -> bool {
+    mode = blasProbeMode(); if c.getGlobal(242).addr() == 0 { return false }
+    n = a.shape[0]; pa = out.cPtr(); pm = meta.cPtr(); pa.copyFrom(a.data.cPtr(), n * n * 8); pm.writeI8(16, 85); pm.writeI8(17, 0); info = 0
+    if mode == 2 { pm.writeI32(0, n); pm.writeI32(4, 0); extLapackDpotrf(pm.offset(16), pm, pa, pm, pm.offset(4)); info = pm.readI32(4) }
+    else { pm.writeI64(0, n); pm.writeI64(8, 0); extScipyDpotrf64(pm.offset(16), pm, pa, pm, pm.offset(8)); info = pm.readI64(8) }
+    if info != 0 { throw Error("matrix is not symmetric positive definite") }
+    for i in range(n - 1) { blasZeroF64(pa.offset((i * n + i + 1) * 8), n - 1 - i) }
+    return true
 }
 
 ## Compute lower-triangular Cholesky factor L (A = L * L^T) in place via zero-copy LAPACK dpotrf_.
@@ -228,24 +398,9 @@ func blasDet(a: NdArray) -> float {
 ## @param a Contiguous square SPD 2D matrix [n, n].
 ## @return Lower-triangular NdArray [n, n] (or empty NdArray when LAPACK symbol is unavailable).
 func blasCholesky(a: NdArray) -> NdArray {
-    mode = blasProbeMode()
     if c.getGlobal(242).addr() == 0 { return NdArray([0], List<float>()) }
-    n = a.shape[0]
-    out = a.data.clone(); meta = listFill(4, 0); pa = out.cPtr(); pm = meta.cPtr()
-    pm.writeI8(16, 85); pm.writeI8(17, 0)
-    info = 0
-    if mode == 2 {
-        pm.writeI32(0, n); pm.writeI32(4, 0)
-        extLapackDpotrf(pm.offset(16), pm, pa, pm, pm.offset(4)); info = pm.readI32(4)
-    } else {
-        pm.writeI64(0, n); pm.writeI64(8, 0)
-        extScipyDpotrf64(pm.offset(16), pm, pa, pm, pm.offset(8)); info = pm.readI64(8)
-    }
-    if info != 0 { throw Error("matrix is not symmetric positive definite") }
-    for i in range(n) {
-        ib = i * n
-        for j in range(i + 1, n) { out[ib + j] = 0.0 }
-    }
+    n = a.shape[0]; out = listFill(n * n, 0.0); meta = listFill(8, 0)
+    if !blasCholeskyInto(a, out, meta) { return NdArray([0], List<float>()) }
     return NdArray([n, n], out)
 }
 
@@ -254,12 +409,9 @@ func blasCholesky(a: NdArray) -> NdArray {
 ## @param a Contiguous nonsingular square 2D matrix [n, n].
 ## @return Inverse 2D NdArray [n, n] (or empty NdArray when LAPACK symbols are unavailable).
 func blasInv(a: NdArray) -> NdArray {
-    mode = blasProbeMode()
-    if c.getGlobal(243).addr() == 0 { return NdArray([0], List<float>()) }
-    n = a.shape[0]; lwork = n * 64
-    out = a.data.clone(); work = listFill(lwork, 0.0); ipiv = listFill(n, 0); meta = listFill(4, 0)
-    pa = out.cPtr(); pw = work.cPtr(); pp = ipiv.cPtr(); pm = meta.cPtr()
-    info = 0
+    mode = blasProbeMode(); if c.getGlobal(243).addr() == 0 { return NdArray([0], List<float>()) }
+    n = a.shape[0]; lwork = n * 64; out = listFill(n * n, 0.0); work = listFill(lwork, 0.0); ipiv = listFill(n, 0); meta = listFill(8, 0)
+    pa = out.cPtr(); pw = work.cPtr(); pp = ipiv.cPtr(); pm = meta.cPtr(); pa.copyFrom(a.data.cPtr(), n * n * 8); info = 0
     if mode == 2 {
         pm.writeI32(0, n); pm.writeI32(4, lwork); pm.writeI32(8, 0)
         extLapackDgetrf(pm, pm, pa, pm, pp, pm.offset(8)); info = pm.readI32(8)
@@ -271,4 +423,90 @@ func blasInv(a: NdArray) -> NdArray {
     }
     if info != 0 { throw Error("singular matrix in linalgInv") }
     return NdArray([n, n], out)
+}
+
+## Compute full Householder QR decomposition A = Q * R into caller-provided workspace buffers via LAPACK dgeqrf_ + dorgqr_.
+##
+## @param a Contiguous 2D matrix [m, n].
+## @param qOut Pre-allocated row-major float64 buffer of length >= m * m.
+## @param rOut Pre-allocated row-major float64 buffer of length >= m * n.
+## @param colWork Pre-allocated float64 buffer of length >= m * max(m, n).
+## @param tau Pre-allocated float64 buffer of length >= min(m, n).
+## @param work Pre-allocated LAPACK workspace of length >= max(m, n) * 64.
+## @param meta Pre-allocated int64 metadata buffer of length >= 8.
+## @return True on success, false if LAPACK dgeqrf_/dorgqr_ are unavailable.
+func blasQrInto(a: NdArray, qOut: List<float>, rOut: List<float>, colWork: List<float>, tau: List<float>, work: List<float>, meta: List<int>) -> bool {
+    mode = blasProbeMode(); if c.getGlobal(246).addr() == 0 { return false }
+    m = a.shape[0]; n = a.shape[1]; k = m; if n < k { k = n }; lwork = len(work)
+    pa = a.data.cPtr(); pc = colWork.cPtr(); pt = tau.cPtr(); pw = work.cPtr(); pq = qOut.cPtr(); pr = rOut.cPtr(); pm = meta.cPtr()
+    blasTransposePtr(pa, pc, m, n); info = 0
+    if mode == 2 {
+        pm.writeI32(0, m); pm.writeI32(4, n); pm.writeI32(8, k); pm.writeI32(12, lwork); pm.writeI32(16, 0)
+        extLapackDgeqrf(pm, pm.offset(4), pc, pm, pt, pw, pm.offset(12), pm.offset(16)); info = pm.readI32(16)
+    } else {
+        pm.writeI64(0, m); pm.writeI64(8, n); pm.writeI64(16, k); pm.writeI64(24, lwork); pm.writeI64(32, 0)
+        extScipyDgeqrf64(pm, pm.offset(8), pc, pm, pt, pw, pm.offset(24), pm.offset(32)); info = pm.readI64(32)
+    }
+    if info != 0 { return false }
+    blasZeroF64(pr, m * n)
+    for j in range(n) { cBase = j * m; lim = j + 1; if m < lim { lim = m }; for i in range(lim) { pr.writeF64((i * n + j) * 8, pc.readF64((cBase + i) * 8)) } }
+    if mode == 2 { extLapackDorgqr(pm, pm, pm.offset(8), pc, pm, pt, pw, pm.offset(12), pm.offset(16)); info = pm.readI32(16) }
+    else { extScipyDorgqr64(pm, pm, pm.offset(16), pc, pm, pt, pw, pm.offset(24), pm.offset(32)); info = pm.readI64(32) }
+    if info != 0 { return false }
+    blasTransposePtr(pc, pq, m, m); return true
+}
+
+## Compute thin SVD A = U * diag(s) * Vt directly into caller-provided buffers with ZERO matrix transposes via LAPACK dgesdd_.
+##
+## Exploits exact row-major/col-major duality: passing row-major A [m, n] directly as Fortran col-major A^T [n, m]
+## yields U_f = Vt (row-major [k, n]) and Vt_f = U (row-major [m, k]) with zero input or output transposes.
+##
+## @param a Contiguous 2D matrix [m, n].
+## @param uOut Pre-allocated row-major float64 buffer of length >= m * min(m, n).
+## @param sOut Pre-allocated float64 buffer of length >= min(m, n).
+## @param vtOut Pre-allocated row-major float64 buffer of length >= min(m, n) * n.
+## @param aWork Pre-allocated float64 copy buffer of length >= m * n.
+## @param work Pre-allocated LAPACK workspace of length >= 4 * k * k + 64 * (m + n).
+## @param iwork Pre-allocated int64 integer workspace of length >= 8 * k.
+## @param meta Pre-allocated int64 metadata buffer of length >= 8.
+## @return True on success, false if LAPACK dgesdd_ is unavailable.
+func blasSvdInto(a: NdArray, uOut: List<float>, sOut: List<float>, vtOut: List<float>, aWork: List<float>, work: List<float>, iwork: List<int>, meta: List<int>) -> bool {
+    mode = blasProbeMode(); if c.getGlobal(247).addr() == 0 { return false }
+    m = a.shape[0]; n = a.shape[1]; k = m; if n < k { k = n }; lwork = len(work)
+    pa = aWork.cPtr(); ps = sOut.cPtr(); pu = uOut.cPtr(); pvt = vtOut.cPtr(); pw = work.cPtr(); piw = iwork.cPtr(); pm = meta.cPtr()
+    pa.copyFrom(a.data.cPtr(), m * n * 8); pm.writeI8(56, 83); pm.writeI8(57, 0); info = 0
+    if mode == 2 {
+        pm.writeI32(0, n); pm.writeI32(4, m); pm.writeI32(8, k); pm.writeI32(12, lwork); pm.writeI32(16, 0)
+        extLapackDgesdd(pm.offset(56), pm, pm.offset(4), pa, pm, ps, pvt, pm, pu, pm.offset(8), pw, pm.offset(12), piw, pm.offset(16)); info = pm.readI32(16)
+    } else {
+        pm.writeI64(0, n); pm.writeI64(8, m); pm.writeI64(16, k); pm.writeI64(24, lwork); pm.writeI64(32, 0)
+        extScipyDgesdd64(pm.offset(56), pm, pm.offset(8), pa, pm, ps, pvt, pm, pu, pm.offset(16), pw, pm.offset(24), piw, pm.offset(32)); info = pm.readI64(32)
+    }
+    return info == 0
+}
+
+## Compute symmetric eigendecomposition A = V * diag(w) * V^T into caller-provided buffers via LAPACK dsyevd_.
+##
+## @param a Contiguous symmetric 2D matrix [n, n].
+## @param valsOut Pre-allocated float64 eigenvalues buffer of length >= n (ascending).
+## @param vecsOut Pre-allocated row-major float64 column-eigenvector buffer of length >= n * n.
+## @param aWork Pre-allocated float64 buffer of length >= n * n.
+## @param work Pre-allocated LAPACK workspace of length >= 1 + 6 * n + 2 * n * n + 64 * n.
+## @param iwork Pre-allocated int64 integer workspace of length >= 3 + 5 * n.
+## @param meta Pre-allocated int64 metadata buffer of length >= 8.
+## @return True on success, false if LAPACK dsyevd_ is unavailable.
+func blasEighInto(a: NdArray, valsOut: List<float>, vecsOut: List<float>, aWork: List<float>, work: List<float>, iwork: List<int>, meta: List<int>) -> bool {
+    mode = blasProbeMode(); if c.getGlobal(248).addr() == 0 { return false }
+    n = a.shape[0]; lwork = len(work); liwork = len(iwork); if mode == 2 { liwork = liwork * 2 }
+    pa = aWork.cPtr(); pwVals = valsOut.cPtr(); pv = vecsOut.cPtr(); pw = work.cPtr(); piw = iwork.cPtr(); pm = meta.cPtr()
+    pa.copyFrom(a.data.cPtr(), n * n * 8); pm.writeI8(48, 86); pm.writeI8(49, 0); pm.writeI8(52, 85); pm.writeI8(53, 0); info = 0
+    if mode == 2 {
+        pm.writeI32(0, n); pm.writeI32(4, lwork); pm.writeI32(8, liwork); pm.writeI32(12, 0)
+        extLapackDsyevd(pm.offset(48), pm.offset(52), pm, pa, pm, pwVals, pw, pm.offset(4), piw, pm.offset(8), pm.offset(12)); info = pm.readI32(12)
+    } else {
+        pm.writeI64(0, n); pm.writeI64(8, lwork); pm.writeI64(16, liwork); pm.writeI64(24, 0)
+        extScipyDsyevd64(pm.offset(48), pm.offset(52), pm, pa, pm, pwVals, pw, pm.offset(8), piw, pm.offset(16), pm.offset(24)); info = pm.readI64(24)
+    }
+    if info != 0 { return false }
+    blasTransposePtr(pa, pv, n, n); return true
 }

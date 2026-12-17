@@ -152,6 +152,75 @@ function copyKatexAssets() {
   }
 }
 
+function walkFiles(dir, exts, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkFiles(full, exts, out);
+    } else if (exts.some((ext) => entry.name.endsWith(ext))) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function verifyBuiltNoLiteralEntities() {
+  const doubleEscRe = /&amp;(?:amp|lt|gt|quot|apos|nbsp|mdash|ndash|middot|times|minus|plusmn|le|ge|ne|rarr|larr|copy|trade|#[0-9]+|#x[0-9a-fA-F]+);/g;
+  const rawEntityRe = /&(?:amp|lt|gt|quot|apos|nbsp|mdash|ndash|middot|times|minus|plusmn|le|ge|ne|rarr|larr|copy|trade|#[0-9]+|#x[0-9a-fA-F]+);/g;
+  const allowedEscaperCtx = /\.replace(?:All)?\s*\(\s*(?:\/[&<>'"]\/g|["'][&<>'"]+["'])\s*,\s*["']&(?:amp|lt|gt|quot|apos|#39|#x27);["']\s*\)/g;
+  const violations = [];
+
+  // 1. Audit all authored .upx files and their emitted .ssr JS modules for literal HTML entities
+  for (const dir of [path.join(rootDir, "src"), ssrDir]) {
+    if (!fs.existsSync(dir)) continue;
+    for (const file of walkFiles(dir, [".upx", ".js"])) {
+      const rel = path.relative(rootDir, file);
+      const scrubbed = fs.readFileSync(file, "utf8").replace(allowedEscaperCtx, "");
+      const hits = scrubbed.match(rawEntityRe);
+      if (hits) {
+        violations.push(`${rel}: literal HTML entity in source/emitted JS: ${[...new Set(hits)].join(", ")}`);
+      }
+    }
+  }
+
+  // 2. Audit built HTML files for double-escaped entities anywhere
+  for (const htmlFile of walkFiles(distDir, [".html"])) {
+    const rel = path.relative(rootDir, htmlFile);
+    const content = fs.readFileSync(htmlFile, "utf8");
+    const m = content.match(doubleEscRe);
+    if (m) {
+      violations.push(`${rel}: found double-escaped HTML entities: ${[...new Set(m)].join(", ")}`);
+    }
+  }
+
+  // 3. Audit built JS bundles for double-escaped entities and single-line UI strings containing raw entities
+  for (const jsFile of walkFiles(distDir, [".js"])) {
+    const rel = path.relative(rootDir, jsFile);
+    const scrubbed = fs.readFileSync(jsFile, "utf8").replace(allowedEscaperCtx, "");
+    const dbl = scrubbed.match(doubleEscRe);
+    if (dbl) {
+      violations.push(`${rel}: found double-escaped HTML entities in JS bundle: ${[...new Set(dbl)].join(", ")}`);
+    }
+    const strLitRe = /"(?:[^"\\\n\r]|\\.)*"|'(?:[^'\\\n\r]|\\.)*'/g;
+    let sm;
+    while ((sm = strLitRe.exec(scrubbed)) !== null) {
+      const lit = sm[0];
+      if (/^["']&(?:amp|lt|gt|quot|apos|nbsp|#39|#x27);["']$/.test(lit)) continue;
+      if (rawEntityRe.test(lit)) {
+        rawEntityRe.lastIndex = 0;
+        const hits = lit.match(rawEntityRe);
+        violations.push(`${rel}: literal HTML entity in JS string ${lit.slice(0, 80)} (${hits.join(", ")})`);
+      }
+      rawEntityRe.lastIndex = 0;
+    }
+  }
+
+  if (violations.length > 0) {
+    throw new Error(`HTML entity verification failed:\n  - ${violations.join("\n  - ")}`);
+  }
+  console.log("[build] HTML entity verification passed (0 literal/double-escaped entities in .upx, .ssr, HTML, and JS bundles)");
+}
+
 async function main() {
   const bin = await resolveBundler();
   fs.rmSync(distDir, { recursive: true, force: true });
@@ -215,6 +284,7 @@ async function main() {
     "utf8"
   );
 
+  verifyBuiltNoLiteralEntities();
   console.log(`[build] pre-rendered ${routes.length} SSR routes + sitemap.xml into dist/`);
 }
 
