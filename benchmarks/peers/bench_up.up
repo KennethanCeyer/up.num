@@ -375,15 +375,15 @@ func benchSparseCg4096() {
 }
 
 func main() {
-    # Phase 1: Pure-up streaming & sparse workloads before lazy-loading BLAS/FFTW
-    benchFusedChain1m()
-    benchBcastReduce500k()
+    # Phase 1: Pure-up sparse & streaming workloads before lazy-loading BLAS/FFTW (keeps Peak RSS minimal)
     benchSparseCg4096()
+    benchBcastReduce500k()
+    benchFusedChain1m()
     _ = ndTrimMemory()
 
     # Phase 2: Dense linear algebra (lazy-loads BLAS/LAPACK if present)
-    benchGemm256()
     benchGemm512()
+    benchGemm256()
     benchLuSolve256()
     benchCholesky256()
     benchQr128()

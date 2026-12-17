@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 757 exported symbols across 13 modules.
+Complete API reference for `up.num` covering 759 exported symbols across 13 modules.
 
 ## Modules
 
@@ -10,7 +10,7 @@ Complete API reference for `up.num` covering 757 exported symbols across 13 modu
 | [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 98 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
 | [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 166 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
 | [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 61 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
-| [Linear Algebra](#linalg) | `src/linalg.up` | 96 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
+| [Linear Algebra](#linalg) | `src/linalg.up` | 98 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
 | [FFT and Spectral Analysis](#fft) | `src/fft.up` | 81 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
 | [Random Number Generation](#random) | `src/random.up` | 43 | Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
 | [Probability Distributions and Statistical Tests](#stats) | `src/stats.up` | 24 | Special functions (lgamma, gammainc, betainc), Normal/Exponential/Student-t/Chi-squared PDF/CDF/PPF, moments, and hypothesis tests (t-tests, chi-squared, Spearman). |
@@ -4272,48 +4272,83 @@ Parameters:
 - `n`: Column count.
 - `useLapack`: When true, sizes LAPACK dgesdd_ work arrays.
 
-### `choleskyLeaf`
+### `choleskyUpperLeafSimd`
 
 ```up
-func choleskyLeaf(pL: Ptr, ld: int, off: int, n: int) -> nil
+func choleskyUpperLeafSimd(pU: Ptr, ld: int, off: int, n: int) -> nil
 ```
 
-Unblocked row-major lower-triangular Cholesky kernel for small leaf blocks [n, n] within leading-dimension ld buffer.
+Right-looking row-major upper-triangular Cholesky leaf kernel (U^T * U = A) using 2-row <4 x double> SIMD FMA.
 
 Parameters:
-- `pL`: Base float64 pointer to full n x n matrix buffer.
+- `pU`: Base float64 pointer to full n x n matrix buffer.
 - `ld`: Leading dimension of matrix buffer.
 - `off`: Diagonal row/column offset of the active block.
-- `n`: Order of the leaf block.
+- `n`: Order of the block.
 
-### `choleskyRecStep`
+### `choleskyUpperRecStep`
 
 ```up
-func choleskyRecStep(pL: Ptr, ld: int, off: int, n: int, useBlas: bool) -> nil
+func choleskyUpperRecStep(pU: Ptr, ld: int, off: int, n: int) -> nil
 ```
 
-Recursive cache-oblivious Cholesky step partitioning [n, n] into halves with Level-3 CBLAS dtrsm/dsyrk or pure-up SIMD updates.
+Recursive cache-oblivious upper-triangular Cholesky step (U^T * U = A) with Level-3 CBLAS dtrsm/dsyrk and SIMD leaves.
 
 Parameters:
-- `pL`: Base float64 pointer to full matrix buffer.
+- `pU`: Base float64 pointer to full matrix buffer.
 - `ld`: Leading dimension of matrix buffer.
 - `off`: Diagonal offset of current subproblem.
 - `n`: Order of current subproblem.
-- `useBlas`: When true, dispatches off-diagonal TRSM and trailing SYRK to CBLAS Level-3 kernels.
 
 ### `choleskyBlockedInto`
 
 ```up
-func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, useBlas: bool) -> nil
+func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, uWork: List<float>, useBlas: bool) -> nil
 ```
 
-Recursive cache-oblivious row-major Cholesky factorization L * L^T = A using Level-3 CBLAS dtrsm/dsyrk or pure-up SIMD.
+Recursive cache-oblivious row-major Cholesky factorization L * L^T = A using Level-3 CBLAS dtrsm/dsyrk or pure-up SIMD. Factors upper triangle U (U^T * U = A) in uWork using contiguous stride-1 SIMD leaves and Level-3 CBLAS, then cache-tiled transposes U into lower-triangular L in outData while zeroing the strict upper triangle.
 
 Parameters:
 - `aData`: Contiguous symmetric positive definite matrix data [n * n].
 - `n`: Square matrix order.
 - `outData`: Pre-allocated output float64 buffer [n * n] overwritten with lower factor L.
+- `uWork`: Pre-allocated float64 scratch buffer of length >= n * n.
 - `useBlas`: When true, dispatches TRSM and SYRK steps to CBLAS Level-3 kernels.
+
+### `luApplyPivotsRange`
+
+```up
+func luApplyPivotsRange(pa: Ptr, ld: int, r0: int, k: int, c0: int, c1: int, pp: Ptr) -> nil
+```
+
+Apply delayed row pivot swaps stored in pp[r0..r0+k) to column slice [c0, c1) using <4 x double> SIMD.
+
+Parameters:
+- `pa`: Base float64 pointer to matrix buffer.
+- `ld`: Leading dimension of matrix buffer.
+- `r0`: Starting pivot row index.
+- `k`: Number of sequential pivots to apply.
+- `c0`: Inclusive start column index.
+- `c1`: Exclusive end column index.
+- `pp`: Pointer to int64 pivot row indices.
+
+### `luRecPanel`
+
+```up
+func luRecPanel(pa: Ptr, ld: int, n: int, r0: int, c0: int, w: int, pp: Ptr, useBlas: bool) -> nil
+```
+
+Toledo recursive row-major LU factorization on panel rows [r0..n), cols [c0..c0+w) with SIMD leaves and Level-3 CBLAS.
+
+Parameters:
+- `pa`: Base float64 pointer to matrix buffer.
+- `ld`: Leading dimension of matrix buffer.
+- `n`: Total matrix order.
+- `r0`: Starting row offset.
+- `c0`: Starting column offset.
+- `w`: Panel column width.
+- `pp`: Pointer to int64 pivot row indices.
+- `useBlas`: When true, dispatches TRSM and Schur GEMM updates to CBLAS Level-3 kernels.
 
 ### `luSolveBlockedInto`
 
@@ -4321,7 +4356,7 @@ Parameters:
 func luSolveBlockedInto(aData: List<float>, bData: List<float>, n: int, xOut: List<float>, aWork: List<float>, ipiv: List<int>, useBlas: bool) -> nil
 ```
 
-Blocked right-looking row-major LU solver A * x = b using <4 x double> SIMD panels, Level-3 CBLAS dtrsm/dgemm, and stride-1 SIMD triangular solves.
+Recursive cache-oblivious row-major LU solver A * x = b using Toledo recursive LU, Level-3 CBLAS dtrsm/dgemm, and stride-1 SIMD solves.
 
 Parameters:
 - `aData`: Contiguous square matrix data [n * n].
@@ -4329,8 +4364,8 @@ Parameters:
 - `n`: Square system order.
 - `xOut`: Pre-allocated solution float64 buffer [n].
 - `aWork`: Pre-allocated float64 scratch buffer [n * n].
-- `ipiv`: Pre-allocated int64 row permutation buffer [n].
-- `useBlas`: When true, dispatches trailing panel TRSM and Schur GEMM updates to CBLAS Level-3 kernels.
+- `ipiv`: Pre-allocated int64 row pivot buffer [n].
+- `useBlas`: When true, dispatches TRSM and Schur GEMM updates to CBLAS Level-3 kernels.
 
 ### `qrApplyBlock`
 
