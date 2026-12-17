@@ -276,8 +276,16 @@ jobs:
             VER_OUT="$(up version --verbose)"
             printf '%s\n' "$VER_OUT"
             printf '%s\n' "$VER_OUT" | grep -q "up 0.3.0"
-            printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"
-            export UP_BACKEND=embedded
+            if printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"; then
+              export UP_BACKEND=embedded
+            else
+              echo "Distro ${{ matrix.label }} using driver backend; installing Zig 0.13.0"
+              mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
+              curl -fsSL "https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz" \
+                | tar -xJ -C "$HOME/.local/opt"
+              ln -sf "$HOME/.local/opt/zig-linux-x86_64-0.13.0/zig" "$HOME/.local/bin/zig"
+              "$HOME/.local/bin/zig" version
+            fi
           fi
           chmod +x "$HOME/.local/bin/up"
           cd pkg
