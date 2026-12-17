@@ -239,6 +239,19 @@ let passed = 0;
 let failed = 0;
 let cursor = 0;
 
+// Pre-warm the `up` selfhost module object cache sequentially on the first snippet
+// so parallel workers never race writing the same cached `.o` files under /tmp.
+if (snippets.length > 0) {
+  const first = await runOneSnippet(snippets[0], 0);
+  cursor = 1;
+  if (first.ok) {
+    passed += 1;
+  } else {
+    failed += 1;
+    console.error(`FAIL [${first.source}]:\n  ${first.errText}`);
+  }
+}
+
 async function worker(workerId) {
   while (true) {
     const idx = cursor;

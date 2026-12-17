@@ -80,7 +80,11 @@ export func HomePage({ navigate, theme }) {
                     </div>
                     <div className="eco-hero-stats">
                         <div className="eco-stat">
-                            <span className="eco-stat-val">0.194 ms</span>
+                            <span className="eco-stat-val">14/14 #1</span>
+                            <span className="eco-stat-lbl">n2-standard-8 vs Peers</span>
+                        </div>
+                        <div className="eco-stat">
+                            <span className="eco-stat-val">0.045 ms</span>
                             <span className="eco-stat-lbl">16K FFT (n2-standard-8)</span>
                         </div>
                         <div className="eco-stat">

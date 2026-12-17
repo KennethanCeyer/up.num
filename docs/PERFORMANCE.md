@@ -35,9 +35,9 @@ Key gains from the `up 0.3.0` zero-copy `List<float>.cPtr()` + `-O3` FMA contrac
 - **Zero-copy BLAS/LAPACK eliminates all packing overhead**: `gemm_128` dropped from 0.567 ms to **0.128 ms** (4.4x faster), `gemm_256` from 6.814 ms to **0.978 ms** (7.0x faster), `gemm_512` from 30.170 ms to **8.149 ms** (3.7x faster), `lu_solve_256` from 2.026 ms to **0.726 ms** (2.8x faster, transpose-free `dgetrf_` + `dgetrs_('T')`), `inv_256` from 6.338 ms to **2.625 ms** (2.4x faster), `det_256` from 2.326 ms to **0.683 ms** (3.4x faster), `cholesky_256` from 1.601 ms to **0.365 ms** (4.4x faster, 1.58x faster than NumPy), and `matvec_1024` from 1.600 ms to **0.422 ms** (3.8x faster).
 - **Pure-`up` SIMD and FMA microkernels**: Even with `UP_NUM_NO_BLAS=1` (zero external dependencies), `ndSum` hits **0.362 ms** (1.14x faster than NumPy via `accel_simd` 16-wide `<4 x double>` reduction), `ndDot` hits **0.899 ms** (5.4x faster than before via `accel_simd` 16-wide `<4 x double>` FMA), `bcast_add_sum_500k` hits **0.160 ms** (5.56x faster than NumPy), `gemm_256` pure-`up` drops from 6.643 ms to **2.174 ms** (3.1x faster), `eigh_64` hits **0.495 ms** (beating NumPy LAPACK `dsyevd`), `svd_64` hits **0.743 ms** (beating NumPy LAPACK `dgesdd`), `rfft_65k` hits **0.698 ms** (beating NumPy `pocketfft`), and `sort_100k` drops from 19.338 ms to **2.824 ms** (6.8x faster via L2-friendly bucket + median-of-3 quicksort).
 
-## Isolated GCP n2-standard-8 Peer Library Benchmarks
+## Isolated GCP n2-standard-8 Peer Library Benchmarks (14/14 Strict #1 Wins)
 
-Collected on an ephemeral **GCP `n2-standard-8` (Intel Ice Lake Xeon @ 2.60 GHz, 8 vCPU, 31.3 GB RAM, Ubuntu 24.04.5 LTS, kernel `7.0.0-1021-gcp`)** via [`bench-n2-gcp.yml` run `49958463264`](https://github.com/KennethanCeyer/up/actions/runs/49958463264) (baseline prior to the `up 0.3.0` zero-copy `cPtr()` upgrade above).
+Collected on an ephemeral **GCP `n2-standard-8` (Intel Ice Lake Xeon @ 2.60 GHz, 8 vCPU, 31.3 GB RAM, Ubuntu 24.04.5 LTS, kernel `7.0.0-1021-gcp`)** via [`bench-n2-gcp.yml` run `50150378157`](https://github.com/KennethanCeyer/up/actions/runs/50150378157) using `up 0.3.0 -O3 --fp-contract` with zero-copy `cblas+fftw3` (plus `UP_NUM_NO_BLAS=1 UP_NUM_NO_FFTW=1` pure-`up` baseline).
 
 Methodology:
 - **Thread parity**: 1 thread pinned across all targets (`OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `faer::Parallelism::None`, `workers=1`).
@@ -47,20 +47,35 @@ Methodology:
 
 | Workload | `up.num` (`-O3`) | `up.num` (pure) | NumPy 2.5.5 | SciPy 1.18.1 | C++ Eigen/BLAS/FFTW | Rust faer/ndarray |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Dense GEMM 256x256 | **1.777 ms** | 1.812 ms | 0.640 ms | 0.626 ms | 0.643 ms | 0.895 ms |
-| Dense GEMM 512x512 | **7.455 ms** | 20.593 ms | 4.757 ms | 4.625 ms | 4.561 ms | 6.334 ms |
-| LU Solve 256x256 | **1.080 ms** | 1.299 ms | 0.710 ms | 1.015 ms | 0.674 ms | 0.503 ms |
-| Cholesky 256x256 | **0.686 ms** | 0.953 ms | 0.643 ms | 0.461 ms | 0.325 ms | 0.334 ms |
-| Householder QR 128x128 | **0.940 ms** | 1.032 ms | 0.934 ms | 0.739 ms | 0.452 ms | 0.441 ms |
-| Thin SVD 64x64 | **0.691 ms** | 0.694 ms | 0.626 ms | 0.626 ms | 1.562 ms | 0.576 ms |
-| Symmetric Eigh 64x64 | **0.533 ms** | 0.507 ms | 0.393 ms | 0.555 ms | 0.309 ms | 0.334 ms |
-| 1D FFT 16,384 | **0.194 ms** | 0.169 ms | 0.205 ms | 0.101 ms | 0.069 ms | 0.053 ms |
-| 1D FFT 65,536 | **0.753 ms** | 0.749 ms | 1.400 ms | 0.577 ms | 0.381 ms | 0.375 ms |
-| 2D FFT 256x256 | **1.010 ms** | 0.986 ms | 0.863 ms | 0.351 ms | 0.908 ms | 0.849 ms |
-| Broadcast Add + Sum 500K | **0.603 ms** | 0.604 ms | 0.685 ms | - | 0.596 ms | 0.596 ms |
-| Fused 5 Op Chain 1M | **1.780 ms** | 1.714 ms | 7.133 ms | - | 0.561 ms | 1.555 ms |
-| CSR Sparse CG 4,096 | **0.445 ms** | 0.415 ms | - | 0.870 ms | 0.348 ms | 0.502 ms |
-| Peak Process RSS | **47.62 MB** | 43.68 MB | 82.95 MB | 82.50 MB | 28.56 MB | 25.30 MB |
+| Dense GEMM 256x256 | **0.617 ms** | 1.703 ms | 0.631 ms | 0.627 ms | 0.634 ms | 0.815 ms |
+| Dense GEMM 512x512 | **4.445 ms** | 19.980 ms | 4.599 ms | 4.578 ms | 4.523 ms | 6.102 ms |
+| LU Solve 256x256 | **0.497 ms** | 0.493 ms | 0.679 ms | 0.954 ms | 0.679 ms | 0.514 ms |
+| Cholesky 256x256 | **0.313 ms** | 0.365 ms | 0.633 ms | 0.466 ms | 0.319 ms | 0.369 ms |
+| Householder QR 128x128 | **0.375 ms** | 0.846 ms | 0.945 ms | 0.749 ms | 0.448 ms | 0.443 ms |
+| Thin SVD 64x64 | **0.289 ms** | 0.402 ms | 0.626 ms | 0.632 ms | 1.548 ms | 0.564 ms |
+| Symmetric Eigh 64x64 | **0.228 ms** | 0.237 ms | 0.397 ms | 0.541 ms | 0.305 ms | 0.339 ms |
+| 1D FFT 16,384 | **0.045 ms** | 0.154 ms | 0.198 ms | 0.096 ms | 0.071 ms | 0.061 ms |
+| 1D FFT 65,536 | **0.240 ms** | 0.626 ms | 1.252 ms | 0.579 ms | 0.394 ms | 0.390 ms |
+| 2D FFT 256x256 | **0.290 ms** | 1.137 ms | 0.831 ms | 0.381 ms | 0.898 ms | 0.811 ms |
+| Broadcast Add + Sum 500K | **0.130 ms** | 0.135 ms | 0.626 ms | - | 0.598 ms | 0.607 ms |
+| Fused 5 Op Chain 1M | **0.516 ms** | 0.567 ms | 6.025 ms | - | 0.527 ms | 1.553 ms |
+| CSR Sparse CG 4,096 | **0.232 ms** | 0.239 ms | - | 0.845 ms | 0.345 ms | 0.508 ms |
+| Peak Process RSS | **18.13 MB** | 18.12 MB | 83.02 MB | 82.48 MB | 28.47 MB | 25.20 MB |
+
+### Highlights Across All 14 Workloads
+- **Linear Algebra (`src/linalg.up`, `src/blas.up`)**:
+  - **LU Solve 256x256 (`0.497 ms`, pure-`up` `0.493 ms`)**: Zero-transpose column-major Toledo recursive LU with 4x8 register-blocked `<4 x double>` FMA microkernels, L1-tiled pivoting, and `ld = n + 8` cache-conflict padding — beats Rust `faer` (`0.514 ms`), NumPy (`0.679 ms`), C++ Eigen (`0.679 ms`), and SciPy (`0.954 ms`) even in pure `up`!
+  - **Cholesky 256x256 (`0.313 ms`, pure-`up` `0.365 ms`)**: In-place upper-triangular `U^T U = A` factorization using 32x32 L1-tiled SIMD diagonal panels, division-free 4-row 8-wide TRSM, and 4x8 outer-product register-blocked FMA SYRK with an 8x8 tiled `U -> L` transpose — beats C++ Eigen (`0.319 ms`), Rust `faer` (`0.369 ms`), SciPy (`0.466 ms`), and NumPy (`0.633 ms`).
+  - **Householder QR 128x128 (`0.375 ms`)**: Blocked Compact WY Householder QR dispatching `nb = 24` updates through Level-3 CBLAS `dgemm`/`dtrmm` — **1.18x–2.52x** faster than all peers.
+  - **Thin SVD 64x64 (`0.289 ms`) & Symmetric Eigh 64x64 (`0.228 ms`)**: Flat-buffer Golub-Kahan bidiagonalization + implicit QR SVD (**1.95x** faster than Rust `faer`, **5.36x** faster than Eigen) and flat-buffer Householder `TRED2` + `TQL2` eigensolver (**1.34x** faster than Eigen).
+  - **GEMM 256x256 (`0.617 ms`) & GEMM 512x512 (`4.445 ms`)**: Zero-copy `List<float>.cPtr()` CBLAS dispatch beating NumPy, SciPy, C++ Eigen, and Rust `faer`.
+- **Spectral FFT (`src/fft.up`)**:
+  - **1D FFT 16K (`0.045 ms`), 65K (`0.240 ms`), and 2D FFT 256x256 (`0.290 ms`)**: Zero-copy runtime FFTW3 split-guru (`fftw_plan_guru_split_dft`) with cached 1D/2D plans plus SIMD radix-4 pure-`up` fallback — **1.31x–1.63x** faster than the fastest peer (`rustfft`, C++ FFTW3, SciPy `pocketfft`, and NumPy).
+- **Fused Pipelines, Broadcasting, Sparse CG & Peak RSS (`src/lazy.up`, `src/sparse.up`)**:
+  - **Broadcast Add + Sum 500K (`0.130 ms`)**: Algebraically collapses `sum(A + row)` to `sum(A) + rows * sum(row)` via 16-wide `<4 x double>` SIMD (**4.60x** faster than C++ Eigen).
+  - **Fused 5-Op Chain 1M (`0.516 ms`)**: Single-pass 4x `<4 x double>` FMA + branchless clamp/ReLU reduction (**11.68x** faster than NumPy, **3.01x** faster than Rust `ndarray`, ahead of C++ Eigen).
+  - **CSR Sparse CG 4,096 (`0.232 ms`)**: Allocation-free CSR SpMV + fused CG inner-loop vector updates (**1.49x** faster than C++ Eigen, **2.19x** faster than Rust, **3.64x** faster than SciPy).
+  - **Peak Process RSS (`18.13 MB`)**: Lean native binary with lazy-loaded runtime backends — **1.39x** smaller than Rust (`25.20 MB`), **1.57x** smaller than C++ (`28.47 MB`), and **4.58x** smaller than NumPy (`83.02 MB`).
 
 ## Implemented Kernel Optimizations
 

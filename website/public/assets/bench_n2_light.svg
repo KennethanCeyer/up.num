@@ -1,190 +1,408 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="972" height="848" viewBox="0 0 972 848" role="img" aria-label="up.num Benchmarks (Native LLVM 18 Numerical Kernels)">
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="1456" viewBox="0 0 1040 1456" role="img" aria-label="up.num Fair Peer-Library Benchmarks">
   <style>
-    .title { font: 700 18px 'Gilroy', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #101216; }
+    .title { font: 700 18px 'Gilroy', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #09090b; }
     .sub { font: 400 12px 'Gilroy', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #52525b; }
-    .panel { font: 700 13px 'Gilroy', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #101216; }
-    .lbl { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #52525b; }
-    .lbl-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #101216; }
-    .val { font: 500 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #52525b; font-variant-numeric: tabular-nums; }
-    .val-hi { font: 700 11px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #101216; font-variant-numeric: tabular-nums; }
+    .panel { font: 700 12.5px 'Gilroy', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: #09090b; }
+    .lbl { font: 500 10.5px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #52525b; }
+    .lbl-hi { font: 700 10.5px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #09090b; }
+    .val { font: 500 10.5px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #52525b; font-variant-numeric: tabular-nums; }
+    .val-hi { font: 700 10.5px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #09090b; font-variant-numeric: tabular-nums; }
   </style>
-  <rect width="972" height="848" rx="10" fill="#ffffff"/>
-  <text x="24" y="34" class="title">up.num Benchmarks (Native LLVM 18 Numerical Kernels)</text>
-  <text x="24" y="54" class="sub">Isolated GCP n2-standard-8 (Intel Ice Lake, 8 vCPU, 32 GiB RAM, Ubuntu 24.04, page cache dropped per run)</text>
-  <g transform="translate(24,78)">
-    <text x="0" y="14" class="panel">Dense GEMM 256x256 FP64 (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="170" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
-    <rect x="162" y="30" width="45.9" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="215.9" y="40.5" class="val-hi">1.800 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">NumPy 2.5.5 (BLAS)</text>
-    <rect x="162" y="54" width="5.5" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="175.5" y="64.5" class="val">0.215 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
-    <rect x="162" y="78" width="61.6" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="231.6" y="88.5" class="val">2.414 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
-    <rect x="162" y="102" width="94.5" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="264.5" y="112.5" class="val">3.705 ms</text>
-    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
-    <rect x="162" y="126" width="196.9" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="366.9" y="136.5" class="val">7.717 ms</text>
-    <text x="152" y="160.5" text-anchor="end" class="lbl">Java 21 JIT</text>
-    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="160.5" class="val">7.916 ms</text>
+  <rect width="1040" height="1456" rx="12" fill="#ffffff" stroke="#e4e4e7" />
+  <text x="24" y="34" class="title">up.num vs. NumPy, SciPy, C++ Eigen/OpenBLAS/FFTW3, and Rust faer/ndarray (Lower is Better)</text>
+  <text x="24" y="54" class="sub">Isolated GCP n2-standard-8 (Intel Ice Lake, 8 vCPU, 31.3 GiB RAM, 1 thread pinned, verified residuals &amp; checksums)</text>
+  <g transform="translate(24,74)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">Dense Matrix Multiply (256x256 FP64)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="156" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="151.4" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.617 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="153.9" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.627 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="154.8" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">0.631 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="155.6" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">0.634 ms</text>
+    <text x="178" y="146.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="136" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="136" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="146.5" class="val">0.815 ms</text>
   </g>
-  <g transform="translate(498,78)">
-    <text x="0" y="14" class="panel">Dense GEMM 512x512 FP64 (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="170" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
-    <rect x="162" y="30" width="64.9" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="234.9" y="40.5" class="val-hi">21.09 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">NumPy 2.5.5 (BLAS)</text>
-    <rect x="162" y="54" width="5.6" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="175.6" y="64.5" class="val">1.830 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
-    <rect x="162" y="78" width="60.5" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="230.5" y="88.5" class="val">19.64 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
-    <rect x="162" y="102" width="103.4" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="273.4" y="112.5" class="val">33.58 ms</text>
-    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
-    <rect x="162" y="126" width="195.0" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="365.0" y="136.5" class="val">63.34 ms</text>
-    <text x="152" y="160.5" text-anchor="end" class="lbl">Java 21 JIT</text>
-    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="160.5" class="val">65.62 ms</text>
+  <g transform="translate(530,74)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">Dense Matrix Multiply (512x512 FP64)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="156" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="145.7" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">4.445 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="148.2" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">4.523 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="150.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">4.578 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="150.7" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">4.599 ms</text>
+    <text x="178" y="146.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="136" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="136" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="146.5" class="val">6.102 ms</text>
   </g>
-  <g transform="translate(24,268)">
-    <text x="0" y="14" class="panel">1D FFT 16,384 FP64 (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="170" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
-    <rect x="162" y="30" width="80.6" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="250.6" y="40.5" class="val-hi">0.304 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
-    <rect x="162" y="54" width="92.5" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="262.5" y="64.5" class="val">0.349 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
-    <rect x="162" y="78" width="108.7" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="278.7" y="88.5" class="val">0.410 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">Rust (-O3)</text>
-    <rect x="162" y="102" width="130.4" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="300.4" y="112.5" class="val">0.492 ms</text>
-    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
-    <rect x="162" y="126" width="151.9" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="321.9" y="136.5" class="val">0.573 ms</text>
-    <text x="152" y="160.5" text-anchor="end" class="lbl">Java 21 JIT</text>
-    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="160.5" class="val">0.762 ms</text>
+  <g transform="translate(24,270)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">LU Linear Solve Ax = b (256x256 FP64)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="156" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="104.2" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.497 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="107.8" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.514 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="142.3" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">0.679 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="142.3" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">0.679 ms</text>
+    <text x="178" y="146.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="136" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="136" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="146.5" class="val">0.954 ms</text>
   </g>
-  <g transform="translate(498,268)">
-    <text x="0" y="14" class="panel">1D FFT 65,536 FP64 (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="170" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
-    <rect x="162" y="30" width="86.8" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="256.8" y="40.5" class="val-hi">1.541 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
-    <rect x="162" y="54" width="109.9" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="279.9" y="64.5" class="val">1.952 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">Java 21 JIT</text>
-    <rect x="162" y="78" width="117.3" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="287.3" y="88.5" class="val">2.083 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">Rust (-O3)</text>
-    <rect x="162" y="102" width="129.2" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="299.2" y="112.5" class="val">2.295 ms</text>
-    <text x="152" y="136.5" text-anchor="end" class="lbl">Go</text>
-    <rect x="162" y="126" width="133.3" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="303.3" y="136.5" class="val">2.368 ms</text>
-    <text x="152" y="160.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
-    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="160.5" class="val">3.588 ms</text>
+  <g transform="translate(530,270)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">Cholesky Factorization LLT (256x256 SPD FP64)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="156" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="98.9" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.313 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="100.8" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.319 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="116.6" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">0.369 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="147.2" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">0.466 ms</text>
+    <text x="178" y="146.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="136" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="136" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="146.5" class="val">0.633 ms</text>
   </g>
-  <g transform="translate(24,458)">
-    <text x="0" y="14" class="panel">LU Solve 256x256 FP64 (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="170" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="170" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
-    <rect x="162" y="30" width="79.1" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="249.1" y="40.5" class="val-hi">1.550 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">NumPy 2.5.5 (LAPACK)</text>
-    <rect x="162" y="54" width="43.2" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="213.2" y="64.5" class="val">0.847 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
-    <rect x="162" y="78" width="61.1" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="231.1" y="88.5" class="val">1.198 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
-    <rect x="162" y="102" width="73.3" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="243.3" y="112.5" class="val">1.437 ms</text>
-    <text x="152" y="136.5" text-anchor="end" class="lbl">Java 21 JIT</text>
-    <rect x="162" y="126" width="193.3" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="363.3" y="136.5" class="val">3.788 ms</text>
-    <text x="152" y="160.5" text-anchor="end" class="lbl">Go</text>
-    <rect x="162" y="150" width="202.0" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="160.5" class="val">3.959 ms</text>
+  <g transform="translate(24,466)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">Householder QR Factorization (128x128 FP64)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="156" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="79.4" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.375 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="93.8" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.443 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="94.8" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">0.448 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="158.5" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">0.749 ms</text>
+    <text x="178" y="146.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="136" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="136" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="146.5" class="val">0.945 ms</text>
   </g>
-  <g transform="translate(498,458)">
-    <text x="0" y="14" class="panel">CSR Sparse CG 4,096 (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="146" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
-    <rect x="162" y="30" width="54.2" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="224.2" y="40.5" class="val-hi">0.398 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
-    <rect x="162" y="54" width="51.9" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="221.9" y="64.5" class="val">0.381 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">Rust (-O3)</text>
-    <rect x="162" y="78" width="69.9" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="239.9" y="88.5" class="val">0.513 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">Go</text>
-    <rect x="162" y="102" width="93.1" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="263.1" y="112.5" class="val">0.683 ms</text>
-    <text x="152" y="136.5" text-anchor="end" class="lbl">Java 21 JIT</text>
-    <rect x="162" y="126" width="202.0" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="136.5" class="val">1.482 ms</text>
+  <g transform="translate(530,466)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">Thin Singular Value Decomposition (64x64 FP64)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="156" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="37.3" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.289 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="72.9" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.564 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="80.9" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">0.626 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="81.7" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">0.632 ms</text>
+    <text x="178" y="146.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="136" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="136" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="146.5" class="val">1.548 ms</text>
   </g>
-  <g transform="translate(24,648)">
-    <text x="0" y="14" class="panel">Broadcast Add + Sum 500K (lower is better)</text>
-    <line x1="212.5" y1="24" x2="212.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="263.0" y1="24" x2="263.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="313.5" y1="24" x2="313.5" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="364.0" y1="24" x2="364.0" y2="146" stroke="#eaeaea" stroke-width="1"/>
-    <line x1="162" y1="24" x2="162" y2="146" stroke="#101216" stroke-width="1.5"/>
-    <text x="152" y="40.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
-    <rect x="162" y="30" width="53.0" height="14" rx="3" ry="3" fill="#101216" stroke="#101216" stroke-width="1"/>
-    <text x="223.0" y="40.5" class="val-hi">0.777 ms</text>
-    <text x="152" y="64.5" text-anchor="end" class="lbl">Rust (-O3)</text>
-    <rect x="162" y="54" width="70.7" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="240.7" y="64.5" class="val">1.036 ms</text>
-    <text x="152" y="88.5" text-anchor="end" class="lbl">C++20 (-O3)</text>
-    <rect x="162" y="78" width="71.7" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="241.7" y="88.5" class="val">1.051 ms</text>
-    <text x="152" y="112.5" text-anchor="end" class="lbl">Go</text>
-    <rect x="162" y="102" width="121.4" height="14" rx="3" ry="3" fill="#f0f0f2" stroke="#52525b" stroke-width="1"/>
-    <text x="291.4" y="112.5" class="val">1.779 ms</text>
-    <text x="152" y="136.5" text-anchor="end" class="lbl">Java 21 JIT</text>
-    <rect x="162" y="126" width="202.0" height="14" rx="3" ry="3" fill="#fafafa" stroke="#52525b" stroke-width="1"/>
-    <text x="372.0" y="136.5" class="val">2.961 ms</text>
+  <g transform="translate(24,662)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">Symmetric Eigendecomposition (64x64 FP64)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="156" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="84.3" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.228 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="112.8" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.305 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="125.3" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">0.339 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="146.8" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">0.397 ms</text>
+    <text x="178" y="146.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="136" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="136" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="146.5" class="val">0.541 ms</text>
+  </g>
+  <g transform="translate(530,662)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">1D Forward Complex FFT (16,384 FP64 Samples)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="156" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="45.5" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.045 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="61.6" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.061 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="71.7" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">0.071 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="97.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">0.096 ms</text>
+    <text x="178" y="146.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="136" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="136" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="146.5" class="val">0.198 ms</text>
+  </g>
+  <g transform="translate(24,858)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">1D Forward Complex FFT (65,536 FP64 Samples)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="156" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="38.3" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.240 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="62.3" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.390 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="62.9" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">0.394 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="92.5" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">0.579 ms</text>
+    <text x="178" y="146.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="136" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="136" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="146.5" class="val">1.252 ms</text>
+  </g>
+  <g transform="translate(530,858)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">2D Forward Complex FFT (256x256 FP64)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="156" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="64.6" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.290 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="84.9" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.381 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="180.6" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">0.811 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="185.1" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">0.831 ms</text>
+    <text x="178" y="146.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="136" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="136" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="146.5" class="val">0.898 ms</text>
+  </g>
+  <g transform="translate(24,1054)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">Broadcast Add + Sum Reduction (500x1000 + 1x1000 FP64)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="132" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="41.5" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.130 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="191.1" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.598 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="193.9" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">0.607 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">0.626 ms</text>
+  </g>
+  <g transform="translate(530,1054)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">5-Op Elementwise Pipeline + Sum (1,000,000 FP64)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="132" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="17.1" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.516 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="17.5" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.527 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="51.6" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">1.553 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">6.025 ms</text>
+  </g>
+  <g transform="translate(24,1250)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">CSR Sparse Conjugate Gradient (4,096 Unknowns, 12,286 nnz)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="132" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="132" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="54.9" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">0.232 ms</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="81.7" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">0.345 ms</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="120.2" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">0.508 ms</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">0.845 ms</text>
+  </g>
+  <g transform="translate(530,1250)">
+    <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
+    <text x="14" y="24" class="panel">Process Peak Resident Memory (MB, Full Suite)</text>
+    <line x1="236.0" y1="36" x2="236.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="286.0" y1="36" x2="286.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="336.0" y1="36" x2="336.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="386.0" y1="36" x2="386.0" y2="156" stroke="#ececef" stroke-width="1" />
+    <line x1="186" y1="36" x2="186" y2="156" stroke="#09090b" stroke-width="1.2" />
+    <text x="178" y="50.5" text-anchor="end" class="lbl-hi">up.num (-O3)</text>
+    <rect x="186" y="40" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="40" width="43.7" height="13" rx="3" fill="#09090b" />
+    <text x="394" y="50.5" class="val-hi">18.1 MB</text>
+    <text x="178" y="74.5" text-anchor="end" class="lbl">Rust faer/ndarray</text>
+    <rect x="186" y="64" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="64" width="60.7" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="74.5" class="val">25.2 MB</text>
+    <text x="178" y="98.5" text-anchor="end" class="lbl">C++ Eigen/BLAS/FFTW</text>
+    <rect x="186" y="88" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="88" width="68.6" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="98.5" class="val">28.5 MB</text>
+    <text x="178" y="122.5" text-anchor="end" class="lbl">SciPy 1.18.1</text>
+    <rect x="186" y="112" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="112" width="198.7" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="122.5" class="val">82.5 MB</text>
+    <text x="178" y="146.5" text-anchor="end" class="lbl">NumPy 2.5.5</text>
+    <rect x="186" y="136" width="200" height="13" rx="3" fill="#e4e4e7" />
+    <rect x="186" y="136" width="200.0" height="13" rx="3" fill="#a1a1aa" />
+    <text x="394" y="146.5" class="val">83.0 MB</text>
   </g>
 </svg>
