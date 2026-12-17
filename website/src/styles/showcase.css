@@ -215,7 +215,7 @@
     max-width: 660px;
 }
 
-/* Capabilities 4-column flat strip */
+/* Capabilities 4 column flat strip */
 .eco-cap-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

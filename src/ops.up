@@ -204,7 +204,7 @@ func ndPowScalar(a: NdArray, p: float) -> NdArray {
     return NdArray(c.shape, out)
 }
 
-## Compute fused elementwise multiply-add a * b + c with 3-way broadcasting.
+## Compute fused elementwise multiply-add a * b + c with 3 way broadcasting.
 ##
 ## @param a First multiplicand.
 ## @param b Second multiplicand.
@@ -606,7 +606,7 @@ func ndLt(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 3) }
 ## @return Broadcasted mask NdArray.
 func ndLe(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 4) }
 
-## Check whether two equal-shape arrays agree within |a - b| <= atol + rtol * |b|.
+## Check whether 2 equal-shape arrays agree within |a - b| <= atol + rtol * |b|.
 ##
 ## @param a First NdArray.
 ## @param b Reference NdArray.
@@ -862,9 +862,9 @@ func ndNorm(a: NdArray) -> float {
     return sqrt(s)
 }
 
-## Insertion sort a slice [lo, hi) of order-preserving 64-bit IEEE-754 float keys in place.
+## Insertion sort a slice [lo, hi) of order-preserving 64 bit IEEE-754 float keys in place.
 ##
-## @param arr Mutable list of flipped 64-bit integer float keys.
+## @param arr Mutable list of flipped 64 bit integer float keys.
 ## @param lo Inclusive start index.
 ## @param hi Exclusive end index.
 func ndSortInsertKeys(arr: List<int>, lo: int, hi: int) {
@@ -879,14 +879,14 @@ func ndSortInsertKeys(arr: List<int>, lo: int, hi: int) {
     }
 }
 
-## Perform an 11-bit MSB radix scatter pass on [lo, hi) followed by insertion sort on sub-buckets.
+## Perform an 11 bit MSB radix scatter pass on [lo, hi) followed by insertion sort on sub-buckets.
 ##
-## @param src Source buffer of flipped 64-bit integer float keys.
-## @param dst Destination buffer of flipped 64-bit integer float keys.
+## @param src Source buffer of flipped 64 bit integer float keys.
+## @param dst Destination buffer of flipped 64 bit integer float keys.
 ## @param lo Inclusive start index.
 ## @param hi Exclusive end index.
-## @param shift Bit shift for the 11-bit radix key.
-## @param cnt Reusable 2048-entry bucket counter array.
+## @param shift Bit shift for the 11 bit radix key.
+## @param cnt Reusable 2048 entry bucket counter array.
 func ndRadixPass11(src: List<int>, dst: List<int>, lo: int, hi: int, shift: int, cnt: List<int>) {
     for b in range(2048) { cnt[b] = 0 }
     for i in range(lo, hi) {
@@ -922,7 +922,7 @@ func ndRadixPass11(src: List<int>, dst: List<int>, lo: int, hi: int, shift: int,
     }
 }
 
-## Return an ascending sorted copy of a List<float> using 2-pass 11-bit IEEE-754 MSB radix sort for large arrays.
+## Return an ascending sorted copy of a List<float> using 2 pass 11 bit IEEE-754 MSB radix sort for large arrays.
 ##
 ## @param vals Input list of floats.
 ## @return New sorted List<float>.
@@ -1023,7 +1023,7 @@ func ndMedian(a: NdArray) -> float {
     return ndQuantile(a, 0.5)
 }
 
-## Compute the unbiased sample covariance between two equal-length arrays.
+## Compute the unbiased sample covariance between 2 equal-length arrays.
 ##
 ## @param x First sample NdArray (length >= 2).
 ## @param y Second sample NdArray matching x.size.
@@ -1165,7 +1165,7 @@ func NdArray.softmax() -> NdArray => ndSoftmax(this)
 ## Uses bottom-up merge sort for O(n log n) guaranteed runtime and stable ordering.
 ##
 ## @param a Input NdArray.
-## @return List of 0-based integer indices sorting a in ascending order.
+## @return List of 0 based integer indices sorting a in ascending order.
 ##
 ## Example:
 ##   order = ndArgsort(ndVec([30.0, 10.0, 20.0]))
@@ -1526,7 +1526,7 @@ func NdArray.sort() -> NdArray => ndSort(this)
 
 ## Fluent ascending argsort wrapper calling ndArgsort(this).
 ##
-## @return List of 0-based sorting indices.
+## @return List of 0 based sorting indices.
 func NdArray.argsort() -> List<int> => ndArgsort(this)
 
 ## Partition a flattened array so that element kth is in its final sorted position, matching NumPy partition.
@@ -1692,7 +1692,7 @@ class Histogram2DResult {
     }
 }
 
-## Compute the bi-dimensional histogram of two equal-length sample vectors, matching NumPy histogram2d.
+## Compute the bi-dimensional histogram of 2 equal-length sample vectors, matching NumPy histogram2d.
 ##
 ## @param x First sample NdArray.
 ## @param y Second sample NdArray matching x.size.
@@ -2037,7 +2037,7 @@ func ndNanmedian(a: NdArray) -> float {
     return ndMedian(NdArray([len(clean)], clean))
 }
 
-## Find the sorted intersection of two arrays, matching NumPy intersect1d.
+## Find the sorted intersection of 2 arrays, matching NumPy intersect1d.
 ##
 ## @param a First NdArray.
 ## @param b Second NdArray.
@@ -2064,7 +2064,7 @@ func ndIntersect1d(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([len(out)], out)
 }
 
-## Find the sorted union of two arrays, matching NumPy union1d.
+## Find the sorted union of 2 arrays, matching NumPy union1d.
 ##
 ## @param a First NdArray.
 ## @param b Second NdArray.

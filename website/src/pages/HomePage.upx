@@ -16,7 +16,7 @@ const CAPABILITIES = [
     {
         icon: "ri-function-line",
         title: "Linear Algebra",
-        desc: "Cache-blocked GEMM, LU solve, Cholesky, Householder QR, Jacobi Eigh, thin SVD, and power iteration."
+        desc: "Cache-blocked GEMM, LU solve, Cholesky, Householder QR, Householder Eigh, thin SVD, and power iteration."
     },
     {
         icon: "ri-pulse-line",
@@ -58,7 +58,7 @@ export func HomePage({ navigate, theme }) {
                     <span className="eco-kicker">up.num v0.1.0 | Pure up + LLVM 18</span>
                     <h1 className="eco-h1">Numerical computing compiled to native machine code.</h1>
                     <p className="eco-lead">
-                        Broadcasting N-dimensional arrays, linear algebra, FFT, ODE solvers, CSR sparse systems, and NumPy .npy I/O with zero C or Fortran runtime dependencies.
+                        Work with N-dimensional arrays, linear algebra, FFT, ODE solvers, sparse systems, and NumPy .npy files in pure up with no C or Fortran runtime dependencies.
                     </p>
                     <div className="eco-install-bar">
                         <span className="eco-install-cmd">up pkg add up.num</span>
@@ -110,7 +110,7 @@ export func HomePage({ navigate, theme }) {
             projects={SHOWCASE_EXAMPLES}
             theme={theme}
             eyebrow="Showcase Gallery"
-            title="Six runnable numerical demos with verified outputs."
+            title="6 runnable numerical demos with verified outputs."
             lead="Every card links to a self-contained program under examples/ with real charts and stdout generated natively by up.num."
             hint="Drag or pause to inspect each demo"
         />

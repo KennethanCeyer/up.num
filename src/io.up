@@ -7,7 +7,7 @@ import NdArray, ndComputeSize from ndarray
 ## Encode an NdArray into a little-endian float64 NumPy .npy v1.0 byte buffer.
 ##
 ## @param a Input NdArray of any rank (copied to contiguous row-major order if needed).
-## @return Bytes buffer containing the 64-byte aligned NPY header and raw IEEE 754 float64 payload.
+## @return Bytes buffer containing the 64 byte aligned NPY header and raw IEEE 754 float64 payload.
 ##
 ## Example:
 ##   buf = npyEncode(ndLinspace(0.0, 1.0, 5))
@@ -181,7 +181,7 @@ func csvLoad(path: str) -> NdArray {
 ## Compute IEEE 802.3 CRC-32 checksum over a Bytes buffer for standard ZIP / .npz archives.
 ##
 ## @param data Bytes buffer to checksum.
-## @return Unsigned 32-bit CRC-32 value stored in int.
+## @return Unsigned 32 bit CRC-32 value stored in int.
 func npzCrc32(data: Bytes) -> int {
     crc = 4294967295
     for i in range(len(data)) {
@@ -197,19 +197,19 @@ func npzCrc32(data: Bytes) -> int {
     return (crc ^ 4294967295) & 4294967295
 }
 
-## Append a 16-bit little-endian unsigned integer to a List<int> byte buffer.
+## Append a 16 bit little-endian unsigned integer to a List<int> byte buffer.
 ##
 ## @param buf Target byte list.
-## @param v Unsigned 16-bit integer.
+## @param v Unsigned 16 bit integer.
 func npzPushU16(buf: List<int>, v: int) {
     buf.push(v & 255)
     buf.push((v >> 8) & 255)
 }
 
-## Append a 32-bit little-endian unsigned integer to a List<int> byte buffer.
+## Append a 32 bit little-endian unsigned integer to a List<int> byte buffer.
 ##
 ## @param buf Target byte list.
-## @param v Unsigned 32-bit integer.
+## @param v Unsigned 32 bit integer.
 func npzPushU32(buf: List<int>, v: int) {
     buf.push(v & 255)
     buf.push((v >> 8) & 255)
@@ -217,7 +217,7 @@ func npzPushU32(buf: List<int>, v: int) {
     buf.push((v >> 24) & 255)
 }
 
-## Read a 16-bit little-endian unsigned integer from a Bytes buffer.
+## Read a 16 bit little-endian unsigned integer from a Bytes buffer.
 ##
 ## @param data Source Bytes buffer.
 ## @param off Byte offset.
@@ -226,7 +226,7 @@ func npzReadU16(data: Bytes, off: int) -> int {
     return (data.get(off) & 255) | ((data.get(off + 1) & 255) << 8)
 }
 
-## Read a 32-bit little-endian unsigned integer from a Bytes buffer.
+## Read a 32 bit little-endian unsigned integer from a Bytes buffer.
 ##
 ## @param data Source Bytes buffer.
 ## @param off Byte offset.

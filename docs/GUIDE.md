@@ -1,6 +1,6 @@
 # up.num User Guide
 
-This guide explains the architecture, memory representation, execution model, and numerical workflows of `up.num` — from strided `NdArray` views and zero-allocation `.lazy()` fusion through cache-blocked linear algebra, spectral FFTs, differential equations, sparse iterative solvers, and NumPy binary interop.
+This guide shows how to install `up.num` and use it for day-to-day numerical computing, including array math, linear algebra, FFT spectral analysis, ODE solvers, sparse systems, and NumPy file exchange. Later sections cover the strided `NdArray` memory layout, `.lazy()` expression fusion, and performance tuning.
 
 ## Installation
 
@@ -45,7 +45,7 @@ Always compile numerical workloads with `-O3` (`up run -O3` or `up build -O3`) s
 `NdArray` stores IEEE 754 `float64` elements in a contiguous flat buffer paired with `shape`, `strides` (in elements, C row-major order), and `offset`. For a 2D array of shape `[R, C]`, element `(r, c)` lives at `data[offset + r * strides[0] + c * strides[1]]`.
 
 - **Zero-copy metadata operations**: `T()` swaps `shape` and `strides`, and `sliceAxis0(start, stop)` advances `offset` without copying the backing elements.
-- **Contiguous fast path**: When `isContiguous()` holds and two arrays share identical shapes, `up.num` bypasses multi-dimensional coordinate decoding and executes a flat linear loop that LLVM 18 auto-vectorizes with AVX2/NEON.
+- **Contiguous fast path**: When `isContiguous()` holds and 2 arrays share identical shapes, `up.num` bypasses multi-dimensional coordinate decoding and executes a flat linear loop that LLVM 18 auto-vectorizes with AVX2/NEON.
 
 ```up
 import up.num
@@ -97,7 +97,7 @@ func main() {
 
 ### Avoiding Intermediate Allocations with `.lazy()`
 
-Chaining eager array operations allocates one temporary `NdArray` per stage. Calling `.lazy()` defers execution into a fused expression graph, folding consecutive scalar affine operations (`* a + b`) algebraically and evaluating the entire chain in a single cache-friendly pass:
+Chaining eager array operations allocates a temporary `NdArray` per stage. Calling `.lazy()` defers execution into a fused expression graph, folding consecutive scalar affine operations (`* a + b`) algebraically and evaluating the entire chain in a single cache-friendly pass:
 
 ```up
 import up.num
@@ -113,7 +113,7 @@ Statistical reductions cover `ndSum`, `ndMean`, `ndVar`, `ndStd`, `ndMedian`, `n
 
 ## Linear Algebra and Decompositions
 
-Dense matrix multiplication (`ndMatmul`) uses a 32x32 cache-blocked `i-p-j` loop order with 4-way inner unrolling so the inner loop streams sequentially across L1-resident rows of `B` and `C`. For larger matrices (`N >= 256`), `ndMatmulPar(a, b, workers)` partitions row strips across native OS threads via `up` / `down` flows over shared `CMem` buffers.
+Dense matrix multiplication (`ndMatmul`) uses a 32x32 cache-blocked `i-p-j` loop order with 4 way inner unrolling so the inner loop streams sequentially across L1-resident rows of `B` and `C`. For larger matrices (`N >= 256`), `ndMatmulPar(a, b, workers)` partitions row strips across native OS threads via `up` / `down` flows over shared `CMem` buffers.
 
 | Decomposition | Function | Complexity | Typical Use Case |
 | --- | --- | --- | --- |
@@ -169,7 +169,7 @@ func main() {
 ## Calculus, Splines, and ODE Solvers
 
 - **Quadrature**: Use `trapz` for tabulated samples, `simpson` for uniform grids, and `quadAdaptive` (recursive Simpson with error tolerance) for smooth callbacks.
-- **Initial Value Problems**: `odeRk4` integrates `dy/dt = f(t, y)` with classical 4th-order Runge-Kutta (`O(h^4)` global error).
+- **Initial Value Problems**: `odeRk4` integrates `dy/dt = f(t, y)` with classical 4th order Runge-Kutta (`O(h^4)` global error).
 - **Root Finding & Optimization**: Use `rootBisect` or `rootBrentq` when you have a sign-changing bracket `[a, b]`, `rootNewton` when an analytic derivative `f'(x)` is available, and `minimizeNelderMead` for smooth derivative-free multidimensional objectives.
 
 ```up
@@ -195,7 +195,7 @@ func main() {
 
 ## Sparse Matrices and NumPy Interop
 
-Dense storage scales as `O(N^2)` bytes and becomes prohibitive for finite-difference PDE grids or graph Laplacians. `CsrMatrix` stores only non-zero entries in three flat arrays (`values`, `colIdx`, `rowPtr`), reducing matrix-vector products to `O(nnz)`. For symmetric positive definite (SPD) systems, `csrCgSolve` converges in `O(sqrt(cond(A)))` iterations without forming dense factorizations.
+Dense storage scales as `O(N^2)` bytes and becomes prohibitive for finite-difference PDE grids or graph Laplacians. `CsrMatrix` stores only non-zero entries in 3 flat arrays (`values`, `colIdx`, `rowPtr`), reducing matrix-vector products to `O(nnz)`. For symmetric positive definite (SPD) systems, `csrCgSolve` converges in `O(sqrt(cond(A)))` iterations without forming dense factorizations.
 
 ```up
 import up.num
@@ -229,4 +229,4 @@ func main() {
 4. **Check conditioning before trusting dense solves**: High `linalgCond(a)` (`> 1e10`) indicates near-singularity; switch to QR least squares or Tikhonov regularization (`A^T A + lambda I`).
 5. **Seed `NumRng` explicitly**: Every simulation and Monte Carlo run is bit-reproducible across Linux, macOS, and Windows when initialized with an explicit integer seed.
 
-See [docs/REFERENCE.md](./REFERENCE.md) for all 566 exported symbols and [docs/numpy_parity.md](./numpy_parity.md) for the NumPy 1:1 migration table.
+See [docs/REFERENCE.md](./REFERENCE.md) for all 601 exported symbols and [docs/numpy_parity.md](./numpy_parity.md) for the NumPy 1:1 migration table.

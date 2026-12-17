@@ -1,6 +1,6 @@
 # Spectral FFT
 
-Hann-windowed 1024-sample RFFT power spectrum and inverse RFFT roundtrip on a noisy 3-tone signal, plotted natively with [`up.plot`](https://plot.uplang.dev).
+Hann windowed 1024 sample RFFT power spectrum and inverse RFFT roundtrip on a noisy 3 tone signal, plotted natively with [`up.plot`](https://plot.uplang.dev).
 
 ## Run
 

@@ -1,6 +1,6 @@
 # ODE Dynamics
 
-4th-order Runge-Kutta integration for damped oscillation, logistic growth, and adaptive Simpson quadrature, plotted natively with [`up.plot`](https://plot.uplang.dev).
+4th order Runge-Kutta integration for damped oscillation, logistic growth, and adaptive Simpson quadrature, plotted natively with [`up.plot`](https://plot.uplang.dev).
 
 ## Run
 

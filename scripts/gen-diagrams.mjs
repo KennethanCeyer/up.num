@@ -89,7 +89,7 @@ function renderNdArrayDiagram(themeName) {
   <!-- Right Panel: Flat Contiguous Float64 Buffer -->
   <rect x="334" y="76" width="518" height="128" rx="4" fill="${t.surface}" stroke="${t.border}" stroke-width="1" />
   <text x="350" y="98" class="t-label">Contiguous Heap Buffer (List&lt;float&gt;)</text>
-  <text x="350" y="116" class="t-mono-sm">cache-line aligned 64-bit IEEE 754 lanes for LLVM -O3 vectorization</text>
+  <text x="350" y="116" class="t-mono-sm">cache-line aligned 64 bit IEEE 754 lanes for LLVM -O3 vectorization</text>
 
   <!-- 6 Contiguous Cells -->
   <rect x="350" y="130" width="80" height="32" fill="${t.bg}" stroke="${t.border}" />

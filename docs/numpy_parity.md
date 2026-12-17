@@ -109,9 +109,9 @@
 
 ## `up 0.2.0` Compiler Compatibility Notes
 
-All 566 exported symbols compile and pass 100% cleanly on the released `up 0.2.0` toolchain with 0-byte memory leaks:
+All 601 exported symbols compile and pass 100% cleanly on the released `up 0.2.0` toolchain with 0 byte memory leaks:
 
 1. **Reserved language keywords (`where`, `side`)**: `where` is reserved for `upquery` expressions and `side` is reserved for `side` coroutines. Accordingly, `up.num` exposes `a.whereMask { it > 0.0 }` (plus `ndWhere(cond, a, b)`) and `ndSearchsorted(sorted, values, searchSide = "left")`.
 2. **Built-in `str.repeat` receiver resolution**: In `up 0.2.0`, calling `.repeat(...)` on a receiver resolves to `str.repeat` before user-defined receiver extensions. `up.num` provides `a.repeatElements(repeats, axis = -999)` and `ndRepeat(a, repeats, axis = -999)`.
-3. **Single signature per receiver method**: `NdArray.sum()` remains 0-arg returning `float` for backward compatibility, while axis reductions use `a.sumAxis(axis = -1, keepdims = false)` and `a.meanAxis(axis = -1, keepdims = false)`.
+3. **Single signature per receiver method**: `NdArray.sum()` remains a 0 argument method returning `float` for backward compatibility, while axis reductions use `a.sumAxis(axis = -1, keepdims = false)` and `a.meanAxis(axis = -1, keepdims = false)`.
 4. **Language `watch` / `FlowPool` / `[T].lazy()`**: Built-in `watch` syntax and `FlowPool` target post-0.2.0 `up` releases; `up.num` implements full zero-allocation `NdArray.lazy()`, `upflow`-backed `NdArray.parallel(workers)`, and `watchValue(init)` / `watchArray(init)` / `NumStream` directly on `up 0.2.0` with identical fluent ergonomics.

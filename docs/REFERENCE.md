@@ -75,7 +75,7 @@ Returns: Product of all axis sizes (1 for an empty 0D shape).
 func ndBroadcastShape(a: List<int>, b: List<int>) -> List<int>
 ```
 
-Resolve the NumPy-compatible broadcasted output shape for two input shapes.
+Resolve the NumPy-compatible broadcasted output shape for 2 input shapes.
 
 Parameters:
 - `a`: First input shape.
@@ -89,7 +89,7 @@ Returns: Broadcasted shape, or throws an Error when dimensions are incompatible.
 func ndShapesEqual(a: List<int>, b: List<int>) -> bool
 ```
 
-Compare two shape lists for exact rank and dimension equality.
+Compare 2 shape lists for exact rank and dimension equality.
 
 Parameters:
 - `a`: First shape.
@@ -621,7 +621,7 @@ Returns: Stacked NdArray with rank + 1.
 func ndVstack(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Vertically stack two arrays along axis 0.
+Vertically stack 2 arrays along axis 0.
 
 Parameters:
 - `a`: Top array.
@@ -635,7 +635,7 @@ Returns: Concatenated NdArray along axis 0.
 func ndHstack(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Horizontally stack two arrays (axis 0 for 1D vectors, axis 1 for 2D+ arrays).
+Horizontally stack 2 arrays (axis 0 for 1D vectors, axis 1 for 2D+ arrays).
 
 Parameters:
 - `a`: Left array.
@@ -1033,7 +1033,7 @@ Returns: Squeezed NdArray.
 func NdArray.swapaxes(axis1: int, axis2: int) -> NdArray
 ```
 
-Interchange two axes of an NdArray.
+Interchange 2 axes of an NdArray.
 
 Parameters:
 - `axis1`: First axis index (supports negative indexing).
@@ -1091,7 +1091,7 @@ func NdArray.rot90(k: int = 1) -> NdArray
 Rotate a 2D matrix counter-clockwise by 90 degrees k times, matching NumPy rot90.
 
 Parameters:
-- `k`: Number of 90-degree counter-clockwise rotations (default 1).
+- `k`: Number of 90 degree counter-clockwise rotations (default 1).
 
 Returns: Rotated 2D NdArray.
 
@@ -1215,7 +1215,7 @@ Returns: List of sub-NdArrays.
 func ndDstack(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Stack two arrays depth-wise along the third axis (axis 2), matching NumPy dstack.
+Stack 2 arrays depth-wise along the third axis (axis 2), matching NumPy dstack.
 
 Parameters:
 - `a`: First NdArray.
@@ -1229,7 +1229,7 @@ Returns: 3D NdArray stacked along axis 2.
 func ndColumnStack(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Stack two 1D or 2D arrays as columns into a 2D matrix, matching NumPy column_stack.
+Stack a pair of 1D or 2D arrays as columns into a 2D matrix, matching NumPy column_stack.
 
 Parameters:
 - `a`: First NdArray.
@@ -1243,13 +1243,13 @@ Returns: 2D NdArray with columns stacked side by side.
 func ndBroadcastArrays(a: NdArray, b: NdArray) -> List<NdArray>
 ```
 
-Broadcast two NdArrays against each other to their common broadcasted shape.
+Broadcast 2 NdArrays against each other to their common broadcasted shape.
 
 Parameters:
 - `a`: First NdArray.
 - `b`: Second NdArray.
 
-Returns: Two-element list [aBroadcast, bBroadcast] sharing the common broadcasted shape.
+Returns: 2 element list [aBroadcast, bBroadcast] sharing the common broadcasted shape.
 
 ### `ndPadMode`
 
@@ -1290,7 +1290,7 @@ Returns: Padded 1D NdArray.
 func ndFlatnonzero(a: NdArray) -> List<int>
 ```
 
-Return flat 0-based indices of all nonzero elements, matching NumPy flatnonzero.
+Return flat 0 based indices of all nonzero elements, matching NumPy flatnonzero.
 
 Parameters:
 - `a`: Input NdArray.
@@ -1549,7 +1549,7 @@ Returns: Elementwise power NdArray.
 func ndFma(a: NdArray, b: NdArray, c: NdArray) -> NdArray
 ```
 
-Compute fused elementwise multiply-add a * b + c with 3-way broadcasting.
+Compute fused elementwise multiply-add a * b + c with 3 way broadcasting.
 
 Parameters:
 - `a`: First multiplicand.
@@ -1963,7 +1963,7 @@ Returns: Broadcasted mask NdArray.
 func ndAllClose(a: NdArray, b: NdArray, atol: float, rtol: float) -> bool
 ```
 
-Check whether two equal-shape arrays agree within |a - b| <= atol + rtol * |b|.
+Check whether 2 equal-shape arrays agree within |a - b| <= atol + rtol * |b|.
 
 Parameters:
 - `a`: First NdArray.
@@ -2191,10 +2191,10 @@ Returns: Scalar L2 norm.
 func ndSortInsertKeys(arr: List<int>, lo: int, hi: int) -> nil
 ```
 
-Insertion sort a slice [lo, hi) of order-preserving 64-bit IEEE-754 float keys in place.
+Insertion sort a slice [lo, hi) of order-preserving 64 bit IEEE-754 float keys in place.
 
 Parameters:
-- `arr`: Mutable list of flipped 64-bit integer float keys.
+- `arr`: Mutable list of flipped 64 bit integer float keys.
 - `lo`: Inclusive start index.
 - `hi`: Exclusive end index.
 
@@ -2204,15 +2204,15 @@ Parameters:
 func ndRadixPass11(src: List<int>, dst: List<int>, lo: int, hi: int, shift: int, cnt: List<int>) -> nil
 ```
 
-Perform an 11-bit MSB radix scatter pass on [lo, hi) followed by insertion sort on sub-buckets.
+Perform an 11 bit MSB radix scatter pass on [lo, hi) followed by insertion sort on sub-buckets.
 
 Parameters:
-- `src`: Source buffer of flipped 64-bit integer float keys.
-- `dst`: Destination buffer of flipped 64-bit integer float keys.
+- `src`: Source buffer of flipped 64 bit integer float keys.
+- `dst`: Destination buffer of flipped 64 bit integer float keys.
 - `lo`: Inclusive start index.
 - `hi`: Exclusive end index.
-- `shift`: Bit shift for the 11-bit radix key.
-- `cnt`: Reusable 2048-entry bucket counter array.
+- `shift`: Bit shift for the 11 bit radix key.
+- `cnt`: Reusable 2048 entry bucket counter array.
 
 ### `ndSortCopy`
 
@@ -2220,7 +2220,7 @@ Parameters:
 func ndSortCopy(vals: List<float>) -> List<float>
 ```
 
-Return an ascending sorted copy of a List<float> using 2-pass 11-bit IEEE-754 MSB radix sort for large arrays.
+Return an ascending sorted copy of a List<float> using 2 pass 11 bit IEEE-754 MSB radix sort for large arrays.
 
 Parameters:
 - `vals`: Input list of floats.
@@ -2274,7 +2274,7 @@ Returns: Median scalar value.
 func ndCov(x: NdArray, y: NdArray) -> float
 ```
 
-Compute the unbiased sample covariance between two equal-length arrays.
+Compute the unbiased sample covariance between 2 equal-length arrays.
 
 Parameters:
 - `x`: First sample NdArray (length >= 2).
@@ -2483,7 +2483,7 @@ Return the indices that would sort a flattened array in ascending order. Uses bo
 Parameters:
 - `a`: Input NdArray.
 
-Returns: List of 0-based integer indices sorting a in ascending order.
+Returns: List of 0 based integer indices sorting a in ascending order.
 
 ```up
 order = ndArgsort(ndVec([30.0, 10.0, 20.0]))
@@ -3043,7 +3043,7 @@ func NdArray.argsort() -> List<int>
 
 Fluent ascending argsort wrapper calling ndArgsort(this).
 
-Returns: List of 0-based sorting indices.
+Returns: List of 0 based sorting indices.
 
 ### `ndPartition`
 
@@ -3201,7 +3201,7 @@ Parameters:
 func ndHistogram2d(x: NdArray, y: NdArray, binsX: int, binsY: int) -> Histogram2DResult
 ```
 
-Compute the bi-dimensional histogram of two equal-length sample vectors, matching NumPy histogram2d.
+Compute the bi-dimensional histogram of 2 equal-length sample vectors, matching NumPy histogram2d.
 
 Parameters:
 - `x`: First sample NdArray.
@@ -3472,7 +3472,7 @@ Returns: Median non-NaN value.
 func ndIntersect1d(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Find the sorted intersection of two arrays, matching NumPy intersect1d.
+Find the sorted intersection of 2 arrays, matching NumPy intersect1d.
 
 Parameters:
 - `a`: First NdArray.
@@ -3486,7 +3486,7 @@ Returns: Sorted 1D NdArray of common unique values.
 func ndUnion1d(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Find the sorted union of two arrays, matching NumPy union1d.
+Find the sorted union of 2 arrays, matching NumPy union1d.
 
 Parameters:
 - `a`: First NdArray.
@@ -3760,7 +3760,7 @@ Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major H
 func ndDot(a: NdArray, b: NdArray) -> float
 ```
 
-Compute the 8-way unrolled inner (dot) product of two equal-length arrays with zero copy on contiguous inputs.
+Compute the 8 way unrolled inner (dot) product of 2 equal-length arrays with zero copy on contiguous inputs.
 
 Parameters:
 - `a`: First input NdArray (flattened).
@@ -3774,7 +3774,7 @@ Returns: Scalar inner product sum(a_i * b_i).
 func ndOuter(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Compute the outer product a * b^T of two vectors.
+Compute the outer product a * b^T of 2 vectors.
 
 Parameters:
 - `a`: First vector of length m.
@@ -3788,7 +3788,7 @@ Returns: 2D NdArray of shape [m, n].
 func ndMatvec(a: NdArray, x: NdArray) -> NdArray
 ```
 
-Multiply a 2D matrix A [m, k] by a vector x [k] using zero-copy 4-row x 4-column unrolling.
+Multiply a 2D matrix A [m, k] by a vector x [k] using zero-copy 4 row by 4 column unrolling.
 
 Parameters:
 - `a`: 2D matrix NdArray of shape [m, k].
@@ -3821,7 +3821,7 @@ Returns: Number of rows processed (r1 - r0).
 func ndMatmul(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Multiply 1D/2D arrays using row-panel 4-way p-unrolled GEMM. Packs B rows into direct-indexed panels and accumulates each output row in a local contiguous buffer so every inner-loop access uses direct loop-variable indexing (0 bounds checks, full LLVM 18 auto-vectorization).
+Multiply 1D/2D arrays using row-panel 4 way p-unrolled GEMM. Packs B rows into direct-indexed panels and accumulates each output row in a local contiguous buffer so every inner-loop access uses direct loop-variable indexing (0 bounds checks, full LLVM 18 auto-vectorization).
 
 Parameters:
 - `a`: Left operand (1D vector or 2D matrix [m, k]).
@@ -3839,7 +3839,7 @@ c = ndMatmul(ndEye(64), ndOnes([64, 64]))
 func ndMatmulPar(a: NdArray, b: NdArray, workers: int) -> NdArray
 ```
 
-Multiply two 2D matrices across multiple OS threads via up/down flows on shared CMem buffers.
+Multiply a pair of 2D matrices across multiple OS threads via up/down flows on shared CMem buffers.
 
 Parameters:
 - `a`: Left 2D matrix [m, k].
@@ -3868,7 +3868,7 @@ Returns: Batched product tensor of shape [B, M, N].
 func ndKron(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Compute the Kronecker product of two 2D matrices.
+Compute the Kronecker product of a pair of 2D matrices.
 
 Parameters:
 - `a`: First 2D matrix [m1, n1].
@@ -4135,7 +4135,7 @@ Returns: Integer matrix rank.
 func linalgCond(a: NdArray) -> float
 ```
 
-Compute the 2-norm condition number sigma_max / sigma_min of a 2D matrix (clamped at 1e15 when singular).
+Compute the L2 norm condition number sigma_max / sigma_min of a 2D matrix (clamped at 1e15 when singular).
 
 Parameters:
 - `a`: Input 2D matrix.
@@ -4267,13 +4267,13 @@ dom = powerIteration(ndMat(2, 2, [4.0, 1.0, 1.0, 3.0]), 1e-10, 100)
 func ndInner(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Compute the inner product of two arrays (1D dot product, or sum-product over last axes for 2D), matching NumPy inner.
+Compute the inner product of 2 arrays (1D dot product, or sum-product over last axes for 2D), matching NumPy inner.
 
 Parameters:
 - `a`: First NdArray.
 - `b`: Second NdArray with matching trailing dimension.
 
-Returns: Scalar 1-element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inputs [m, k] and [n, k].
+Returns: Scalar 1 element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inputs [m, k] and [n, k].
 
 ### `ndVdot`
 
@@ -4281,7 +4281,7 @@ Returns: Scalar 1-element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inp
 func ndVdot(a: NdArray, b: NdArray) -> float
 ```
 
-Compute the flattened vector dot product of two arrays, matching NumPy vdot for real arrays.
+Compute the flattened vector dot product of 2 arrays, matching NumPy vdot for real arrays.
 
 Parameters:
 - `a`: First NdArray.
@@ -4298,10 +4298,10 @@ func ndCross(a: NdArray, b: NdArray) -> NdArray
 Compute the 3D vector cross product a x b, matching NumPy cross.
 
 Parameters:
-- `a`: 3-element 1D NdArray.
-- `b`: 3-element 1D NdArray.
+- `a`: 3 element 1D NdArray.
+- `b`: 3 element 1D NdArray.
 
-Returns: 3-element 1D NdArray equal to a x b.
+Returns: 3 element 1D NdArray equal to a x b.
 
 ### `ndTensordot`
 
@@ -4324,7 +4324,7 @@ Returns: Contracted NdArray.
 func ndEinsum(subscripts: str, a: NdArray, b: NdArray) -> NdArray
 ```
 
-Evaluate common Einstein summation contractions on one or two arrays, matching NumPy einsum. Supported subscripts include: "ij,jk->ik", "ij,kj->ik", "ji,jk->ik", "ij,j->i", "i,i->", "i,j->ij", "ij,ij->ij", "ij,ij->", "bij,bjk->bik", "ii->", "ii->i", "ij->ji", "ij->i", "ij->j".
+Evaluate common Einstein summation contractions on 1 or 2 arrays, matching NumPy einsum. Supported subscripts include: "ij,jk->ik", "ij,kj->ik", "ji,jk->ik", "ij,j->i", "i,i->", "i,j->ij", "ij,ij->ij", "ij,ij->", "bij,bjk->bik", "ii->", "ii->i", "ij->ji", "ij->i", "ij->j".
 
 Parameters:
 - `subscripts`: Einstein summation notation string.
@@ -4661,7 +4661,7 @@ func NdArray.cross(other: NdArray) -> NdArray
 Fluent 3D cross product receiver calling ndCross(this, other).
 
 Parameters:
-- `other`: Right 3-element vector NdArray.
+- `other`: Right 3 element vector NdArray.
 
 Returns: Cross product 1D NdArray.
 
@@ -4839,7 +4839,7 @@ Returns: Transformed ComplexVec.
 func fftRealPacked(src: List<float>, fullOut: bool) -> ComplexVec
 ```
 
-Compute a power-of-2 real-input FFT via a single-pass bit-reversed N/2-point complex transform. Cuts butterfly count and working memory in half compared to zero-padded complex FFT.
+Compute a power-of-2 real-input FFT via a single-pass bit-reversed N/2 point complex transform. Cuts butterfly count and working memory in half compared to zero-padded complex FFT.
 
 Parameters:
 - `src`: Real input float64 list of power-of-2 length n >= 4.
@@ -4898,7 +4898,7 @@ Returns: Reconstructed time-domain ComplexVec.
 func rfft(x: NdArray) -> ComplexVec
 ```
 
-Compute the one-sided real FFT returning the first n/2 + 1 non-negative frequency bins. Uses an N/2-point real-packed transform for power-of-2 inputs to halve FLOPs and memory.
+Compute the one-sided real FFT returning the first n/2 + 1 non-negative frequency bins. Uses an N/2 point real-packed transform for power-of-2 inputs to halve FLOPs and memory.
 
 Parameters:
 - `x`: Real input NdArray.
@@ -4914,7 +4914,7 @@ func irfft(spec: ComplexVec, n: int) -> NdArray
 Compute the inverse one-sided real FFT by reconstructing Hermitian symmetry.
 
 Parameters:
-- `spec`: One-sided ComplexVec returned by rfft.
+- `spec`: Half-spectrum ComplexVec returned by rfft.
 - `n`: Target real output signal length.
 
 Returns: Reconstructed 1D real NdArray of length n.
@@ -4952,7 +4952,7 @@ Returns: Circularly shifted 1D NdArray.
 func ndConvolve1D(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Compute the full discrete linear 1D convolution of two arrays.
+Compute the full discrete linear 1D convolution of 2 arrays.
 
 Parameters:
 - `a`: First 1D input signal.
@@ -4966,7 +4966,7 @@ Returns: 1D NdArray of length a.size + b.size - 1.
 func ndCorrelate1D(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Compute the full discrete 1D cross-correlation of two arrays.
+Compute the full discrete 1D cross-correlation of 2 arrays.
 
 Parameters:
 - `a`: First 1D input signal.
@@ -5014,7 +5014,7 @@ w = windowHamming(256)
 func windowBlackman(n: int) -> NdArray
 ```
 
-Generate a Blackman three-term window of length n for high side-lobe attenuation.
+Generate a Blackman 3 term window of length n for high side-lobe attenuation.
 
 Parameters:
 - `n`: Window length in samples.
@@ -5105,7 +5105,7 @@ Precompute packed forward twiddle cosine and sine tables for stages >= 16 of len
 Parameters:
 - `n`: Power-of-2 transform length.
 
-Returns: Two-element list [twRe, twIm].
+Returns: 2 element list [twRe, twIm].
 
 ### `fftStagesPrecomp`
 
@@ -5271,7 +5271,7 @@ Returns: ComplexMat of shape [batch, n] holding per-row spectra.
 func correlate1d(a: NdArray, v: NdArray, mode: str = "full") -> NdArray
 ```
 
-Compute 1D cross-correlation of two sequences, matching NumPy correlate.
+Compute 1D cross-correlation of 2 sequences, matching NumPy correlate.
 
 Parameters:
 - `a`: First 1D NdArray.
@@ -5286,7 +5286,7 @@ Returns: Cross-correlated 1D NdArray.
 func ndInterp(x: NdArray, xp: NdArray, fp: NdArray) -> NdArray
 ```
 
-One-dimensional piecewise linear interpolation over monotonically increasing knots, matching NumPy interp.
+1D piecewise linear interpolation over monotonically increasing knots, matching NumPy interp.
 
 Parameters:
 - `x`: Query coordinates NdArray.
@@ -5391,7 +5391,7 @@ Returns: Conjugated ComplexVec (re, -im).
 func ComplexVec.add(other: ComplexVec) -> ComplexVec
 ```
 
-Add two equal-length ComplexVec instances elementwise.
+Add 2 equal-length ComplexVec instances elementwise.
 
 Parameters:
 - `other`: Right ComplexVec operand.
@@ -5404,7 +5404,7 @@ Returns: Sum ComplexVec.
 func ComplexVec.mul(other: ComplexVec) -> ComplexVec
 ```
 
-Multiply two equal-length ComplexVec instances elementwise.
+Multiply 2 equal-length ComplexVec instances elementwise.
 
 Parameters:
 - `other`: Right ComplexVec operand.
@@ -5422,13 +5422,13 @@ Deterministic Xoshiro256** generator with uniform, normal, exponential, Bernoull
 func rotl64(x: int, k: int) -> int
 ```
 
-Perform a portable 64-bit bitwise left rotation without external runtime dependencies.
+Perform a portable 64 bit bitwise left rotation without external runtime dependencies.
 
 Parameters:
-- `x`: 64-bit integer value to rotate.
+- `x`: 64 bit integer value to rotate.
 - `k`: Bit rotation count in [1, 63].
 
-Returns: Left-rotated 64-bit integer.
+Returns: Left-rotated 64 bit integer.
 
 ### `splitMix64Next`
 
@@ -5436,12 +5436,12 @@ Returns: Left-rotated 64-bit integer.
 func splitMix64Next(state: List<int>) -> int
 ```
 
-Advance a single-element SplitMix64 state and return the next 64-bit pseudo-random integer.
+Advance a single-element SplitMix64 state and return the next 64 bit pseudo-random integer.
 
 Parameters:
 - `state`: Single-element mutable List<int> holding the SplitMix64 counter.
 
-Returns: Mixed 64-bit integer used for seeding Xoshiro256** lanes.
+Returns: Mixed 64 bit integer used for seeding Xoshiro256** lanes.
 
 ### `splitMix64Mix`
 
@@ -5449,12 +5449,12 @@ Returns: Mixed 64-bit integer used for seeding Xoshiro256** lanes.
 func splitMix64Mix(z: int) -> int
 ```
 
-Advance a 64-bit SplitMix64 scalar state value without heap allocation.
+Advance a 64 bit SplitMix64 scalar state value without heap allocation.
 
 Parameters:
-- `z`: Current 64-bit state value.
+- `z`: Current 64 bit state value.
 
-Returns: Mixed 64-bit pseudo-random integer.
+Returns: Mixed 64 bit pseudo-random integer.
 
 ### `rngUniformChunkPtr`
 
@@ -5470,7 +5470,7 @@ Parameters:
 - `stop`: Exclusive ending element index.
 - `lo`: Lower bound (inclusive).
 - `hi`: Upper bound (exclusive).
-- `chunkSeed`: Deterministic 64-bit seed derived for this worker chunk.
+- `chunkSeed`: Deterministic 64 bit seed derived for this worker chunk.
 
 Returns: Number of samples generated.
 
@@ -5488,7 +5488,7 @@ Parameters:
 - `stop`: Exclusive ending element index.
 - `mean`: Normal distribution mean.
 - `std`: Normal distribution standard deviation.
-- `chunkSeed`: Deterministic 64-bit seed derived for this worker chunk.
+- `chunkSeed`: Deterministic 64 bit seed derived for this worker chunk.
 
 Returns: Number of samples generated.
 
@@ -5502,11 +5502,11 @@ Handle the ~1.48% Ziggurat wedge/tail rejection exact fallback for Marsaglia-Tsa
 
 Parameters:
 - `iz`: Initial Ziggurat layer index in [0, 255].
-- `hz`: Signed 32-bit integer draw.
-- `kn`: 256-entry Ziggurat integer threshold table.
-- `wn`: 256-entry Ziggurat width scale table.
-- `fn`: 256-entry Ziggurat density table.
-- `st`: 4-element mutable Xoshiro256** state list [s0, s1, s2, s3].
+- `hz`: Signed 32 bit integer draw.
+- `kn`: 256 entry Ziggurat integer threshold table.
+- `wn`: 256 entry Ziggurat width scale table.
+- `fn`: 256 entry Ziggurat density table.
+- `st`: 4 element mutable Xoshiro256** state list [s0, s1, s2, s3].
 
 Returns: Exact standard normal sample N(0, 1).
 
@@ -5539,7 +5539,7 @@ func NumRng.init(seed: int) -> NumRng
 Initialize a new NumRng seeded through SplitMix64 expansion.
 
 Parameters:
-- `seed`: 64-bit integer seed for reproducible sampling.
+- `seed`: 64 bit integer seed for reproducible sampling.
 
 ### `NumRng.ensureZiggurat`
 
@@ -5547,7 +5547,7 @@ Parameters:
 func NumRng.ensureZiggurat() -> nil
 ```
 
-Lazily build and cache the 256-entry Marsaglia-Tsang Ziggurat tables on this generator.
+Lazily build and cache the 256 entry Marsaglia-Tsang Ziggurat tables on this generator.
 
 ### `NumRng.nextInt64`
 
@@ -5555,9 +5555,9 @@ Lazily build and cache the 256-entry Marsaglia-Tsang Ziggurat tables on this gen
 func NumRng.nextInt64() -> int
 ```
 
-Generate the next 64-bit signed integer from the Xoshiro256** engine.
+Generate the next 64 bit signed integer from the Xoshiro256** engine.
 
-Returns: Raw 64-bit integer sample.
+Returns: Raw 64 bit integer sample.
 
 ### `NumRng.nextFloat`
 
@@ -5712,7 +5712,7 @@ Returns: Gamma sample > 0.
 func NumRng.beta(a: float, b: float) -> float
 ```
 
-Draw a Beta(a, b) sample in [0.0, 1.0] from two independent Gamma draws.
+Draw a Beta(a, b) sample in [0.0, 1.0] from 2 independent Gamma draws.
 
 Parameters:
 - `a`: First positive shape parameter.
@@ -5797,7 +5797,7 @@ Returns: NdArray populated with uniform draws.
 func NumRng.ndRandn(shape: List<int>) -> NdArray
 ```
 
-Fill a new NdArray with standard normal N(0, 1) draws via exact 256-layer Marsaglia-Tsang Ziggurat.
+Fill a new NdArray with standard normal N(0, 1) draws via exact 256 layer Marsaglia-Tsang Ziggurat.
 
 Parameters:
 - `shape`: Output array dimensions.
@@ -5884,10 +5884,10 @@ Returns: Shuffled List<int> containing each index in [0, n) once.
 func defaultRng(seed: int = 0) -> NumRng
 ```
 
-Construct a new deterministic random Generator seeded with the given 64-bit integer, matching NumPy default_rng.
+Construct a new deterministic random Generator seeded with the given 64 bit integer, matching NumPy default_rng.
 
 Parameters:
-- `seed`: 64-bit integer seed (default 0).
+- `seed`: 64 bit integer seed (default 0).
 
 Returns: Initialized NumRng generator instance.
 
@@ -6065,7 +6065,7 @@ area = quadAdaptive((x: float) -> float => math.sin(x), 0.0, 3.14159265, 1e-9)
 func odeRk4(f: (float, float) -> float, y0: float, t0: float, t1: float, steps: int) -> NdArray
 ```
 
-Solve a scalar first-order ODE dy/dt = f(t, y) via classical 4th-order Runge-Kutta (RK4).
+Solve a scalar first-order ODE dy/dt = f(t, y) via classical 4th order Runge-Kutta (RK4).
 
 Parameters:
 - `f`: Derivative callback f(t, y).
@@ -6475,7 +6475,7 @@ Encode an NdArray into a little-endian float64 NumPy .npy v1.0 byte buffer.
 Parameters:
 - `a`: Input NdArray of any rank (copied to contiguous row-major order if needed).
 
-Returns: Bytes buffer containing the 64-byte aligned NPY header and raw IEEE 754 float64 payload.
+Returns: Bytes buffer containing the 64 byte aligned NPY header and raw IEEE 754 float64 payload.
 
 ```up
 buf = npyEncode(ndLinspace(0.0, 1.0, 5))
@@ -6577,7 +6577,7 @@ Compute IEEE 802.3 CRC-32 checksum over a Bytes buffer for standard ZIP / .npz a
 Parameters:
 - `data`: Bytes buffer to checksum.
 
-Returns: Unsigned 32-bit CRC-32 value stored in int.
+Returns: Unsigned 32 bit CRC-32 value stored in int.
 
 ### `npzPushU16`
 
@@ -6585,11 +6585,11 @@ Returns: Unsigned 32-bit CRC-32 value stored in int.
 func npzPushU16(buf: List<int>, v: int) -> nil
 ```
 
-Append a 16-bit little-endian unsigned integer to a List<int> byte buffer.
+Append a 16 bit little-endian unsigned integer to a List<int> byte buffer.
 
 Parameters:
 - `buf`: Target byte list.
-- `v`: Unsigned 16-bit integer.
+- `v`: Unsigned 16 bit integer.
 
 ### `npzPushU32`
 
@@ -6597,11 +6597,11 @@ Parameters:
 func npzPushU32(buf: List<int>, v: int) -> nil
 ```
 
-Append a 32-bit little-endian unsigned integer to a List<int> byte buffer.
+Append a 32 bit little-endian unsigned integer to a List<int> byte buffer.
 
 Parameters:
 - `buf`: Target byte list.
-- `v`: Unsigned 32-bit integer.
+- `v`: Unsigned 32 bit integer.
 
 ### `npzReadU16`
 
@@ -6609,7 +6609,7 @@ Parameters:
 func npzReadU16(data: Bytes, off: int) -> int
 ```
 
-Read a 16-bit little-endian unsigned integer from a Bytes buffer.
+Read a 16 bit little-endian unsigned integer from a Bytes buffer.
 
 Parameters:
 - `data`: Source Bytes buffer.
@@ -6623,7 +6623,7 @@ Returns: Decoded integer.
 func npzReadU32(data: Bytes, off: int) -> int
 ```
 
-Read a 32-bit little-endian unsigned integer from a Bytes buffer.
+Read a 32 bit little-endian unsigned integer from a Bytes buffer.
 
 Parameters:
 - `data`: Source Bytes buffer.
@@ -6863,7 +6863,7 @@ Returns: Unchanged x.
 func lazySumAffineClamp(src: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float
 ```
 
-Fused branchless 4-way unrolled sum of clamp(x * preA + preB, lo, hi).
+Fused branchless 4 way unrolled sum of clamp(x * preA + preB, lo, hi).
 
 Parameters:
 - `src`: Backing float64 data list.
@@ -6881,7 +6881,7 @@ Returns: Scalar sum.
 func lazySumAffineRelu(src: List<float>, n: int, preA: float, preB: float) -> float
 ```
 
-Fused branchless 4-way unrolled sum of relu(x * preA + preB).
+Fused branchless 4 way unrolled sum of relu(x * preA + preB).
 
 Parameters:
 - `src`: Backing float64 data list.
@@ -6897,7 +6897,7 @@ Returns: Scalar sum.
 func lazySumAffineAddClamp(src: List<float>, od: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float
 ```
 
-Fused branchless 4-way unrolled sum of clamp(x * preA + preB + y, lo, hi).
+Fused branchless 4 way unrolled sum of clamp(x * preA + preB + y, lo, hi).
 
 Parameters:
 - `src`: Primary float64 data list.
@@ -7318,7 +7318,7 @@ Returns: Materialized NdArray.
 func LazyArray.sum() -> float
 ```
 
-Compute the sum of the fused pipeline in a single loop with zero NdArray allocations. Algebraically fuses consecutive affine scalar stages, merges clip+relu into a single branchless clamp, and uses 4-way unrolled loops for both pure and binary-operand pipelines. Automatically parallelizes across upflow workers when .parallel(workers) is configured.
+Compute the sum of the fused pipeline in a single loop with zero NdArray allocations. Algebraically fuses consecutive affine scalar stages, merges clip+relu into a single branchless clamp, and uses 4 way unrolled loops for both pure and binary-operand pipelines. Automatically parallelizes across upflow workers when .parallel(workers) is configured.
 
 Returns: Scalar sum.
 
@@ -7481,7 +7481,7 @@ Returns: Activated NdArray.
 func ParallelArray.add(other: NdArray) -> NdArray
 ```
 
-Add two equal-size NdArrays elementwise in parallel across upflow workers.
+Add 2 equal-size NdArrays elementwise in parallel across upflow workers.
 
 Parameters:
 - `other`: Right NdArray operand matching this.arr.size.
@@ -7494,7 +7494,7 @@ Returns: Sum NdArray.
 func ParallelArray.mul(other: NdArray) -> NdArray
 ```
 
-Multiply two equal-size NdArrays elementwise in parallel across upflow workers.
+Multiply 2 equal-size NdArrays elementwise in parallel across upflow workers.
 
 Parameters:
 - `other`: Right NdArray operand matching this.arr.size.

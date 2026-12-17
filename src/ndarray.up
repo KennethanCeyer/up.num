@@ -34,7 +34,7 @@ func ndComputeSize(shape: List<int>) -> int {
     return sz
 }
 
-## Resolve the NumPy-compatible broadcasted output shape for two input shapes.
+## Resolve the NumPy-compatible broadcasted output shape for 2 input shapes.
 ##
 ## @param a First input shape.
 ## @param b Second input shape.
@@ -65,7 +65,7 @@ func ndBroadcastShape(a: List<int>, b: List<int>) -> List<int> {
     return out
 }
 
-## Compare two shape lists for exact rank and dimension equality.
+## Compare 2 shape lists for exact rank and dimension equality.
 ##
 ## @param a First shape.
 ## @param b Second shape.
@@ -700,7 +700,7 @@ func ndStack(arrays: List<NdArray>) -> NdArray {
     return ndConcat(expanded, 0)
 }
 
-## Vertically stack two arrays along axis 0.
+## Vertically stack 2 arrays along axis 0.
 ##
 ## @param a Top array.
 ## @param b Bottom array.
@@ -709,7 +709,7 @@ func ndVstack(a: NdArray, b: NdArray) -> NdArray {
     return ndConcat([a, b], 0)
 }
 
-## Horizontally stack two arrays (axis 0 for 1D vectors, axis 1 for 2D+ arrays).
+## Horizontally stack 2 arrays (axis 0 for 1D vectors, axis 1 for 2D+ arrays).
 ##
 ## @param a Left array.
 ## @param b Right array.
@@ -1147,7 +1147,7 @@ func NdArray.squeezeAxis(axis: int = -999) -> NdArray {
     return this.reshape(newShape)
 }
 
-## Interchange two axes of an NdArray.
+## Interchange 2 axes of an NdArray.
 ##
 ## @param axis1 First axis index (supports negative indexing).
 ## @param axis2 Second axis index (supports negative indexing).
@@ -1258,7 +1258,7 @@ func NdArray.flip(axis: int = -999) -> NdArray {
 
 ## Rotate a 2D matrix counter-clockwise by 90 degrees k times, matching NumPy rot90.
 ##
-## @param k Number of 90-degree counter-clockwise rotations (default 1).
+## @param k Number of 90 degree counter-clockwise rotations (default 1).
 ## @return Rotated 2D NdArray.
 func NdArray.rot90(k: int = 1) -> NdArray {
     if this.ndim() != 2 { throw Error("rot90 requires a 2D matrix") }
@@ -1451,7 +1451,7 @@ func ndVsplit(a: NdArray, sections: int) -> List<NdArray> {
     return ndSplit(a, sections, 0)
 }
 
-## Stack two arrays depth-wise along the third axis (axis 2), matching NumPy dstack.
+## Stack 2 arrays depth-wise along the third axis (axis 2), matching NumPy dstack.
 ##
 ## @param a First NdArray.
 ## @param b Second NdArray.
@@ -1466,7 +1466,7 @@ func ndDstack(a: NdArray, b: NdArray) -> NdArray {
     return ndConcat([aa, bb], 2)
 }
 
-## Stack two 1D or 2D arrays as columns into a 2D matrix, matching NumPy column_stack.
+## Stack a pair of 1D or 2D arrays as columns into a 2D matrix, matching NumPy column_stack.
 ##
 ## @param a First NdArray.
 ## @param b Second NdArray.
@@ -1479,11 +1479,11 @@ func ndColumnStack(a: NdArray, b: NdArray) -> NdArray {
     return ndConcat([aa, bb], 1)
 }
 
-## Broadcast two NdArrays against each other to their common broadcasted shape.
+## Broadcast 2 NdArrays against each other to their common broadcasted shape.
 ##
 ## @param a First NdArray.
 ## @param b Second NdArray.
-## @return Two-element list [aBroadcast, bBroadcast] sharing the common broadcasted shape.
+## @return 2 element list [aBroadcast, bBroadcast] sharing the common broadcasted shape.
 func ndBroadcastArrays(a: NdArray, b: NdArray) -> List<NdArray> {
     sh = ndBroadcastShape(a.shape, b.shape)
     return [ndBroadcastTo(a, sh), ndBroadcastTo(b, sh)]
@@ -1571,7 +1571,7 @@ func ndPadMode(a: NdArray, padBefore: int, padAfter: int, mode: str = "constant"
 ## @return Padded 1D NdArray.
 func NdArray.pad(padBefore: int, padAfter: int, mode: str = "constant", val: float = 0.0) -> NdArray => ndPadMode(this, padBefore, padAfter, mode, val)
 
-## Return flat 0-based indices of all nonzero elements, matching NumPy flatnonzero.
+## Return flat 0 based indices of all nonzero elements, matching NumPy flatnonzero.
 ##
 ## @param a Input NdArray.
 ## @return List of flat integer indices where element != 0.0.

@@ -57,7 +57,7 @@ func lazyIdentity(x: float) -> float {
     return x
 }
 
-## Fused branchless 4-way unrolled sum of clamp(x * preA + preB, lo, hi).
+## Fused branchless 4 way unrolled sum of clamp(x * preA + preB, lo, hi).
 ##
 ## @param src Backing float64 data list.
 ## @param n Element count.
@@ -90,7 +90,7 @@ func lazySumAffineClamp(src: List<float>, n: int, preA: float, preB: float, lo: 
     return acc
 }
 
-## Fused branchless 4-way unrolled sum of relu(x * preA + preB).
+## Fused branchless 4 way unrolled sum of relu(x * preA + preB).
 ##
 ## @param src Backing float64 data list.
 ## @param n Element count.
@@ -115,7 +115,7 @@ func lazySumAffineRelu(src: List<float>, n: int, preA: float, preB: float) -> fl
     return acc
 }
 
-## Fused branchless 4-way unrolled sum of clamp(x * preA + preB + y, lo, hi).
+## Fused branchless 4 way unrolled sum of clamp(x * preA + preB + y, lo, hi).
 ##
 ## @param src Primary float64 data list.
 ## @param od Secondary float64 data list of matching length n.
@@ -599,7 +599,7 @@ class LazyArray {
     ## Compute the sum of the fused pipeline in a single loop with zero NdArray allocations.
     ##
     ## Algebraically fuses consecutive affine scalar stages, merges clip+relu into a single
-    ## branchless clamp, and uses 4-way unrolled loops for both pure and binary-operand pipelines.
+    ## branchless clamp, and uses 4 way unrolled loops for both pure and binary-operand pipelines.
     ## Automatically parallelizes across upflow workers when .parallel(workers) is configured.
     ##
     ## @return Scalar sum.
@@ -1007,7 +1007,7 @@ class ParallelArray {
         return NdArray(this.arr.shape.clone(), out)
     }
 
-    ## Add two equal-size NdArrays elementwise in parallel across upflow workers.
+    ## Add 2 equal-size NdArrays elementwise in parallel across upflow workers.
     ##
     ## @param other Right NdArray operand matching this.arr.size.
     ## @return Sum NdArray.
@@ -1047,7 +1047,7 @@ class ParallelArray {
         return NdArray(this.arr.shape.clone(), out)
     }
 
-    ## Multiply two equal-size NdArrays elementwise in parallel across upflow workers.
+    ## Multiply 2 equal-size NdArrays elementwise in parallel across upflow workers.
     ##
     ## @param other Right NdArray operand matching this.arr.size.
     ## @return Product NdArray.

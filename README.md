@@ -21,7 +21,7 @@
   <img src="./docs/assets/demo_light.svg#gh-light-mode-only" width="680" alt="up.num demo" />
 </p>
 
-`up.num` compiles pure `up` code directly to native LLVM 18 machine code with deterministic scope memory and zero external BLAS, LAPACK, or Python runtime dependencies. Browse interactive demos, guides, and the 567-symbol API reference at [num.uplang.dev](https://num.uplang.dev).
+`up.num` gives `up` programs arrays, linear algebra, spectral analysis, statistics, ODE solvers, sparse linear systems, and NumPy file interop in a single native package. Code compiles directly through LLVM 18 with no Python, BLAS, or LAPACK runtime required. Browse interactive demos, guides, and the 601 symbol API reference at [num.uplang.dev](https://num.uplang.dev).
 
 ## Installation
 
@@ -79,14 +79,14 @@ solve x = NdArray(shape=[3], data=[0.2222, 0.1111, 1.4444])
 fusedSum = 49.0000 alerts = 1
 ```
 
-## Architecture and Design
+## Design and Capabilities
 
-`up.num` combines NumPy-compatible strided `NdArray` memory semantics with five `up`-native execution pillars:
+Write array code directly on native `up` lists and matrices, chain transformations without intermediate copies, and scale heavy loops across CPU cores. Under the hood, `up.num` pairs NumPy-compatible strided `NdArray` views with 5 `up`-native execution pillars:
 
 - **Type Receiver Extensions**: Convert `[float]`, `[[float]]`, and `[int]` directly with `.toNdArray()`, and call fluent methods on `NdArray`, `ComplexVec`, and `CsrMatrix`.
 - **Fluent Chaining & Ergonomics**: Chain left-to-right with named/default arguments (`axis = 1, keepdims = true`, `ddof = 1`, `atol = 1e-8`), trailing block lambdas (`a.map { it * 2.0 }`, `a.filter { it > 0.0 }`), and compile-time `a.frozen()`.
 - **`upflow` Multi-Threaded Parallelism**: Scale compute-heavy work across OS threads via `.parallel(workers).matmul(b)`, `.parallel(workers).fftRows()`, `.parallel(workers).sum()`, and deterministic `rng.normalParallel(...)`.
-- **Zero-Allocation `.lazy()` Kernel Fusion**: Fuse chained elementwise/broadcast stages into one tight loop with algebraic affine compression and zero intermediate `NdArray` allocations (`a.lazy().parallel(4)...sum()`).
+- **Zero-Allocation `.lazy()` Kernel Fusion**: Fuse chained elementwise/broadcast stages into a single tight loop with algebraic affine compression and no intermediate `NdArray` allocations (`a.lazy().parallel(4)...sum()`).
 - **Reactive Numeric Streams**: Build live rolling mean, rolling std, EMA, z-score, and threshold pipelines with `watchValue(init).stream().filter { ... }.map { ... }.subscribe { ... }`.
 
 <details>
@@ -119,7 +119,7 @@ Additional folders: [Splines and Optimization](./examples/04_splines_and_opt/) a
 > [!NOTE]
 > **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` (Intel Ice Lake Xeon @ 2.60 GHz, 8 vCPU, 32 GiB RAM, Ubuntu 24.04 LTS)** with OS page caches dropped before every suite and identical FP64 checksums verified across all targets ([CI run](https://github.com/KennethanCeyer/up/actions/runs/49846533007)).
 >
-> **Empirical validation posture:** `up.num` implements pure-`up` cache-blocked kernels without external C/Fortran BLAS; vendor-tuned OpenBLAS remains significantly faster on dense GEMM, while `up.num` competes directly with C++20/Rust on FFT, sparse CG, and broadcasting. If you encounter numerical edge cases or workload discrepancies, please open an [issue](https://github.com/KennethanCeyer/up.num/issues).
+> **Empirical validation posture:** `up.num` implements pure-`up` cache-blocked kernels without external C/Fortran BLAS; vendor-tuned OpenBLAS remains faster on dense GEMM, while `up.num` competes directly with C++20/Rust on FFT, sparse CG, and broadcasting. If you encounter numerical edge cases or workload discrepancies, please open an [issue](https://github.com/KennethanCeyer/up.num/issues).
 
 Toolchains compared: **`up.num`** (`up 0.2.0 -O3`, embedded libLLVM 18), **C++20** (`g++ -O3 -march=native`), **Rust** (`-C opt-level=3 -C target-cpu=native`), **Go** (`go build`), **Java 21** (OpenJDK 21 HotSpot C2 JIT, warmed), and **NumPy 2.5.5** (OpenBLAS/LAPACK).
 
@@ -147,8 +147,8 @@ Toolchains compared: **`up.num`** (`up 0.2.0 -O3`, embedded libLLVM 18), **C++20
 | --- | --- |
 | [User Guide](./docs/GUIDE.md) | `NdArray` memory layout, broadcasting, `.lazy()` fusion, `upflow` parallelism, linear algebra, FFT, ODEs, sparse solvers, and `.npy` I/O |
 | [NumPy 1:1 Parity Matrix](./docs/numpy_parity.md) | Function-by-function mapping from NumPy/SciPy APIs to idiomatic `up.num` receivers and functions |
-| [API Reference (567 Symbols)](./docs/REFERENCE.md) | Complete module, class, method, and function signatures across all 11 `up.num` modules |
-| [Examples Gallery](./examples/README.md) | Six self-contained numerical programs with verified outputs and `up.plot` SVG visualizations |
+| [API Reference (601 Symbols)](./docs/REFERENCE.md) | Complete module, class, method, and function signatures across all 12 `up.num` modules |
+| [Examples Gallery](./examples/README.md) | 6 self-contained numerical programs with verified outputs and `up.plot` SVG visualizations |
 | [Data Visualization (`up.plot`)](https://plot.uplang.dev) | Companion native plotting library ([`KennethanCeyer/up.plot`](https://github.com/KennethanCeyer/up.plot)) powering every example chart |
 | [Interactive Website](https://num.uplang.dev) | Live browser playground, interactive benchmarks, and searchable docs at [num.uplang.dev](https://num.uplang.dev) |
 

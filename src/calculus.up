@@ -192,7 +192,7 @@ func quadAdaptive(f: (float) -> float, a: float, b: float, tol: float) -> float 
     return quadAdaptiveRec(f, a, b, fa, fm, fb, whole, tol, 16)
 }
 
-## Solve a scalar first-order ODE dy/dt = f(t, y) via classical 4th-order Runge-Kutta (RK4).
+## Solve a scalar first-order ODE dy/dt = f(t, y) via classical 4th order Runge-Kutta (RK4).
 ##
 ## @param f Derivative callback f(t, y).
 ## @param y0 Initial state value at t0.

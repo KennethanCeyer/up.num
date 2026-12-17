@@ -25,7 +25,7 @@ export const NUM_DOC_CHAPTERS = [
             {
                 id: "add-package",
                 heading: "Declare in upkg.toml",
-                body: "You can also declare up.num in your project manifest and run up pkg install. Every module compiles ahead of time into your native binary with zero external runtime dependencies.",
+                body: "You can also declare up.num in your project manifest and run up pkg install. Every module compiles ahead of time into your native binary with no external runtime dependencies.",
                 codeTitle: "upkg.toml",
                 codeLang: "toml",
                 code: "[package]\nname = \"my-solver\"\nversion = \"0.1.0\"\n\n[dependencies]\n\"up.num\" = \"0.1.0\""
@@ -33,7 +33,7 @@ export const NUM_DOC_CHAPTERS = [
             {
                 id: "first-program",
                 heading: "Run Your First Program",
-                body: "Create main.up to run a linear solve, power iteration, natural cubic spline, and Brent root finder in one compiled binary.",
+                body: "Create main.up to run a linear solve, power iteration, natural cubic spline, and Brent root finder in a single compiled binary.",
                 codeTitle: "main.up",
                 codeLang: "up",
                 code: "import math\nimport mod\n\nfunc main() {\n    a = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 3.0, 1.0, 0.0, 1.0, 2.0])\n    b = ndVec([1.0, 2.0, 3.0])\n    x = linalgSolve(a, b)\n    dom = powerIteration(a, 1e-10, 100)\n    sp = cubicSplineFit(ndVec([0.0, 1.0, 2.0, 3.0]), ndVec([0.0, 1.0, 4.0, 9.0]))\n    r = rootBrentq((t: float) => t * t - 2.0, 1.0, 2.0, 1e-12, 100)\n    print(\"x =\", x.toStr())\n    print(\"lambda =\", formatFloat(dom.eigenvalue, 4), \"spline(1.5) =\", formatFloat(sp.eval(1.5), 4), \"sqrt(2) =\", formatFloat(r, 6))\n}\n# Run: up run -O3 main.up\n# Output:\n#   x = NdArray(shape=[3], data=[0.2222, 0.1111, 1.4444])\n#   lambda = 4.7321 spline(1.5) = 2.2000 sqrt(2) = 1.414214"
@@ -120,7 +120,7 @@ export const NUM_DOC_CHAPTERS = [
             {
                 id: "broadcasting-rules",
                 heading: "NumPy Broadcasting Rules",
-                body: "Trailing dimensions are aligned right to left. Two axes are compatible when they are equal or when one of them has length 1. Matching contiguous arrays take a fast flat loop with zero stride overhead.",
+                body: "Trailing dimensions are aligned right to left. 2 axes are compatible when they are equal or when one of them has length 1. Matching contiguous arrays take a fast flat loop with no stride overhead.",
                 codeTitle: "Row bias broadcasting",
                 codeLang: "up",
                 code: "import up.num\n\nfunc main() {\n    x = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])\n    bias = ndVec([10.0, 20.0, 30.0])\n    y = ndAdd(x, bias)\n    print(y.toStr())\n}\n# Output:\n# NdArray(shape=[2, 3], data=[11.0000, 22.0000, 33.0000, 14.0000, 25.0000, 36.0000])"
@@ -136,7 +136,7 @@ export const NUM_DOC_CHAPTERS = [
             {
                 id: "statistics",
                 heading: "Quantiles, Correlation, and Histograms",
-                body: "Compute robust summary statistics and distributions without writing custom sorting loops.",
+                body: "Compute summary statistics and distributions without writing custom sorting loops.",
                 table: {
                     headers: ["Function", "Signature", "Purpose"],
                     rows: [
@@ -154,12 +154,12 @@ export const NUM_DOC_CHAPTERS = [
         group: "Linear Algebra and Spectral",
         title: "Linear Algebra",
         subtitle: "Blocked GEMM, LU solve, QR least squares, Eigh, and SVD",
-        description: "Run cache-blocked and multi-threaded matrix multiplication, solve dense linear systems with LU pivoting, and factor matrices via Cholesky, QR, Jacobi Eigh, and thin SVD.",
+        description: "Run cache-blocked and multi-threaded matrix multiplication, solve dense linear systems with LU pivoting, and factor matrices via Cholesky, QR, Householder Eigh, and thin SVD.",
         sections: [
             {
                 id: "gemm",
                 heading: "Cache-Blocked and Parallel GEMM",
-                body: "ndMatmul tiles loops into 32x32 i-p-j blocks with 4-way inner unrolling so active slices stay resident in L1 cache. For larger matrices, ndMatmulPar dispatches row strips across OS threads using up and down flows.",
+                body: "ndMatmul tiles loops into 32x32 i-p-j blocks with 4 way inner unrolling so active slices stay resident in L1 cache. For larger matrices, ndMatmulPar dispatches row strips across OS threads using up and down flows.",
                 codeTitle: "Single-thread and multi-thread GEMM",
                 codeLang: "up",
                 code: "import up.num\n\nfunc main() {\n    rng = NumRng(42)\n    a = rng.ndRandn([64, 64])\n    b = rng.ndRandn([64, 64])\n    c1 = ndMatmul(a, b)\n    c2 = ndMatmulPar(a, b, 4)\n    print(\"diff:\", formatFloat(ndSub(c1, c2).norm(), 6))\n}"
@@ -175,7 +175,7 @@ export const NUM_DOC_CHAPTERS = [
             {
                 id: "svd-and-eigh",
                 heading: "SVD, Eigendecomposition, and Conditioning",
-                body: "eigh diagonalizes real symmetric matrices via cyclic Jacobi rotations with eigenvalues sorted ascending. svd returns U, descending singular values s, and V^T, powering linalgPinv, linalgMatrixRank, and linalgCond.",
+                body: "eigh diagonalizes real symmetric matrices via Householder tridiagonalization and implicit QL shifts with eigenvalues sorted ascending. svd returns U, descending singular values s, and V^T, powering linalgPinv, linalgMatrixRank, and linalgCond.",
                 codeTitle: "Thin SVD and condition number",
                 codeLang: "up",
                 code: "import up.num\n\nfunc main() {\n    m = ndMat(3, 2, [3.0, 0.0, 0.0, 2.0, 0.0, 0.0])\n    res = svd(m)\n    print(\"singular values:\", res.s.toStr())\n    print(\"rank:\", linalgMatrixRank(m, 1e-10), \"cond:\", formatFloat(linalgCond(m), 3))\n}"
@@ -258,11 +258,11 @@ export const NUM_DOC_CHAPTERS = [
             {
                 id: "npy-interop",
                 heading: "NumPy .npy and CSV Serialization",
-                body: "npySave and npyLoad read and write standard little-endian NumPy .npy files (<f8 and <f4) with 64-byte aligned headers, enabling zero-friction data exchange with Python, PyTorch, and SciPy.",
+                body: "npySave and npyLoad read and write standard little-endian NumPy .npy files (<f8 and <f4) with 64 byte aligned headers for direct data exchange with Python, PyTorch, and SciPy.",
                 codeTitle: "Round-trip with Python NumPy",
                 codeLang: "up",
                 code: "import up.num\n\nfunc main() {\n    weights = ndMat(2, 2, [0.5, -0.25, 1.25, 0.75])\n    _ = npySave(\"weights.npy\", weights)\n    reloaded = npyLoad(\"weights.npy\")\n    _ = csvSave(\"weights.csv\", reloaded)\n    print(\"reloaded:\", reloaded.toStr())\n}",
-                note: "npyDecode supports both .npy v1.0 (16-bit header length) and v2.0 (32-bit header length) files produced by NumPy."
+                note: "npyDecode supports both .npy v1.0 (16 bit header length) and v2.0 (32 bit header length) files produced by NumPy."
             }
         ]
     },
@@ -271,7 +271,7 @@ export const NUM_DOC_CHAPTERS = [
         group: "Architecture and Parity",
         title: "up-Native Pillars and NumPy Parity",
         subtitle: "Receivers, fluent chaining, zero-allocation lazy fusion, upflow parallelism, reactive streams, and 1:1 NumPy parity",
-        description: "Leverage up receiver extensions, fused LazyArray pipelines, upflow multi-threading, reactive numeric streams, and full 1:1 NumPy API parity.",
+        description: "Use up receiver extensions, fused LazyArray pipelines, upflow multi-threading, reactive numeric streams, and full 1:1 NumPy API parity.",
         sections: [
             {
                 id: "fluent-receivers",
@@ -300,7 +300,7 @@ export const NUM_DOC_CHAPTERS = [
             {
                 id: "parity-matrix",
                 heading: "1:1 NumPy Reference Parity Summary",
-                body: "up.num covers core NumPy subsystems with 566 documented symbols verified against NumPy reference outputs.",
+                body: "up.num covers core NumPy subsystems with 601 documented symbols verified against NumPy reference outputs.",
                 table: {
                     headers: ["NumPy Subsystem", "up.num Coverage", "Highlights"],
                     rows: [

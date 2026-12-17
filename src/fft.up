@@ -259,7 +259,7 @@ func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVe
     return ComplexVec(re, im)
 }
 
-## Compute a power-of-2 real-input FFT via a single-pass bit-reversed N/2-point complex transform.
+## Compute a power-of-2 real-input FFT via a single-pass bit-reversed N/2 point complex transform.
 ##
 ## Cuts butterfly count and working memory in half compared to zero-padded complex FFT.
 ##
@@ -401,7 +401,7 @@ func ifft(spec: ComplexVec) -> ComplexVec {
 
 ## Compute the one-sided real FFT returning the first n/2 + 1 non-negative frequency bins.
 ##
-## Uses an N/2-point real-packed transform for power-of-2 inputs to halve FLOPs and memory.
+## Uses an N/2 point real-packed transform for power-of-2 inputs to halve FLOPs and memory.
 ##
 ## @param x Real input NdArray.
 ## @return Half-spectrum ComplexVec of length x.size / 2 + 1.
@@ -422,7 +422,7 @@ func rfft(x: NdArray) -> ComplexVec {
 
 ## Compute the inverse one-sided real FFT by reconstructing Hermitian symmetry.
 ##
-## @param spec One-sided ComplexVec returned by rfft.
+## @param spec Half-spectrum ComplexVec returned by rfft.
 ## @param n Target real output signal length.
 ## @return Reconstructed 1D real NdArray of length n.
 func irfft(spec: ComplexVec, n: int) -> NdArray {
@@ -472,7 +472,7 @@ func fftShift(a: NdArray) -> NdArray {
     return NdArray([n], out)
 }
 
-## Compute the full discrete linear 1D convolution of two arrays.
+## Compute the full discrete linear 1D convolution of 2 arrays.
 ##
 ## @param a First 1D input signal.
 ## @param b Second 1D kernel or signal.
@@ -494,7 +494,7 @@ func ndConvolve1D(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([outLen], out)
 }
 
-## Compute the full discrete 1D cross-correlation of two arrays.
+## Compute the full discrete 1D cross-correlation of 2 arrays.
 ##
 ## @param a First 1D input signal.
 ## @param b Second 1D template signal.
@@ -542,7 +542,7 @@ func windowHamming(n: int) -> NdArray {
     return NdArray([n], out)
 }
 
-## Generate a Blackman three-term window of length n for high side-lobe attenuation.
+## Generate a Blackman 3 term window of length n for high side-lobe attenuation.
 ##
 ## @param n Window length in samples.
 ## @return 1D NdArray of length n.
@@ -635,7 +635,7 @@ func fftBitRevTable(n: int) -> List<int> {
 ## Precompute packed forward twiddle cosine and sine tables for stages >= 16 of length n.
 ##
 ## @param n Power-of-2 transform length.
-## @return Two-element list [twRe, twIm].
+## @return 2 element list [twRe, twIm].
 func fftForwardTwiddles(n: int) -> List<List<float>> {
     twRe = listFill(n, 0.0)
     twIm = listFill(n, 0.0)
@@ -1184,7 +1184,7 @@ func fftBatchParallel(mat: NdArray, workers: int = 4) -> ComplexMat {
     return ComplexMat(rows, cols, NdArray([rows, cols], outRe), NdArray([rows, cols], outIm))
 }
 
-## Compute 1D cross-correlation of two sequences, matching NumPy correlate.
+## Compute 1D cross-correlation of 2 sequences, matching NumPy correlate.
 ##
 ## @param a First 1D NdArray.
 ## @param v Second 1D NdArray.
@@ -1217,7 +1217,7 @@ func correlate1d(a: NdArray, v: NdArray, mode: str = "full") -> NdArray {
     throw Error("correlate1d unsupported mode: " + mode)
 }
 
-## One-dimensional piecewise linear interpolation over monotonically increasing knots, matching NumPy interp.
+## 1D piecewise linear interpolation over monotonically increasing knots, matching NumPy interp.
 ##
 ## @param x Query coordinates NdArray.
 ## @param xp Monotonically increasing knot x-coordinates.
@@ -1299,7 +1299,7 @@ func ComplexVec.conj() -> ComplexVec {
     return ComplexVec(this.re.clone(), imOut)
 }
 
-## Add two equal-length ComplexVec instances elementwise.
+## Add 2 equal-length ComplexVec instances elementwise.
 ##
 ## @param other Right ComplexVec operand.
 ## @return Sum ComplexVec.
@@ -1315,7 +1315,7 @@ func ComplexVec.add(other: ComplexVec) -> ComplexVec {
     return ComplexVec(r, im)
 }
 
-## Multiply two equal-length ComplexVec instances elementwise.
+## Multiply 2 equal-length ComplexVec instances elementwise.
 ##
 ## @param other Right ComplexVec operand.
 ## @return Product ComplexVec.

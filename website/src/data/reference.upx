@@ -159,7 +159,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndBroadcastShape",
         "signature": "func ndBroadcastShape(a: List<int>, b: List<int>) -> List<int>",
-        "summary": "Resolve the NumPy-compatible broadcasted output shape for two input shapes.",
+        "summary": "Resolve the NumPy-compatible broadcasted output shape for 2 input shapes.",
         "params": [
             {
                 "name": "a",
@@ -183,7 +183,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndShapesEqual",
         "signature": "func ndShapesEqual(a: List<int>, b: List<int>) -> bool",
-        "summary": "Compare two shape lists for exact rank and dimension equality.",
+        "summary": "Compare 2 shape lists for exact rank and dimension equality.",
         "params": [
             {
                 "name": "a",
@@ -1049,7 +1049,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndVstack",
         "signature": "func ndVstack(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Vertically stack two arrays along axis 0.",
+        "summary": "Vertically stack 2 arrays along axis 0.",
         "params": [
             {
                 "name": "a",
@@ -1073,7 +1073,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndHstack",
         "signature": "func ndHstack(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Horizontally stack two arrays (axis 0 for 1D vectors, axis 1 for 2D+ arrays).",
+        "summary": "Horizontally stack 2 arrays (axis 0 for 1D vectors, axis 1 for 2D+ arrays).",
         "params": [
             {
                 "name": "a",
@@ -1736,7 +1736,7 @@ export const REFERENCE_ITEMS = [
         "kind": "method",
         "name": "NdArray.swapaxes",
         "signature": "func NdArray.swapaxes(axis1: int, axis2: int) -> NdArray",
-        "summary": "Interchange two axes of an NdArray.",
+        "summary": "Interchange 2 axes of an NdArray.",
         "params": [
             {
                 "name": "axis1",
@@ -1832,7 +1832,7 @@ export const REFERENCE_ITEMS = [
         "params": [
             {
                 "name": "k",
-                "desc": "Number of 90-degree counter-clockwise rotations (default 1)."
+                "desc": "Number of 90 degree counter-clockwise rotations (default 1)."
             }
         ],
         "returns": "Rotated 2D NdArray.",
@@ -2048,7 +2048,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndDstack",
         "signature": "func ndDstack(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Stack two arrays depth-wise along the third axis (axis 2), matching NumPy dstack.",
+        "summary": "Stack 2 arrays depth-wise along the third axis (axis 2), matching NumPy dstack.",
         "params": [
             {
                 "name": "a",
@@ -2072,7 +2072,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndColumnStack",
         "signature": "func ndColumnStack(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Stack two 1D or 2D arrays as columns into a 2D matrix, matching NumPy column_stack.",
+        "summary": "Stack a pair of 1D or 2D arrays as columns into a 2D matrix, matching NumPy column_stack.",
         "params": [
             {
                 "name": "a",
@@ -2096,7 +2096,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndBroadcastArrays",
         "signature": "func ndBroadcastArrays(a: NdArray, b: NdArray) -> List<NdArray>",
-        "summary": "Broadcast two NdArrays against each other to their common broadcasted shape.",
+        "summary": "Broadcast 2 NdArrays against each other to their common broadcasted shape.",
         "params": [
             {
                 "name": "a",
@@ -2107,7 +2107,7 @@ export const REFERENCE_ITEMS = [
                 "desc": "Second NdArray."
             }
         ],
-        "returns": "Two-element list [aBroadcast, bBroadcast] sharing the common broadcasted shape.",
+        "returns": "2 element list [aBroadcast, bBroadcast] sharing the common broadcasted shape.",
         "example": "",
         "fields": []
     },
@@ -2188,7 +2188,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndFlatnonzero",
         "signature": "func ndFlatnonzero(a: NdArray) -> List<int>",
-        "summary": "Return flat 0-based indices of all nonzero elements, matching NumPy flatnonzero.",
+        "summary": "Return flat 0 based indices of all nonzero elements, matching NumPy flatnonzero.",
         "params": [
             {
                 "name": "a",
@@ -2628,7 +2628,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndFma",
         "signature": "func ndFma(a: NdArray, b: NdArray, c: NdArray) -> NdArray",
-        "summary": "Compute fused elementwise multiply-add a * b + c with 3-way broadcasting.",
+        "summary": "Compute fused elementwise multiply-add a * b + c with 3 way broadcasting.",
         "params": [
             {
                 "name": "a",
@@ -3292,7 +3292,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndAllClose",
         "signature": "func ndAllClose(a: NdArray, b: NdArray, atol: float, rtol: float) -> bool",
-        "summary": "Check whether two equal-shape arrays agree within |a - b| <= atol + rtol * |b|.",
+        "summary": "Check whether 2 equal-shape arrays agree within |a - b| <= atol + rtol * |b|.",
         "params": [
             {
                 "name": "a",
@@ -3660,11 +3660,11 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndSortInsertKeys",
         "signature": "func ndSortInsertKeys(arr: List<int>, lo: int, hi: int) -> nil",
-        "summary": "Insertion sort a slice [lo, hi) of order-preserving 64-bit IEEE-754 float keys in place.",
+        "summary": "Insertion sort a slice [lo, hi) of order-preserving 64 bit IEEE-754 float keys in place.",
         "params": [
             {
                 "name": "arr",
-                "desc": "Mutable list of flipped 64-bit integer float keys."
+                "desc": "Mutable list of flipped 64 bit integer float keys."
             },
             {
                 "name": "lo",
@@ -3688,15 +3688,15 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndRadixPass11",
         "signature": "func ndRadixPass11(src: List<int>, dst: List<int>, lo: int, hi: int, shift: int, cnt: List<int>) -> nil",
-        "summary": "Perform an 11-bit MSB radix scatter pass on [lo, hi) followed by insertion sort on sub-buckets.",
+        "summary": "Perform an 11 bit MSB radix scatter pass on [lo, hi) followed by insertion sort on sub-buckets.",
         "params": [
             {
                 "name": "src",
-                "desc": "Source buffer of flipped 64-bit integer float keys."
+                "desc": "Source buffer of flipped 64 bit integer float keys."
             },
             {
                 "name": "dst",
-                "desc": "Destination buffer of flipped 64-bit integer float keys."
+                "desc": "Destination buffer of flipped 64 bit integer float keys."
             },
             {
                 "name": "lo",
@@ -3708,11 +3708,11 @@ export const REFERENCE_ITEMS = [
             },
             {
                 "name": "shift",
-                "desc": "Bit shift for the 11-bit radix key."
+                "desc": "Bit shift for the 11 bit radix key."
             },
             {
                 "name": "cnt",
-                "desc": "Reusable 2048-entry bucket counter array."
+                "desc": "Reusable 2048 entry bucket counter array."
             }
         ],
         "returns": "",
@@ -3728,7 +3728,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndSortCopy",
         "signature": "func ndSortCopy(vals: List<float>) -> List<float>",
-        "summary": "Return an ascending sorted copy of a List<float> using 2-pass 11-bit IEEE-754 MSB radix sort for large arrays.",
+        "summary": "Return an ascending sorted copy of a List<float> using 2 pass 11 bit IEEE-754 MSB radix sort for large arrays.",
         "params": [
             {
                 "name": "vals",
@@ -3816,7 +3816,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndCov",
         "signature": "func ndCov(x: NdArray, y: NdArray) -> float",
-        "summary": "Compute the unbiased sample covariance between two equal-length arrays.",
+        "summary": "Compute the unbiased sample covariance between 2 equal-length arrays.",
         "params": [
             {
                 "name": "x",
@@ -4153,7 +4153,7 @@ export const REFERENCE_ITEMS = [
                 "desc": "Input NdArray."
             }
         ],
-        "returns": "List of 0-based integer indices sorting a in ascending order.",
+        "returns": "List of 0 based integer indices sorting a in ascending order.",
         "example": "order = ndArgsort(ndVec([30.0, 10.0, 20.0]))",
         "fields": []
     },
@@ -5003,7 +5003,7 @@ export const REFERENCE_ITEMS = [
         "signature": "func NdArray.argsort() -> List<int>",
         "summary": "Fluent ascending argsort wrapper calling ndArgsort(this).",
         "params": [],
-        "returns": "List of 0-based sorting indices.",
+        "returns": "List of 0 based sorting indices.",
         "example": "",
         "fields": []
     },
@@ -5296,7 +5296,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndHistogram2d",
         "signature": "func ndHistogram2d(x: NdArray, y: NdArray, binsX: int, binsY: int) -> Histogram2DResult",
-        "summary": "Compute the bi-dimensional histogram of two equal-length sample vectors, matching NumPy histogram2d.",
+        "summary": "Compute the bi-dimensional histogram of 2 equal-length sample vectors, matching NumPy histogram2d.",
         "params": [
             {
                 "name": "x",
@@ -5740,7 +5740,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndIntersect1d",
         "signature": "func ndIntersect1d(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Find the sorted intersection of two arrays, matching NumPy intersect1d.",
+        "summary": "Find the sorted intersection of 2 arrays, matching NumPy intersect1d.",
         "params": [
             {
                 "name": "a",
@@ -5764,7 +5764,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndUnion1d",
         "signature": "func ndUnion1d(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Find the sorted union of two arrays, matching NumPy union1d.",
+        "summary": "Find the sorted union of 2 arrays, matching NumPy union1d.",
         "params": [
             {
                 "name": "a",
@@ -6230,7 +6230,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndDot",
         "signature": "func ndDot(a: NdArray, b: NdArray) -> float",
-        "summary": "Compute the 8-way unrolled inner (dot) product of two equal-length arrays with zero copy on contiguous inputs.",
+        "summary": "Compute the 8 way unrolled inner (dot) product of 2 equal-length arrays with zero copy on contiguous inputs.",
         "params": [
             {
                 "name": "a",
@@ -6254,7 +6254,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndOuter",
         "signature": "func ndOuter(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Compute the outer product a * b^T of two vectors.",
+        "summary": "Compute the outer product a * b^T of 2 vectors.",
         "params": [
             {
                 "name": "a",
@@ -6278,7 +6278,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndMatvec",
         "signature": "func ndMatvec(a: NdArray, x: NdArray) -> NdArray",
-        "summary": "Multiply a 2D matrix A [m, k] by a vector x [k] using zero-copy 4-row x 4-column unrolling.",
+        "summary": "Multiply a 2D matrix A [m, k] by a vector x [k] using zero-copy 4 row by 4 column unrolling.",
         "params": [
             {
                 "name": "a",
@@ -6346,7 +6346,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndMatmul",
         "signature": "func ndMatmul(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Multiply 1D/2D arrays using row-panel 4-way p-unrolled GEMM. Packs B rows into direct-indexed panels and accumulates each output row in a local contiguous buffer so every inner-loop access uses direct loop-variable indexing (0 bounds checks, full LLVM 18 auto-vectorization).",
+        "summary": "Multiply 1D/2D arrays using row-panel 4 way p-unrolled GEMM. Packs B rows into direct-indexed panels and accumulates each output row in a local contiguous buffer so every inner-loop access uses direct loop-variable indexing (0 bounds checks, full LLVM 18 auto-vectorization).",
         "params": [
             {
                 "name": "a",
@@ -6370,7 +6370,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndMatmulPar",
         "signature": "func ndMatmulPar(a: NdArray, b: NdArray, workers: int) -> NdArray",
-        "summary": "Multiply two 2D matrices across multiple OS threads via up/down flows on shared CMem buffers.",
+        "summary": "Multiply a pair of 2D matrices across multiple OS threads via up/down flows on shared CMem buffers.",
         "params": [
             {
                 "name": "a",
@@ -6422,7 +6422,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndKron",
         "signature": "func ndKron(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Compute the Kronecker product of two 2D matrices.",
+        "summary": "Compute the Kronecker product of a pair of 2D matrices.",
         "params": [
             {
                 "name": "a",
@@ -6890,7 +6890,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "linalgCond",
         "signature": "func linalgCond(a: NdArray) -> float",
-        "summary": "Compute the 2-norm condition number sigma_max / sigma_min of a 2D matrix (clamped at 1e15 when singular).",
+        "summary": "Compute the L2 norm condition number sigma_max / sigma_min of a 2D matrix (clamped at 1e15 when singular).",
         "params": [
             {
                 "name": "a",
@@ -7098,7 +7098,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndInner",
         "signature": "func ndInner(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Compute the inner product of two arrays (1D dot product, or sum-product over last axes for 2D), matching NumPy inner.",
+        "summary": "Compute the inner product of 2 arrays (1D dot product, or sum-product over last axes for 2D), matching NumPy inner.",
         "params": [
             {
                 "name": "a",
@@ -7109,7 +7109,7 @@ export const REFERENCE_ITEMS = [
                 "desc": "Second NdArray with matching trailing dimension."
             }
         ],
-        "returns": "Scalar 1-element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inputs [m, k] and [n, k].",
+        "returns": "Scalar 1 element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inputs [m, k] and [n, k].",
         "example": "",
         "fields": []
     },
@@ -7122,7 +7122,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndVdot",
         "signature": "func ndVdot(a: NdArray, b: NdArray) -> float",
-        "summary": "Compute the flattened vector dot product of two arrays, matching NumPy vdot for real arrays.",
+        "summary": "Compute the flattened vector dot product of 2 arrays, matching NumPy vdot for real arrays.",
         "params": [
             {
                 "name": "a",
@@ -7150,14 +7150,14 @@ export const REFERENCE_ITEMS = [
         "params": [
             {
                 "name": "a",
-                "desc": "3-element 1D NdArray."
+                "desc": "3 element 1D NdArray."
             },
             {
                 "name": "b",
-                "desc": "3-element 1D NdArray."
+                "desc": "3 element 1D NdArray."
             }
         ],
-        "returns": "3-element 1D NdArray equal to a x b.",
+        "returns": "3 element 1D NdArray equal to a x b.",
         "example": "",
         "fields": []
     },
@@ -7198,7 +7198,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndEinsum",
         "signature": "func ndEinsum(subscripts: str, a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Evaluate common Einstein summation contractions on one or two arrays, matching NumPy einsum. Supported subscripts include: \"ij,jk->ik\", \"ij,kj->ik\", \"ji,jk->ik\", \"ij,j->i\", \"i,i->\", \"i,j->ij\", \"ij,ij->ij\", \"ij,ij->\", \"bij,bjk->bik\", \"ii->\", \"ii->i\", \"ij->ji\", \"ij->i\", \"ij->j\".",
+        "summary": "Evaluate common Einstein summation contractions on 1 or 2 arrays, matching NumPy einsum. Supported subscripts include: \"ij,jk->ik\", \"ij,kj->ik\", \"ji,jk->ik\", \"ij,j->i\", \"i,i->\", \"i,j->ij\", \"ij,ij->ij\", \"ij,ij->\", \"bij,bjk->bik\", \"ii->\", \"ii->i\", \"ij->ji\", \"ij->i\", \"ij->j\".",
         "params": [
             {
                 "name": "subscripts",
@@ -7735,7 +7735,7 @@ export const REFERENCE_ITEMS = [
         "params": [
             {
                 "name": "other",
-                "desc": "Right 3-element vector NdArray."
+                "desc": "Right 3 element vector NdArray."
             }
         ],
         "returns": "Cross product 1D NdArray.",
@@ -8029,7 +8029,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "fftRealPacked",
         "signature": "func fftRealPacked(src: List<float>, fullOut: bool) -> ComplexVec",
-        "summary": "Compute a power-of-2 real-input FFT via a single-pass bit-reversed N/2-point complex transform. Cuts butterfly count and working memory in half compared to zero-padded complex FFT.",
+        "summary": "Compute a power-of-2 real-input FFT via a single-pass bit-reversed N/2 point complex transform. Cuts butterfly count and working memory in half compared to zero-padded complex FFT.",
         "params": [
             {
                 "name": "src",
@@ -8121,7 +8121,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "rfft",
         "signature": "func rfft(x: NdArray) -> ComplexVec",
-        "summary": "Compute the one-sided real FFT returning the first n/2 + 1 non-negative frequency bins. Uses an N/2-point real-packed transform for power-of-2 inputs to halve FLOPs and memory.",
+        "summary": "Compute the one-sided real FFT returning the first n/2 + 1 non-negative frequency bins. Uses an N/2 point real-packed transform for power-of-2 inputs to halve FLOPs and memory.",
         "params": [
             {
                 "name": "x",
@@ -8145,7 +8145,7 @@ export const REFERENCE_ITEMS = [
         "params": [
             {
                 "name": "spec",
-                "desc": "One-sided ComplexVec returned by rfft."
+                "desc": "Half-spectrum ComplexVec returned by rfft."
             },
             {
                 "name": "n",
@@ -8209,7 +8209,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndConvolve1D",
         "signature": "func ndConvolve1D(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Compute the full discrete linear 1D convolution of two arrays.",
+        "summary": "Compute the full discrete linear 1D convolution of 2 arrays.",
         "params": [
             {
                 "name": "a",
@@ -8233,7 +8233,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndCorrelate1D",
         "signature": "func ndCorrelate1D(a: NdArray, b: NdArray) -> NdArray",
-        "summary": "Compute the full discrete 1D cross-correlation of two arrays.",
+        "summary": "Compute the full discrete 1D cross-correlation of 2 arrays.",
         "params": [
             {
                 "name": "a",
@@ -8297,7 +8297,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "windowBlackman",
         "signature": "func windowBlackman(n: int) -> NdArray",
-        "summary": "Generate a Blackman three-term window of length n for high side-lobe attenuation.",
+        "summary": "Generate a Blackman 3 term window of length n for high side-lobe attenuation.",
         "params": [
             {
                 "name": "n",
@@ -8443,7 +8443,7 @@ export const REFERENCE_ITEMS = [
                 "desc": "Power-of-2 transform length."
             }
         ],
-        "returns": "Two-element list [twRe, twIm].",
+        "returns": "2 element list [twRe, twIm].",
         "example": "",
         "fields": []
     },
@@ -8728,7 +8728,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "correlate1d",
         "signature": "func correlate1d(a: NdArray, v: NdArray, mode: str = \"full\") -> NdArray",
-        "summary": "Compute 1D cross-correlation of two sequences, matching NumPy correlate.",
+        "summary": "Compute 1D cross-correlation of 2 sequences, matching NumPy correlate.",
         "params": [
             {
                 "name": "a",
@@ -8756,7 +8756,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "ndInterp",
         "signature": "func ndInterp(x: NdArray, xp: NdArray, fp: NdArray) -> NdArray",
-        "summary": "One-dimensional piecewise linear interpolation over monotonically increasing knots, matching NumPy interp.",
+        "summary": "1D piecewise linear interpolation over monotonically increasing knots, matching NumPy interp.",
         "params": [
             {
                 "name": "x",
@@ -8923,7 +8923,7 @@ export const REFERENCE_ITEMS = [
         "kind": "method",
         "name": "ComplexVec.add",
         "signature": "func ComplexVec.add(other: ComplexVec) -> ComplexVec",
-        "summary": "Add two equal-length ComplexVec instances elementwise.",
+        "summary": "Add 2 equal-length ComplexVec instances elementwise.",
         "params": [
             {
                 "name": "other",
@@ -8943,7 +8943,7 @@ export const REFERENCE_ITEMS = [
         "kind": "method",
         "name": "ComplexVec.mul",
         "signature": "func ComplexVec.mul(other: ComplexVec) -> ComplexVec",
-        "summary": "Multiply two equal-length ComplexVec instances elementwise.",
+        "summary": "Multiply 2 equal-length ComplexVec instances elementwise.",
         "params": [
             {
                 "name": "other",
@@ -8963,18 +8963,18 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "rotl64",
         "signature": "func rotl64(x: int, k: int) -> int",
-        "summary": "Perform a portable 64-bit bitwise left rotation without external runtime dependencies.",
+        "summary": "Perform a portable 64 bit bitwise left rotation without external runtime dependencies.",
         "params": [
             {
                 "name": "x",
-                "desc": "64-bit integer value to rotate."
+                "desc": "64 bit integer value to rotate."
             },
             {
                 "name": "k",
                 "desc": "Bit rotation count in [1, 63]."
             }
         ],
-        "returns": "Left-rotated 64-bit integer.",
+        "returns": "Left-rotated 64 bit integer.",
         "example": "",
         "fields": []
     },
@@ -8987,14 +8987,14 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "splitMix64Next",
         "signature": "func splitMix64Next(state: List<int>) -> int",
-        "summary": "Advance a single-element SplitMix64 state and return the next 64-bit pseudo-random integer.",
+        "summary": "Advance a single-element SplitMix64 state and return the next 64 bit pseudo-random integer.",
         "params": [
             {
                 "name": "state",
                 "desc": "Single-element mutable List<int> holding the SplitMix64 counter."
             }
         ],
-        "returns": "Mixed 64-bit integer used for seeding Xoshiro256** lanes.",
+        "returns": "Mixed 64 bit integer used for seeding Xoshiro256** lanes.",
         "example": "",
         "fields": []
     },
@@ -9007,14 +9007,14 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "splitMix64Mix",
         "signature": "func splitMix64Mix(z: int) -> int",
-        "summary": "Advance a 64-bit SplitMix64 scalar state value without heap allocation.",
+        "summary": "Advance a 64 bit SplitMix64 scalar state value without heap allocation.",
         "params": [
             {
                 "name": "z",
-                "desc": "Current 64-bit state value."
+                "desc": "Current 64 bit state value."
             }
         ],
-        "returns": "Mixed 64-bit pseudo-random integer.",
+        "returns": "Mixed 64 bit pseudo-random integer.",
         "example": "",
         "fields": []
     },
@@ -9051,7 +9051,7 @@ export const REFERENCE_ITEMS = [
             },
             {
                 "name": "chunkSeed",
-                "desc": "Deterministic 64-bit seed derived for this worker chunk."
+                "desc": "Deterministic 64 bit seed derived for this worker chunk."
             }
         ],
         "returns": "Number of samples generated.",
@@ -9091,7 +9091,7 @@ export const REFERENCE_ITEMS = [
             },
             {
                 "name": "chunkSeed",
-                "desc": "Deterministic 64-bit seed derived for this worker chunk."
+                "desc": "Deterministic 64 bit seed derived for this worker chunk."
             }
         ],
         "returns": "Number of samples generated.",
@@ -9115,23 +9115,23 @@ export const REFERENCE_ITEMS = [
             },
             {
                 "name": "hz",
-                "desc": "Signed 32-bit integer draw."
+                "desc": "Signed 32 bit integer draw."
             },
             {
                 "name": "kn",
-                "desc": "256-entry Ziggurat integer threshold table."
+                "desc": "256 entry Ziggurat integer threshold table."
             },
             {
                 "name": "wn",
-                "desc": "256-entry Ziggurat width scale table."
+                "desc": "256 entry Ziggurat width scale table."
             },
             {
                 "name": "fn",
-                "desc": "256-entry Ziggurat density table."
+                "desc": "256 entry Ziggurat density table."
             },
             {
                 "name": "st",
-                "desc": "4-element mutable Xoshiro256** state list [s0, s1, s2, s3]."
+                "desc": "4 element mutable Xoshiro256** state list [s0, s1, s2, s3]."
             }
         ],
         "returns": "Exact standard normal sample N(0, 1).",
@@ -9207,7 +9207,7 @@ export const REFERENCE_ITEMS = [
         "params": [
             {
                 "name": "seed",
-                "desc": "64-bit integer seed for reproducible sampling."
+                "desc": "64 bit integer seed for reproducible sampling."
             }
         ],
         "returns": "",
@@ -9223,7 +9223,7 @@ export const REFERENCE_ITEMS = [
         "kind": "method",
         "name": "NumRng.ensureZiggurat",
         "signature": "func NumRng.ensureZiggurat() -> nil",
-        "summary": "Lazily build and cache the 256-entry Marsaglia-Tsang Ziggurat tables on this generator.",
+        "summary": "Lazily build and cache the 256 entry Marsaglia-Tsang Ziggurat tables on this generator.",
         "params": [],
         "returns": "",
         "example": "",
@@ -9238,9 +9238,9 @@ export const REFERENCE_ITEMS = [
         "kind": "method",
         "name": "NumRng.nextInt64",
         "signature": "func NumRng.nextInt64() -> int",
-        "summary": "Generate the next 64-bit signed integer from the Xoshiro256** engine.",
+        "summary": "Generate the next 64 bit signed integer from the Xoshiro256** engine.",
         "params": [],
-        "returns": "Raw 64-bit integer sample.",
+        "returns": "Raw 64 bit integer sample.",
         "example": "",
         "fields": []
     },
@@ -9496,7 +9496,7 @@ export const REFERENCE_ITEMS = [
         "kind": "method",
         "name": "NumRng.beta",
         "signature": "func NumRng.beta(a: float, b: float) -> float",
-        "summary": "Draw a Beta(a, b) sample in [0.0, 1.0] from two independent Gamma draws.",
+        "summary": "Draw a Beta(a, b) sample in [0.0, 1.0] from 2 independent Gamma draws.",
         "params": [
             {
                 "name": "a",
@@ -9644,7 +9644,7 @@ export const REFERENCE_ITEMS = [
         "kind": "method",
         "name": "NumRng.ndRandn",
         "signature": "func NumRng.ndRandn(shape: List<int>) -> NdArray",
-        "summary": "Fill a new NdArray with standard normal N(0, 1) draws via exact 256-layer Marsaglia-Tsang Ziggurat.",
+        "summary": "Fill a new NdArray with standard normal N(0, 1) draws via exact 256 layer Marsaglia-Tsang Ziggurat.",
         "params": [
             {
                 "name": "shape",
@@ -9800,11 +9800,11 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "defaultRng",
         "signature": "func defaultRng(seed: int = 0) -> NumRng",
-        "summary": "Construct a new deterministic random Generator seeded with the given 64-bit integer, matching NumPy default_rng.",
+        "summary": "Construct a new deterministic random Generator seeded with the given 64 bit integer, matching NumPy default_rng.",
         "params": [
             {
                 "name": "seed",
-                "desc": "64-bit integer seed (default 0)."
+                "desc": "64 bit integer seed (default 0)."
             }
         ],
         "returns": "Initialized NumRng generator instance.",
@@ -10100,7 +10100,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "odeRk4",
         "signature": "func odeRk4(f: (float, float) -> float, y0: float, t0: float, t1: float, steps: int) -> NdArray",
-        "summary": "Solve a scalar first-order ODE dy/dt = f(t, y) via classical 4th-order Runge-Kutta (RK4).",
+        "summary": "Solve a scalar first-order ODE dy/dt = f(t, y) via classical 4th order Runge-Kutta (RK4).",
         "params": [
             {
                 "name": "f",
@@ -10807,7 +10807,7 @@ export const REFERENCE_ITEMS = [
                 "desc": "Input NdArray of any rank (copied to contiguous row-major order if needed)."
             }
         ],
-        "returns": "Bytes buffer containing the 64-byte aligned NPY header and raw IEEE 754 float64 payload.",
+        "returns": "Bytes buffer containing the 64 byte aligned NPY header and raw IEEE 754 float64 payload.",
         "example": "buf = npyEncode(ndLinspace(0.0, 1.0, 5))",
         "fields": []
     },
@@ -10935,7 +10935,7 @@ export const REFERENCE_ITEMS = [
                 "desc": "Bytes buffer to checksum."
             }
         ],
-        "returns": "Unsigned 32-bit CRC-32 value stored in int.",
+        "returns": "Unsigned 32 bit CRC-32 value stored in int.",
         "example": "",
         "fields": []
     },
@@ -10948,7 +10948,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "npzPushU16",
         "signature": "func npzPushU16(buf: List<int>, v: int) -> nil",
-        "summary": "Append a 16-bit little-endian unsigned integer to a List<int> byte buffer.",
+        "summary": "Append a 16 bit little-endian unsigned integer to a List<int> byte buffer.",
         "params": [
             {
                 "name": "buf",
@@ -10956,7 +10956,7 @@ export const REFERENCE_ITEMS = [
             },
             {
                 "name": "v",
-                "desc": "Unsigned 16-bit integer."
+                "desc": "Unsigned 16 bit integer."
             }
         ],
         "returns": "",
@@ -10972,7 +10972,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "npzPushU32",
         "signature": "func npzPushU32(buf: List<int>, v: int) -> nil",
-        "summary": "Append a 32-bit little-endian unsigned integer to a List<int> byte buffer.",
+        "summary": "Append a 32 bit little-endian unsigned integer to a List<int> byte buffer.",
         "params": [
             {
                 "name": "buf",
@@ -10980,7 +10980,7 @@ export const REFERENCE_ITEMS = [
             },
             {
                 "name": "v",
-                "desc": "Unsigned 32-bit integer."
+                "desc": "Unsigned 32 bit integer."
             }
         ],
         "returns": "",
@@ -10996,7 +10996,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "npzReadU16",
         "signature": "func npzReadU16(data: Bytes, off: int) -> int",
-        "summary": "Read a 16-bit little-endian unsigned integer from a Bytes buffer.",
+        "summary": "Read a 16 bit little-endian unsigned integer from a Bytes buffer.",
         "params": [
             {
                 "name": "data",
@@ -11020,7 +11020,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "npzReadU32",
         "signature": "func npzReadU32(data: Bytes, off: int) -> int",
-        "summary": "Read a 32-bit little-endian unsigned integer from a Bytes buffer.",
+        "summary": "Read a 32 bit little-endian unsigned integer from a Bytes buffer.",
         "params": [
             {
                 "name": "data",
@@ -11448,7 +11448,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "lazySumAffineClamp",
         "signature": "func lazySumAffineClamp(src: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float",
-        "summary": "Fused branchless 4-way unrolled sum of clamp(x * preA + preB, lo, hi).",
+        "summary": "Fused branchless 4 way unrolled sum of clamp(x * preA + preB, lo, hi).",
         "params": [
             {
                 "name": "src",
@@ -11488,7 +11488,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "lazySumAffineRelu",
         "signature": "func lazySumAffineRelu(src: List<float>, n: int, preA: float, preB: float) -> float",
-        "summary": "Fused branchless 4-way unrolled sum of relu(x * preA + preB).",
+        "summary": "Fused branchless 4 way unrolled sum of relu(x * preA + preB).",
         "params": [
             {
                 "name": "src",
@@ -11520,7 +11520,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "lazySumAffineAddClamp",
         "signature": "func lazySumAffineAddClamp(src: List<float>, od: List<float>, n: int, preA: float, preB: float, lo: float, hi: float) -> float",
-        "summary": "Fused branchless 4-way unrolled sum of clamp(x * preA + preB + y, lo, hi).",
+        "summary": "Fused branchless 4 way unrolled sum of clamp(x * preA + preB + y, lo, hi).",
         "params": [
             {
                 "name": "src",
@@ -12248,7 +12248,7 @@ export const REFERENCE_ITEMS = [
         "kind": "method",
         "name": "LazyArray.sum",
         "signature": "func LazyArray.sum() -> float",
-        "summary": "Compute the sum of the fused pipeline in a single loop with zero NdArray allocations. Algebraically fuses consecutive affine scalar stages, merges clip+relu into a single branchless clamp, and uses 4-way unrolled loops for both pure and binary-operand pipelines. Automatically parallelizes across upflow workers when .parallel(workers) is configured.",
+        "summary": "Compute the sum of the fused pipeline in a single loop with zero NdArray allocations. Algebraically fuses consecutive affine scalar stages, merges clip+relu into a single branchless clamp, and uses 4 way unrolled loops for both pure and binary-operand pipelines. Automatically parallelizes across upflow workers when .parallel(workers) is configured.",
         "params": [],
         "returns": "Scalar sum.",
         "example": "",
@@ -12506,7 +12506,7 @@ export const REFERENCE_ITEMS = [
         "kind": "method",
         "name": "ParallelArray.add",
         "signature": "func ParallelArray.add(other: NdArray) -> NdArray",
-        "summary": "Add two equal-size NdArrays elementwise in parallel across upflow workers.",
+        "summary": "Add 2 equal-size NdArrays elementwise in parallel across upflow workers.",
         "params": [
             {
                 "name": "other",
@@ -12526,7 +12526,7 @@ export const REFERENCE_ITEMS = [
         "kind": "method",
         "name": "ParallelArray.mul",
         "signature": "func ParallelArray.mul(other: NdArray) -> NdArray",
-        "summary": "Multiply two equal-size NdArrays elementwise in parallel across upflow workers.",
+        "summary": "Multiply 2 equal-size NdArrays elementwise in parallel across upflow workers.",
         "params": [
             {
                 "name": "other",

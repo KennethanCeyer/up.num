@@ -5,7 +5,7 @@ import c
 import NdArray, ndZeros, ndEye from ndarray
 import blasIsAvailable, blasMatmul, blasSolve, blasCholesky, blasInv from blas
 
-## Compute the 8-way unrolled inner (dot) product of two equal-length arrays with zero copy on contiguous inputs.
+## Compute the 8 way unrolled inner (dot) product of 2 equal-length arrays with zero copy on contiguous inputs.
 ##
 ## @param a First input NdArray (flattened).
 ## @param b Second input NdArray (flattened, matching a.size).
@@ -39,7 +39,7 @@ func ndDot(a: NdArray, b: NdArray) -> float {
     return acc
 }
 
-## Compute the outer product a * b^T of two vectors.
+## Compute the outer product a * b^T of 2 vectors.
 ##
 ## @param a First vector of length m.
 ## @param b Second vector of length n.
@@ -60,7 +60,7 @@ func ndOuter(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([m, n], out)
 }
 
-## Multiply a 2D matrix A [m, k] by a vector x [k] using zero-copy 4-row x 4-column unrolling.
+## Multiply a 2D matrix A [m, k] by a vector x [k] using zero-copy 4 row by 4 column unrolling.
 ##
 ## @param a 2D matrix NdArray of shape [m, k].
 ## @param x Input vector NdArray of length k.
@@ -134,7 +134,7 @@ func ndGemmStripPtr(pa: Ptr, pb: Ptr, pc: Ptr, r0: int, r1: int, k: int, n: int)
     return r1 - r0
 }
 
-## Multiply 1D/2D arrays using row-panel 4-way p-unrolled GEMM.
+## Multiply 1D/2D arrays using row-panel 4 way p-unrolled GEMM.
 ##
 ## Packs B rows into direct-indexed panels and accumulates each output row in a
 ## local contiguous buffer so every inner-loop access uses direct loop-variable
@@ -176,7 +176,7 @@ func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
         for j in range(n) { row[j] = bd[bBase + j] }
         bRows.push(row)
     }
-    # Process 2 rows of C at once with 4-way p-unrolling (cuts B cache traffic in half)
+    # Process 2 rows of C at once with 4 way p-unrolling (cuts B cache traffic in half)
     rowC0 = listFill(n, 0.0)
     rowC1 = listFill(n, 0.0)
     i = 0
@@ -263,7 +263,7 @@ func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([m, n], out)
 }
 
-## Multiply two 2D matrices across multiple OS threads via up/down flows on shared CMem buffers.
+## Multiply a pair of 2D matrices across multiple OS threads via up/down flows on shared CMem buffers.
 ##
 ## @param a Left 2D matrix [m, k].
 ## @param b Right 2D matrix [k, n].
@@ -339,7 +339,7 @@ func ndBmm(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([batch, m, n], out)
 }
 
-## Compute the Kronecker product of two 2D matrices.
+## Compute the Kronecker product of a pair of 2D matrices.
 ##
 ## @param a First 2D matrix [m1, n1].
 ## @param b Second 2D matrix [m2, n2].
@@ -984,7 +984,7 @@ func linalgMatrixRank(a: NdArray, tol: float) -> int {
     return r
 }
 
-## Compute the 2-norm condition number sigma_max / sigma_min of a 2D matrix (clamped at 1e15 when singular).
+## Compute the L2 norm condition number sigma_max / sigma_min of a 2D matrix (clamped at 1e15 when singular).
 ##
 ## @param a Input 2D matrix.
 ## @return Scalar condition number.
@@ -1117,11 +1117,11 @@ func powerIteration(a: NdArray, tol: float, maxIter: int) -> PowerIterResult {
     return PowerIterResult(lam, vec, iters)
 }
 
-## Compute the inner product of two arrays (1D dot product, or sum-product over last axes for 2D), matching NumPy inner.
+## Compute the inner product of 2 arrays (1D dot product, or sum-product over last axes for 2D), matching NumPy inner.
 ##
 ## @param a First NdArray.
 ## @param b Second NdArray with matching trailing dimension.
-## @return Scalar 1-element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inputs [m, k] and [n, k].
+## @return Scalar 1 element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inputs [m, k] and [n, k].
 func ndInner(a: NdArray, b: NdArray) -> NdArray {
     if a.ndim() == 1 && b.ndim() == 1 {
         return NdArray([1], [ndDot(a, b)])
@@ -1132,7 +1132,7 @@ func ndInner(a: NdArray, b: NdArray) -> NdArray {
     throw Error("ndInner supports 1D or 2D arrays")
 }
 
-## Compute the flattened vector dot product of two arrays, matching NumPy vdot for real arrays.
+## Compute the flattened vector dot product of 2 arrays, matching NumPy vdot for real arrays.
 ##
 ## @param a First NdArray.
 ## @param b Second NdArray.
@@ -1143,9 +1143,9 @@ func ndVdot(a: NdArray, b: NdArray) -> float {
 
 ## Compute the 3D vector cross product a x b, matching NumPy cross.
 ##
-## @param a 3-element 1D NdArray.
-## @param b 3-element 1D NdArray.
-## @return 3-element 1D NdArray equal to a x b.
+## @param a 3 element 1D NdArray.
+## @param b 3 element 1D NdArray.
+## @return 3 element 1D NdArray equal to a x b.
 func ndCross(a: NdArray, b: NdArray) -> NdArray {
     aa = a.flatten()
     bb = b.flatten()
@@ -1205,7 +1205,7 @@ func ndTensordot(a: NdArray, b: NdArray, axes: int = 1) -> NdArray {
     return prod.reshape(outShape)
 }
 
-## Evaluate common Einstein summation contractions on one or two arrays, matching NumPy einsum.
+## Evaluate common Einstein summation contractions on 1 or 2 arrays, matching NumPy einsum.
 ##
 ## Supported subscripts include: "ij,jk->ik", "ij,kj->ik", "ji,jk->ik", "ij,j->i",
 ## "i,i->", "i,j->ij", "ij,ij->ij", "ij,ij->", "bij,bjk->bik", "ii->", "ii->i", "ij->ji", "ij->i", "ij->j".
@@ -1578,7 +1578,7 @@ func NdArray.inner(other: NdArray) -> NdArray => ndInner(this, other)
 
 ## Fluent 3D cross product receiver calling ndCross(this, other).
 ##
-## @param other Right 3-element vector NdArray.
+## @param other Right 3 element vector NdArray.
 ## @return Cross product 1D NdArray.
 func NdArray.cross(other: NdArray) -> NdArray => ndCross(this, other)
 

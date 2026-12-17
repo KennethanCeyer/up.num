@@ -58,7 +58,7 @@ export func getRouteMeta(route) {
     if p === "/examples" {
         return {
             title: "Examples | up.num",
-            description: "Six runnable numerical computing demos with real computed charts and stdout outputs."
+            description: "6 runnable numerical computing demos with real computed charts and stdout outputs."
         }
     }
     if p === "/playground" {
@@ -81,7 +81,7 @@ export func getRouteMeta(route) {
     }
     return {
         title: "up.num | Numerical Computing for up",
-        description: "N-dimensional broadcasting arrays, cache-blocked linear algebra, Cooley-Tukey FFT, statistics, ODE solvers, CSR sparse matrices, and NumPy .npy I/O compiled natively with LLVM 18."
+        description: "Array computing, linear algebra, FFT, statistics, ODE solvers, sparse matrices, and NumPy .npy I/O compiled natively for up with LLVM 18."
     }
 }
 
@@ -108,7 +108,7 @@ export func App({ initialPath }) {
         return buildDocsSearchIndex({
             pages: [
                 { id: "pg-home", title: "Home", excerpt: "Overview, live terminal demo, and benchmark highlights.", keywords: "up.num home install quickstart", path: "/", icon: "ri-home-4-line" },
-                { id: "pg-examples", title: "Examples Gallery", excerpt: "Six runnable up.num + up.plot numerical demos with real outputs.", keywords: "examples up.plot svd fft ode spline sparse npy", path: "/examples", icon: "ri-gallery-line" },
+                { id: "pg-examples", title: "Examples Gallery", excerpt: "6 runnable up.num + up.plot numerical demos with real outputs.", keywords: "examples up.plot svd fft ode spline sparse npy", path: "/examples", icon: "ri-gallery-line" },
                 { id: "pg-play", title: "Interactive Playground", excerpt: "Explore Matrix SVD, FFT spectra, and RK4 ODE trajectories live.", keywords: "playground matrix svd fft ode rk4", path: "/playground", icon: "ri-sliders-line" },
                 { id: "pg-ref", title: "API Reference", excerpt: "Search all " + String(REFERENCE_STATS.totalSymbols) + " documented up.num symbols across " + String(REFERENCE_STATS.moduleCount) + " modules.", keywords: "api reference functions classes", path: "/reference", icon: "ri-code-s-slash-line" },
                 { id: "pg-bench", title: "Benchmarks", excerpt: "Measured up.num -O3 vs C++20, Rust, Go, and Java 21 charts and tables.", keywords: "benchmarks gemm fft sparse lu cpp rust go java", path: "/benchmarks", icon: "ri-bar-chart-horizontal-line" }
