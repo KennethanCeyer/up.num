@@ -645,28 +645,14 @@ func ndAll(a: NdArray) -> bool {
     return true
 }
 
-## Sum all elements of an NdArray.
+## Sum all elements of an NdArray via pure-up accel_simd 16-wide <4 x double> SIMD reduction.
 ##
 ## @param a Input NdArray.
 ## @return Scalar sum.
 func ndSum(a: NdArray) -> float {
     c = a.asContiguous()
-    d = c.data
-    n = c.size
-    s0 = 0.0; s1 = 0.0; s2 = 0.0; s3 = 0.0
-    s4 = 0.0; s5 = 0.0; s6 = 0.0; s7 = 0.0
-    i = 0
-    while i + 7 < n {
-        s0 += d[i]; s1 += d[i + 1]; s2 += d[i + 2]; s3 += d[i + 3]
-        s4 += d[i + 4]; s5 += d[i + 5]; s6 += d[i + 6]; s7 += d[i + 7]
-        i += 8
-    }
-    s = ((s0 + s1) + (s2 + s3)) + ((s4 + s5) + (s6 + s7))
-    while i < n {
-        s += d[i]
-        i += 1
-    }
-    return s
+    if c.size == 0 { return 0.0 }
+    return c.data.sum()
 }
 
 ## Multiply all elements of an NdArray.
@@ -862,67 +848,52 @@ func ndNorm(a: NdArray) -> float {
     return sqrt(s)
 }
 
-## Insertion sort a slice [lo, hi) of order-preserving 64 bit IEEE-754 float keys in place.
+## Sort a float64 subrange [lo0, hi0] in place via iterative median-of-3 quicksort with insertion-sort tail.
 ##
-## @param arr Mutable list of flipped 64 bit integer float keys.
-## @param lo Inclusive start index.
-## @param hi Exclusive end index.
-func ndSortInsertKeys(arr: List<int>, lo: int, hi: int) {
-    for i in range(lo + 1, hi) {
-        key = arr[i]
-        j = i - 1
-        while j >= lo && arr[j] > key {
-            arr[j + 1] = arr[j]
-            j -= 1
-        }
-        arr[j + 1] = key
-    }
-}
-
-## Perform an 11 bit MSB radix scatter pass on [lo, hi) followed by insertion sort on sub-buckets.
-##
-## @param src Source buffer of flipped 64 bit integer float keys.
-## @param dst Destination buffer of flipped 64 bit integer float keys.
-## @param lo Inclusive start index.
-## @param hi Exclusive end index.
-## @param shift Bit shift for the 11 bit radix key.
-## @param cnt Reusable 2048 entry bucket counter array.
-func ndRadixPass11(src: List<int>, dst: List<int>, lo: int, hi: int, shift: int, cnt: List<int>) {
-    for b in range(2048) { cnt[b] = 0 }
-    for i in range(lo, hi) {
-        b = (src[i] >> shift) & 2047
-        cnt[b] = cnt[b] + 1
-    }
-    off = lo
-    for b in range(2048) {
-        cv = cnt[b]
-        cnt[b] = off
-        off += cv
-    }
-    for i in range(lo, hi) {
-        k = src[i]
-        b = (k >> shift) & 2047
-        p = cnt[b]
-        cnt[b] = p + 1
-        dst[p] = k
-    }
-    prev = lo
-    for b in range(2048) {
-        end = cnt[b]
-        sz = end - prev
-        if sz > 1 {
-            if sz <= 64 || shift < 11 {
-                ndSortInsertKeys(dst, prev, end)
+## @param a Mutable list of float64 values.
+## @param lo0 Inclusive start index.
+## @param hi0 Inclusive end index.
+func ndSortQsortRange(a: List<float>, lo0: int, hi0: int) {
+    stLo = listFill(64, 0)
+    stHi = listFill(64, 0)
+    stLo[0] = lo0; stHi[0] = hi0; top = 1
+    while top > 0 {
+        top -= 1
+        lo = stLo[top]; hi = stHi[top]
+        while hi - lo > 24 {
+            mid = (lo + hi) >> 1
+            aLo = a[lo]; aMid = a[mid]; aHi = a[hi]
+            if aMid < aLo { a[lo] = aMid; a[mid] = aLo; t = aLo; aLo = aMid; aMid = t }
+            if aHi < aMid {
+                a[mid] = aHi; a[hi] = aMid; t = aMid; aMid = aHi; aHi = t
+                if aMid < aLo { a[lo] = aMid; a[mid] = aLo }
+            }
+            piv = a[mid]
+            i = lo; j = hi
+            while true {
+                while a[i] < piv { i += 1 }
+                while a[j] > piv { j -= 1 }
+                if i >= j { break }
+                t = a[i]; a[i] = a[j]; a[j] = t
+                i += 1; j -= 1
+            }
+            if j - lo < hi - j {
+                if j + 1 < hi { stLo[top] = j + 1; stHi[top] = hi; top += 1 }
+                hi = j
             } else {
-                for i in range(prev, end) { src[i] = dst[i] }
-                ndRadixPass11(src, dst, prev, end, shift - 11, cnt)
+                if lo < j { stLo[top] = lo; stHi[top] = j; top += 1 }
+                lo = j + 1
             }
         }
-        prev = end
+        for i in range(lo + 1, hi + 1) {
+            key = a[i]; j = i - 1
+            while j >= lo && a[j] > key { a[j + 1] = a[j]; j -= 1 }
+            a[j + 1] = key
+        }
     }
 }
 
-## Return an ascending sorted copy of a List<float> using 2 pass 11 bit IEEE-754 MSB radix sort for large arrays.
+## Return an ascending sorted copy of a List<float> via L2-friendly bucket scatter + median-of-3 quicksort/insertion sort.
 ##
 ## @param vals Input list of floats.
 ## @return New sorted List<float>.
@@ -933,57 +904,54 @@ func ndSortCopy(vals: List<float>) -> List<float> {
         out.sort()
         return out
     }
-    mem = c.alloc(n * 8)
-    pm = mem.ptr()
-    keys = listFill(n, 0)
-    tmp = listFill(n, 0)
-    signBit = -9223372036854775807 - 1
-    for i in range(n) { pm.writeF64(i * 8, vals[i]) }
-    cnt1 = listFill(2048, 0)
-    for i in range(n) {
-        u = pm.readI64(i * 8)
-        k = 0
-        if u < 0 { k = ~u } else { k = u ^ signBit }
-        keys[i] = k
-        b = (k >> 53) & 2047
-        cnt1[b] = cnt1[b] + 1
+    mn = vals[0]; mx = vals[0]
+    for i in range(1, n) {
+        v = vals[i]
+        if v < mn { mn = v }
+        if v > mx { mx = v }
     }
-    starts = listFill(2048, 0)
+    if mx <= mn { return vals.clone() }
+    nb = n >> 3
+    if nb < 256 { nb = 256 }
+    if nb > 16384 { nb = 16384 }
+    scale = float(nb - 1) * (1.0 - 1e-12) / (mx - mn)
+    cnt = listFill(nb, 0)
+    for i in range(n) {
+        b = int((vals[i] - mn) * scale)
+        cnt[b] += 1
+    }
     off = 0
-    for b in range(2048) {
-        starts[b] = off
-        cv = cnt1[b]
-        cnt1[b] = off
+    for b in range(nb) {
+        cv = cnt[b]
+        cnt[b] = off
         off += cv
     }
-    for i in range(n) {
-        k = keys[i]
-        b = (k >> 53) & 2047
-        p = cnt1[b]
-        cnt1[b] = p + 1
-        tmp[p] = k
-    }
-    cnt2 = listFill(2048, 0)
-    for b in range(2048) {
-        lo = starts[b]
-        hi = cnt1[b]
-        sz = hi - lo
-        if sz == 0 { continue }
-        if sz <= 32 {
-            for i in range(lo, hi) { keys[i] = tmp[i] }
-            if sz > 1 { ndSortInsertKeys(keys, lo, hi) }
-        } else {
-            ndRadixPass11(tmp, keys, lo, hi, 42, cnt2)
-        }
-    }
-    for i in range(n) {
-        k = keys[i]
-        u = 0
-        if k >= 0 { u = ~k } else { u = k ^ signBit }
-        pm.writeI64(i * 8, u)
-    }
     out = listFill(n, 0.0)
-    for i in range(n) { out[i] = pm.readF64(i * 8) }
+    for i in range(n) {
+        v = vals[i]
+        b = int((v - mn) * scale)
+        p = cnt[b]
+        cnt[b] = p + 1
+        out[p] = v
+    }
+    prev = 0
+    for b in range(nb) {
+        end = cnt[b]
+        sz = end - prev
+        if sz == 2 {
+            a0 = out[prev]; a1 = out[prev + 1]
+            if a0 > a1 { out[prev] = a1; out[prev + 1] = a0 }
+        } else if sz > 32 {
+            ndSortQsortRange(out, prev, end - 1)
+        } else if sz > 2 {
+            for i in range(prev + 1, end) {
+                key = out[i]; j = i - 1
+                while j >= prev && out[j] > key { out[j + 1] = out[j]; j -= 1 }
+                out[j + 1] = key
+            }
+        }
+        prev = end
+    }
     return out
 }
 

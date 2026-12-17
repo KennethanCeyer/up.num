@@ -880,6 +880,34 @@ export const BENCH_PURE_UP = {
     }
 }
 
+export const BENCH_VS_NUMPY_22 = {
+    "env": "Intel Xeon @ 2.20 GHz (4 vCPU, OPENBLAS_NUM_THREADS=1, up 0.3.0 -O3, NumPy 2.5.5)",
+    "rows": [
+        { "id": "gemm_128", "label": "Dense GEMM 128x128", "pure": 0.339, "blas": 0.128, "numpy": 0.128, "speedup": "1.00x" },
+        { "id": "gemm_256", "label": "Dense GEMM 256x256", "pure": 2.174, "blas": 0.978, "numpy": 0.980, "speedup": "1.00x" },
+        { "id": "gemm_512", "label": "Dense GEMM 512x512", "pure": 25.600, "blas": 8.149, "numpy": 7.952, "speedup": "0.98x" },
+        { "id": "lu_solve_256", "label": "LU Solve 256x256", "pure": 1.644, "blas": 0.726, "numpy": 0.786, "speedup": "1.08x" },
+        { "id": "inv_256", "label": "Matrix Inverse 256x256", "pure": 6.053, "blas": 2.625, "numpy": 2.778, "speedup": "1.06x" },
+        { "id": "det_256", "label": "Determinant 256x256", "pure": 1.535, "blas": 0.683, "numpy": 0.759, "speedup": "1.11x" },
+        { "id": "cholesky_256", "label": "Cholesky 256x256", "pure": 1.167, "blas": 0.365, "numpy": 0.577, "speedup": "1.58x" },
+        { "id": "qr_128", "label": "Householder QR 128x128", "pure": 1.143, "blas": 1.152, "numpy": 1.105, "speedup": "0.97x" },
+        { "id": "svd_64", "label": "Thin SVD 64x64", "pure": 0.743, "blas": 0.668, "numpy": 0.783, "speedup": "1.17x" },
+        { "id": "eigh_64", "label": "Symmetric Eigh 64x64", "pure": 0.495, "blas": 0.519, "numpy": 0.503, "speedup": "1.02x" },
+        { "id": "matvec_1024", "label": "Matrix-Vector 1024x1024", "pure": 0.565, "blas": 0.422, "numpy": 0.387, "speedup": "0.92x" },
+        { "id": "dot_1m", "label": "Dot Product 1M", "pure": 0.899, "blas": 1.004, "numpy": 0.850, "speedup": "0.95x" },
+        { "id": "sum_1m", "label": "Sum Reduction 1M", "pure": 0.362, "blas": 0.385, "numpy": 0.413, "speedup": "1.14x" },
+        { "id": "bcast_add_sum_500k", "label": "Broadcast Add + Sum 500K", "pure": 0.160, "blas": 0.180, "numpy": 0.890, "speedup": "5.56x" },
+        { "id": "chain_5op_1m", "label": "Fused 5-Op Chain 1M", "pure": 2.208, "blas": 2.231, "numpy": 12.017, "speedup": "5.44x" },
+        { "id": "fft_16k", "label": "1D FFT 16,384", "pure": 0.177, "blas": 0.169, "numpy": 0.335, "speedup": "1.98x" },
+        { "id": "fft_65k", "label": "1D FFT 65,536", "pure": 0.780, "blas": 0.798, "numpy": 1.715, "speedup": "2.20x" },
+        { "id": "rfft_65k", "label": "1D Real FFT 65,536", "pure": 0.698, "blas": 0.708, "numpy": 0.732, "speedup": "1.05x" },
+        { "id": "fft2_64", "label": "2D FFT 64x64", "pure": 0.065, "blas": 0.065, "numpy": 0.072, "speedup": "1.10x" },
+        { "id": "fft2_256", "label": "2D FFT 256x256", "pure": 1.487, "blas": 1.667, "numpy": 1.094, "speedup": "0.74x" },
+        { "id": "sort_100k", "label": "Float64 Sort 100K", "pure": 2.833, "blas": 2.824, "numpy": 1.286, "speedup": "0.46x" },
+        { "id": "rng_normal_1m", "label": "Ziggurat Normal RNG 1M", "pure": 7.042, "blas": 7.116, "numpy": 15.014, "speedup": "2.13x" }
+    ]
+}
+
 export const BENCH_META = {
     "package": "up.num",
     "headline": "up.num vs. NumPy, SciPy, C++ Eigen/OpenBLAS/FFTW3, and Rust faer/ndarray on GCP n2-standard-8",

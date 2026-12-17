@@ -35,14 +35,13 @@ jobs:
         with:
           path: pkg
 
-      - name: Checkout up leak-check harness & musl builder (Linux only)
-        if: matrix.coverage_gate
+      - name: Checkout up HEAD (bootstrap 0.3.0 primitives, leak-check harness & musl builder)
         uses: actions/checkout@v4
         with:
           repository: KennethanCeyer/up
           path: up
 
-      - name: Install standalone up v0.2.0+ toolchain (Unix)
+      - name: Install standalone up toolchain & ensure 0.3.0+ primitives (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
@@ -57,6 +56,7 @@ jobs:
           else
             if printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"; then
               echo "UP_BACKEND=embedded" >> "$GITHUB_ENV"
+              export UP_BACKEND=embedded
             else
               echo "macOS runner using driver backend; installing Zig 0.13.0 for native arm64 linking"
               mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
@@ -66,8 +66,19 @@ jobs:
               "$HOME/.local/bin/zig" version
             fi
           fi
+          # If released binary is still 0.2.x (pre-List.cPtr / accel_simd), bootstrap up 0.3.0 from HEAD
+          if ! grep -q "up_c_list_ptr" "$HOME/.local/share/up/runtime/c_interop.ll" 2>/dev/null; then
+            echo "Bootstrapping up HEAD (0.3.0+ List.cPtr & accel_simd primitives)..."
+            UP_NO_AUTO_DISPATCH=1 UP_RUNTIME_DIR="$PWD/up/runtime" up build -O0 --no-cache -o "${RUNNER_TEMP:-/tmp}/up-head" up/src/main.up
+            chmod +x "${RUNNER_TEMP:-/tmp}/up-head"
+            cp -f "${RUNNER_TEMP:-/tmp}/up-head" "$HOME/.local/bin/up"
+            mkdir -p "$HOME/.local/share/up/runtime"
+            cp -Rf up/runtime/. "$HOME/.local/share/up/runtime/"
+          fi
+          echo "UP_NO_AUTO_DISPATCH=1" >> "$GITHUB_ENV"
+          UP_NO_AUTO_DISPATCH=1 up version --verbose
 
-      - name: Install standalone up v0.2.0+ toolchain (Windows, zero Zig required)
+      - name: Install standalone up toolchain & ensure 0.3.0+ primitives (Windows, zero Zig required)
         if: runner.os == 'Windows'
         shell: pwsh
         env:
@@ -78,12 +89,31 @@ jobs:
           Invoke-WebRequest -Uri "https://raw.githubusercontent.com/KennethanCeyer/up/main/install.ps1" -OutFile $Script -UseBasicParsing
           pwsh -NoProfile -File $Script
           $UpBinDir = Join-Path $env:LOCALAPPDATA "up\bin"
+          $UpRtDir = Join-Path $env:LOCALAPPDATA "up\share\up\runtime"
           Add-Content -Path $env:GITHUB_PATH -Value $UpBinDir
-          $ver = & (Join-Path $UpBinDir "up.exe") version --verbose
+          $UpExe = Join-Path $UpBinDir "up.exe"
+          $ver = & $UpExe version --verbose
           Write-Host ($ver -join "`n")
           if (($ver -join "`n") -notmatch "libLLVM 18 in-process") {
             throw "Expected embedded libLLVM 18 backend on Windows"
           }
+          $cInterop = Join-Path $UpRtDir "c_interop.ll"
+          $hasCptr = (Test-Path $cInterop) -and (Select-String -Path $cInterop -Pattern "up_c_list_ptr" -Quiet)
+          if (-not $hasCptr) {
+            Write-Host "Bootstrapping up HEAD (0.3.0+ List.cPtr & accel_simd primitives) on Windows..."
+            $env:UP_NO_AUTO_DISPATCH = "1"
+            $env:UP_BACKEND = "embedded"
+            $env:UP_RUNTIME_DIR = (Join-Path $PWD "up\runtime")
+            $UpHead = Join-Path $env:RUNNER_TEMP "up-head.exe"
+            & $UpExe build -O0 --no-cache -o $UpHead "up\src\main.up"
+            if ($LASTEXITCODE -ne 0) { throw "Failed to bootstrap up-head.exe (exit $LASTEXITCODE)" }
+            Copy-Item -Force $UpHead $UpExe
+            New-Item -ItemType Directory -Force -Path $UpRtDir | Out-Null
+            Copy-Item -Recurse -Force "up\runtime\*" $UpRtDir
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "UP_NO_AUTO_DISPATCH=1"
+          $env:UP_NO_AUTO_DISPATCH = "1"
+          & $UpExe version --verbose
 
       - name: Check 100% docstring coverage and API reference sync
         if: matrix.coverage_gate
@@ -99,7 +129,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          UP_BACKEND=embedded node scripts/verify-snippets.mjs
+          UP_NO_AUTO_DISPATCH=1 UP_BACKEND=embedded node scripts/verify-snippets.mjs
 
       - name: Verify all 6 up.num + up.plot examples (-O3) and website sync
         if: matrix.coverage_gate
@@ -107,10 +137,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Bootstrap up HEAD (includes keyword-leading dotted package import fixes 1b23005 + 2034555)
-          UP_NO_AUTO_DISPATCH=1 UP_BACKEND=embedded UP_RUNTIME_DIR="$PWD/../up/runtime" up build -O0 --no-cache -o "${RUNNER_TEMP:-/tmp}/up-head" ../up/src/main.up
-          chmod +x "${RUNNER_TEMP:-/tmp}/up-head"
-          UP_NO_AUTO_DISPATCH=1 UP_BIN="${RUNNER_TEMP:-/tmp}/up-head" UP_BACKEND=embedded UP_RUNTIME_DIR="$PWD/../up/runtime" node scripts/sync-examples.mjs --run --check
+          UP_NO_AUTO_DISPATCH=1 UP_BACKEND=embedded node scripts/sync-examples.mjs --run --check
 
       - name: Run full test suite with coverage gate (>= 95%) (Linux standalone)
         if: matrix.coverage_gate
@@ -118,7 +145,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          UP_BACKEND=embedded up test --coverage --min-coverage 95 --no-cache tests/
+          UP_NO_AUTO_DISPATCH=1 UP_BACKEND=embedded up test --coverage --min-coverage 95 --no-cache tests/
 
       - name: Install Zig 0.13.0 for Linux 0-byte malloc leak wrapper & Alpine musl artifact
         if: matrix.coverage_gate
@@ -137,7 +164,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/num_test.up
+          OPT=0 UP_NO_AUTO_DISPATCH=1 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/num_test.up
 
       - name: Run full test suite with coverage gate (>= 95%) (macOS)
         if: runner.os == 'macOS'
@@ -145,7 +172,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          up test --coverage --min-coverage 95 --no-cache tests/
+          UP_NO_AUTO_DISPATCH=1 up test --coverage --min-coverage 95 --no-cache tests/
 
       - name: Run full test suite with coverage gate (>= 95%) (Windows standalone)
         if: runner.os == 'Windows'
@@ -153,6 +180,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $env:UP_NO_AUTO_DISPATCH = "1"
           $env:UP_BACKEND = "embedded"
           & up.exe test --coverage --min-coverage 95 --no-cache tests/
           if ($LASTEXITCODE -ne 0) { throw "up.num test suite failed on Windows (exit $LASTEXITCODE)" }
@@ -164,6 +192,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP:-/tmp}/up-musl-art"
+          export UP_NO_AUTO_DISPATCH=1
           export UP_RUNTIME_DIR="$PWD/runtime"
           "$HOME/.local/bin/up" build -O2 --no-cache --target x86_64-linux-musl -o "${RUNNER_TEMP:-/tmp}/up-musl-art/up-musl" src/main.up
           chmod +x "${RUNNER_TEMP:-/tmp}/up-musl-art/up-musl"
@@ -233,8 +262,7 @@ jobs:
         with:
           path: pkg
 
-      - name: Checkout up runtime (Alpine musl only)
-        if: matrix.musl
+      - name: Checkout up HEAD runtime & compiler source
         uses: actions/checkout@v4
         with:
           repository: KennethanCeyer/up
@@ -263,6 +291,7 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.local/bin:$PATH"
+          export UP_NO_AUTO_DISPATCH=1
           if [ "${{ matrix.musl }}" = "true" ]; then
             export UP_RUNTIME_DIR="$PWD/up/runtime"
             chmod +x /tmp/up-musl-boot/up-musl
@@ -280,6 +309,13 @@ jobs:
                 | tar -xJ -C "$HOME/.local/opt"
               ln -sf "$HOME/.local/opt/zig-linux-x86_64-0.13.0/zig" "$HOME/.local/bin/zig"
               "$HOME/.local/bin/zig" version
+            fi
+            if ! grep -q "up_c_list_ptr" "$HOME/.local/share/up/runtime/c_interop.ll" 2>/dev/null; then
+              UP_RUNTIME_DIR="$PWD/up/runtime" up build -O0 --no-cache -o /tmp/up-head up/src/main.up
+              chmod +x /tmp/up-head
+              cp -f /tmp/up-head "$HOME/.local/bin/up"
+              mkdir -p "$HOME/.local/share/up/runtime"
+              cp -Rf up/runtime/. "$HOME/.local/share/up/runtime/"
             fi
           fi
           chmod +x "$HOME/.local/bin/up"

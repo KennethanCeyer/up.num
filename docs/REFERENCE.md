@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 666 exported symbols across 13 modules.
+Complete API reference for `up.num` covering 670 exported symbols across 13 modules.
 
 ## Modules
 
@@ -8,8 +8,8 @@ Complete API reference for `up.num` covering 666 exported symbols across 13 modu
 | --- | --- | ---: | --- |
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
 | [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 98 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
-| [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 167 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
-| [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 22 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
+| [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 166 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
+| [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 27 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
 | [Linear Algebra](#linalg) | `src/linalg.up` | 75 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
 | [FFT and Spectral Analysis](#fft) | `src/fft.up` | 57 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
 | [Random Number Generation](#random) | `src/random.up` | 43 | Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
@@ -2006,7 +2006,7 @@ Returns: Boolean reduction result.
 func ndSum(a: NdArray) -> float
 ```
 
-Sum all elements of an NdArray.
+Sum all elements of an NdArray via pure-up accel_simd 16-wide <4 x double> SIMD reduction.
 
 Parameters:
 - `a`: Input NdArray.
@@ -2186,34 +2186,18 @@ Parameters:
 
 Returns: Scalar L2 norm.
 
-### `ndSortInsertKeys`
+### `ndSortQsortRange`
 
 ```up
-func ndSortInsertKeys(arr: List<int>, lo: int, hi: int) -> nil
+func ndSortQsortRange(a: List<float>, lo0: int, hi0: int) -> nil
 ```
 
-Insertion sort a slice [lo, hi) of order-preserving 64 bit IEEE-754 float keys in place.
+Sort a float64 subrange [lo0, hi0] in place via iterative median-of-3 quicksort with insertion-sort tail.
 
 Parameters:
-- `arr`: Mutable list of flipped 64 bit integer float keys.
-- `lo`: Inclusive start index.
-- `hi`: Exclusive end index.
-
-### `ndRadixPass11`
-
-```up
-func ndRadixPass11(src: List<int>, dst: List<int>, lo: int, hi: int, shift: int, cnt: List<int>) -> nil
-```
-
-Perform an 11 bit MSB radix scatter pass on [lo, hi) followed by insertion sort on sub-buckets.
-
-Parameters:
-- `src`: Source buffer of flipped 64 bit integer float keys.
-- `dst`: Destination buffer of flipped 64 bit integer float keys.
-- `lo`: Inclusive start index.
-- `hi`: Exclusive end index.
-- `shift`: Bit shift for the 11 bit radix key.
-- `cnt`: Reusable 2048 entry bucket counter array.
+- `a`: Mutable list of float64 values.
+- `lo0`: Inclusive start index.
+- `hi0`: Inclusive end index.
 
 ### `ndSortCopy`
 
@@ -2221,7 +2205,7 @@ Parameters:
 func ndSortCopy(vals: List<float>) -> List<float>
 ```
 
-Return an ascending sorted copy of a List<float> using 2 pass 11 bit IEEE-754 MSB radix sort for large arrays.
+Return an ascending sorted copy of a List<float> via L2-friendly bucket scatter + median-of-3 quicksort/insertion sort.
 
 Parameters:
 - `vals`: Input list of floats.
@@ -3544,37 +3528,37 @@ func extScipyDgemm64(order: int32, ta: int32, tb: int32, m: int64, n: int64, k: 
 
 External ILP64 scipy-openblas64 double-precision GEMM binding (scipy_cblas_dgemm64_).
 
-### `extLapackDgesv`
+### `extCblasDgemv`
 
 ```up
-func extLapackDgesv(n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
+func extCblasDgemv(order: int32, ta: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, x: Ptr, incx: int32, beta: float64, y: Ptr, incy: int32) -> nil
 ```
 
-External LP64 LAPACK linear system solver binding (dgesv_).
+External LP64 CBLAS double-precision matrix-vector product binding (cblas_dgemv).
 
-### `extScipyDgesv64`
+### `extScipyDgemv64`
 
 ```up
-func extScipyDgesv64(n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
+func extScipyDgemv64(order: int32, ta: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, x: Ptr, incx: int64, beta: float64, y: Ptr, incy: int64) -> nil
 ```
 
-External ILP64 scipy-openblas64 LAPACK linear system solver binding (scipy_dgesv_64_).
+External ILP64 scipy-openblas64 double-precision matrix-vector product binding (scipy_cblas_dgemv64_).
 
-### `extLapackDpotrf`
+### `extCblasDdot`
 
 ```up
-func extLapackDpotrf(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
+func extCblasDdot(n: int32, x: Ptr, incx: int32, y: Ptr, incy: int32) -> float64
 ```
 
-External LP64 LAPACK Cholesky factorization binding (dpotrf_).
+External LP64 CBLAS double-precision dot product binding (cblas_ddot).
 
-### `extScipyDpotrf64`
+### `extScipyDdot64`
 
 ```up
-func extScipyDpotrf64(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
+func extScipyDdot64(n: int64, x: Ptr, incx: int64, y: Ptr, incy: int64) -> float64
 ```
 
-External ILP64 scipy-openblas64 LAPACK Cholesky factorization binding (scipy_dpotrf_64_).
+External ILP64 scipy-openblas64 double-precision dot product binding (scipy_cblas_ddot64_).
 
 ### `extLapackDgetrf`
 
@@ -3583,6 +3567,22 @@ func extLapackDgetrf(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> 
 ```
 
 External LP64 LAPACK LU factorization binding (dgetrf_).
+
+### `extLapackDgetrs`
+
+```up
+func extLapackDgetrs(trans: Ptr, n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
+```
+
+External LP64 LAPACK LU triangular solver binding (dgetrs_).
+
+### `extLapackDpotrf`
+
+```up
+func extLapackDpotrf(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
+```
+
+External LP64 LAPACK Cholesky factorization binding (dpotrf_).
 
 ### `extLapackDgetri`
 
@@ -3600,6 +3600,22 @@ func extScipyDgetrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) ->
 
 External ILP64 scipy-openblas64 LAPACK LU factorization binding (scipy_dgetrf_64_).
 
+### `extScipyDgetrs64`
+
+```up
+func extScipyDgetrs64(trans: Ptr, n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
+```
+
+External ILP64 scipy-openblas64 LAPACK LU triangular solver binding (scipy_dgetrs_64_).
+
+### `extScipyDpotrf64`
+
+```up
+func extScipyDpotrf64(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
+```
+
+External ILP64 scipy-openblas64 LAPACK Cholesky factorization binding (scipy_dpotrf_64_).
+
 ### `extScipyDgetri64`
 
 ```up
@@ -3608,55 +3624,16 @@ func extScipyDgetri64(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr
 
 External ILP64 scipy-openblas64 LAPACK LU-based matrix inversion binding (scipy_dgetri_64_).
 
-### `blasPackF64`
-
-```up
-func blasPackF64(src: List<float>, dst: Ptr) -> nil
-```
-
-Copy a contiguous float64 list into a raw CMem pointer buffer.
-
-Parameters:
-- `src`: Source List<float>.
-- `dst`: Destination Ptr with at least len(src) * 8 bytes.
-
-### `blasPackColMajor`
-
-```up
-func blasPackColMajor(src: List<float>, n: int, dst: Ptr) -> nil
-```
-
-Copy a row-major square float64 matrix into column-major layout inside a raw CMem buffer.
-
-Parameters:
-- `src`: Row-major flattened n x n list.
-- `n`: Matrix dimension.
-- `dst`: Destination Ptr with at least n * n * 8 bytes.
-
-### `blasUnpackF64`
-
-```up
-func blasUnpackF64(src: Ptr, n: int) -> List<float>
-```
-
-Copy n float64 elements out of a raw CMem pointer into a newly allocated List<float>.
-
-Parameters:
-- `src`: Source Ptr.
-- `n`: Number of float64 elements.
-
-Returns: Newly populated List<float>.
-
 ### `blasProbeLapackFlags`
 
 ```up
 func blasProbeLapackFlags(is64: bool) -> nil
 ```
 
-Register optional LAPACK routine flags for an already-loaded BLAS library alias.
+Register optional CBLAS/LAPACK routine flags for an already-loaded BLAS library alias.
 
 Parameters:
-- `is64`: True for ILP64 scipy-openblas64 symbols, false for standard LP64 LAPACK symbols.
+- `is64`: True for ILP64 scipy-openblas64 symbols, false for standard LP64 CBLAS/LAPACK symbols.
 
 ### `blasProbeMode`
 
@@ -3686,6 +3663,16 @@ Return true when a high-performance native BLAS backend (Accelerate, OpenBLAS, M
 
 Returns: True if native CBLAS acceleration is available.
 
+### `blasHasDot`
+
+```up
+func blasHasDot() -> bool
+```
+
+Return true when native CBLAS ddot is available on the probed BLAS library.
+
+Returns: True if blasDot can be invoked.
+
 ### `blasBackend`
 
 ```up
@@ -3702,7 +3689,7 @@ Returns: Backend identifier string.
 func blasMatmul(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Execute contiguous float64 matrix multiplication C = A * B through the probed native CBLAS library.
+Execute zero-copy contiguous float64 matrix multiplication C = A * B via native CBLAS dgemm.
 
 Parameters:
 - `a`: Contiguous 2D matrix [m, k].
@@ -3710,19 +3697,60 @@ Parameters:
 
 Returns: Product 2D NdArray [m, n].
 
+### `blasMatvec`
+
+```up
+func blasMatvec(a: NdArray, x: NdArray) -> NdArray
+```
+
+Execute zero-copy contiguous float64 matrix-vector multiplication y = A * x via native CBLAS dgemv.
+
+Parameters:
+- `a`: Contiguous 2D matrix [m, k].
+- `x`: Contiguous 1D vector [k].
+
+Returns: Result vector NdArray [m] (or empty NdArray when dgemv symbol is unavailable).
+
+### `blasDot`
+
+```up
+func blasDot(a: NdArray, b: NdArray) -> float
+```
+
+Compute zero-copy contiguous float64 dot product sum(a_i * b_i) via native CBLAS ddot.
+
+Parameters:
+- `a`: Contiguous 1D array [n].
+- `b`: Contiguous 1D array [n].
+
+Returns: Scalar inner product.
+
 ### `blasSolve`
 
 ```up
 func blasSolve(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Solve a square linear system A * x = b via native LAPACK dgesv_ when available.
+Solve a square linear system A * x = b via zero-copy LAPACK dgetrf_ + transpose dgetrs_('T') with zero matrix transpose.
 
 Parameters:
 - `a`: Contiguous square 2D matrix [n, n].
 - `b`: Contiguous 1D RHS vector [n].
 
-Returns: Solution vector NdArray [n] (or empty NdArray when LAPACK symbol is unavailable).
+Returns: Solution vector NdArray [n] (or empty NdArray when LAPACK symbols are unavailable).
+
+### `blasDet`
+
+```up
+func blasDet(a: NdArray) -> float
+```
+
+Compute exact determinant of a square matrix via zero-copy LAPACK dgetrf_.
+
+Parameters:
+- `a`: Contiguous square 2D matrix [n, n].
+
+Returns: Scalar determinant (0.0 if singular).
 
 ### `blasCholesky`
 
@@ -3730,7 +3758,7 @@ Returns: Solution vector NdArray [n] (or empty NdArray when LAPACK symbol is una
 func blasCholesky(a: NdArray) -> NdArray
 ```
 
-Compute lower-triangular Cholesky factor L (A = L * L^T) via native LAPACK dpotrf_ when available.
+Compute lower-triangular Cholesky factor L (A = L * L^T) in place via zero-copy LAPACK dpotrf_.
 
 Parameters:
 - `a`: Contiguous square SPD 2D matrix [n, n].
@@ -3743,7 +3771,7 @@ Returns: Lower-triangular NdArray [n, n] (or empty NdArray when LAPACK symbol is
 func blasInv(a: NdArray) -> NdArray
 ```
 
-Compute exact square matrix inverse A^-1 via native LAPACK dgetrf_ + dgetri_ when available.
+Compute exact square matrix inverse A^-1 in place via zero-copy LAPACK dgetrf_ + dgetri_.
 
 Parameters:
 - `a`: Contiguous nonsingular square 2D matrix [n, n].
@@ -3761,7 +3789,7 @@ Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major H
 func ndDot(a: NdArray, b: NdArray) -> float
 ```
 
-Compute the 8 way unrolled inner (dot) product of 2 equal-length arrays with zero copy on contiguous inputs.
+Compute the inner (dot) product of 2 equal-length arrays via zero-copy CBLAS ddot or pure-up accel_simd 16-wide <4 x double> FMA kernel.
 
 Parameters:
 - `a`: First input NdArray (flattened).
@@ -3789,7 +3817,7 @@ Returns: 2D NdArray of shape [m, n].
 func ndMatvec(a: NdArray, x: NdArray) -> NdArray
 ```
 
-Multiply a 2D matrix A [m, k] by a vector x [k] using zero-copy 4 row by 4 column unrolling.
+Multiply a 2D matrix A [m, k] by a vector x [k] via zero-copy CBLAS dgemv or pure-up 4-row bounds-elided FMA loop.
 
 Parameters:
 - `a`: 2D matrix NdArray of shape [m, k].
@@ -3822,7 +3850,7 @@ Returns: Number of rows processed (r1 - r0).
 func ndMatmul(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Multiply 1D/2D arrays using row-panel 4 way p-unrolled GEMM. Packs B rows into direct-indexed panels and accumulates each output row in a local contiguous buffer so every inner-loop access uses direct loop-variable indexing (0 bounds checks, full LLVM 18 auto-vectorization).
+Multiply 1D/2D arrays via zero-copy CBLAS dgemm or pure-up row-panel 4-way p-unrolled FMA GEMM. Packs B rows into non-aliasing contiguous panels and accumulates 2 rows of C in local contiguous buffers so LLVM 18 auto-vectorizes the inner j-loop into AVX2/NEON FMA with zero bounds checks.
 
 Parameters:
 - `a`: Left operand (1D vector or 2D matrix [m, k]).

@@ -1,6 +1,6 @@
 import { CodeBlock } from 'wrapup'
 import { BenchmarkChart } from '../components/BenchmarkChart.upx'
-import { BENCH_ENV, BENCH_META, BENCH_PURE_UP, BENCH_SUITES } from '../data/benchmarks.upx'
+import { BENCH_ENV, BENCH_META, BENCH_PURE_UP, BENCH_SUITES, BENCH_VS_NUMPY_22 } from '../data/benchmarks.upx'
 
 func fmtVal(v) {
     if v < 10 { return v.toFixed(3) }
@@ -70,6 +70,37 @@ export func BenchmarksPage() {
                                 <td className="eco-num-cell">{spRow ? fmtVal(spRow.value) + " " + s.unit : "-"}</td>
                                 <td className="eco-num-cell">{cppRow ? fmtVal(cppRow.value) + " " + s.unit : "-"}</td>
                                 <td className="eco-num-cell">{rsRow ? fmtVal(rsRow.value) + " " + s.unit : "-"}</td>
+                            </tr>
+                        })}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div style={{ marginTop: 40 }}>
+            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 6 }}>22-Workload Suite vs NumPy 2.5.5 (up 0.3.0 Zero-Copy cPtr + accel_simd)</h2>
+            <p className="eco-sub" style={{ marginBottom: 14 }}>
+                {BENCH_VS_NUMPY_22.env}. Uses zero-copy <code>List&lt;float&gt;.cPtr()</code> BLAS/LAPACK bindings and <code>accel_simd</code> 16-wide <code>&lt;4 x double&gt;</code> FMA reductions.
+            </p>
+            <div className="eco-table-wrap">
+                <table className="eco-table">
+                    <thead>
+                        <tr>
+                            <th>Workload</th>
+                            <th style={{ textAlign: "right" }}>up.num (pure)</th>
+                            <th style={{ textAlign: "right" }}>up.num (cblas64)</th>
+                            <th style={{ textAlign: "right" }}>NumPy 2.5.5</th>
+                            <th style={{ textAlign: "right" }}>Speedup</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {BENCH_VS_NUMPY_22.rows.map((r) => {
+                            return <tr key={r.id}>
+                                <td><strong>{r.label}</strong></td>
+                                <td className="eco-num-cell">{fmtVal(r.pure)} ms</td>
+                                <td className="eco-num-cell"><strong>{fmtVal(r.blas)} ms</strong></td>
+                                <td className="eco-num-cell">{fmtVal(r.numpy)} ms</td>
+                                <td className="eco-num-cell"><strong>{r.speedup}</strong></td>
                             </tr>
                         })}
                     </tbody>

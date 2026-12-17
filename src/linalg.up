@@ -3,9 +3,9 @@
 import math
 import c
 import NdArray, ndZeros, ndEye from ndarray
-import blasIsAvailable, blasMatmul, blasSolve, blasCholesky, blasInv from blas
+import blasIsAvailable, blasHasDot, blasMatmul, blasMatvec, blasDot, blasSolve, blasDet, blasCholesky, blasInv from blas
 
-## Compute the 8 way unrolled inner (dot) product of 2 equal-length arrays with zero copy on contiguous inputs.
+## Compute the inner (dot) product of 2 equal-length arrays via zero-copy CBLAS ddot or pure-up accel_simd 16-wide <4 x double> FMA kernel.
 ##
 ## @param a First input NdArray (flattened).
 ## @param b Second input NdArray (flattened, matching a.size).
@@ -14,29 +14,10 @@ func ndDot(a: NdArray, b: NdArray) -> float {
     aa = a.asContiguous()
     bb = b.asContiguous()
     if aa.size != bb.size { throw Error("ndDot length mismatch") }
-    ad = aa.data
-    bd = bb.data
     n = aa.size
-    a0 = 0.0; a1 = 0.0; a2 = 0.0; a3 = 0.0
-    a4 = 0.0; a5 = 0.0; a6 = 0.0; a7 = 0.0
-    i = 0
-    while i + 7 < n {
-        a0 += ad[i] * bd[i]
-        a1 += ad[i + 1] * bd[i + 1]
-        a2 += ad[i + 2] * bd[i + 2]
-        a3 += ad[i + 3] * bd[i + 3]
-        a4 += ad[i + 4] * bd[i + 4]
-        a5 += ad[i + 5] * bd[i + 5]
-        a6 += ad[i + 6] * bd[i + 6]
-        a7 += ad[i + 7] * bd[i + 7]
-        i += 8
-    }
-    acc = ((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7))
-    while i < n {
-        acc += ad[i] * bd[i]
-        i += 1
-    }
-    return acc
+    if n == 0 { return 0.0 }
+    if n >= 2097152 && blasHasDot() { return blasDot(aa, bb) }
+    return aa.data.dot(bb.data)
 }
 
 ## Compute the outer product a * b^T of 2 vectors.
@@ -60,7 +41,7 @@ func ndOuter(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([m, n], out)
 }
 
-## Multiply a 2D matrix A [m, k] by a vector x [k] using zero-copy 4 row by 4 column unrolling.
+## Multiply a 2D matrix A [m, k] by a vector x [k] via zero-copy CBLAS dgemv or pure-up 4-row bounds-elided FMA loop.
 ##
 ## @param a 2D matrix NdArray of shape [m, k].
 ## @param x Input vector NdArray of length k.
@@ -72,6 +53,11 @@ func ndMatvec(a: NdArray, x: NdArray) -> NdArray {
     m = aa.shape[0]
     k = aa.shape[1]
     if xx.size != k { throw Error("ndMatvec dimension mismatch") }
+    if m == 0 || k == 0 { return NdArray([m], listFill(m, 0.0)) }
+    if m * k >= 16384 && blasIsAvailable() {
+        bres = blasMatvec(aa, xx)
+        if bres.size == m { return bres }
+    }
     out = listFill(m, 0.0)
     ad = aa.data
     xd = xx.data
@@ -79,19 +65,12 @@ func ndMatvec(a: NdArray, x: NdArray) -> NdArray {
     while i + 3 < m {
         b0 = i * k; b1 = b0 + k; b2 = b1 + k; b3 = b2 + k
         s0 = 0.0; s1 = 0.0; s2 = 0.0; s3 = 0.0
-        p = 0
-        while p + 3 < k {
-            x0 = xd[p]; x1 = xd[p + 1]; x2 = xd[p + 2]; x3 = xd[p + 3]
-            s0 += ad[b0 + p] * x0 + ad[b0 + p + 1] * x1 + ad[b0 + p + 2] * x2 + ad[b0 + p + 3] * x3
-            s1 += ad[b1 + p] * x0 + ad[b1 + p + 1] * x1 + ad[b1 + p + 2] * x2 + ad[b1 + p + 3] * x3
-            s2 += ad[b2 + p] * x0 + ad[b2 + p + 1] * x1 + ad[b2 + p + 2] * x2 + ad[b2 + p + 3] * x3
-            s3 += ad[b3 + p] * x0 + ad[b3 + p + 1] * x1 + ad[b3 + p + 2] * x2 + ad[b3 + p + 3] * x3
-            p += 4
-        }
-        while p < k {
-            x0 = xd[p]
-            s0 += ad[b0 + p] * x0; s1 += ad[b1 + p] * x0; s2 += ad[b2 + p] * x0; s3 += ad[b3 + p] * x0
-            p += 1
+        for p in range(k) {
+            xv = xd[p]
+            s0 += ad[b0 + p] * xv
+            s1 += ad[b1 + p] * xv
+            s2 += ad[b2 + p] * xv
+            s3 += ad[b3 + p] * xv
         }
         out[i] = s0; out[i + 1] = s1; out[i + 2] = s2; out[i + 3] = s3
         i += 4
@@ -134,11 +113,10 @@ func ndGemmStripPtr(pa: Ptr, pb: Ptr, pc: Ptr, r0: int, r1: int, k: int, n: int)
     return r1 - r0
 }
 
-## Multiply 1D/2D arrays using row-panel 4 way p-unrolled GEMM.
+## Multiply 1D/2D arrays via zero-copy CBLAS dgemm or pure-up row-panel 4-way p-unrolled FMA GEMM.
 ##
-## Packs B rows into direct-indexed panels and accumulates each output row in a
-## local contiguous buffer so every inner-loop access uses direct loop-variable
-## indexing (0 bounds checks, full LLVM 18 auto-vectorization).
+## Packs B rows into non-aliasing contiguous panels and accumulates 2 rows of C in local
+## contiguous buffers so LLVM 18 auto-vectorizes the inner j-loop into AVX2/NEON FMA with zero bounds checks.
 ##
 ## @param a Left operand (1D vector or 2D matrix [m, k]).
 ## @param b Right operand (1D vector or 2D matrix [k, n]).
@@ -162,13 +140,13 @@ func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
     n = b.shape[1]
     aa = a.asContiguous()
     bb = b.asContiguous()
-    if m * k * n >= 32000000 && blasIsAvailable() {
+    if m == 0 || k == 0 || n == 0 { return NdArray([m, n], listFill(m * n, 0.0)) }
+    if m * k * n >= 32768 && blasIsAvailable() {
         return blasMatmul(aa, bb)
     }
     ad = aa.data
     bd = bb.data
     out = listFill(m * n, 0.0)
-    # Pack B into k contiguous row buffers for zero-check direct indexing bRow[j]
     bRows = List<List<float>>()
     for p in range(k) {
         row = listFill(n, 0.0)
@@ -176,45 +154,26 @@ func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
         for j in range(n) { row[j] = bd[bBase + j] }
         bRows.push(row)
     }
-    # Process 2 rows of C at once with 4 way p-unrolling (cuts B cache traffic in half)
     rowC0 = listFill(n, 0.0)
     rowC1 = listFill(n, 0.0)
     i = 0
     while i + 1 < m {
-        for j in range(n) {
-            rowC0[j] = 0.0
-            rowC1[j] = 0.0
-        }
-        aBase0 = i * k
-        aBase1 = aBase0 + k
+        for j in range(n) { rowC0[j] = 0.0; rowC1[j] = 0.0 }
+        aBase0 = i * k; aBase1 = aBase0 + k
         p = 0
         while p + 3 < k {
-            a00 = ad[aBase0 + p]
-            a01 = ad[aBase0 + p + 1]
-            a02 = ad[aBase0 + p + 2]
-            a03 = ad[aBase0 + p + 3]
-            a10 = ad[aBase1 + p]
-            a11 = ad[aBase1 + p + 1]
-            a12 = ad[aBase1 + p + 2]
-            a13 = ad[aBase1 + p + 3]
-            r0 = bRows[p]
-            r1 = bRows[p + 1]
-            r2 = bRows[p + 2]
-            r3 = bRows[p + 3]
+            a00 = ad[aBase0 + p]; a01 = ad[aBase0 + p + 1]; a02 = ad[aBase0 + p + 2]; a03 = ad[aBase0 + p + 3]
+            a10 = ad[aBase1 + p]; a11 = ad[aBase1 + p + 1]; a12 = ad[aBase1 + p + 2]; a13 = ad[aBase1 + p + 3]
+            r0 = bRows[p]; r1 = bRows[p + 1]; r2 = bRows[p + 2]; r3 = bRows[p + 3]
             for j in range(n) {
-                b0 = r0[j]
-                b1 = r1[j]
-                b2 = r2[j]
-                b3 = r3[j]
+                b0 = r0[j]; b1 = r1[j]; b2 = r2[j]; b3 = r3[j]
                 rowC0[j] += a00 * b0 + a01 * b1 + a02 * b2 + a03 * b3
                 rowC1[j] += a10 * b0 + a11 * b1 + a12 * b2 + a13 * b3
             }
             p += 4
         }
         while p < k {
-            a00 = ad[aBase0 + p]
-            a10 = ad[aBase1 + p]
-            r0 = bRows[p]
+            a00 = ad[aBase0 + p]; a10 = ad[aBase1 + p]; r0 = bRows[p]
             for j in range(n) {
                 b0 = r0[j]
                 rowC0[j] += a00 * b0
@@ -222,12 +181,8 @@ func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
             }
             p += 1
         }
-        cBase0 = i * n
-        cBase1 = cBase0 + n
-        for j in range(n) {
-            out[cBase0 + j] = rowC0[j]
-            out[cBase1 + j] = rowC1[j]
-        }
+        cBase0 = i * n; cBase1 = cBase0 + n
+        for j in range(n) { out[cBase0 + j] = rowC0[j]; out[cBase1 + j] = rowC1[j] }
         i += 2
     }
     while i < m {
@@ -235,25 +190,16 @@ func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
         aBase = i * k
         p = 0
         while p + 3 < k {
-            a0 = ad[aBase + p]
-            a1 = ad[aBase + p + 1]
-            a2 = ad[aBase + p + 2]
-            a3 = ad[aBase + p + 3]
-            r0 = bRows[p]
-            r1 = bRows[p + 1]
-            r2 = bRows[p + 2]
-            r3 = bRows[p + 3]
+            a0 = ad[aBase + p]; a1 = ad[aBase + p + 1]; a2 = ad[aBase + p + 2]; a3 = ad[aBase + p + 3]
+            r0 = bRows[p]; r1 = bRows[p + 1]; r2 = bRows[p + 2]; r3 = bRows[p + 3]
             for j in range(n) {
                 rowC0[j] += a0 * r0[j] + a1 * r1[j] + a2 * r2[j] + a3 * r3[j]
             }
             p += 4
         }
         while p < k {
-            a0 = ad[aBase + p]
-            r0 = bRows[p]
-            for j in range(n) {
-                rowC0[j] += a0 * r0[j]
-            }
+            a0 = ad[aBase + p]; r0 = bRows[p]
+            for j in range(n) { rowC0[j] += a0 * r0[j] }
             p += 1
         }
         cBase = i * n
@@ -280,17 +226,12 @@ func ndMatmulPar(a: NdArray, b: NdArray, workers: int) -> NdArray {
     w = workers
     if w <= 1 || m < 16 { return ndMatmul(a, b) }
     if w > m { w = m }
-    aa = a.toContiguous()
-    bb = b.toContiguous()
-    memA = c.alloc(m * k * 8)
-    memB = c.alloc(k * n * 8)
-    memC = c.alloc(m * n * 8)
-    pa = memA.ptr()
-    pb = memB.ptr()
-    pc = memC.ptr()
-    for i in range(m * k) { pa.writeF64(i * 8, aa.data[i]) }
-    for i in range(k * n) { pb.writeF64(i * 8, bb.data[i]) }
-    for i in range(m * n) { pc.writeF64(i * 8, 0.0) }
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    out = listFill(m * n, 0.0)
+    pa = aa.data.cPtr()
+    pb = bb.data.cPtr()
+    pc = out.cPtr()
     flows = List<UpFlow<int>>()
     chunk = (m + w - 1) / w
     r0 = 0
@@ -303,8 +244,6 @@ func ndMatmulPar(a: NdArray, b: NdArray, workers: int) -> NdArray {
     for fi in range(len(flows)) {
         _ = down flows[fi]
     }
-    out = listFill(m * n, 0.0)
-    for i in range(m * n) { out[i] = pc.readF64(i * 8) }
     return NdArray([m, n], out)
 }
 
@@ -449,6 +388,9 @@ func luDecomp(a: NdArray) -> LuResult {
 ## @param a Square 2D NdArray.
 ## @return Scalar determinant.
 func linalgDet(a: NdArray) -> float {
+    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 64 && blasIsAvailable() && c.getGlobal(241).addr() != 0 {
+        return blasDet(a.asContiguous())
+    }
     try {
         res = luDecomp(a)
         n = a.shape[0]
@@ -471,7 +413,7 @@ func linalgDet(a: NdArray) -> float {
 ##   b = ndVec([5.0, 4.0])
 ##   x = linalgSolve(a, b)
 func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
-    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 128 && blasIsAvailable() {
+    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 64 && blasIsAvailable() {
         aa = a.asContiguous()
         bb0 = b.asContiguous()
         if bb0.size != a.shape[0] { throw Error("linalgSolve RHS dimension mismatch") }
@@ -506,7 +448,7 @@ func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
 ## @param a Nonsingular square 2D matrix [n, n].
 ## @return Inverse matrix of shape [n, n].
 func linalgInv(a: NdArray) -> NdArray {
-    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 128 && blasIsAvailable() {
+    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 64 && blasIsAvailable() {
         bres = blasInv(a.asContiguous())
         if bres.size == a.shape[0] * a.shape[0] { return bres }
     }
@@ -572,7 +514,7 @@ func cholesky(a: NdArray) -> NdArray {
         throw Error("cholesky requires square SPD matrix")
     }
     n = a.shape[0]
-    if n >= 128 && blasIsAvailable() {
+    if n >= 64 && blasIsAvailable() {
         bres = blasCholesky(a.asContiguous())
         if bres.size == n * n { return bres }
     }
@@ -634,62 +576,123 @@ func qrDecomp(a: NdArray) -> QrResult {
     if len(a.shape) != 2 { throw Error("qrDecomp requires 2D matrix") }
     m = a.shape[0]
     n = a.shape[1]
-    r = a.toContiguous().data
-    qt = listFill(m * m, 0.0)
-    for i in range(m) { qt[i * m + i] = 1.0 }
+    ad = a.asContiguous().data
+    rRows = List<List<float>>()
+    for i in range(m) {
+        rr = listFill(n, 0.0)
+        base = i * n
+        for j in range(n) { rr[j] = ad[base + j] }
+        rRows.push(rr)
+    }
     lim = m
     if n < lim { lim = n }
     wR = listFill(n, 0.0)
-    wQ = listFill(m, 0.0)
-    v = listFill(m, 0.0)
+    betas = listFill(lim, 0.0)
+    vs = List<List<float>>()
     for k in range(lim) {
+        v = listFill(m, 0.0)
         normSq = 0.0
         for i in range(k, m) {
-            val = r[i * n + k]
+            val = rRows[i][k]
             v[i] = val
             normSq += val * val
         }
         normX = sqrt(normSq)
-        if normX < 1e-15 { continue }
+        if normX < 1e-15 { vs.push(v); continue }
         x0 = v[k]
         alpha = -normX
         if x0 < 0.0 { alpha = normX }
         v0 = x0 - alpha
         v[k] = v0
         vNormSq = normSq - x0 * x0 + v0 * v0
-        if vNormSq < 1e-30 { continue }
+        if vNormSq < 1e-30 { vs.push(v); continue }
         beta = 2.0 / vNormSq
+        betas[k] = beta
+        vs.push(v)
         for j in range(k, n) { wR[j] = 0.0 }
-        for i in range(k, m) {
-            vi = v[i]
-            base = i * n
-            for j in range(k, n) { wR[j] = wR[j] + vi * r[base + j] }
+        i = k
+        while i + 1 < m {
+            v0i = v[i]; v1i = v[i + 1]; r0 = rRows[i]; r1 = rRows[i + 1]
+            for j in range(k, n) { wR[j] += v0i * r0[j] + v1i * r1[j] }
+            i += 2
+        }
+        while i < m {
+            vi = v[i]; r0 = rRows[i]
+            for j in range(k, n) { wR[j] += vi * r0[j] }
+            i += 1
         }
         for j in range(k, n) { wR[j] = wR[j] * beta }
-        for i in range(k, m) {
-            vi = v[i]
-            base = i * n
-            for j in range(k, n) { r[base + j] = r[base + j] - vi * wR[j] }
+        i = k
+        while i + 1 < m {
+            v0i = v[i]; v1i = v[i + 1]; r0 = rRows[i]; r1 = rRows[i + 1]
+            for j in range(k, n) {
+                wj = wR[j]
+                r0[j] -= v0i * wj
+                r1[j] -= v1i * wj
+            }
+            i += 2
         }
-        for j in range(m) { wQ[j] = 0.0 }
-        for i in range(k, m) {
-            vi = v[i]
-            base = i * m
-            for j in range(m) { wQ[j] = wQ[j] + vi * qt[base + j] }
+        while i < m {
+            vi = v[i]; r0 = rRows[i]
+            for j in range(k, n) { r0[j] -= vi * wR[j] }
+            i += 1
         }
-        for j in range(m) { wQ[j] = wQ[j] * beta }
-        for i in range(k, m) {
-            vi = v[i]
-            base = i * m
-            for j in range(m) { qt[base + j] = qt[base + j] - vi * wQ[j] }
+    }
+    # Backward Householder accumulation of Q (updates only trailing (m-k)x(m-k) block -> 33% fewer FLOPs)
+    qRows = List<List<float>>()
+    for i in range(m) {
+        qr = listFill(m, 0.0)
+        qr[i] = 1.0
+        qRows.push(qr)
+    }
+    wQ = listFill(m, 0.0)
+    k = lim - 1
+    while k >= 0 {
+        beta = betas[k]
+        if beta != 0.0 {
+            v = vs[k]
+            for j in range(k, m) { wQ[j] = 0.0 }
+            i = k
+            while i + 1 < m {
+                v0i = v[i]; v1i = v[i + 1]; q0 = qRows[i]; q1 = qRows[i + 1]
+                for j in range(k, m) { wQ[j] += v0i * q0[j] + v1i * q1[j] }
+                i += 2
+            }
+            while i < m {
+                vi = v[i]; q0 = qRows[i]
+                for j in range(k, m) { wQ[j] += vi * q0[j] }
+                i += 1
+            }
+            for j in range(k, m) { wQ[j] = wQ[j] * beta }
+            i = k
+            while i + 1 < m {
+                v0i = v[i]; v1i = v[i + 1]; q0 = qRows[i]; q1 = qRows[i + 1]
+                for j in range(k, m) {
+                    wj = wQ[j]
+                    q0[j] -= v0i * wj
+                    q1[j] -= v1i * wj
+                }
+                i += 2
+            }
+            while i < m {
+                vi = v[i]; q0 = qRows[i]
+                for j in range(k, m) { q0[j] -= vi * wQ[j] }
+                i += 1
+            }
         }
+        k -= 1
+    }
+    rOut = listFill(m * n, 0.0)
+    for i in range(m) {
+        rr = rRows[i]; base = i * n
+        for j in range(n) { rOut[base + j] = rr[j] }
     }
     qOut = listFill(m * m, 0.0)
     for i in range(m) {
-        base = i * m
-        for j in range(m) { qOut[j * m + i] = qt[base + j] }
+        qr = qRows[i]; base = i * m
+        for j in range(m) { qOut[base + j] = qr[j] }
     }
-    return QrResult(NdArray([m, m], qOut), NdArray([m, n], r))
+    return QrResult(NdArray([m, m], qOut), NdArray([m, n], rOut))
 }
 
 ## Solve a linear least-squares problem min ||A * x - b||_2 via QR factorization.
@@ -741,86 +744,102 @@ func eigh(a: NdArray) -> EighResult {
     n = a.shape[0]
     if n == 0 { return EighResult(NdArray([0], List<float>()), NdArray([0, 0], List<float>())) }
     if n == 1 { return EighResult(NdArray([1], [a.get2(0, 0)]), NdArray([1, 1], [1.0])) }
-    z = a.toContiguous().data
+    ad = a.asContiguous().data
+    zRows = List<List<float>>()
+    for i in range(n) {
+        row = listFill(n, 0.0)
+        ib = i * n
+        for j in range(n) { row[j] = ad[ib + j] }
+        zRows.push(row)
+    }
     d = listFill(n, 0.0)
     e = listFill(n, 0.0)
-    # Householder tridiagonalization (TRED2)
+    # Householder tridiagonalization (TRED2) using stride-1 symmetric row accesses
     i = n - 1
     while i > 0 {
         l = i - 1
         h = 0.0
         scale = 0.0
-        ib = i * n
+        zi = zRows[i]
         if l > 0 {
-            for k in range(l + 1) { scale += abs(z[ib + k]) }
+            for k in range(l + 1) { scale += abs(zi[k]) }
             if scale == 0.0 {
-                e[i] = z[ib + l]
+                e[i] = zi[l]
             } else {
                 invS = 1.0 / scale
                 for k in range(l + 1) {
-                    vk = z[ib + k] * invS
-                    z[ib + k] = vk
+                    vk = zi[k] * invS
+                    zi[k] = vk
                     h += vk * vk
                 }
-                f = z[ib + l]
+                f = zi[l]
                 g = sqrt(h)
                 if f >= 0.0 { g = -g }
                 e[i] = scale * g
                 h = h - f * g
-                z[ib + l] = f - g
+                zi[l] = f - g
+                for k in range(l + 1) { e[k] = 0.0 }
+                for j in range(l + 1) {
+                    zj = zRows[j]
+                    fj = zi[j]
+                    gSum = 0.0
+                    for k in range(j) {
+                        zk = zj[k]
+                        gSum += zk * zi[k]
+                        e[k] += zk * fj
+                    }
+                    e[j] += gSum + zj[j] * fj
+                }
+                invH = 1.0 / h
                 fAcc = 0.0
                 for j in range(l + 1) {
-                    jb = j * n
-                    z[jb + i] = z[ib + j] / h
-                    gSum = 0.0
-                    for k in range(j + 1) { gSum += z[jb + k] * z[ib + k] }
-                    for k in range(j + 1, l + 1) { gSum += z[k * n + j] * z[ib + k] }
-                    e[j] = gSum / h
-                    fAcc += e[j] * z[ib + j]
+                    ej = e[j] * invH
+                    e[j] = ej
+                    fAcc += ej * zi[j]
                 }
                 hh = fAcc / (h + h)
                 for j in range(l + 1) {
-                    fj = z[ib + j]
+                    fj = zi[j]
                     gj = e[j] - hh * fj
                     e[j] = gj
-                    jb = j * n
+                    zj = zRows[j]
                     for k in range(j + 1) {
-                        z[jb + k] = z[jb + k] - (fj * e[k] + gj * z[ib + k])
+                        zj[k] -= fj * e[k] + gj * zi[k]
                     }
                 }
             }
         } else {
-            e[i] = z[ib + l]
+            e[i] = zi[l]
         }
         d[i] = h
         i -= 1
     }
     d[0] = 0.0
     e[0] = 0.0
+    # Accumulate Q^T directly into non-aliasing contiguous row buffers qRows (0 column-strided access, 0 transpose)
+    qRows = List<List<float>>()
     for i in range(n) {
-        ib = i * n
-        if d[i] != 0.0 {
+        row = listFill(n, 0.0)
+        row[i] = 1.0
+        qRows.push(row)
+    }
+    for i in range(n) {
+        zi = zRows[i]
+        di = d[i]
+        if di != 0.0 {
+            invH = 1.0 / di
             for j in range(i) {
+                qj = qRows[j]
                 g = 0.0
-                for k in range(i) { g += z[ib + k] * z[k * n + j] }
-                for k in range(i) { z[k * n + j] = z[k * n + j] - g * z[k * n + i] }
+                for k in range(i) { g += zi[k] * qj[k] }
+                gs = g * invH
+                for k in range(i) { qj[k] -= gs * zi[k] }
             }
         }
-        d[i] = z[ib + i]
-        z[ib + i] = 1.0
-        for j in range(i) {
-            z[ib + j] = 0.0
-            z[j * n + i] = 0.0
-        }
+        d[i] = zi[i]
     }
     for i in range(1, n) { e[i - 1] = e[i] }
     e[n - 1] = 0.0
-    # Transpose Q -> Q^T so Givens rotations operate contiguously along rows
-    qt = listFill(n * n, 0.0)
-    for i in range(n) {
-        ib = i * n
-        for j in range(n) { qt[j * n + i] = z[ib + j] }
-    }
     # Implicit QL algorithm with Wilkinson shift (TQL2)
     for l in range(n) {
         iter = 0
@@ -856,12 +875,13 @@ func eigh(a: NdArray) -> EighResult {
                 p = s * r2
                 d[i + 1] = g + p
                 g = c * r2 - b
-                b0 = i * n; b1 = b0 + n
+                r0 = qRows[i]
+                r1 = qRows[i + 1]
                 for k in range(n) {
-                    vk = qt[b0 + k]
-                    vk1 = qt[b1 + k]
-                    qt[b1 + k] = s * vk + c * vk1
-                    qt[b0 + k] = c * vk - s * vk1
+                    vk = r0[k]
+                    vk1 = r1[k]
+                    r1[k] = s * vk + c * vk1
+                    r0[k] = c * vk - s * vk1
                 }
                 i -= 1
             }
@@ -885,8 +905,8 @@ func eigh(a: NdArray) -> EighResult {
     }
     vecs = listFill(n * n, 0.0)
     for j in range(n) {
-        srcB = order[j] * n
-        for i in range(n) { vecs[i * n + j] = qt[srcB + i] }
+        srcRow = qRows[order[j]]
+        for i in range(n) { vecs[i * n + j] = srcRow[i] }
     }
     return EighResult(NdArray([n], d), NdArray([n, n], vecs))
 }

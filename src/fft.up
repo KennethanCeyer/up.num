@@ -184,39 +184,98 @@ func fftRadix2Stages(re: List<float>, im: List<float>, n: int, inverse: bool) {
         twIm = listFill(n >> 1, 0.0)
         size = 16
         while size <= n {
-            half = size >> 1
-            ang = sgn / float(size)
-            wStepRe = math.cos(ang)
-            wStepIm = math.sin(ang)
-            wRe = 1.0
-            wIm = 0.0
-            for k in range(half) {
-                twRe[k] = wRe
-                twIm[k] = wIm
-                nwRe = wRe * wStepRe - wIm * wStepIm
-                wIm = wRe * wStepIm + wIm * wStepRe
-                wRe = nwRe
-            }
-            i = 0
-            while i < n {
-                iHalf = i + half
-                for k in range(half) {
-                    wRe2 = twRe[k]
-                    wIm2 = twIm[k]
-                    uRe = re[i + k]
-                    uIm = im[i + k]
-                    vr = re[iHalf + k]
-                    vi = im[iHalf + k]
-                    tRe = wRe2 * vr - wIm2 * vi
-                    tIm = wRe2 * vi + wIm2 * vr
-                    re[i + k] = uRe + tRe
-                    im[i + k] = uIm + tIm
-                    re[iHalf + k] = uRe - tRe
-                    im[iHalf + k] = uIm - tIm
+            if size * 2 <= n {
+                q = size >> 1
+                m4 = size << 1
+                ang = sgn / float(m4)
+                wStepRe = math.cos(ang); wStepIm = math.sin(ang)
+                wRe = 1.0; wIm = 0.0
+                for k in range(q) {
+                    twRe[k] = wRe; twIm[k] = wIm
+                    nwRe = wRe * wStepRe - wIm * wStepIm
+                    wIm = wRe * wStepIm + wIm * wStepRe
+                    wRe = nwRe
                 }
-                i += size
+                i = 0
+                if inverse {
+                    while i < n {
+                        i1 = i + q; i2 = i1 + q; i3 = i2 + q
+                        for k in range(q) {
+                            w1r = twRe[k]; w1i = twIm[k]
+                            w2r = w1r * w1r - w1i * w1i; w2i = 2.0 * w1r * w1i
+                            x0r = re[i + k]; x0i = im[i + k]
+                            x1r = re[i1 + k]; x1i = im[i1 + k]
+                            x2r = re[i2 + k]; x2i = im[i2 + k]
+                            x3r = re[i3 + k]; x3i = im[i3 + k]
+                            p1r = w2r * x1r - w2i * x1i; p1i = w2r * x1i + w2i * x1r
+                            p3r = w2r * x3r - w2i * x3i; p3i = w2r * x3i + w2i * x3r
+                            a0r = x0r + p1r; a0i = x0i + p1i
+                            a1r = x0r - p1r; a1i = x0i - p1i
+                            a2r = x2r + p3r; a2i = x2i + p3i
+                            a3r = x2r - p3r; a3i = x2i - p3i
+                            t2r = w1r * a2r - w1i * a2i; t2i = w1r * a2i + w1i * a2r
+                            t3r = w1r * a3r - w1i * a3i; t3i = w1r * a3i + w1i * a3r
+                            re[i + k] = a0r + t2r; im[i + k] = a0i + t2i
+                            re[i2 + k] = a0r - t2r; im[i2 + k] = a0i - t2i
+                            re[i1 + k] = a1r - t3i; im[i1 + k] = a1i + t3r
+                            re[i3 + k] = a1r + t3i; im[i3 + k] = a1i - t3r
+                        }
+                        i += m4
+                    }
+                } else {
+                    while i < n {
+                        i1 = i + q; i2 = i1 + q; i3 = i2 + q
+                        for k in range(q) {
+                            w1r = twRe[k]; w1i = twIm[k]
+                            w2r = w1r * w1r - w1i * w1i; w2i = 2.0 * w1r * w1i
+                            x0r = re[i + k]; x0i = im[i + k]
+                            x1r = re[i1 + k]; x1i = im[i1 + k]
+                            x2r = re[i2 + k]; x2i = im[i2 + k]
+                            x3r = re[i3 + k]; x3i = im[i3 + k]
+                            p1r = w2r * x1r - w2i * x1i; p1i = w2r * x1i + w2i * x1r
+                            p3r = w2r * x3r - w2i * x3i; p3i = w2r * x3i + w2i * x3r
+                            a0r = x0r + p1r; a0i = x0i + p1i
+                            a1r = x0r - p1r; a1i = x0i - p1i
+                            a2r = x2r + p3r; a2i = x2i + p3i
+                            a3r = x2r - p3r; a3i = x2i - p3i
+                            t2r = w1r * a2r - w1i * a2i; t2i = w1r * a2i + w1i * a2r
+                            t3r = w1r * a3r - w1i * a3i; t3i = w1r * a3i + w1i * a3r
+                            re[i + k] = a0r + t2r; im[i + k] = a0i + t2i
+                            re[i2 + k] = a0r - t2r; im[i2 + k] = a0i - t2i
+                            re[i1 + k] = a1r + t3i; im[i1 + k] = a1i - t3r
+                            re[i3 + k] = a1r - t3i; im[i3 + k] = a1i + t3r
+                        }
+                        i += m4
+                    }
+                }
+                size = size << 2
+            } else {
+                half = size >> 1
+                ang = sgn / float(size)
+                wStepRe = math.cos(ang); wStepIm = math.sin(ang)
+                wRe = 1.0; wIm = 0.0
+                for k in range(half) {
+                    twRe[k] = wRe; twIm[k] = wIm
+                    nwRe = wRe * wStepRe - wIm * wStepIm
+                    wIm = wRe * wStepIm + wIm * wStepRe
+                    wRe = nwRe
+                }
+                i = 0
+                while i < n {
+                    iHalf = i + half
+                    for k in range(half) {
+                        wRe2 = twRe[k]; wIm2 = twIm[k]
+                        uRe = re[i + k]; uIm = im[i + k]
+                        vr = re[iHalf + k]; vi = im[iHalf + k]
+                        tRe = wRe2 * vr - wIm2 * vi
+                        tIm = wRe2 * vi + wIm2 * vr
+                        re[i + k] = uRe + tRe; im[i + k] = uIm + tIm
+                        re[iHalf + k] = uRe - tRe; im[iHalf + k] = uIm - tIm
+                    }
+                    i += size
+                }
+                size = size << 1
             }
-            size = size << 1
         }
     }
     if inverse {
@@ -271,18 +330,22 @@ func fftRealPacked(src: List<float>, fullOut: bool) -> ComplexVec {
     half = n >> 1
     re = listFill(half, 0.0)
     im = listFill(half, 0.0)
+    h2 = half >> 1
     j = 0
-    re[0] = src[0]
-    im[0] = src[1]
-    for i in range(1, half) {
-        bit = half >> 1
+    re[0] = src[0]; im[0] = src[1]
+    re[h2] = src[2]; im[h2] = src[3]
+    i = 2
+    while i < half {
+        bit = h2 >> 1
         while (j & bit) != 0 {
             j = j ^ bit
             bit = bit >> 1
         }
         j = j ^ bit
-        re[j] = src[i << 1]
-        im[j] = src[(i << 1) + 1]
+        re[j] = src[i << 1]; im[j] = src[(i << 1) + 1]
+        j2 = j + h2
+        re[j2] = src[(i + 1) << 1]; im[j2] = src[((i + 1) << 1) + 1]
+        i += 2
     }
     fftRadix2Stages(re, im, half, false)
     outLen = half + 1
@@ -704,23 +767,56 @@ func fftStagesPrecomp(re: List<float>, im: List<float>, n: int, twRe: List<float
     size = 16
     twOff = 0
     while size <= n {
-        half = size >> 1
-        i = 0
-        while i < n {
-            iHalf = i + half
-            for k in range(half) {
-                wRe2 = twRe[twOff + k]; wIm2 = twIm[twOff + k]
-                uRe = re[i + k]; uIm = im[i + k]
-                vr = re[iHalf + k]; vi = im[iHalf + k]
-                tRe = wRe2 * vr - wIm2 * vi
-                tIm = wRe2 * vi + wIm2 * vr
-                re[i + k] = uRe + tRe; im[i + k] = uIm + tIm
-                re[iHalf + k] = uRe - tRe; im[iHalf + k] = uIm - tIm
+        if size * 2 <= n {
+            q = size >> 1
+            m4 = size << 1
+            tw4Off = twOff + q
+            i = 0
+            while i < n {
+                i1 = i + q; i2 = i1 + q; i3 = i2 + q
+                for k in range(q) {
+                    w1r = twRe[tw4Off + k]; w1i = twIm[tw4Off + k]
+                    w2r = twRe[twOff + k]; w2i = twIm[twOff + k]
+                    x0r = re[i + k]; x0i = im[i + k]
+                    x1r = re[i1 + k]; x1i = im[i1 + k]
+                    x2r = re[i2 + k]; x2i = im[i2 + k]
+                    x3r = re[i3 + k]; x3i = im[i3 + k]
+                    p1r = w2r * x1r - w2i * x1i; p1i = w2r * x1i + w2i * x1r
+                    p3r = w2r * x3r - w2i * x3i; p3i = w2r * x3i + w2i * x3r
+                    a0r = x0r + p1r; a0i = x0i + p1i
+                    a1r = x0r - p1r; a1i = x0i - p1i
+                    a2r = x2r + p3r; a2i = x2i + p3i
+                    a3r = x2r - p3r; a3i = x2i - p3i
+                    t2r = w1r * a2r - w1i * a2i; t2i = w1r * a2i + w1i * a2r
+                    t3r = w1r * a3r - w1i * a3i; t3i = w1r * a3i + w1i * a3r
+                    re[i + k] = a0r + t2r; im[i + k] = a0i + t2i
+                    re[i2 + k] = a0r - t2r; im[i2 + k] = a0i - t2i
+                    re[i1 + k] = a1r + t3i; im[i1 + k] = a1i - t3r
+                    re[i3 + k] = a1r - t3i; im[i3 + k] = a1i + t3r
+                }
+                i += m4
             }
-            i += size
+            twOff += q + size
+            size = size << 2
+        } else {
+            half = size >> 1
+            i = 0
+            while i < n {
+                iHalf = i + half
+                for k in range(half) {
+                    wRe2 = twRe[twOff + k]; wIm2 = twIm[twOff + k]
+                    uRe = re[i + k]; uIm = im[i + k]
+                    vr = re[iHalf + k]; vi = im[iHalf + k]
+                    tRe = wRe2 * vr - wIm2 * vi
+                    tIm = wRe2 * vi + wIm2 * vr
+                    re[i + k] = uRe + tRe; im[i + k] = uIm + tIm
+                    re[iHalf + k] = uRe - tRe; im[iHalf + k] = uIm - tIm
+                }
+                i += size
+            }
+            twOff += half
+            size = size << 1
         }
-        twOff += half
-        size = size << 1
     }
 }
 
@@ -778,12 +874,8 @@ func fft2(a: NdArray) -> ComplexMat {
                 or2 = 0.5 * (zki + zni); oi2 = 0.5 * (znr - zkr)
                 tr = uTwRe[k] * or2 - uTwIm[k] * oi2
                 ti = uTwRe[k] * oi2 + uTwIm[k] * or2
-                fkRe = er + tr; fkIm = ei + ti
-                fnkRe = er - tr; fnkIm = ti - ei
-                outRe[base + k] = fkRe; outIm[base + k] = fkIm
-                outRe[base + c - k] = fkRe; outIm[base + c - k] = -fkIm
-                outRe[base + nk] = fnkRe; outIm[base + nk] = fnkIm
-                outRe[base + c - nk] = fnkRe; outIm[base + c - nk] = -fnkIm
+                outRe[base + k] = er + tr; outIm[base + k] = ei + ti
+                outRe[base + nk] = er - tr; outIm[base + nk] = ti - ei
             }
         }
         twR = fftForwardTwiddles(r)

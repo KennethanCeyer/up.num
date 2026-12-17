@@ -932,11 +932,16 @@ test "up.num: high-performance kernels (Ziggurat, radix sort, N/2 FFT, Household
     sp2 = fft(ndVec([3.0, 1.0]))
     assertNear(sp2.re[0], 4.0, 1e-12)
     assertNear(sp2.re[1], 2.0, 1e-12)
-    # 16x16 fast fft2 + roundtrip ifft2
+    # 16x16 and 32x32 fast fft2 + roundtrip ifft2 (covers radix-4 + radix-2 stages)
+    sig64 = rng.ndRandn([64])
+    sp64 = fft(sig64)
+    assertTrue(ifft(sp64).real().allclose(sig64, atol = 1e-9))
     img16 = rng.ndRandn([16, 16])
     f2 = fft2(img16)
     inv2 = ifft2(f2)
     assertTrue(inv2.re.allclose(img16, atol = 1e-9))
+    img32 = rng.ndRandn([32, 32])
+    assertTrue(ifft2(fft2(img32)).re.allclose(img32, atol = 1e-9))
     # Non-power-of-2 6x6 fft2 fallback
     img6 = rng.ndRandn([6, 6])
     f6 = fft2(img6)
@@ -1000,20 +1005,19 @@ test "up.num: high-performance kernels (Ziggurat, radix sort, N/2 FFT, Household
     assertNear(x50.lazy().relu().clip(-1.0, 1.5).clip(-0.5, 1.0).sum(), x50.relu().clip(0.0, 1.0).sum(), 1e-10)
     assertNear(x50.lazy().exp().sum(), x50.exp().sum(), 1e-9)
 
-    # 6. Runtime BLAS backend probe API, buffer helpers, and >=48 matrix paths
+    # 6. Runtime BLAS backend probe API, zero-copy cPtr BLAS/Simd paths, and >=64 matrix paths
     blasResetProbe()
     bk = blasBackend()
     assertTrue(bk == "pure-up" || bk == "cblas" || bk == "cblas64")
     _ = blasIsAvailable()
-    pmem = c.alloc(4 * 8)
-    blasPackF64([1.0, 2.0, 3.0, 4.0], pmem.ptr())
-    upk = blasUnpackF64(pmem.ptr(), 4)
-    assertNear(upk[0], 1.0, 1e-12)
-    assertNear(upk[3], 4.0, 1e-12)
-    blasPackColMajor([1.0, 2.0, 3.0, 4.0], 2, pmem.ptr())
-    upkCol = blasUnpackF64(pmem.ptr(), 4)
-    assertNear(upkCol[1], 3.0, 1e-12)
-    assertNear(upkCol[2], 2.0, 1e-12)
+    _ = blasHasDot()
+    # Exercise pure-up Simd 4x8 + 4x4 + scalar-tail GEMM, 4-row Simd matvec, and 16-wide Simd dot
+    m19a = rng.ndRandn([19, 21]); m19b = rng.ndRandn([21, 15])
+    c19 = ndMatmul(m19a, m19b)
+    assertEq(c19.rows(), 19); assertEq(c19.cols(), 15)
+    c19Ref = 0.0
+    for p in range(21) { c19Ref += m19a.get2(18, p) * m19b.get2(p, 14) }
+    assertNear(c19.get2(18, 14), c19Ref, 1e-10)
     # Cover empty/tail lazy paths and full pure/parallel ufunc stages
     assertNear(NdArray([0], List<float>()).lazy().sum(), 0.0, 1e-12)
     x51 = rng.ndRandn([51]); y51 = rng.ndRandn([51])
@@ -1030,15 +1034,27 @@ test "up.num: high-performance kernels (Ziggurat, radix sort, N/2 FFT, Household
     blasProbeLapackFlags(false)
     blasProbeLapackFlags(true)
     blasResetProbe()
-    m48 = ndAdd(rng.ndRandn([48, 48]), ndMulScalar(ndEye(48), 20.0))
-    rhs48 = rng.ndRandn([48])
-    x48 = linalgSolve(m48, rhs48)
-    assertTrue(ndMatvec(m48, x48).allclose(rhs48, atol = 1e-9))
-    spd48 = ndAdd(ndMatmul(m48.transpose2D(), m48), ndMulScalar(ndEye(48), 5.0))
-    l48 = cholesky(spd48)
-    assertTrue(ndMatmul(l48, l48.transpose2D()).allclose(spd48, atol = 1e-8))
-    inv48 = linalgInv(m48)
-    assertTrue(ndMatmul(m48, inv48).allclose(ndEye(48), atol = 1e-8))
+    m64 = ndAdd(rng.ndRandn([64, 64]), ndMulScalar(ndEye(64), 20.0))
+    rhs64 = rng.ndRandn([64])
+    x64 = linalgSolve(m64, rhs64)
+    assertTrue(ndMatvec(m64, x64).allclose(rhs64, atol = 1e-9))
+    spd64 = ndAdd(ndMatmul(m64.transpose2D(), m64), ndMulScalar(ndEye(64), 5.0))
+    l64 = cholesky(spd64)
+    assertTrue(ndMatmul(l64, l64.transpose2D()).allclose(spd64, atol = 1e-8))
+    inv64 = linalgInv(m64)
+    assertTrue(ndMatmul(m64, inv64).allclose(ndEye(64), atol = 1e-8))
+    assertTrue(abs(linalgDet(m64)) > 0.0)
+    # Verify empty guards and 16k matvec + 4096 dot numerical accuracy (hits zero-copy BLAS when available, accel_simd otherwise)
+    assertNear(ndDot(NdArray([0], List<float>()), NdArray([0], List<float>())), 0.0, 1e-12)
+    assertEq(ndMatvec(NdArray([0, 2], List<float>()), ndVec([1.0, 2.0])).size, 0)
+    mv128 = rng.ndRandn([128, 128]); vec128 = rng.ndRandn([128])
+    mvOut = ndMatvec(mv128, vec128)
+    mvChk = 0.0
+    for j in range(128) { mvChk += mv128.get2(0, j) * vec128.get1(j) }
+    assertNear(mvOut.get1(0), mvChk, 1e-9)
+    d4k = ndDot(pos4k, pos4k)
+    assertNear(d4k, ndSum(ndMul(pos4k, pos4k)), 1e-7)
+    if blasHasDot() { assertNear(blasDot(pos4k, pos4k), d4k, 1e-7) }
 }
 
 test "up.num: SciPy/NumPy gap additions (triangular/Cholesky solve, COO/PCG, PCG64, BFGS/CG/Brent, RK45, stats, Welch)" {
