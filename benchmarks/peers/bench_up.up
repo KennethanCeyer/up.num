@@ -1,0 +1,351 @@
+# Fair peer-library numerical benchmark target: up.num (-O3).
+# Emits machine-readable lines:
+#   BACKEND <name>
+#   METRIC <id> <median_ms> <p95_ms> <checksum> <rel_err>
+
+import time
+import os
+import math
+import mod
+
+class Lcg {
+    state: int
+    func init(seed: int) {
+        this.state = seed
+    }
+    func nextFloat() -> float {
+        this.state = (this.state * 1103515245 + 12345) & 2147483647
+        return float(this.state) / 1073741824.0 - 1.0
+    }
+    func fillArray(shape: List<int>) -> NdArray {
+        n = ndComputeSize(shape)
+        data = listFill(n, 0.0)
+        for i in range(n) {
+            data[i] = this.nextFloat()
+        }
+        return NdArray(shape, data)
+    }
+}
+
+func buildTridiagCsr(n: int) -> CsrMatrix {
+    vals = List<float>()
+    cols = List<int>()
+    rptr = listFill(n + 1, 0)
+    for i in range(n) {
+        if i > 0 {
+            vals.push(-1.0)
+            cols.push(i - 1)
+        }
+        vals.push(4.0)
+        cols.push(i)
+        if i + 1 < n {
+            vals.push(-1.0)
+            cols.push(i + 1)
+        }
+        rptr[i + 1] = len(vals)
+    }
+    return CsrMatrix(n, n, vals, cols, rptr)
+}
+
+func sortInts(xs: List<int>) -> List<int> {
+    n = len(xs)
+    s = xs.clone()
+    for i in range(n) {
+        for j in range(i + 1, n) {
+            if s[j] < s[i] {
+                t = s[i]; s[i] = s[j]; s[j] = t
+            }
+        }
+    }
+    return s
+}
+
+func emitMetric(id: str, samplesUs: List<int>, chk: float, relErr: float) {
+    s = sortInts(samplesUs)
+    n = len(s)
+    medUs = 0.0
+    if (n & 1) == 1 {
+        medUs = float(s[n / 2])
+    } else {
+        medUs = float(s[n / 2 - 1] + s[n / 2]) * 0.5
+    }
+    p95Idx = int(float(n - 1) * 0.95)
+    if p95Idx >= n { p95Idx = n - 1 }
+    p95Us = float(s[p95Idx])
+    print("METRIC", id, formatFloat(medUs / 1000.0, 4), formatFloat(p95Us / 1000.0, 4), formatFloat(chk, 8), formatFloat(relErr, 12))
+}
+
+func relResidualMatVec(a: NdArray, x: NdArray, b: NdArray) -> float {
+    ax = ndMatvec(a, x)
+    num = 0.0
+    den = 0.0
+    for i in range(b.size) {
+        d = ax.data[i] - b.data[i]
+        num += d * d
+        den += b.data[i] * b.data[i]
+    }
+    if den <= 0.0 { return 0.0 }
+    return math.sqrt(num / den)
+}
+
+func relResidualCsr(a: CsrMatrix, x: NdArray, b: NdArray) -> float {
+    ax = a.spmv(x)
+    num = 0.0
+    den = 0.0
+    for i in range(b.size) {
+        d = ax.data[i] - b.data[i]
+        num += d * d
+        den += b.data[i] * b.data[i]
+    }
+    if den <= 0.0 { return 0.0 }
+    return math.sqrt(num / den)
+}
+
+func frobRelErr(a: NdArray, b: NdArray) -> float {
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    num = 0.0
+    den = 0.0
+    for i in range(aa.size) {
+        d = aa.data[i] - bb.data[i]
+        num += d * d
+        den += bb.data[i] * bb.data[i]
+    }
+    if den <= 0.0 { return 0.0 }
+    return math.sqrt(num / den)
+}
+
+func main() {
+    print("BACKEND", blasBackend())
+
+    # 1. Dense GEMM 256x256
+    r1 = Lcg(101)
+    a256 = r1.fillArray([256, 256])
+    b256 = r1.fillArray([256, 256])
+    for _ in range(3) { _ = ndMatmul(a256, b256) }
+    ts = List<int>()
+    c256 = ndZeros([1, 1])
+    for _ in range(9) {
+        t0 = time.nowUs()
+        c256 = ndMatmul(a256, b256)
+        ts.push(time.nowUs() - t0)
+    }
+    chk = c256.data[0] + c256.data[128 * 256 + 128] + c256.data[255 * 256 + 255]
+    emitMetric("gemm_256", ts, chk, 0.0)
+
+    # 2. Dense GEMM 512x512
+    r2 = Lcg(102)
+    a512 = r2.fillArray([512, 512])
+    b512 = r2.fillArray([512, 512])
+    for _ in range(2) { _ = ndMatmul(a512, b512) }
+    ts = List<int>()
+    c512 = ndZeros([1, 1])
+    for _ in range(7) {
+        t0 = time.nowUs()
+        c512 = ndMatmul(a512, b512)
+        ts.push(time.nowUs() - t0)
+    }
+    chk = c512.data[0] + c512.data[256 * 512 + 256] + c512.data[511 * 512 + 511]
+    emitMetric("gemm_512", ts, chk, 0.0)
+
+    # 3. LU Linear Solve 256x256
+    r3 = Lcg(103)
+    mLu = r3.fillArray([256, 256])
+    lu256 = ndAdd(mLu, ndMulScalar(ndEye(256), 20.0))
+    rhs256 = r3.fillArray([256])
+    for _ in range(3) { _ = linalgSolve(lu256, rhs256) }
+    ts = List<int>()
+    xLu = ndZeros([1])
+    for _ in range(9) {
+        t0 = time.nowUs()
+        xLu = linalgSolve(lu256, rhs256)
+        ts.push(time.nowUs() - t0)
+    }
+    chk = xLu.data[0] + xLu.data[128] + xLu.data[255]
+    errLu = relResidualMatVec(lu256, xLu, rhs256)
+    emitMetric("lu_solve_256", ts, chk, errLu)
+
+    # 4. Cholesky Factorization 256x256
+    r4 = Lcg(104)
+    mChol = r4.fillArray([256, 256])
+    spd256 = ndAdd(ndMatmul(mChol.transpose2D(), mChol), ndMulScalar(ndEye(256), 10.0))
+    for _ in range(3) { _ = cholesky(spd256) }
+    ts = List<int>()
+    lChol = ndZeros([1, 1])
+    for _ in range(9) {
+        t0 = time.nowUs()
+        lChol = cholesky(spd256)
+        ts.push(time.nowUs() - t0)
+    }
+    chk = lChol.data[0] + lChol.data[128 * 256 + 128] + lChol.data[255 * 256 + 255] + lChol.data[255 * 256]
+    errChol = frobRelErr(ndMatmul(lChol, lChol.transpose2D()), spd256)
+    emitMetric("cholesky_256", ts, chk, errChol)
+
+    # 5. QR Factorization 128x128
+    r5 = Lcg(105)
+    qr128 = r5.fillArray([128, 128])
+    for _ in range(3) { _ = qrDecomp(qr128) }
+    ts = List<int>()
+    qrRes = qrDecomp(qr128)
+    for _ in range(9) {
+        t0 = time.nowUs()
+        qrRes = qrDecomp(qr128)
+        ts.push(time.nowUs() - t0)
+    }
+    diagSum = 0.0
+    for i in range(128) {
+        diagSum += abs(qrRes.r.data[i * 128 + i])
+    }
+    errQr = frobRelErr(ndMatmul(qrRes.q, qrRes.r), qr128)
+    emitMetric("qr_128", ts, diagSum, errQr)
+
+    # 6. Thin SVD 64x64
+    r6 = Lcg(106)
+    svd64 = r6.fillArray([64, 64])
+    for _ in range(2) { _ = svd(svd64) }
+    ts = List<int>()
+    svRes = svd(svd64)
+    for _ in range(7) {
+        t0 = time.nowUs()
+        svRes = svd(svd64)
+        ts.push(time.nowUs() - t0)
+    }
+    sSum = 0.0
+    sMin = svRes.s.data[0]
+    sMax = svRes.s.data[0]
+    for i in range(64) {
+        v = svRes.s.data[i]
+        sSum += v
+        if v < sMin { sMin = v }
+        if v > sMax { sMax = v }
+    }
+    # Reconstruct U * diag(s) * Vt
+    us = listFill(64 * 64, 0.0)
+    for i in range(64) {
+        for j in range(64) {
+            us[i * 64 + j] = svRes.u.data[i * 64 + j] * svRes.s.data[j]
+        }
+    }
+    errSvd = frobRelErr(ndMatmul(NdArray([64, 64], us), svRes.vt), svd64)
+    emitMetric("svd_64", ts, sSum + sMin + sMax, errSvd)
+
+    # 7. Symmetric Eigendecomposition 64x64
+    r7 = Lcg(107)
+    mSym = r7.fillArray([64, 64])
+    sym64 = ndAdd(mSym, mSym.transpose2D())
+    for _ in range(2) { _ = eigh(sym64) }
+    ts = List<int>()
+    egRes = eigh(sym64)
+    for _ in range(7) {
+        t0 = time.nowUs()
+        egRes = eigh(sym64)
+        ts.push(time.nowUs() - t0)
+    }
+    eMin = egRes.values.data[0]
+    eMax = egRes.values.data[0]
+    eSq = 0.0
+    for i in range(64) {
+        v = egRes.values.data[i]
+        eSq += v * v
+        if v < eMin { eMin = v }
+        if v > eMax { eMax = v }
+    }
+    # Verify ||S * V - V * diag(w)||_F / ||S||_F
+    svMat = ndMatmul(sym64, egRes.vectors)
+    vlData = listFill(64 * 64, 0.0)
+    for i in range(64) {
+        for j in range(64) {
+            vlData[i * 64 + j] = egRes.vectors.data[i * 64 + j] * egRes.values.data[j]
+        }
+    }
+    errEigh = frobRelErr(svMat, NdArray([64, 64], vlData))
+    emitMetric("eigh_64", ts, eMin + eMax + eSq, errEigh)
+
+    # 8. 1D FFT 16,384
+    r8 = Lcg(108)
+    sig16k = r8.fillArray([16384])
+    for _ in range(3) { _ = fft(sig16k) }
+    ts = List<int>()
+    sp16 = fft(sig16k)
+    for _ in range(11) {
+        t0 = time.nowUs()
+        sp16 = fft(sig16k)
+        ts.push(time.nowUs() - t0)
+    }
+    chk = sp16.re[0] + sp16.re[17] + sp16.im[17]
+    emitMetric("fft_1d_16384", ts, chk, 0.0)
+
+    # 9. 1D FFT 65,536
+    r9 = Lcg(109)
+    sig65k = r9.fillArray([65536])
+    for _ in range(2) { _ = fft(sig65k) }
+    ts = List<int>()
+    sp65 = fft(sig65k)
+    for _ in range(9) {
+        t0 = time.nowUs()
+        sp65 = fft(sig65k)
+        ts.push(time.nowUs() - t0)
+    }
+    chk = sp65.re[0] + sp65.re[17] + sp65.im[17]
+    emitMetric("fft_1d_65536", ts, chk, 0.0)
+
+    # 10. 2D FFT 256x256
+    r10 = Lcg(110)
+    img256 = r10.fillArray([256, 256])
+    for _ in range(2) { _ = fft2(img256) }
+    ts = List<int>()
+    sp2d = fft2(img256)
+    for _ in range(7) {
+        t0 = time.nowUs()
+        sp2d = fft2(img256)
+        ts.push(time.nowUs() - t0)
+    }
+    chk = sp2d.re.data[0] + sp2d.re.data[7 * 256 + 13] + sp2d.im.data[7 * 256 + 13]
+    emitMetric("fft_2d_256", ts, chk, 0.0)
+
+    # 11. Broadcast Add + Sum Reduction 500K (500x1000 + 1x1000)
+    r11 = Lcg(111)
+    m500k = r11.fillArray([500, 1000])
+    bias500k = r11.fillArray([1, 1000])
+    for _ in range(3) { _ = m500k.lazy().add(bias500k).sum() }
+    ts = List<int>()
+    chk = 0.0
+    for _ in range(11) {
+        t0 = time.nowUs()
+        chk = m500k.lazy().add(bias500k).sum()
+        ts.push(time.nowUs() - t0)
+    }
+    emitMetric("bcast_reduce_500k", ts, chk, 0.0)
+
+    # 12. 5-Op Fused Elementwise Chain + Sum 1M
+    r12 = Lcg(112)
+    v1mA = r12.fillArray([1000000])
+    v1mB = r12.fillArray([1000000])
+    for _ in range(3) { _ = v1mA.lazy().subScalar(0.1).mulScalar(1.25).add(v1mB).clip(-2.0, 2.0).relu().sum() }
+    ts = List<int>()
+    chk = 0.0
+    for _ in range(9) {
+        t0 = time.nowUs()
+        chk = v1mA.lazy().subScalar(0.1).mulScalar(1.25).add(v1mB).clip(-2.0, 2.0).relu().sum()
+        ts.push(time.nowUs() - t0)
+    }
+    emitMetric("fused_chain_1m", ts, chk, 0.0)
+
+    # 13. CSR Sparse Conjugate Gradient 4,096
+    sp4096 = buildTridiagCsr(4096)
+    b4096 = ndOnes([4096])
+    for _ in range(3) { _ = csrCgSolve(sp4096, b4096, 1e-10, 500) }
+    ts = List<int>()
+    xCg = ndZeros([1])
+    for _ in range(11) {
+        t0 = time.nowUs()
+        xCg = csrCgSolve(sp4096, b4096, 1e-10, 500)
+        ts.push(time.nowUs() - t0)
+    }
+    chk = xCg.data[0] + xCg.data[2048] + xCg.data[4095]
+    errCg = relResidualCsr(sp4096, xCg, b4096)
+    emitMetric("sparse_cg_4096", ts, chk, errCg)
+
+    rss = float(os.rssBytes()) / (1024.0 * 1024.0)
+    print("RSS_MB", formatFloat(rss, 2))
+}

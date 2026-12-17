@@ -12,3 +12,5 @@ website/node_modules/
 .up-cache/
 up.lock
 benchmarks/.bin/
+benchmarks/peers/rust_peer/target/
+benchmarks/peers/rust_peer/Cargo.lock
