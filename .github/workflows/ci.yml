@@ -55,7 +55,6 @@ jobs:
           printf '%s\n' "$VER_OUT"
           printf '%s\n' "$VER_OUT" | grep -q "up 0.3.0"
           printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"
-          echo "UP_BACKEND=embedded" >> "$GITHUB_ENV"
 
       - name: Install standalone up v0.3.0 toolchain (Windows, zero Zig required)
         if: runner.os == 'Windows'
@@ -167,6 +166,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP:-/tmp}/up-musl-art"
+          export UP_BACKEND=auto
           export UP_RUNTIME_DIR="$PWD/runtime"
           "$HOME/.local/bin/up" build -O2 --no-cache --target x86_64-linux-musl -o "${RUNNER_TEMP:-/tmp}/up-musl-art/up-musl" src/main.up
           chmod +x "${RUNNER_TEMP:-/tmp}/up-musl-art/up-musl"
