@@ -47,7 +47,7 @@ averaging $K$ segments cuts estimator variance by a factor of roughly $K$.
 Apply `windowHann` before `rfft` and map bins to physical Hz with `rfftfreq`.
 
 ```up
-import up.num
+import { NUM_PI, ndArgmax, ndLinspace, ndMulScalar, ndSin, rfftfreq, windowHann } from up.num
 
 func main() {
     fs = 256.0
@@ -70,7 +70,7 @@ func main() {
 Use `welchPsd` to suppress broadband Gaussian noise and isolate a buried periodic component.
 
 ```up
-import up.num
+import { NUM_PI, defaultRng, ndArgmax, ndLinspace, ndMulScalar, ndSin, welchPsd } from up.num
 
 func main() {
     rng = defaultRng(7)
@@ -90,7 +90,7 @@ func main() {
 Verify that time-domain energy equals scaled frequency-domain energy ($\sum |x_n|^2 = \frac{1}{N} \sum |X_k|^2$) and that `irfft(rfft(x), n)` recovers `x` to machine precision.
 
 ```up
-import up.num
+import { defaultRng } from up.num
 
 func main() {
     rng = defaultRng(42)
@@ -110,7 +110,7 @@ func main() {
 Use `fft2` / `ifft2` for 2D spatial filtering and `mat.parallel(workers).fftRows()` for batched multi-channel spectrograms.
 
 ```up
-import up.num
+import { ifft2, ndOnes } from up.num
 
 func main() {
     img = ndOnes([16, 16])

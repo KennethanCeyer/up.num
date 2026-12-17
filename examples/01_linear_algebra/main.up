@@ -3,8 +3,8 @@
 # Run from repo root: up run -O3 examples/01_linear_algebra/main.up
 
 import math
-import up.num
-import up.plot
+import { ndMat, ndMatvec, powerIteration, toNdArray } from up.num
+import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
 
 func fmt2(v: float) -> str => formatFloat(v, 2)
 

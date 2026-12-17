@@ -3,7 +3,7 @@
 #   2. upflow multi-threaded scaling (matmul, batched FFT, parallel Generator sampling)
 
 import time
-import mod
+import { defaultRng, fftBatchParallel, ndLinspace } from mod
 
 func main() {
     print("=== up.num Architecture Benchmarks (up -O3) ===")

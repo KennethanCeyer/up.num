@@ -3,8 +3,8 @@
 # Run from repo root: up run -O3 examples/03_ode_dynamics/main.up
 
 import math
-import up.num
-import up.plot
+import { NUM_PI, ndLinspace, odeRk4, quadAdaptive, toNdArray } from up.num
+import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
 
 func buildTrajectoryFigure(ts: List<float>, osc: List<float>, env: List<float>, subtitle: str, th: PlotTheme) -> Figure {
     th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"

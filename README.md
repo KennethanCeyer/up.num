@@ -44,7 +44,7 @@ Solve a linear system, run a zero-allocation fused lazy pipeline, and process a 
 
 ```up
 import math
-import up.num
+import { ndLinspace, toNdArray, watchValue } from up.num
 
 func main() {
     # 1. Fluent receivers on native lists & matrices

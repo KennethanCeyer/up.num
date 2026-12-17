@@ -62,7 +62,7 @@ $$
 Factor once with `a.cholesky()` and solve multiple right-hand sides in $O(n^2)$ with `l.choleskySolve(b)`.
 
 ```up
-import up.num
+import { ndMatvec, toNdArray } from up.num
 
 func main() {
     a = [[9.0, 3.0, 1.0], [3.0, 8.0, 2.0], [1.0, 2.0, 7.0]].toNdArray()
@@ -83,7 +83,7 @@ func main() {
 Fit a quadratic trend $y \approx c_0 + c_1 t + c_2 t^2$ without squaring the condition number.
 
 ```up
-import up.num
+import { ndEye, ndLinspace, toNdArray } from up.num
 
 func main() {
     xs = ndLinspace(0.0, 2.0, 5)
@@ -108,7 +108,7 @@ func main() {
 Compute symmetric eigenvalues and thin SVD, check the numerical rank, and measure $\kappa_2(A)$.
 
 ```up
-import up.num
+import { ndDiag, toNdArray } from up.num
 
 func main() {
     sym = [[4.0, 1.0, 0.5], [1.0, 3.0, 0.2], [0.5, 0.2, 2.0]].toNdArray()

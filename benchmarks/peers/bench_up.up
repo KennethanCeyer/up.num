@@ -6,7 +6,7 @@
 import time
 import os
 import math
-import mod
+import { CsrMatrix, NdArray, blasBackend, cholesky, csrCgSolve, eigh, fft, fft2, linalgSolve, ndAdd, ndComputeSize, ndEye, ndMatmul, ndMatvec, ndMulScalar, ndOnes, ndZeros, qrDecomp, svd } from mod
 
 class Lcg {
     state: int

@@ -42,7 +42,7 @@ export const NUM_DOC_CHAPTERS = [
                 ],
                 codeTitle: "main.up",
                 codeLang: "up",
-                code: "import math\nimport mod\n\nfunc main() {\n    a = [[4.0, 1.0, 0.0], [1.0, 3.0, 1.0], [0.0, 1.0, 2.0]].toNdArray()\n    b = [1.0, 2.0, 3.0].toNdArray()\n    x = a.cholesky().choleskySolve(b)\n    sp = cubicSplineFit(ndVec([0.0, 1.0, 2.0, 3.0]), ndVec([0.0, 1.0, 4.0, 9.0]))\n    r = rootBrentq((t: float) => t * t - 2.0, 1.0, 2.0, 1e-12, 100)\n    ode = odeRk45((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0], 0.0, NUM_PI)\n    print(\"x =\", x.toStr(), \"spline(1.5) =\", formatFloat(sp.eval(1.5), 4))\n    print(\"sqrt(2) =\", formatFloat(r, 6), \"cos(pi) =\", formatFloat(ode.y.get2(ode.steps, 0), 6))\n}"
+                code: "import { NUM_PI, cubicSplineFit, ndVec, odeRk45, rootBrentq, toNdArray } from up.num\n\nfunc main() {\n    a = [[4.0, 1.0, 0.0], [1.0, 3.0, 1.0], [0.0, 1.0, 2.0]].toNdArray()\n    b = [1.0, 2.0, 3.0].toNdArray()\n    x = a.cholesky().choleskySolve(b)\n    sp = cubicSplineFit(ndVec([0.0, 1.0, 2.0, 3.0]), ndVec([0.0, 1.0, 4.0, 9.0]))\n    r = rootBrentq((t: float) => t * t - 2.0, 1.0, 2.0, 1e-12, 100)\n    ode = odeRk45((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0], 0.0, NUM_PI)\n    print(\"x =\", x.toStr(), \"spline(1.5) =\", formatFloat(sp.eval(1.5), 4))\n    print(\"sqrt(2) =\", formatFloat(r, 6), \"cos(pi) =\", formatFloat(ode.y.get2(ode.steps, 0), 6))\n}"
             },
             {
                 id: "troubleshooting",
@@ -87,7 +87,7 @@ export const NUM_DOC_CHAPTERS = [
                 ],
                 codeTitle: "Strides, views, slicing, and masking",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    a = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]].toNdArray()\n    row1 = a.sliceAxis0(1, 2)\n    m = ndArange(0.0, 12.0, 1.0).reshape([3, 4])\n    revCols = m.sliceAxis(1, 3, -1, -1)\n    gt7 = m.filter { it > 7.0 }\n    coords = ndArgwhere(ndGt(m, ndFull([3, 4], 9.0)))\n    print(\"strides:\", a.strides, \"row1 offset:\", row1.offset, \"contiguous:\", a.isContiguous())\n    print(\"revCols row 0:\", revCols.sliceAxis0(0, 1).toStr(), \"gt7:\", gt7.toStr(), \"coords:\", len(coords))\n}"
+                code: "import { ndArange, ndArgwhere, ndFull, ndGt, toNdArray } from up.num\n\nfunc main() {\n    a = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]].toNdArray()\n    row1 = a.sliceAxis0(1, 2)\n    m = ndArange(0.0, 12.0, 1.0).reshape([3, 4])\n    revCols = m.sliceAxis(1, 3, -1, -1)\n    gt7 = m.filter { it > 7.0 }\n    coords = ndArgwhere(ndGt(m, ndFull([3, 4], 9.0)))\n    print(\"strides:\", a.strides, \"row1 offset:\", row1.offset, \"contiguous:\", a.isContiguous())\n    print(\"revCols row 0:\", revCols.sliceAxis0(0, 1).toStr(), \"gt7:\", gt7.toStr(), \"coords:\", len(coords))\n}"
             },
             {
                 id: "peer-parity",
@@ -132,7 +132,7 @@ export const NUM_DOC_CHAPTERS = [
                 },
                 codeTitle: "Column centering via broadcasting",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    x = [[10.0, 100.0, 1.0], [12.0, 110.0, 2.0], [14.0, 120.0, 3.0]].toNdArray()\n    colMean = x.meanAxis(axis = 0)\n    centered = x.sub(colMean)\n    probs = centered.softmax()\n    print(\"colMean:\", colMean.toStr(), \"probs[0,0]:\", formatFloat(probs.get2(0, 0), 4))\n}"
+                code: "import { toNdArray } from up.num\n\nfunc main() {\n    x = [[10.0, 100.0, 1.0], [12.0, 110.0, 2.0], [14.0, 120.0, 3.0]].toNdArray()\n    colMean = x.meanAxis(axis = 0)\n    centered = x.sub(colMean)\n    probs = centered.softmax()\n    print(\"colMean:\", colMean.toStr(), \"probs[0,0]:\", formatFloat(probs.get2(0, 0), 4))\n}"
             },
             {
                 id: "einsum-and-tensors",
@@ -155,7 +155,7 @@ export const NUM_DOC_CHAPTERS = [
                 ],
                 codeTitle: "Einsum, batched matmul, and Kronecker Laplacian",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    q = ndArange(1.0, 25.0, 1.0).reshape([2, 3, 4])\n    kT = ndArange(1.0, 25.0, 1.0).reshape([2, 4, 3])\n    bmmOut = ndBmm(q, kT)\n    einOut = ndEinsum(\"bij,bjk->bik\", q, kT)\n    l1d = [[2.0, -1.0, 0.0], [-1.0, 2.0, -1.0], [0.0, -1.0, 2.0]].toNdArray()\n    l2d = ndEye(3).kron(l1d).add(l1d.kron(ndEye(3)))\n    print(\"bmm vs einsum diff:\", formatFloat(bmmOut.sub(einOut).norm(), 10), \"L2D shape:\", l2d.shape)\n}"
+                code: "import { ndArange, ndBmm, ndEinsum, ndEye, toNdArray } from up.num\n\nfunc main() {\n    q = ndArange(1.0, 25.0, 1.0).reshape([2, 3, 4])\n    kT = ndArange(1.0, 25.0, 1.0).reshape([2, 4, 3])\n    bmmOut = ndBmm(q, kT)\n    einOut = ndEinsum(\"bij,bjk->bik\", q, kT)\n    l1d = [[2.0, -1.0, 0.0], [-1.0, 2.0, -1.0], [0.0, -1.0, 2.0]].toNdArray()\n    l2d = ndEye(3).kron(l1d).add(l1d.kron(ndEye(3)))\n    print(\"bmm vs einsum diff:\", formatFloat(bmmOut.sub(einOut).norm(), 10), \"L2D shape:\", l2d.shape)\n}"
             }
         ]
     },
@@ -182,7 +182,7 @@ export const NUM_DOC_CHAPTERS = [
                 },
                 codeTitle: "Cholesky factorization and reuse across right-hand sides",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    a = [[9.0, 3.0, 1.0], [3.0, 8.0, 2.0], [1.0, 2.0, 7.0]].toNdArray()\n    b1 = [13.0, 13.0, 10.0].toNdArray()\n    b2 = [1.0, 0.0, 0.0].toNdArray()\n    l = a.cholesky()\n    x1 = l.choleskySolve(b1)\n    x2 = l.choleskySolve(b2)\n    print(\"x1:\", x1.toStr(), \"res2:\", formatFloat(ndMatvec(a, x2).sub(b2).norm(), 10))\n}"
+                code: "import { ndMatvec, toNdArray } from up.num\n\nfunc main() {\n    a = [[9.0, 3.0, 1.0], [3.0, 8.0, 2.0], [1.0, 2.0, 7.0]].toNdArray()\n    b1 = [13.0, 13.0, 10.0].toNdArray()\n    b2 = [1.0, 0.0, 0.0].toNdArray()\n    l = a.cholesky()\n    x1 = l.choleskySolve(b1)\n    x2 = l.choleskySolve(b2)\n    print(\"x1:\", x1.toStr(), \"res2:\", formatFloat(ndMatvec(a, x2).sub(b2).norm(), 10))\n}"
             },
             {
                 id: "qr-svd-eigh",
@@ -205,7 +205,7 @@ export const NUM_DOC_CHAPTERS = [
                 ],
                 codeTitle: "QR least squares, Eigh, SVD, and conditioning",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    sym = [[4.0, 1.0, 0.5], [1.0, 3.0, 0.2], [0.5, 0.2, 2.0]].toNdArray()\n    eig = sym.eigh()\n    sv = sym.svd()\n    rebuilt = sv.u.matmul(ndDiag(sv.s.data)).matmul(sv.vt)\n    print(\"eigvals:\", eig.values.toStr(), \"cond:\", formatFloat(sym.cond(), 4))\n    print(\"SVD err:\", formatFloat(sym.sub(rebuilt).norm(), 10))\n}"
+                code: "import { ndDiag, toNdArray } from up.num\n\nfunc main() {\n    sym = [[4.0, 1.0, 0.5], [1.0, 3.0, 0.2], [0.5, 0.2, 2.0]].toNdArray()\n    eig = sym.eigh()\n    sv = sym.svd()\n    rebuilt = sv.u.matmul(ndDiag(sv.s.data)).matmul(sv.vt)\n    print(\"eigvals:\", eig.values.toStr(), \"cond:\", formatFloat(sym.cond(), 4))\n    print(\"SVD err:\", formatFloat(sym.sub(rebuilt).norm(), 10))\n}"
             }
         ]
     },
@@ -232,7 +232,7 @@ export const NUM_DOC_CHAPTERS = [
                 },
                 codeTitle: "Windowed RFFT and Parseval energy verification",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    n = 256\n    t = ndLinspace(0.0, 1.0, n)\n    sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0)).add(ndSin(ndMulScalar(t, 2.0 * NUM_PI * 48.0)).mulScalar(0.5))\n    spec = sig.mul(windowHann(n)).rfft()\n    freqs = rfftfreq(n, 1.0 / 256.0)\n    peak = ndArgmax(spec.magnitude())\n    rebuilt = sig.rfft().irfft(n)\n    print(\"peak Hz:\", formatFloat(freqs.get1(peak), 2), \"round-trip err:\", formatFloat(sig.sub(rebuilt).norm(), 12))\n}"
+                code: "import { NUM_PI, ndArgmax, ndLinspace, ndMulScalar, ndSin, rfftfreq, windowHann } from up.num\n\nfunc main() {\n    n = 256\n    t = ndLinspace(0.0, 1.0, n)\n    sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0)).add(ndSin(ndMulScalar(t, 2.0 * NUM_PI * 48.0)).mulScalar(0.5))\n    spec = sig.mul(windowHann(n)).rfft()\n    freqs = rfftfreq(n, 1.0 / 256.0)\n    peak = ndArgmax(spec.magnitude())\n    rebuilt = sig.rfft().irfft(n)\n    print(\"peak Hz:\", formatFloat(freqs.get1(peak), 2), \"round-trip err:\", formatFloat(sig.sub(rebuilt).norm(), 12))\n}"
             },
             {
                 id: "welch-psd",
@@ -250,7 +250,7 @@ export const NUM_DOC_CHAPTERS = [
                 },
                 codeTitle: "Recover a tone buried in noise with welchPsd",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    rng = defaultRng(7)\n    t = ndLinspace(0.0, 2.0, 512)\n    noisy = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 24.0)).mulScalar(2.0).add(rng.ndRandn([512]).mulScalar(0.5))\n    w = welchPsd(noisy, fs = 256.0, nperseg = 128)\n    best = ndArgmax(w.psd)\n    print(\"bins:\", w.freqs.size, \"detected peak Hz:\", formatFloat(w.freqs.get1(best), 2))\n}"
+                code: "import { NUM_PI, defaultRng, ndArgmax, ndLinspace, ndMulScalar, ndSin, welchPsd } from up.num\n\nfunc main() {\n    rng = defaultRng(7)\n    t = ndLinspace(0.0, 2.0, 512)\n    noisy = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 24.0)).mulScalar(2.0).add(rng.ndRandn([512]).mulScalar(0.5))\n    w = welchPsd(noisy, fs = 256.0, nperseg = 128)\n    best = ndArgmax(w.psd)\n    print(\"bins:\", w.freqs.size, \"detected peak Hz:\", formatFloat(w.freqs.get1(best), 2))\n}"
             }
         ]
     },
@@ -277,7 +277,7 @@ export const NUM_DOC_CHAPTERS = [
                 },
                 codeTitle: "Jacobian, adaptive quadrature, and cubic spline accuracy",
                 codeLang: "up",
-                code: "import math\nimport up.num\n\nfunc main() {\n    jac = ndJacobian((p: List<float>) -> List<float> => [p[0] * p[1], p[0] * p[0] + math.sin(p[1])], [2.0, 0.0])\n    area = quadAdaptive((x: float) -> float => math.sin(x), 0.0, NUM_PI, 1e-10)\n    xs = ndLinspace(0.0, NUM_PI, 9)\n    sp = cubicSplineFit(xs, ndSin(xs))\n    print(\"J:\", jac.toStr(), \"area:\", formatFloat(area, 8), \"spline err:\", formatFloat(abs(sp.eval(1.0) - math.sin(1.0)), 7))\n}"
+                code: "import math\nimport { NUM_PI, cubicSplineFit, ndJacobian, ndLinspace, ndSin, quadAdaptive } from up.num\n\nfunc main() {\n    jac = ndJacobian((p: List<float>) -> List<float> => [p[0] * p[1], p[0] * p[0] + math.sin(p[1])], [2.0, 0.0])\n    area = quadAdaptive((x: float) -> float => math.sin(x), 0.0, NUM_PI, 1e-10)\n    xs = ndLinspace(0.0, NUM_PI, 9)\n    sp = cubicSplineFit(xs, ndSin(xs))\n    print(\"J:\", jac.toStr(), \"area:\", formatFloat(area, 8), \"spline err:\", formatFloat(abs(sp.eval(1.0) - math.sin(1.0)), 7))\n}"
             },
             {
                 id: "ode-rk4-rk45",
@@ -299,7 +299,7 @@ export const NUM_DOC_CHAPTERS = [
                 ],
                 codeTitle: "Adaptive Dormand-Prince RK4(5) harmonic oscillator",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    rhs = (t: float, y: List<float>) -> List<float> => [y[1], -y[0]]\n    sol = odeRk45(rhs, [1.0, 0.0], 0.0, 2.0 * NUM_PI, rtol = 1e-7, atol = 1e-10)\n    k = sol.steps\n    xEnd = sol.y.get2(k, 0)\n    vEnd = sol.y.get2(k, 1)\n    eDrift = abs(0.5 * (xEnd * xEnd + vEnd * vEnd) - 0.5)\n    print(\"steps:\", sol.steps, \"nfev:\", sol.nfev, \"x(2pi):\", formatFloat(xEnd, 7), \"energy drift:\", formatFloat(eDrift, 9))\n}"
+                code: "import { NUM_PI, odeRk45 } from up.num\n\nfunc main() {\n    rhs = (t: float, y: List<float>) -> List<float> => [y[1], -y[0]]\n    sol = odeRk45(rhs, [1.0, 0.0], 0.0, 2.0 * NUM_PI, rtol = 1e-7, atol = 1e-10)\n    k = sol.steps\n    xEnd = sol.y.get2(k, 0)\n    vEnd = sol.y.get2(k, 1)\n    eDrift = abs(0.5 * (xEnd * xEnd + vEnd * vEnd) - 0.5)\n    print(\"steps:\", sol.steps, \"nfev:\", sol.nfev, \"x(2pi):\", formatFloat(xEnd, 7), \"energy drift:\", formatFloat(eDrift, 9))\n}"
             }
         ]
     },
@@ -325,7 +325,7 @@ export const NUM_DOC_CHAPTERS = [
                 },
                 codeTitle: "Dottie root and 1D Brent minimization",
                 codeLang: "up",
-                code: "import math\nimport up.num\n\nfunc main() {\n    r = rootBrentq((x: float) -> float => math.cos(x) - x, 0.0, 1.0, 1e-12, 100)\n    xm = minimizeBrent((x: float) -> float => x * x * x * x - 3.0 * x * x * x + 2.0, 0.0, 4.0, tol = 1e-9)\n    print(\"cos(x)=x root:\", formatFloat(r, 8), \"min x*:\", formatFloat(xm, 8))\n}"
+                code: "import math\nimport { minimizeBrent, rootBrentq } from up.num\n\nfunc main() {\n    r = rootBrentq((x: float) -> float => math.cos(x) - x, 0.0, 1.0, 1e-12, 100)\n    xm = minimizeBrent((x: float) -> float => x * x * x * x - 3.0 * x * x * x + 2.0, 0.0, 4.0, tol = 1e-9)\n    print(\"cos(x)=x root:\", formatFloat(r, 8), \"min x*:\", formatFloat(xm, 8))\n}"
             },
             {
                 id: "bfgs-and-cg",
@@ -348,7 +348,7 @@ export const NUM_DOC_CHAPTERS = [
                 ],
                 codeTitle: "Minimize a coupled valley with BFGS and Nonlinear CG",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    obj = (p: List<float>) -> float => (p[0] - 2.0) * (p[0] - 2.0) + 12.0 * (p[1] + 1.0) * (p[1] + 1.0) + 2.0 * p[0] * p[1]\n    resB = minimizeBfgs(obj, [-3.0, 4.0], tol = 1e-7, maxIter = 200)\n    resC = minimizeCg(obj, [-3.0, 4.0], tol = 1e-7, maxIter = 200)\n    g = ndGradVec(obj, resB.x, 1e-6)\n    print(\"BFGS nit:\", resB.nit, \"CG nit:\", resC.nit, \"||grad||:\", formatFloat(sqrt(g[0]*g[0] + g[1]*g[1]), 8))\n}"
+                code: "import { minimizeBfgs, minimizeCg, ndGradVec } from up.num\n\nfunc main() {\n    obj = (p: List<float>) -> float => (p[0] - 2.0) * (p[0] - 2.0) + 12.0 * (p[1] + 1.0) * (p[1] + 1.0) + 2.0 * p[0] * p[1]\n    resB = minimizeBfgs(obj, [-3.0, 4.0], tol = 1e-7, maxIter = 200)\n    resC = minimizeCg(obj, [-3.0, 4.0], tol = 1e-7, maxIter = 200)\n    g = ndGradVec(obj, resB.x, 1e-6)\n    print(\"BFGS nit:\", resB.nit, \"CG nit:\", resC.nit, \"||grad||:\", formatFloat(sqrt(g[0]*g[0] + g[1]*g[1]), 8))\n}"
             }
         ]
     },
@@ -374,7 +374,7 @@ export const NUM_DOC_CHAPTERS = [
                 },
                 codeTitle: "Multi-stream PCG64 and parallel Xoshiro reproducibility",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    a1 = pcgRng(2026, 1).ndUniform([8], 0.0, 1.0)\n    a2 = pcgRng(2026, 1).ndUniform([8], 0.0, 1.0)\n    b1 = pcgRng(2026, 2).ndUniform([8], 0.0, 1.0)\n    print(\"same stream identical:\", a1.allclose(a2, atol = 1e-15), \"different stream:\", !a1.allclose(b1, atol = 1e-6))\n}"
+                code: "import { pcgRng } from up.num\n\nfunc main() {\n    a1 = pcgRng(2026, 1).ndUniform([8], 0.0, 1.0)\n    a2 = pcgRng(2026, 1).ndUniform([8], 0.0, 1.0)\n    b1 = pcgRng(2026, 2).ndUniform([8], 0.0, 1.0)\n    print(\"same stream identical:\", a1.allclose(a2, atol = 1e-15), \"different stream:\", !a1.allclose(b1, atol = 1e-6))\n}"
             }
         ]
     },
@@ -401,7 +401,7 @@ export const NUM_DOC_CHAPTERS = [
                 },
                 codeTitle: "Quantiles, Welch t-test, Chi2 test, and Spearman correlation",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    z975 = normPpf(0.975, 0.0, 1.0)\n    tt = ttestInd([11.5, 11.8, 11.2, 11.9].toNdArray(), [10.1, 9.8, 10.4, 10.0].toNdArray())\n    chi = chi2GoodnessOfFit([18.0, 22.0, 20.0, 20.0].toNdArray(), [20.0, 20.0, 20.0, 20.0].toNdArray())\n    sp = spearmanr([1.0, 2.0, 3.0, 4.0, 5.0].toNdArray(), [1.0, 4.0, 9.0, 16.0, 25.0].toNdArray())\n    print(\"z975:\", formatFloat(z975, 5), \"Welch p:\", formatFloat(tt.pvalue, 6), \"chi2 p:\", formatFloat(chi.pvalue, 4), \"rho:\", formatFloat(sp.statistic, 3))\n}"
+                code: "import { chi2GoodnessOfFit, normPpf, spearmanr, toNdArray, ttestInd } from up.num\n\nfunc main() {\n    z975 = normPpf(0.975, 0.0, 1.0)\n    tt = ttestInd([11.5, 11.8, 11.2, 11.9].toNdArray(), [10.1, 9.8, 10.4, 10.0].toNdArray())\n    chi = chi2GoodnessOfFit([18.0, 22.0, 20.0, 20.0].toNdArray(), [20.0, 20.0, 20.0, 20.0].toNdArray())\n    sp = spearmanr([1.0, 2.0, 3.0, 4.0, 5.0].toNdArray(), [1.0, 4.0, 9.0, 16.0, 25.0].toNdArray())\n    print(\"z975:\", formatFloat(z975, 5), \"Welch p:\", formatFloat(tt.pvalue, 6), \"chi2 p:\", formatFloat(chi.pvalue, 4), \"rho:\", formatFloat(sp.statistic, 3))\n}"
             }
         ]
     },
@@ -428,7 +428,7 @@ export const NUM_DOC_CHAPTERS = [
                 },
                 codeTitle: "COO assembly to CSR and Jacobi-Preconditioned CG solve",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    n = 16\n    coo = cooFromTriplets(n, n, List<int>(), List<int>(), List<float>())\n    for i in range(n) {\n        coo.addEntry(i, i, 2.0 + float(i) * 0.5)\n        if i > 0 { coo.addEntry(i, i - 1, -0.5) }\n        if i + 1 < n { coo.addEntry(i, i + 1, -0.5) }\n    }\n    csr = coo.toCsr()\n    rhs = ndOnes([n])\n    x = csr.solvePcg(rhs, tol = 1e-10, maxIter = 500)\n    print(\"nnz:\", csr.nnz(), \"residual:\", formatFloat(csr.spmv(x).sub(rhs).norm(), 10))\n}"
+                code: "import { cooFromTriplets, ndOnes } from up.num\n\nfunc main() {\n    n = 16\n    coo = cooFromTriplets(n, n, List<int>(), List<int>(), List<float>())\n    for i in range(n) {\n        coo.addEntry(i, i, 2.0 + float(i) * 0.5)\n        if i > 0 { coo.addEntry(i, i - 1, -0.5) }\n        if i + 1 < n { coo.addEntry(i, i + 1, -0.5) }\n    }\n    csr = coo.toCsr()\n    rhs = ndOnes([n])\n    x = csr.solvePcg(rhs, tol = 1e-10, maxIter = 500)\n    print(\"nnz:\", csr.nnz(), \"residual:\", formatFloat(csr.spmv(x).sub(rhs).norm(), 10))\n}"
             }
         ]
     },
@@ -445,7 +445,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "Exchange single arrays with npySave / npyLoad (v1.0/v2.0, <f8 and <f4, 64 byte aligned headers) or bundle named multi-array datasets into standard ZIP .npz archives with npzSave / npzLoad.",
                 codeTitle: "Round-trip .npy and .npz archives",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    weights = [[0.5, -0.25], [1.25, 0.75]].toNdArray()\n    bias = [0.1, -0.2].toNdArray()\n    _ = npySave(\"weights.npy\", weights)\n    reloaded = npyLoad(\"weights.npy\")\n    _ = npzSave(\"model.npz\", [\"w\", \"b\"], [weights, bias])\n    arch = npzLoad(\"model.npz\")\n    print(\"npy diff:\", formatFloat(weights.sub(reloaded).norm(), 12), \"npz b:\", arch.get(\"b\").toStr())\n}",
+                code: "import { npyLoad, npySave, npzLoad, npzSave, toNdArray } from up.num\n\nfunc main() {\n    weights = [[0.5, -0.25], [1.25, 0.75]].toNdArray()\n    bias = [0.1, -0.2].toNdArray()\n    _ = npySave(\"weights.npy\", weights)\n    reloaded = npyLoad(\"weights.npy\")\n    _ = npzSave(\"model.npz\", [\"w\", \"b\"], [weights, bias])\n    arch = npzLoad(\"model.npz\")\n    print(\"npy diff:\", formatFloat(weights.sub(reloaded).norm(), 12), \"npz b:\", arch.get(\"b\").toStr())\n}",
                 note: "Always compile performance-sensitive workloads with up run -O3 or up build -O3 so LLVM 18 auto-vectorizes float64 loops and enables 32x32 L1 cache-blocked GEMM."
             }
         ]
@@ -463,7 +463,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "Convert native [float], [[float]], and [int] literals directly into NdArray via .toNdArray(), chain operations left-to-right with named/default parameters, and pass trailing block lambdas to .map, .whereMask, and .filter.",
                 codeTitle: "Fluent receiver chain",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    a = [[4.0, 1.0], [1.0, 3.0]].toNdArray()\n    b = [5.0, 4.0].toNdArray()\n    x = a.solve(b)\n    m = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]].toNdArray()\n    rowSums = m.sumAxis(axis = 1, keepdims = true)\n    doubled = x.map { it * 2.0 }\n    print(\"x =\", x.toStr(), \"rowSums =\", rowSums.toStr(), \"doubled =\", doubled.toStr())\n}"
+                code: "import { toNdArray } from up.num\n\nfunc main() {\n    a = [[4.0, 1.0], [1.0, 3.0]].toNdArray()\n    b = [5.0, 4.0].toNdArray()\n    x = a.solve(b)\n    m = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]].toNdArray()\n    rowSums = m.sumAxis(axis = 1, keepdims = true)\n    doubled = x.map { it * 2.0 }\n    print(\"x =\", x.toStr(), \"rowSums =\", rowSums.toStr(), \"doubled =\", doubled.toStr())\n}"
             },
             {
                 id: "lazy-parallel",
@@ -480,7 +480,7 @@ export const NUM_DOC_CHAPTERS = [
                 },
                 codeTitle: "Fused lazy pipeline and parallel upflow",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    x = ndLinspace(-2.0, 2.0, 64)\n    fusedSum = x.lazy().mulScalar(1.5).addScalar(0.5).clip(-1.0, 2.0).relu().sum()\n    rng = defaultRng(42)\n    samples = rng.normalParallel([64], 0.0, 1.0, workers = 2)\n    print(\"fusedSum =\", formatFloat(fusedSum, 4), \"mean =\", formatFloat(samples.mean(), 4))\n}"
+                code: "import { defaultRng, ndLinspace } from up.num\n\nfunc main() {\n    x = ndLinspace(-2.0, 2.0, 64)\n    fusedSum = x.lazy().mulScalar(1.5).addScalar(0.5).clip(-1.0, 2.0).relu().sum()\n    rng = defaultRng(42)\n    samples = rng.normalParallel([64], 0.0, 1.0, workers = 2)\n    print(\"fusedSum =\", formatFloat(fusedSum, 4), \"mean =\", formatFloat(samples.mean(), 4))\n}"
             },
             {
                 id: "reactive-streams",
@@ -488,7 +488,7 @@ export const NUM_DOC_CHAPTERS = [
                 body: "Build live rolling mean, rolling std, EMA, z-score, and threshold alert pipelines over watched numeric values and NdArray frames.",
                 codeTitle: "Reactive EMA and threshold stream",
                 codeLang: "up",
-                code: "import up.num\n\nfunc main() {\n    sensor = watchValue(0.0)\n    alerts = sensor.stream().ema(0.5).threshold(2.0).collect()\n    sensor.feed([1.0, 2.0, 5.0].toNdArray())\n    print(\"alerts:\", alerts.count(), \"values:\", alerts.toNdArray().toStr())\n}"
+                code: "import { toNdArray, watchValue } from up.num\n\nfunc main() {\n    sensor = watchValue(0.0)\n    alerts = sensor.stream().ema(0.5).threshold(2.0).collect()\n    sensor.feed([1.0, 2.0, 5.0].toNdArray())\n    print(\"alerts:\", alerts.count(), \"values:\", alerts.toNdArray().toStr())\n}"
             },
             {
                 id: "parity-matrix",

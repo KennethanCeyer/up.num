@@ -5,7 +5,7 @@
 import time
 import os
 import math
-import mod
+import { CsrMatrix, NdArray, NumRng, csrCgSolve, fft, fft2, fftRadix2, linalgSolve, ndAdd, ndEye, ndMatmul, ndMulScalar, ndOnes, ndSum, svd } from mod
 
 func buildTridiagCsr(n: int) -> CsrMatrix {
     vals = List<float>()

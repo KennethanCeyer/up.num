@@ -41,7 +41,7 @@ Pearson's $\chi^2$ goodness-of-fit test evaluates $\chi^2 = \sum_{i=1}^{k} \frac
 Confirm that identical `(seed, stream)` pairs reproduce identical bit patterns while distinct stream IDs produce independent sequences.
 
 ```up
-import up.num
+import { defaultRng, pcgRng } from up.num
 
 func main() {
     a1 = pcgRng(2026, 1).ndUniform([8], 0.0, 1.0)
@@ -61,7 +61,7 @@ func main() {
 Check classical 95% confidence quantiles: $z_{0.975} \approx 1.96$, $t_{0.975, \nu=10} \approx 2.228$, and $\chi^2_{0.95, 1} \approx 3.8415$.
 
 ```up
-import up.num
+import { chi2Cdf, normCdf, normPpf, tCdf } from up.num
 
 func main() {
     z975 = normPpf(0.975, 0.0, 1.0)
@@ -78,7 +78,7 @@ func main() {
 Compare two experimental groups with Welch's $t$-test, verify fair-die counts with $\chi^2$ goodness-of-fit, and measure monotone correlation with `spearmanr`.
 
 ```up
-import up.num
+import { chi2GoodnessOfFit, spearmanr, toNdArray, ttestInd } from up.num
 
 func main() {
     ctrl = [10.1, 9.8, 10.4, 10.0, 10.2, 9.9].toNdArray()
@@ -101,7 +101,7 @@ func main() {
 Compute skewness, excess Fisher kurtosis, and standardized z-scores on a simulated sample.
 
 ```up
-import up.num
+import { defaultRng, ndKurtosis, ndSkew, ndZscore } from up.num
 
 func main() {
     rng = defaultRng(99)

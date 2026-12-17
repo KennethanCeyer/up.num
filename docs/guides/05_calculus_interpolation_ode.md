@@ -54,7 +54,7 @@ Compute the Jacobian of a nonlinear map and verify adaptive quadrature on $\int_
 
 ```up
 import math
-import up.num
+import { NUM_PI, ndJacobian, quadAdaptive } from up.num
 
 func main() {
     jac = ndJacobian((p: List<float>) -> List<float> => [p[0] * p[1], p[0] * p[0] + math.sin(p[1])], [2.0, 0.0])
@@ -70,7 +70,7 @@ Compare linear interpolation (`interp1dLinear`) against $C^2$-smooth natural cub
 
 ```up
 import math
-import up.num
+import { NUM_PI, cubicSplineFit, interp1dLinear, ndLinspace, ndSin } from up.num
 
 func main() {
     xs = ndLinspace(0.0, NUM_PI, 9)
@@ -91,7 +91,7 @@ Rewrite $x'' + x = 0$ as the first-order system $y_0' = y_1$, $y_1' = -y_0$ with
 
 ```up
 import math
-import up.num
+import { NUM_PI, odeRk45, odeRk4System } from up.num
 
 func main() {
     rhs = (t: float, y: List<float>) -> List<float> => [y[1], -y[0]]
@@ -108,7 +108,7 @@ func main() {
 In an undamped harmonic oscillator, total mechanical energy $E(t) = \frac{1}{2}(x^2 + v^2)$ must remain constant at $0.5$. Check drift across the adaptive trajectory:
 
 ```up
-import up.num
+import { odeRk45 } from up.num
 
 func main() {
     sol = odeRk45((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0], 0.0, 10.0, rtol = 1e-8, atol = 1e-11)

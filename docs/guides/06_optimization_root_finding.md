@@ -53,7 +53,7 @@ Solve $\cos(x) - x = 0$ (the Dottie number $x^* \approx 0.739085$) with both `ro
 
 ```up
 import math
-import up.num
+import { rootBrentq, rootNewton } from up.num
 
 func main() {
     rBrent = rootBrentq((x: float) -> float => math.cos(x) - x, 0.0, 1.0, 1e-12, 100)
@@ -71,7 +71,7 @@ func main() {
 Find the minimum of $f(x) = x^4 - 3x^3 + 2$ on $[0, 4]$ (analytic minimizer $x^* = \frac{9}{4} = 2.25$).
 
 ```up
-import up.num
+import { minimizeBrent } from up.num
 
 func main() {
     xm = minimizeBrent((x: float) -> float => x * x * x * x - 3.0 * x * x * x + 2.0, 0.0, 4.0, tol = 1e-9)
@@ -84,7 +84,7 @@ func main() {
 Minimize an anisotropic coupled quadratic bowl $f(x, y) = (x - 2)^2 + 12(y + 1)^2 + 2xy$ using both `minimizeBfgs` and `minimizeCg`.
 
 ```up
-import up.num
+import { minimizeBfgs, minimizeCg } from up.num
 
 func main() {
     obj = (p: List<float>) -> float => (p[0] - 2.0) * (p[0] - 2.0) + 12.0 * (p[1] + 1.0) * (p[1] + 1.0) + 2.0 * p[0] * p[1]
@@ -100,7 +100,7 @@ func main() {
 Always verify that the returned parameter vector satisfies the necessary stationarity condition $\nabla f(x^*) = 0$.
 
 ```up
-import up.num
+import { minimizeBfgs, ndGradVec } from up.num
 
 func main() {
     obj = (p: List<float>) -> float => (1.0 - p[0]) * (1.0 - p[0]) + 10.0 * (p[1] - p[0] * p[0]) * (p[1] - p[0] * p[0])

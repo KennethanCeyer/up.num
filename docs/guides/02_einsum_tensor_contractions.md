@@ -44,7 +44,7 @@ $$
 Use explicit subscript strings so dimension roles remain self-documenting and immune to axis-ordering mistakes.
 
 ```up
-import up.num
+import { ndEinsum, toNdArray } from up.num
 
 func main() {
     a = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]].toNdArray()
@@ -63,7 +63,7 @@ func main() {
 When contracting 3D tensors of shape `[B, M, K]` and `[B, K, N]`, `ndBmm` dispatches directly to the cache-blocked GEMM kernel per batch slice, matching PyTorch `torch.bmm`.
 
 ```up
-import up.num
+import { ndArange, ndBmm, ndEinsum } from up.num
 
 func main() {
     # 2 attention heads, 3 tokens, 4 features per head
@@ -81,7 +81,7 @@ func main() {
 Build a 2D discrete Laplacian $L_{2D} = I_n \otimes L_{1D} + L_{1D} \otimes I_n$ cleanly using `ndKron`, and contract multi-index tensors with `ndTensordot`.
 
 ```up
-import up.num
+import { ndArange, ndEye, ndTensordot, toNdArray } from up.num
 
 func main() {
     l1d = [[2.0, -1.0, 0.0], [-1.0, 2.0, -1.0], [0.0, -1.0, 2.0]].toNdArray()
@@ -101,7 +101,7 @@ func main() {
 Check the mixed-product identity $(A \otimes B)(C \otimes D) = (AC) \otimes (BD)$ and trace multiplicativity $\operatorname{tr}(A \otimes B) = \operatorname{tr}(A)\operatorname{tr}(B)$.
 
 ```up
-import up.num
+import { linalgTrace, toNdArray } from up.num
 
 func main() {
     a = [[1.0, 2.0], [3.0, 4.0]].toNdArray()

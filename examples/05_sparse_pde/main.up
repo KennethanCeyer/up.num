@@ -3,8 +3,8 @@
 # Run from repo root: up run -O3 examples/05_sparse_pde/main.up
 
 import math
-import up.num
-import up.plot
+import { CsrMatrix, NUM_PI, toNdArray } from up.num
+import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
 
 func buildPoissonFigure(xs: List<float>, u: List<float>, exact: List<float>, subtitle: str, th: PlotTheme) -> Figure {
     th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"

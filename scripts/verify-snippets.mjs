@@ -75,8 +75,7 @@ function extractSnippets() {
       {
         name: "fft-2tone-hann",
         code: [
-          "import math",
-          "import mod",
+          "import { NUM_PI, ndAdd, ndArgmax, ndLinspace, ndMul, ndMulScalar, ndSin, rfftPower, windowHann } from up.num",
           "",
           "func main() {",
           "    n = 64",
@@ -91,8 +90,7 @@ function extractSnippets() {
       {
         name: "fft-1tone-blackman",
         code: [
-          "import math",
-          "import mod",
+          "import { NUM_PI, ndArgmax, ndLinspace, ndMul, ndMulScalar, ndSin, rfftPower, windowBlackman } from up.num",
           "",
           "func main() {",
           "    n = 64",
@@ -107,7 +105,7 @@ function extractSnippets() {
       {
         name: "matrix-2x2",
         code: [
-          "import mod",
+          "import { linalgCond, linalgDet, linalgSolve, ndMat, ndVec, svd } from up.num",
           "",
           "func main() {",
           "    a = ndMat(2, 2, [2.0, 0.5, 0.3, 1.4])",
@@ -122,8 +120,7 @@ function extractSnippets() {
       {
         name: "sim-polyfit",
         code: [
-          "import math",
-          "import mod",
+          "import { ndAdd, ndLinspace, ndMul, ndMulScalar, ndSin, polyfit, polyval } from up.num",
           "",
           "func main() {",
           "    xs = ndLinspace(-1.0, 1.0, 18)",
@@ -136,7 +133,7 @@ function extractSnippets() {
       {
         name: "sim-lotka",
         code: [
-          "import mod",
+          "import { odeRk4 } from up.num",
           "",
           "func main() {",
           "    # Coupled RK4 Lotka-Volterra predator-prey update",
@@ -148,8 +145,7 @@ function extractSnippets() {
       {
         name: "sim-oscillator",
         code: [
-          "import math",
-          "import mod",
+          "import { odeRk4 } from up.num",
           "",
           "func main() {",
           "    # Damped harmonic envelope via odeRk4 (zeta = 0.25)",
@@ -184,11 +180,29 @@ const snippets = extractSnippets();
 const concurrency = Math.max(1, Math.min(4, os.cpus().length || 2));
 console.log(`[verify-snippets] Executing ${snippets.length} up.num snippets via real \`up run\` (workers=${concurrency})...`);
 
+// Collect all exported symbol names from src/*.up so single-line reference examples
+// can construct explicit `import { ... } from mod` headers when wrapped in `func main()`.
+const ALL_MOD_EXPORTS = new Set();
+for (const fn of fs.readdirSync(srcDir)) {
+  if (!fn.endsWith(".up")) continue;
+  const txt = fs.readFileSync(path.join(srcDir, fn), "utf8");
+  for (const m of txt.matchAll(/^(?:func|class|enum|const)\s+(?:\[[^\]]+\]\.)?([A-Za-z][A-Za-z0-9_]*)\b/gm)) {
+    if (!m[1].startsWith("_")) ALL_MOD_EXPORTS.add(m[1]);
+  }
+}
+
 function runOneSnippet(s, workerId) {
   return new Promise((resolve) => {
-    let fullCode = s.code.replace(/^import\s+up\.num\b/gm, "import mod");
+    let fullCode = s.code
+      .replace(/^import\s+up\.num\b/gm, "import mod")
+      .replace(/\bfrom\s+up\.num\b/gm, "from mod");
     if (s.wrapMain && !fullCode.includes("func main(")) {
-      fullCode = `import math\nimport mod\n\nfunc main() {\n    ${fullCode.replace(/\n/g, "\n    ")}\n}\n`;
+      const used = new Set();
+      for (const m of fullCode.matchAll(/\b([A-Za-z][A-Za-z0-9_]*)\b/g)) {
+        if (ALL_MOD_EXPORTS.has(m[1])) used.add(m[1]);
+      }
+      const impLine = used.size > 0 ? `import { ${Array.from(used).sort().join(", ")} } from mod` : "";
+      fullCode = `import math\n${impLine}\n\nfunc main() {\n    ${fullCode.replace(/\n/g, "\n    ")}\n}\n`;
     }
     const tmpFile = path.join(srcDir, `_verify_snippet_tmp_${workerId}_${process.pid}.up`);
     const runCwd = fs.mkdtempSync(path.join(os.tmpdir(), "upnum-snip-"));

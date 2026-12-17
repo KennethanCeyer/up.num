@@ -39,7 +39,7 @@ For dense GEMM $C = A B$, tiling the $(i, p, j)$ loops into $32 \times 32$ block
 Assemble a 1D heterogeneous diffusion operator with varying diagonal stiffness using `CooMatrix`, merge duplicates into `CsrMatrix`, and solve with `csrPcgSolve`.
 
 ```up
-import up.num
+import { cooFromTriplets, ndOnes } from up.num
 
 func main() {
     n = 32
@@ -63,7 +63,7 @@ func main() {
 Replace eager intermediate arrays with a fused zero-allocation `.lazy()` chain and confirm bit-accurate equivalence.
 
 ```up
-import up.num
+import { defaultRng } from up.num
 
 func main() {
     rng = defaultRng(42)
@@ -80,7 +80,7 @@ func main() {
 Dispatch large reductions, lazy pipelines, and matrix multiplications across native OS threads via `upflow`.
 
 ```up
-import up.num
+import { defaultRng, ndLinspace } from up.num
 
 func main() {
     rng = defaultRng(11)

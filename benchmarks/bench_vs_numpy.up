@@ -4,7 +4,7 @@
 
 import time
 import math
-import mod
+import { NumRng, blasBackend, cholesky, eigh, fft, fft2, linalgDet, linalgInv, linalgSolve, ndAdd, ndDot, ndEye, ndMatmul, ndMatvec, ndMulScalar, ndSort, ndSum, qrDecomp, rfft, svd } from mod
 
 func medianMs(samplesUs: List<int>) -> float {
     n = len(samplesUs)

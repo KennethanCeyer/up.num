@@ -80,7 +80,7 @@ for (const ex of EXAMPLES) {
     console.error(`[sync-examples] FAIL: ${ex.id}/main.up contains manual <svg> markup; use up.plot instead.`);
     process.exit(1);
   }
-  if (!code.includes("import up.plot")) {
+  if (!/\b(?:import|from)\s+up\.plot\b/.test(code)) {
     console.error(`[sync-examples] FAIL: ${ex.id}/main.up must import up.plot for chart rendering.`);
     process.exit(1);
   }

@@ -80,7 +80,7 @@ Follow this 4 stage progression from fundamentals to high-throughput scientific 
 For an $N$-dimensional `NdArray` with offset $o$ and strides $(s_0, \dots, s_{N-1})$, flat element access follows $\operatorname{addr}(i_0, \dots, i_{N-1}) = o + \sum_{k=0}^{N-1} i_k s_k$. Chaining `.lazy()` folds consecutive affine operations and evaluates in one pass without intermediate heap buffers:
 
 ```up
-import up.num
+import { ndLinspace, toNdArray } from up.num
 
 func main() {
     m = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]].toNdArray()
@@ -99,7 +99,7 @@ Solve $Ax = b$ via Cholesky ($A = L L^T$), integrate $x'' + x = 0$ via Dormand-P
 
 ```up
 import math
-import up.num
+import { NUM_PI, minimizeBfgs, odeRk45, toNdArray, ttestInd } from up.num
 
 func main() {
     a = [[9.0, 3.0, 1.0], [3.0, 8.0, 2.0], [1.0, 2.0, 7.0]].toNdArray()

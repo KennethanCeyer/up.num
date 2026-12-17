@@ -45,7 +45,7 @@ The output shape along axis $k$ is $c_k = \max(a_k, b_k)$. Any axis where an ope
 Start by constructing a 2D array from a native `up` list and inspecting its shape, strides, and view offset.
 
 ```up
-import up.num
+import { toNdArray } from up.num
 
 func main() {
     a = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]].toNdArray()
@@ -61,7 +61,7 @@ func main() {
 Normalize each column of a feature matrix by subtracting column means and dividing by column standard deviations. Because `colMean` has shape `[3]` and `x` has shape `[4, 3]`, trailing-dimension broadcasting aligns `[3]` to `[1, 3]` automatically.
 
 ```up
-import up.num
+import { toNdArray } from up.num
 
 func main() {
     x = [
@@ -82,7 +82,7 @@ func main() {
 Use negative indices and strides with `sliceAxis`, filter entries with boolean masks or block lambdas (`whereMask`, `filter`), and branch elementwise with `ndWhere` or `ndSelect`.
 
 ```up
-import up.num
+import { ndArange, ndArgwhere, ndFull, ndGt, ndWhere } from up.num
 
 func main() {
     m = ndArange(0.0, 12.0, 1.0).reshape([3, 4])
@@ -103,7 +103,7 @@ func main() {
 Verify that `ndBroadcastArrays` produces identical shapes and that `toContiguous()` preserves every value after transposition and slicing.
 
 ```up
-import up.num
+import { ndBroadcastArrays, toNdArray } from up.num
 
 func main() {
     col = [[1.0], [2.0], [3.0]].toNdArray()
