@@ -101,11 +101,17 @@ jobs:
           $hasCptr = (Test-Path $cInterop) -and (Select-String -Path $cInterop -Pattern "up_c_list_ptr" -Quiet)
           if (-not $hasCptr) {
             Write-Host "Bootstrapping up HEAD (0.3.0+ List.cPtr & accel_simd primitives) on Windows..."
+            Get-ChildItem -Path "up\runtime\*.ll" | ForEach-Object {
+              $txt = [IO.File]::ReadAllText($_.FullName).Replace("`r`n", "`n")
+              [IO.File]::WriteAllText($_.FullName, $txt, (New-Object System.Text.UTF8Encoding($false)))
+            }
             $env:UP_NO_AUTO_DISPATCH = "1"
+            $env:UP_NO_SPLIT = "1"
             $env:UP_BACKEND = "embedded"
             $env:UP_RUNTIME_DIR = (Join-Path $PWD "up\runtime")
             $UpHead = Join-Path $env:RUNNER_TEMP "up-head.exe"
             & $UpExe build -O0 --no-cache -o $UpHead "up\src\main.up"
+            Remove-Item Env:\UP_NO_SPLIT -ErrorAction SilentlyContinue
             if ($LASTEXITCODE -ne 0) { throw "Failed to bootstrap up-head.exe (exit $LASTEXITCODE)" }
             Copy-Item -Force $UpHead $UpExe
             New-Item -ItemType Directory -Force -Path $UpRtDir | Out-Null
