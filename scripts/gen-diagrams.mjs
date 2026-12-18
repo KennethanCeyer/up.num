@@ -182,7 +182,7 @@ function renderPipelineDiagram(themeName) {
   <rect width="880" height="332" fill="${t.bg}" />
 
   <!-- Top Pipeline Banner -->
-  <text x="28" y="34" class="t-title">up.num Module Map and Native LLVM 18 Compilation Pipeline</text>
+  <text x="28" y="34" class="t-title">up.num Module Map and LLVM 18 Compilation Pipeline</text>
 
   <!-- 3 Pipeline Boxes -->
   <rect x="28" y="52" width="246" height="52" rx="4" fill="${t.surface}" stroke="${t.border}" />
@@ -200,7 +200,7 @@ function renderPipelineDiagram(themeName) {
   <polygon points="618,73 628,78 618,83" fill="${t.borderStrong}" />
 
   <rect x="636" y="52" width="216" height="52" rx="4" fill="${t.accentFill}" />
-  <text x="650" y="73" class="t-inv">3. Native Binary</text>
+  <text x="650" y="73" class="t-inv">3. Compiled Binary</text>
   <text x="650" y="92" class="t-inv">zero GC, no C runtime</text>
 
   <!-- 8 Module Cards -->

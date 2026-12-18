@@ -5531,7 +5531,7 @@ Parameters:
 func linalgSolveInto(a: NdArray, b: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil
 ```
 
-Solve A * x = b into pre-allocated vector out [n] reusing a LinalgWorkspace with zero heap allocations. Uses blocked right-looking row-major LU with <4 x double> SIMD panels and Level-3 CBLAS dtrsm/dgemm (falling back seamlessly to pure-up SIMD trailing updates when BLAS is unavailable).
+Solve A * x = b into pre-allocated vector out [n] reusing a LinalgWorkspace with zero heap allocations. Uses blocked right-looking row-major LU with <4 x double> SIMD panels and Level-3 CBLAS dtrsm/dgemm (falling back automatically to pure-up SIMD trailing updates when BLAS is unavailable).
 
 Parameters:
 - `a`: Square 2D coefficient matrix [n, n].

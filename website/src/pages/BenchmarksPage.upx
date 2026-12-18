@@ -78,7 +78,7 @@ export func BenchmarksPage() {
         </div>
 
         <div style={{ marginTop: 40 }}>
-            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 6 }}>22-Workload Suite vs NumPy 2.5.5 (up 0.3.0 Zero-Copy cPtr + accel_simd)</h2>
+            <h2 className="eco-h2" style={{ fontSize: 20, marginBottom: 6 }}>22 Workload Suite vs NumPy 2.5.5</h2>
             <p className="eco-sub" style={{ marginBottom: 14 }}>
                 {BENCH_VS_NUMPY_22.env}. Uses zero-copy <code>{"List<float>.cPtr()"}</code> BLAS/LAPACK bindings and <code>accel_simd</code> 16-wide <code>{"<4 x double>"}</code> FMA reductions.
             </p>
@@ -113,7 +113,7 @@ export func BenchmarksPage() {
             <CodeBlock
                 title="reproduce.sh"
                 lang="bash"
-                code={`# Run the fair peer-library suite locally
+                code={`# Run the peer-library suite locally
 node benchmarks/peers/run_peers.mjs
 
 # Or run the isolated GCP n2-standard-8 workflow

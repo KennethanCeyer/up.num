@@ -1,6 +1,6 @@
 # Performance & Benchmarks
 
-`up.num` targets native C/Rust throughput without requiring external runtime dependencies. Detailed timings live in the charts and tables below; the notes summarize the underlying kernel design.
+`up.num` targets C/Rust throughput without requiring external runtime dependencies. Detailed timings live in the charts and tables below; the notes summarize the underlying kernel design.
 
 ## Peer-Library Suite (GCP `n2-standard-8`)
 
@@ -30,11 +30,11 @@ Measured on an isolated ephemeral GCP `n2-standard-8` VM (Intel Ice Lake Xeon @ 
 | Peak Process RSS | **18.13 MB** | 18.12 MB | 83.02 MB | 82.48 MB | 28.47 MB | 25.20 MB |
 
 **Summary:**
-- **Linear algebra**: Zero-copy `cPtr()` dispatch matches or beats native CBLAS/LAPACK on GEMM and QR, while pure-`up` SIMD recursive LU, upper-triangular Cholesky, flat-buffer TRED2/TQL2 Eigh, and Golub-Kahan SVD already beat all peers without external BLAS.
+- **Linear algebra**: Zero-copy `cPtr()` dispatch matches or beats CBLAS/LAPACK on GEMM and QR, while pure-`up` SIMD recursive LU, upper-triangular Cholesky, flat-buffer TRED2/TQL2 Eigh, and Golub-Kahan SVD already beat all peers without external BLAS.
 - **Spectral FFT**: Split-guru FFTW3 plan reuse removes interleaved-complex packing overhead on 1D and 2D transforms; pure-`up` falls back to fused radix-4 butterflies.
 - **Streaming & sparse**: `.lazy()` folds affine ops and row broadcasts algebraically into a single SIMD pass with zero intermediate buffers, and `csrCgSolveInto` reuses workspace vectors in place. Lazy backend probing keeps Peak RSS small.
 
-## Extended 22-Workload Comparison vs NumPy 2.5.5
+## Extended 22 Workload Comparison vs NumPy 2.5.5
 
 Measured locally with `OPENBLAS_NUM_THREADS=1 node benchmarks/bench_vs_numpy.mjs` on Intel Xeon @ 2.20 GHz (4 vCPU, both targets sharing the same `libscipy_openblas64`, median of 5–11 runs).
 
@@ -54,7 +54,7 @@ Measured locally with `OPENBLAS_NUM_THREADS=1 node benchmarks/bench_vs_numpy.mjs
 | Dot Product 1M | **0.899 ms** | 1.004 ms | 0.850 ms | 0.95x |
 | Sum Reduction 1M | **0.362 ms** | 0.385 ms | 0.413 ms | 1.14x |
 | Broadcast Add + Sum 500K | **0.160 ms** | 0.180 ms | 0.890 ms | 5.56x |
-| Fused 5-Op Chain 1M | **2.208 ms** | 2.231 ms | 12.017 ms | 5.44x |
+| Fused 5 Op Chain 1M | **2.208 ms** | 2.231 ms | 12.017 ms | 5.44x |
 | 1D FFT 16,384 | 0.177 ms | **0.169 ms** | 0.335 ms | 1.98x |
 | 1D FFT 65,536 | **0.780 ms** | 0.798 ms | 1.715 ms | 2.20x |
 | 1D Real FFT 65,536 | **0.698 ms** | 0.708 ms | 0.732 ms | 1.05x |
@@ -73,10 +73,10 @@ Measured locally with `OPENBLAS_NUM_THREADS=1 node benchmarks/bench_vs_numpy.mjs
 ## Reproducing Benchmarks
 
 ```bash
-# 22-workload NumPy comparison (1 thread)
+# 22 workload NumPy comparison (1 thread)
 OPENBLAS_NUM_THREADS=1 node benchmarks/bench_vs_numpy.mjs
 
-# 14-workload peer-library suite (1 thread)
+# 14 workload peer-library suite (1 thread)
 node benchmarks/peers/run_peers.mjs
 
 # Isolated GCP n2-standard-8 workflow

@@ -9616,7 +9616,7 @@ export const REFERENCE_ITEMS = [
         "kind": "func",
         "name": "linalgSolveInto",
         "signature": "func linalgSolveInto(a: NdArray, b: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil",
-        "summary": "Solve A * x = b into pre-allocated vector out [n] reusing a LinalgWorkspace with zero heap allocations. Uses blocked right-looking row-major LU with <4 x double> SIMD panels and Level-3 CBLAS dtrsm/dgemm (falling back seamlessly to pure-up SIMD trailing updates when BLAS is unavailable).",
+        "summary": "Solve A * x = b into pre-allocated vector out [n] reusing a LinalgWorkspace with zero heap allocations. Uses blocked right-looking row-major LU with <4 x double> SIMD panels and Level-3 CBLAS dtrsm/dgemm (falling back automatically to pure-up SIMD trailing updates when BLAS is unavailable).",
         "params": [
             {
                 "name": "a",

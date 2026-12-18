@@ -101,4 +101,4 @@ func main() {
 2. Call `a.asContiguous()` (zero-copy when already contiguous) before tight custom indexing loops.
 3. Prefer `.lazy()` for chains of 2 or more elementwise transforms and reductions.
 4. Use `CooMatrix` -> `.toCsr()` -> `.solvePcg()` whenever matrix density is below 5%.
-5. Inspect [docs/PERFORMANCE.md](../PERFORMANCE.md) for measured 22-kernel comparisons against NumPy 2.5.5 and optional runtime BLAS bridging (`blasBackend()`).
+5. Inspect [docs/PERFORMANCE.md](../PERFORMANCE.md) for measured 22 kernel comparisons against NumPy 2.5.5 and optional runtime BLAS bridging (`blasBackend()`).

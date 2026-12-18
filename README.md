@@ -6,7 +6,7 @@
 <h1 align="center">up.num</h1>
 
 <p align="center">
-  Native N-dimensional numerical computing for <a href="https://uplang.dev">up</a> — broadcasting arrays, linear algebra, FFT, ODE solvers, sparse systems, hardware device dispatch, and NumPy <code>.npy</code> interop.
+  N-dimensional numerical computing for <a href="https://uplang.dev">up</a>: broadcasting arrays, linear algebra, FFT, ODE solvers, sparse systems, hardware device dispatch, and NumPy <code>.npy</code> interop.
 </p>
 
 <p align="center">
@@ -43,7 +43,7 @@ import math
 import { ndLinspace, toNdArray, watchValue } from up.num
 
 func main() {
-    # Solve Ax = b from native lists
+    # Solve Ax = b from standard lists
     a = [[4.0, 1.0, 0.0], [1.0, 3.0, 1.0], [0.0, 1.0, 2.0]].toNdArray()
     b = [1.0, 2.0, 3.0].toNdArray()
     x = a.solve(b)
@@ -121,13 +121,13 @@ Runnable examples with [`up.plot`](https://github.com/KennethanCeyer/up.plot) SV
 | :---: | :---: |
 | <img src="./examples/03_ode_dynamics/ode_trajectory_dark.svg#gh-dark-mode-only" width="420" alt="RK4 damped oscillator trajectory" /><img src="./examples/03_ode_dynamics/ode_trajectory_light.svg#gh-light-mode-only" width="420" alt="RK4 damped oscillator trajectory" /> | <img src="./examples/05_sparse_pde/poisson_solution_dark.svg#gh-dark-mode-only" width="420" alt="1D Poisson CSR CG solution" /><img src="./examples/05_sparse_pde/poisson_solution_light.svg#gh-light-mode-only" width="420" alt="1D Poisson CSR CG solution" /> |
 
-More examples: [Splines & Optimization](./examples/04_splines_and_opt/) and [NumPy & CSV Interop](./examples/06_numpy_interop/) — also browsable at [num.uplang.dev/examples](https://num.uplang.dev/examples).
+More examples: [Splines & Optimization](./examples/04_splines_and_opt/) and [NumPy & CSV Interop](./examples/06_numpy_interop/) (also browsable at [num.uplang.dev/examples](https://num.uplang.dev/examples)).
 
 ## Benchmarks
 
 Benchmarked on an isolated GCP `n2-standard-8` VM (Intel Ice Lake @ 2.60 GHz, Ubuntu 24.04, 1 thread pinned across all libraries, page caches dropped, median of 7–11 runs, residuals and checksums verified; [CI run](https://github.com/KennethanCeyer/up/actions/runs/50150378157)). Peers: NumPy 2.5.5, SciPy 1.18.1, C++20 Eigen 3.4 / OpenBLAS / FFTW3 (`g++ -O3 -march=native`), and Rust `faer 0.19` / `ndarray 0.16` / `rustfft 6.2` (`--release -C target-cpu=native`).
 
-`up.num` ranks #1 on all 14 workloads while keeping peak memory at 18.1 MB. Dense linear algebra tracks or edges past native C++/Rust BLAS backends, while lazy fusion, broadcast reductions, split-guru FFTs, and allocation-free sparse CG open the widest gaps. Full per-workload numbers are in the chart and table below.
+`up.num` ranks #1 on all 14 workloads while keeping peak memory at 18.1 MB. Dense linear algebra matches or beats C++/Rust BLAS backends, while lazy fusion, broadcast reductions, split-guru FFTs, and allocation-free sparse CG open the widest gaps. Full per-workload numbers are in the chart and table below.
 
 ![up.num GCP n2-standard-8 benchmarks](./docs/assets/bench_n2_dark.svg#gh-dark-mode-only)
 ![up.num GCP n2-standard-8 benchmarks](./docs/assets/bench_n2_light.svg#gh-light-mode-only)

@@ -26,7 +26,7 @@ export const NUM_DOC_CHAPTERS = [
             {
                 id: "add-package",
                 heading: "Declare in upkg.toml",
-                body: "You can also declare up.num in your project manifest and run up pkg install. Every module compiles ahead of time with LLVM 18 into your native binary with zero external runtime dependencies.",
+                body: "You can also declare up.num in your project manifest and run up pkg install. Every module compiles ahead of time with LLVM 18 into your compiled binary with zero external runtime dependencies.",
                 codeTitle: "upkg.toml",
                 codeLang: "toml",
                 code: "[package]\nname = \"my-solver\"\nversion = \"0.1.0\"\n\n[dependencies]\n\"up.num\" = \"0.1.0\""
@@ -81,7 +81,7 @@ export const NUM_DOC_CHAPTERS = [
                     caption: "Zero-copy sliceAxis0(start, stop) advances offset $o$ without copying elements. Call asContiguous() before custom flat loops to guarantee $s_{N-1} = 1$ with zero copies when already contiguous."
                 },
                 steps: [
-                    { title: "Step 1: Construct from native lists", text: "Create 1D or 2D arrays with .toNdArray() or factory functions (ndZeros, ndLinspace, ndArange)." },
+                    { title: "Step 1: Construct from lists", text: "Create 1D or 2D arrays with .toNdArray() or factory functions (ndZeros, ndLinspace, ndArange)." },
                     { title: "Step 2: Inspect strides and zero-copy offsets", text: "Slice leading rows with sliceAxis0 and inspect .shape, .strides, .offset, and .isContiguous()." },
                     { title: "Step 3: Slice with negative steps and masks", text: "Reverse axes via sliceAxis(axis, start, stop, step) and filter values with .filter { ... } or ndArgwhere." }
                 ],

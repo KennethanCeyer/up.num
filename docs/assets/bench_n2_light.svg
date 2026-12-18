@@ -328,7 +328,7 @@
   </g>
   <g transform="translate(530,1054)">
     <rect width="486" height="178" rx="8" fill="#fafafa" stroke="#e4e4e7" />
-    <text x="14" y="24" class="panel">5-Op Elementwise Pipeline + Sum (1,000,000 FP64)</text>
+    <text x="14" y="24" class="panel">5 Op Elementwise Pipeline + Sum (1,000,000 FP64)</text>
     <line x1="236.0" y1="36" x2="236.0" y2="132" stroke="#ececef" stroke-width="1" />
     <line x1="286.0" y1="36" x2="286.0" y2="132" stroke="#ececef" stroke-width="1" />
     <line x1="336.0" y1="36" x2="336.0" y2="132" stroke="#ececef" stroke-width="1" />
