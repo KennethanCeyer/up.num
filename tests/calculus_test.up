@@ -1,0 +1,387 @@
+# Calculus, ODE, splines, optimization, RNG, sparse matrices, stats, I/O, and numerical stability tests
+
+import c
+import file
+import os
+import math
+import { CgWorkspace, CsrMatrix, DeviceArray, DeviceContext, DeviceInfo, DeviceSpec, Fft2Plan, FftPlan, LinalgWorkspace, NUM_PI, NdArray, NumRng, betainc, blasBackend, blasCholeskyInto, blasDot, blasEighInto, blasHasDot, blasHasEigh, blasHasLevel3, blasHasQr, blasHasSvd, blasIsAvailable, blasProbeLapackFlags, blasQrInto, blasResetProbe, blasSolveInto, blasSvdInto, blasTransposePtr, blasZeroF64, chi2Cdf, chi2GoodnessOfFit, chi2Pdf, cholesky, choleskyBlockedInto, choleskyInto, cooFromTriplets, correlate1d, csrCgSolve, csrCgSolveInto, csrFromDense, csvLoad, csvSave, cubicSplineFit, defaultRng, deviceAbs, deviceAnnotations, deviceAvailable, deviceClip, deviceCurrent, deviceDot, deviceForTarget, deviceFromCode, deviceHasAccelerate, deviceHasCublas, deviceHasCuda, deviceHasMps, deviceHasNpu, deviceHasRocm, deviceHasTpu, deviceInfo, deviceList, deviceMatmul, deviceNormalize, deviceReset, deviceResolve, deviceRun, deviceSet, deviceSum, deviceToCode, dftDirect, eigh, eighInto, exponCdf, exponPdf, exponPpf, fft, fft2, fftBatchParallel, fftFreq, fftNextPow2, fftShift, fftUnpackR2C1D, fftUnpackR2C2D, fftn, fftwBackend, fftwIsAvailable, fftwResetProbe, gammainc, ifft, ifft2, ifftn, ifftshift, interp1dCubic, interp1dLinear, irfft, irfft2, lgamma, linalgCond, linalgDet, linalgInv, linalgLstsq, linalgMatrixRank, linalgNorm, linalgNormFrob, linalgPinv, linalgSolve, linalgSolveInto, linalgTrace, loadtxt, luSolveBlockedInto, minimizeBfgs, minimizeBrent, minimizeCg, minimizeGradDescent, minimizeNelderMead, ndAbs, ndAdd, ndAddScalar, ndAll, ndAllClose, ndAny, ndArange, ndArgmax, ndArgmin, ndArgpartition, ndArgsort, ndArgwhere, ndArraySplit, ndAverage, ndBincount, ndBmm, ndBroadcastArrays, ndBroadcastTo, ndCeil, ndChoose, ndClip, ndColumnStack, ndConvolve1D, ndCorrcoef, ndCorrcoefMatrix, ndCorrelate1D, ndCos, ndCosh, ndCovMatrix, ndCumprod, ndCumsum, ndDiag, ndDiff, ndDiffN, ndDigitize, ndDiv, ndDivScalar, ndDot, ndDstack, ndEdiff1d, ndEinsum, ndEq, ndErf, ndExp, ndEye, ndFlatnonzero, ndFloor, ndFma, ndFrom2D, ndFull, ndFullLike, ndGe, ndGradient, ndGt, ndHistogram, ndHistogram2d, ndHsplit, ndHstack, ndIdentity, ndInner, ndInterp, ndIntersect1d, ndIsfinite, ndIsin, ndIsinf, ndIsnan, ndJacobian, ndKron, ndKurtosis, ndLe, ndLinspace, ndLog, ndLog10, ndLog2, ndLogspace, ndLt, ndMaskSelect, ndMat, ndMatmul, ndMatmulInto, ndMatmulPar, ndMatvec, ndMax, ndMean, ndMeanAxis, ndMedian, ndMeshgrid, ndMgrid, ndMin, ndMul, ndMulScalar, ndMultiDot, ndNanToNum, ndNanmax, ndNanmean, ndNanmedian, ndNanmin, ndNanstd, ndNansum, ndNanvar, ndNeg, ndNonzero, ndOnes, ndOnesLike, ndOuter, ndPad1D, ndPad2D, ndPartition, ndPercentile, ndPow, ndPowScalar, ndProd, ndPut, ndRound, ndSearchsorted, ndSelect, ndSetdiff1d, ndSign, ndSin, ndSinh, ndSkew, ndSoftplus, ndSort, ndSplit, ndSqrt, ndStack, ndStd, ndSub, ndSubScalar, ndSum, ndSumAxis, ndTake, ndTan, ndTanh, ndTensordot, ndTile, ndTri, ndTrimMemory, ndUnion1d, ndUnique, ndUniqueCounts, ndVar, ndVdot, ndVec, ndVsplit, ndVstack, ndWhere, ndZeros, ndZerosLike, ndZscore, normCdf, normPdf, normPpf, npyLoad, npySave, npzLoad, npzSave, odeRk4, odeRk45, odeRk4System, pcgRng, polyder, polyfit, polyint, polyroots, polyval, powerIteration, qrBlockedInto, qrDecomp, qrDecompInto, quadAdaptive, rfft, rfft2, rfftPower, rfftfreq, rootBisect, rootBrentq, rootNewton, savetxt, simpson, spearmanr, svd, svdInto, tCdf, tPdf, toNdArray, trapezoid, trapz, ttest1Samp, ttestInd, upNumVersion, watchArray, watchValue, welchPsd, windowBlackman, windowHamming, windowHann } from mod
+
+## Assert that two float64 values are within tol of each other.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 6), formatFloat(b, 6))
+    }
+}
+
+test "up.num: RNG, calculus, ODE, root finding, splines, optimization, sparse CSR, and NPY/CSV I/O" {
+    # RNG distributions
+    rng = NumRng(12345)
+    u = rng.ndUniform([100], 0.0, 1.0)
+    assertTrue(ndMin(u) >= 0.0 && ndMax(u) <= 1.0)
+    assertTrue(rng.exponential(2.0) > 0.0)
+    assertTrue(rng.bernoulli(0.5) >= 0.0)
+    assertTrue(rng.poisson(4.0) >= 0)
+    assertTrue(rng.gamma(0.5, 1.0) > 0.0)
+    assertTrue(rng.gamma(2.5, 1.0) > 0.0)
+    bv = rng.beta(2.0, 3.0)
+    assertTrue(bv >= 0.0 && bv <= 1.0)
+    perm = rng.permutation(10)
+    assertEq(len(perm), 10)
+
+    # Polynomials, integration, ODE, root finding, optimization, interpolation
+    xs = ndLinspace(0.0, 4.0, 9)
+    ys = ndVec(listFill(9, 0.0))
+    for i in range(9) {
+        x = xs.get1(i)
+        ys.set1(i, 2.0 * x * x - 3.0 * x + 1.0)
+    }
+    pf = polyfit(xs, ys, 2)
+    assertNear(pf[0], 2.0, 1e-6)
+    assertNear(pf[1], -3.0, 1e-6)
+    assertNear(pf[2], 1.0, 1e-6)
+    assertNear(polyval(pf, 3.0), 10.0, 1e-6)
+    assertNear(polyder(pf)[0], 4.0, 1e-6)
+    assertNear(polyint([2.0, 1.0], 5.0)[2], 5.0, 1e-6)
+
+    assertEq(ndDiff(xs).size, 8)
+    assertNear(ndGradient(ys, 0.5).get1(4), 5.0, 1e-6)
+    assertNear(trapz(ndLinspace(0.0, 2.0, 101), ndLinspace(0.0, 2.0, 101)), 2.0, 1e-4)
+    assertNear(simpson((x: float) => x * x, 0.0, 3.0, 20), 9.0, 1e-6)
+    assertNear(quadAdaptive((x: float) => math.sin(x), 0.0, NUM_PI, 1e-7), 2.0, 1e-6)
+
+    ode = odeRk4((t: float, y: float) => y, 1.0, 0.0, 1.0, 100)
+    assertNear(ode.get1(100), math.exp(1.0), 1e-5)
+
+    r1 = rootBisect((x: float) => x * x - 2.0, 1.0, 2.0, 1e-9, 100)
+    assertNear(r1, sqrt(2.0), 1e-7)
+    r2 = rootNewton((x: float) => x * x - 2.0, (x: float) => 2.0 * x, 1.5, 1e-10, 50)
+    assertNear(r2, sqrt(2.0), 1e-8)
+
+    optX = minimizeGradDescent((v: List<float>) => (v[0] - 3.0) * (v[0] - 3.0) + (v[1] + 2.0) * (v[1] + 2.0), [0.0, 0.0], 0.1, 200)
+    assertNear(optX[0], 3.0, 1e-4)
+    assertNear(optX[1], -2.0, 1e-4)
+
+    assertNear(interp1dLinear(ndVec([0.0, 1.0, 2.0]), ndVec([0.0, 10.0, 30.0]), 1.5), 20.0, 1e-9)
+
+    # Sparse CSR + Conjugate Gradient
+    spd = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 3.0, 1.0, 0.0, 1.0, 2.0])
+    csr = csrFromDense(spd, 1e-12)
+    assertEq(csr.nnz(), 7)
+    assertTrue(csr.density() > 0.7)
+    assertTrue(ndAllClose(csr.toDense(), spd, 1e-9, 1e-9))
+    assertTrue(ndAllClose(csr.transpose().toDense(), spd, 1e-9, 1e-9))
+    cgSol = csrCgSolve(csr, ndVec([1.0, 2.0, 3.0]), 1e-9, 50)
+    assertTrue(ndAllClose(csr.spmv(cgSol), ndVec([1.0, 2.0, 3.0]), 1e-7, 1e-7))
+
+    # .npy and CSV roundtrip
+    tmpNpy = file.tempDir() + "/up_num_test_" + str(os.pid()) + ".npy"
+    tmpCsv = file.tempDir() + "/up_num_test_" + str(os.pid()) + ".csv"
+    mat = ndMat(2, 3, [1.5, -2.25, 3.75, 4.0, 5.5, 6.125])
+    assertTrue(npySave(tmpNpy, mat) > 0)
+    loadedNpy = npyLoad(tmpNpy)
+    assertTrue(ndAllClose(loadedNpy, mat, 1e-12, 1e-12))
+    assertTrue(csvSave(tmpCsv, mat) > 0)
+    loadedCsv = csvLoad(tmpCsv)
+    assertTrue(ndAllClose(loadedCsv, mat, 1e-9, 1e-9))
+    file.remove(tmpNpy)
+    file.remove(tmpCsv)
+    # Natural cubic spline interpolation
+    kx = ndVec([0.0, 1.0, 2.0, 3.0, 4.0])
+    ky = ndVec([0.0, 1.0, 4.0, 9.0, 16.0])
+    sp = cubicSplineFit(kx, ky)
+    assertNear(sp.eval(0.0), 0.0, 1e-9)
+    assertNear(sp.eval(2.0), 4.0, 1e-9)
+    assertNear(sp.eval(4.0), 16.0, 1e-9)
+    assertNear(sp.eval(-1.0), 0.0, 1e-9)
+    assertNear(sp.eval(5.0), 16.0, 1e-9)
+    assertTrue(abs(interp1dCubic(kx, ky, 2.5) - 6.25) < 0.2)
+
+    # Brent's method root finder
+    rb = rootBrentq((x: float) => x * x * x - x - 2.0, 1.0, 2.0, 1e-12, 100)
+    assertNear(rb * rb * rb - rb - 2.0, 0.0, 1e-10)
+
+    # Nelder-Mead derivative-free minimization
+    nm = minimizeNelderMead((p: List<float>) => (p[0] - 2.5) * (p[0] - 2.5) + (p[1] + 1.5) * (p[1] + 1.5), [0.0, 0.0], 1e-10, 500)
+    assertNear(nm[0], 2.5, 1e-4)
+    assertNear(nm[1], -1.5, 1e-4)
+}
+
+test "up.num: polyroots, Generator parallel RNG, Ziggurat, sparse receivers, and NPZ/loadtxt I/O" {
+    # Polynomial roots & trapezoid alias
+    assertNear(trapezoid([0.0, 1.0, 4.0].toNdArray(), [0.0, 1.0, 2.0].toNdArray()), 3.0, 1e-9)
+    rts2 = polyroots([1.0, -5.0, 6.0].toNdArray()).sort()
+    assertTrue(rts2.allclose([2.0, 3.0].toNdArray(), atol = 1e-9))
+    rts3 = polyroots([1.0, -6.0, 11.0, -6.0].toNdArray()).sort()
+    assertTrue(rts3.allclose([1.0, 2.0, 3.0].toNdArray(), atol = 1e-5))
+
+    # Random Generator + parallel deterministic sampling
+    a = [[1.0, 2.0], [3.0, 4.0]].toNdArray()
+    b = [[5.0, 6.0], [7.0, 8.0]].toNdArray()
+    spd = [[4.0, 1.0], [1.0, 3.0]].toNdArray()
+    rng1 = defaultRng(12345)
+    rng2 = defaultRng(12345)
+    assertEq(len(rng1.integers(0, 10, 5)), 5)
+    assertEq(rng1.standardNormal([2, 3]).size, 6)
+    assertTrue(rng1.binomial(20, 0.5) >= 0)
+    assertTrue(rng1.lognormal(0.0, 0.5) > 0.0)
+    _ = rng1.laplace(0.0, 1.0)
+    dirV = rng1.dirichlet([2.0, 3.0, 5.0])
+    assertNear(dirV.sum(), 1.0, 1e-9)
+    mvn = rng1.multivariateNormal([1.0, 2.0].toNdArray(), [[1.0, 0.2], [0.2, 1.0]].toNdArray(), n = 4)
+    assertEq(mvn.rows(), 4)
+    assertEq(mvn.cols(), 2)
+    chW = rng1.choice([10.0, 20.0, 30.0].toNdArray(), 3, replace = false, weights = [0.1, 0.3, 0.6])
+    assertNear(chW.sum(), 60.0, 1e-9)
+    chU = rng1.choice([1.0, 2.0, 3.0].toNdArray(), 3, replace = false)
+    assertNear(chU.sum(), 6.0, 1e-9)
+    shuf = rng1.shuffle(a)
+    assertNear(shuf.sum(), a.sum(), 1e-9)
+    # Determinism check for parallel RNG
+    ra = defaultRng(777).uniformParallel([5000], 0.0, 1.0, workers = 4)
+    rb = defaultRng(777).uniformParallel([5000], 0.0, 1.0, workers = 4)
+    assertTrue(ra.allclose(rb, atol = 0.0, rtol = 0.0))
+    na = defaultRng(888).normalParallel([5000], 0.0, 1.0, workers = 4)
+    nb = defaultRng(888).normalParallel([5000], 0.0, 1.0, workers = 4)
+    assertTrue(na.allclose(nb, atol = 0.0, rtol = 0.0))
+
+    # Sparse receivers
+    csr = spd.toCsr()
+    assertTrue(csr.matvec([1.0, 1.0].toNdArray()).allclose([5.0, 4.0].toNdArray()))
+    assertTrue(csr.solveCg([5.0, 4.0].toNdArray()).allclose([1.0, 1.0].toNdArray(), atol = 1e-8))
+
+    # NPZ archive + loadtxt/savetxt + fluent save receivers (portable tempDir for Linux/macOS/Windows)
+    tmpBase = file.tempDir() + "/upnum_test_" + str(os.pid())
+    npzPath = tmpBase + "_archive.npz"
+    txtPath = tmpBase + "_table.tsv"
+    npyPath = tmpBase + "_arr.npy"
+    csvPath = tmpBase + "_arr.csv"
+    _ = npzSave(npzPath, ["a", "b"], [a, b])
+    arch = npzLoad(npzPath)
+    assertTrue(arch.has("a"))
+    assertTrue(arch.get("a").allclose(a))
+    assertTrue(arch.get("b").allclose(b))
+    _ = savetxt(txtPath, a, delimiter = "\t", precision = 4)
+    loadedTxt = loadtxt(txtPath, delimiter = "\t")
+    assertTrue(loadedTxt.allclose(a, atol = 1e-4))
+    _ = a.saveNpy(npyPath)
+    _ = a.saveCsv(csvPath)
+    assertTrue(npyLoad(npyPath).allclose(a))
+    assertTrue(csvLoad(csvPath).allclose(a))
+    _ = file.remove(npzPath)
+    _ = file.remove(txtPath)
+    _ = file.remove(npyPath)
+    _ = file.remove(csvPath)
+    rng = NumRng(42)
+    # 1. Exact 256-layer Marsaglia-Tsang Ziggurat normal distribution check (exercises fast path + wedge + tail)
+    z = rng.ndRandn([4096])
+    assertEq(z.size, 4096)
+    assertTrue(abs(ndMean(z)) < 0.08)
+    assertTrue(abs(ndStd(z, 0) - 1.0) < 0.08)
+    u = rng.ndUniform([1024], -2.0, 3.0)
+    assertTrue(ndMin(u) >= -2.0 && ndMax(u) < 3.0)
+
+}
+
+test "up.num: COO/PCG sparse, PCG64, BFGS/CG/Brent, RK45, stats distributions, and CgWorkspace" {
+    spd = [[4.0, 1.0], [1.0, 3.0]].toNdArray()
+    # 3. COO sparse matrices (duplicate merging, toCsr, toDense, spmv, toCoo) & Jacobi PCG
+    coo = cooFromTriplets(3, 3, [0, 0, 1, 2, 0, 1], [0, 0, 1, 2, 1, 0], [3.0, 2.0, 10.0, 20.0, 1.0, 1.0])
+    coo.addEntry(2, 1, 0.5)
+    coo.addEntry(1, 2, 0.5)
+    assertEq(coo.nnz(), 8)
+    assertTrue(coo.density() > 0.5)
+    denseFromCoo = coo.toDense()
+    assertNear(denseFromCoo.get2(0, 0), 5.0, 1e-12)
+    csrFromCoo = coo.toCsr()
+    assertTrue(csrFromCoo.toDense().allclose(denseFromCoo, atol = 1e-12))
+    v3 = ndVec([1.0, 2.0, 3.0])
+    assertTrue(coo.spmv(v3).allclose(csrFromCoo.spmv(v3), atol = 1e-12))
+    cooBack = csrFromCoo.toCoo()
+    assertTrue(cooBack.toDense().allclose(denseFromCoo, atol = 1e-12))
+    cooDense = spd.toCoo(1e-12)
+    assertTrue(cooDense.toDense().allclose(spd, atol = 1e-12))
+    xPcg = csrFromCoo.solvePcg(ndVec([7.0, 22.5, 61.0]), tol = 1e-11, maxIter = 200)
+    assertTrue(csrFromCoo.spmv(xPcg).allclose(ndVec([7.0, 22.5, 61.0]), atol = 1e-9))
+
+    # 4. PCG64 deterministic multi-stream RNG
+    p1a = pcgRng(12345, 1)
+    p1b = pcgRng(12345, 1)
+    p2 = pcgRng(12345, 2)
+    u1a = p1a.ndUniform([16], -1.0, 1.0)
+    u1b = p1b.ndUniform([16], -1.0, 1.0)
+    u2 = p2.ndUniform([16], -1.0, 1.0)
+    assertTrue(u1a.allclose(u1b, atol = 1e-15))
+    assertTrue(!u1a.allclose(u2, atol = 1e-6))
+    n1 = p1a.ndRandn([32])
+    assertEq(n1.size, 32)
+
+    # 5. Optimization (Brent 1D, BFGS, Nonlinear CG) & Jacobian
+    xm = minimizeBrent((x: float) -> float => (x - 2.75) * (x - 2.75) + 3.0, 0.0, 6.0, tol = 1e-9)
+    assertNear(xm, 2.75, 1e-6)
+    # Rosenbrock-like and quadratic optimization
+    bfgsRes = minimizeBfgs((p: List<float>) -> float => (p[0] - 1.5) * (p[0] - 1.5) + 5.0 * (p[1] + 2.0) * (p[1] + 2.0) + 0.5 * p[0] * p[1], [0.0, 0.0], tol = 1e-6, maxIter = 200)
+    assertTrue(bfgsRes.converged)
+    assertTrue(bfgsRes.nit > 0)
+    # Analytic minimum of (x-1.5)^2 + 5(y+2)^2 + 0.5xy: 2x - 3 + 0.5y = 0, 10y + 20 + 0.5x = 0
+    assertNear(2.0 * bfgsRes.x[0] - 3.0 + 0.5 * bfgsRes.x[1], 0.0, 1e-4)
+    assertNear(10.0 * bfgsRes.x[1] + 20.0 + 0.5 * bfgsRes.x[0], 0.0, 1e-4)
+    cgRes = minimizeCg((p: List<float>) -> float => (p[0] - 3.0) * (p[0] - 3.0) + 4.0 * (p[1] + 1.0) * (p[1] + 1.0), [0.0, 0.0], tol = 1e-6, maxIter = 200)
+    assertTrue(cgRes.converged)
+    assertNear(cgRes.x[0], 3.0, 1e-4)
+    assertNear(cgRes.x[1], -1.0, 1e-4)
+    jac = ndJacobian((p: List<float>) -> List<float> => [p[0] * p[1], p[0] * p[0] + p[1]], [2.0, 3.0])
+    assertNear(jac.get2(0, 0), 3.0, 1e-5)
+    assertNear(jac.get2(0, 1), 2.0, 1e-5)
+    assertNear(jac.get2(1, 0), 4.0, 1e-5)
+    assertNear(jac.get2(1, 1), 1.0, 1e-5)
+
+    # 6. Coupled RK4 system & Adaptive Dormand-Prince RK4(5)
+    # Harmonic oscillator y0' = y1, y1' = -y0 with y(0) = [1, 0] -> y(t) = [cos(t), -sin(t)]
+    rk4Sys = odeRk4System((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0], 0.0, NUM_PI, 100)
+    assertEq(rk4Sys.shape[0], 101)
+    assertEq(rk4Sys.shape[1], 2)
+    assertNear(rk4Sys.get2(100, 0), -1.0, 1e-5)
+    assertNear(rk4Sys.get2(100, 1), 0.0, 1e-5)
+    rk45 = odeRk45((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0], 0.0, NUM_PI, rtol = 1e-7, atol = 1e-10)
+    assertTrue(rk45.steps > 0 && rk45.nfev > 0)
+    lastIdx = rk45.steps
+    assertNear(rk45.t.get1(lastIdx), NUM_PI, 1e-12)
+    assertNear(rk45.y.get2(lastIdx, 0), -1.0, 1e-6)
+    assertNear(rk45.y.get2(lastIdx, 1), 0.0, 1e-6)
+
+    # 7. Special math, Probability Distributions (PDF/CDF/PPF), Moments, and Hypothesis Tests
+    # Reference values verified against SciPy 1.14
+    assertNear(lgamma(5.0), math.log(24.0), 1e-12)
+    assertNear(gammainc(2.0, 2.0), 1.0 - 3.0 * math.exp(-2.0), 1e-10)
+    assertNear(gammainc(2.0, 6.0), 1.0 - 7.0 * math.exp(-6.0), 1e-10)
+    assertNear(betainc(2.0, 2.0, 0.5), 0.5, 1e-12)
+    assertNear(betainc(2.0, 3.0, 0.3), 0.3483, 1e-4)
+    assertNear(betainc(2.0, 3.0, 0.8), 0.9728, 1e-4)
+    assertNear(normPdf(0.0), 0.3989422804, 1e-7)
+    assertNear(normCdf(0.0), 0.5, 1e-10)
+    assertNear(normCdf(1.9599639845), 0.975, 1e-6)
+    assertNear(normPpf(0.975), 1.9599639845, 1e-5)
+    assertNear(normPpf(0.01), -2.326347874, 1e-5)
+    assertNear(normPpf(0.99), 2.326347874, 1e-5)
+    assertNear(exponPdf(1.0, 2.0), 2.0 * math.exp(-2.0), 1e-12)
+    assertNear(exponPdf(-1.0, 2.0), 0.0, 1e-12)
+    assertNear(exponCdf(1.0, 2.0), 1.0 - math.exp(-2.0), 1e-12)
+    assertNear(exponPpf(exponCdf(1.5, 2.0), 2.0), 1.5, 1e-10)
+    assertNear(tPdf(0.0, 10.0), 0.38910838, 1e-6)
+    assertNear(tCdf(0.0, 10.0), 0.5, 1e-12)
+    assertNear(tCdf(2.22813885, 10.0), 0.975, 1e-5)
+    assertNear(tCdf(-2.22813885, 10.0), 0.025, 1e-5)
+    assertNear(chi2Pdf(2.0, 2.0), 0.5 * math.exp(-1.0), 1e-12)
+    assertNear(chi2Cdf(3.84145882, 1.0), 0.95, 1e-5)
+    # 1-sample t-test, Welch & Student 2-sample t-test, chi2 GoF, Spearman
+    tt1 = ttest1Samp(ndVec([2.1, 2.3, 1.9, 2.5, 2.2]), 2.0)
+    assertNear(tt1.df, 4.0, 1e-12)
+    assertTrue(tt1.statistic > 1.5 && tt1.pvalue > 0.05 && tt1.pvalue < 0.25)
+    ttW = ttestInd(ndVec([10.1, 9.8, 10.4, 10.0, 10.2]), ndVec([8.2, 8.5, 7.9, 8.1, 8.3]), equalVar = false)
+    assertTrue(ttW.statistic > 10.0 && ttW.pvalue < 0.001)
+    ttP = ttestInd(ndVec([10.1, 9.8, 10.4, 10.0, 10.2]), ndVec([8.2, 8.5, 7.9, 8.1, 8.3]), equalVar = true)
+    assertNear(ttP.df, 8.0, 1e-12)
+    assertTrue(ttP.pvalue < 0.001)
+    chiRes = chi2GoodnessOfFit(ndVec([18.0, 22.0, 20.0, 20.0]), ndVec([20.0, 20.0, 20.0, 20.0]))
+    assertNear(chiRes.statistic, 0.4, 1e-12)
+    assertNear(chiRes.df, 3.0, 1e-12)
+    assertTrue(chiRes.pvalue > 0.9)
+    spMono = spearmanr(ndVec([1.0, 2.0, 3.0, 4.0, 5.0]), ndVec([1.0, 4.0, 9.0, 16.0, 25.0]))
+    assertNear(spMono.statistic, 1.0, 1e-12)
+    assertNear(spMono.pvalue, 0.0, 1e-12)
+    spTie = spearmanr(ndVec([1.0, 2.0, 2.0, 4.0, 5.0]), ndVec([2.0, 3.0, 1.0, 5.0, 4.0]))
+    assertTrue(spTie.statistic > 0.5 && spTie.pvalue >= 0.0)
+    # Moments & Z-score
+    symArr = ndVec([-2.0, -1.0, 0.0, 1.0, 2.0])
+    assertNear(ndSkew(symArr), 0.0, 1e-12)
+    assertNear(ndKurtosis(symArr), -1.3, 1e-12)
+    zs = ndZscore(symArr)
+    assertNear(zs.mean(), 0.0, 1e-12)
+    assertNear(zs.std(), 1.0, 1e-12)
+    # 4. CgWorkspace, CsrMatrix.spmvInto, csrCgSolveInto (including >16 SIMD + tail & zero RHS)
+    nCg = 19
+    cgVals = List<float>(); cgCols = List<int>(); cgRptr = listFill(nCg + 1, 0)
+    for i in range(nCg) {
+        if i > 0 { cgVals.push(-1.0); cgCols.push(i - 1) }
+        cgVals.push(4.0); cgCols.push(i)
+        if i + 1 < nCg { cgVals.push(-1.0); cgCols.push(i + 1) }
+        cgRptr[i + 1] = len(cgVals)
+    }
+    spMat = CsrMatrix(nCg, nCg, cgVals, cgCols, cgRptr)
+    bCg = ndOnes([nCg])
+    cgWs = CgWorkspace(8)
+    xCg = ndZeros([nCg])
+    csrCgSolveInto(spMat, bCg, xCg, 1e-11, 200, cgWs)
+    yCg = ndZeros([nCg])
+    spMat.spmvInto(xCg, yCg)
+    assertTrue(yCg.allclose(bCg, 1e-9))
+    csrCgSolveInto(spMat, ndZeros([nCg]), xCg, 1e-11, 200, cgWs)
+    assertNear(xCg.norm(), 0.0, 1e-12)
+
+    # Sparse *Into and CSR index validation guards
+    badCnt = 0
+    ndZeros([0]).lazy().evalInto(ndZeros([0]))
+    try { spMat.spmvInto(ndOnes([3]), ndZeros([nCg])) } catch e { badCnt += 1 }
+    try { csrCgSolveInto(CsrMatrix(2, 3, [1.0], [0], [0, 1, 1]), ndOnes([2]), ndZeros([2]), 1e-9, 10, cgWs) } catch e { badCnt += 1 }
+    try { csrCgSolveInto(spMat, ndOnes([3]), ndZeros([nCg]), 1e-9, 10, cgWs) } catch e { badCnt += 1 }
+    try { CsrMatrix(2, 2, [1.0], [0, 1], [0, 1, 1]).validateIndices() } catch e { badCnt += 1 }
+    try { CsrMatrix(2, 2, [1.0], [0], [0, 1]).validateIndices() } catch e { badCnt += 1 }
+    try { CsrMatrix(2, 2, [1.0], [0], [-1, 1, 1]).validateIndices() } catch e { badCnt += 1 }
+    try { CsrMatrix(2, 2, [1.0], [0], [0, 5, 1]).validateIndices() } catch e { badCnt += 1 }
+    try { CsrMatrix(2, 2, [1.0], [9], [0, 1, 1]).validateIndices() } catch e { badCnt += 1 }
+    assertEq(badCnt, 8)
+}
+
+test "up.num: numerical stability (ill-conditioned systems, subnormals, extreme scales) and defensive guards" {
+    # Ill-conditioned 5x5 Hilbert matrix H[i,j] = 1/(i+j+1): LU solve residual stays tiny
+    nh = 5
+    hVals = listFill(nh * nh, 0.0)
+    for i in range(nh) {
+        for j in range(nh) { hVals[i * nh + j] = 1.0 / float(i + j + 1) }
+    }
+    hilb = ndMat(nh, nh, hVals)
+    xTrue = ndVec([1.0, -2.0, 3.0, -4.0, 5.0])
+    bHilb = ndMatvec(hilb, xTrue)
+    xHilb = linalgSolve(hilb, bHilb)
+    resHilb = ndMatvec(hilb, xHilb).sub(bHilb).norm()
+    assertTrue(resHilb < 1e-10)
+    assertTrue(linalgCond(hilb) > 1e4)
+
+    # Polyfit stability on shifted polynomial x^3 - 2x + 1
+    px = ndLinspace(-2.0, 2.0, 17)
+    py = px.map { it * it * it - 2.0 * it + 1.0 }
+    coef = polyfit(px, py, 3)
+    assertNear(coef[0], 1.0, 1e-7)
+    assertNear(coef[1], 0.0, 1e-7)
+    assertNear(coef[2], -2.0, 1e-7)
+    assertNear(coef[3], 1.0, 1e-7)
+
+    # Large-scale and subnormal-scale integration/differentiation stability
+    big = ndVec([1e150, 2e150, 3e150])
+    assertTrue(ndGradient(big, 1.0).get1(1) > 0.9e150)
+    sub = 1e-308
+    tinyY = ndVec([sub, 2.0 * sub, 3.0 * sub])
+    assertTrue(trapz(tinyY, ndVec([0.0, 1.0, 2.0])) > 0.0)
+
+    # Defensive error checks for calculus, sparse, and stats
+    gErr = 0
+    try { _ = polyfit(ndVec([1.0]), ndVec([1.0]), 2) } catch e { gErr += 1 }
+    try { _ = ndGradient(ndVec([1.0]), 1.0) } catch e { gErr += 1 }
+    try { _ = trapz(ndVec([1.0]), ndVec([1.0])) } catch e { gErr += 1 }
+    try { _ = rootBisect((x: float) => x * x + 1.0, 0.0, 2.0, 1e-9, 50) } catch e { gErr += 1 }
+    try { _ = rootBrentq((x: float) => x * x + 1.0, 0.0, 2.0, 1e-9, 50) } catch e { gErr += 1 }
+    try { _ = interp1dLinear(ndVec([1.0]), ndVec([1.0]), 1.0) } catch e { gErr += 1 }
+    try { _ = cubicSplineFit(ndVec([1.0, 2.0]), ndVec([1.0, 2.0])) } catch e { gErr += 1 }
+    try { _ = cubicSplineFit(ndVec([0.0, 2.0, 1.0]), ndVec([0.0, 1.0, 2.0])) } catch e { gErr += 1 }
+    try { _ = lgamma(-1.0) } catch e { gErr += 1 }
+    try { _ = normPdf(0.0, 0.0, -1.0) } catch e { gErr += 1 }
+    try { _ = normCdf(0.0, 0.0, 0.0) } catch e { gErr += 1 }
+    try { _ = normPpf(1.5, 0.0, 1.0) } catch e { gErr += 1 }
+    try { _ = ttest1Samp(ndVec([1.0]), 0.0) } catch e { gErr += 1 }
+    try { _ = spearmanr(ndVec([1.0, 2.0]), ndVec([1.0, 2.0])) } catch e { gErr += 1 }
+    assertEq(gErr, 14)
+}

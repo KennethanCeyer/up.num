@@ -2,7 +2,7 @@
 
 import math
 import c
-import NdArray, ndZeros from ndarray
+import NdArray, ndZeros, ndShapeStr from ndarray
 import ndMatmulPar from linalg
 import ComplexMat, fftBatchParallel from fft
 
@@ -608,7 +608,9 @@ class LazyArray {
     ## @param out Pre-allocated contiguous NdArray whose size equals this.base.size.
     func evalInto(out: NdArray) {
         n = this.base.size
-        if out.size != n { throw Error("LazyArray.evalInto size mismatch") }
+        if out.size != n {
+            throw Error("LazyArray.evalInto size mismatch: expected " + str(n) + " (shape " + ndShapeStr(this.base.shape) + "), got " + str(out.size) + " (shape " + ndShapeStr(out.shape) + ")")
+        }
         ns = len(this.stages)
         if n == 0 { return }
         hasFn = false
@@ -996,7 +998,9 @@ class LazyArray {
     func dot(other: NdArray) -> float {
         bb = other.flatten()
         n = this.base.size
-        if bb.size != n { throw Error("LazyArray.dot length mismatch") }
+        if bb.size != n {
+            throw Error("LazyArray.dot length mismatch: expected " + str(n) + " (shape " + ndShapeStr(this.base.shape) + "), got " + str(bb.size) + " (shape " + ndShapeStr(other.shape) + ")")
+        }
         acc = 0.0
         for i in range(n) { acc += this.evalAt(i) * bb.data[i] }
         return acc

@@ -20,6 +20,32 @@ func ndComputeStrides(shape: List<int>) -> List<int> {
     return strides
 }
 
+## Format a shape dimension list as a bracketed tuple string such as "[3, 4]".
+##
+## @param shape Dimension sizes.
+## @return Human-readable shape string.
+func ndShapeStr(shape: List<int>) -> str {
+    sb = StrBuf()
+    sb.append("[")
+    for i in range(len(shape)) {
+        if i > 0 { sb.append(", ") }
+        sb.append(str(shape[i]))
+    }
+    sb.append("]")
+    return sb.str()
+}
+
+## Format a single float64 element for NdArray pretty-printing, preserving NaN and Inf literals.
+##
+## @param v Scalar float64 value.
+## @return Formatted string representation.
+func ndFmtElem(v: float) -> str {
+    if v != v { return "nan" }
+    if v > 1.7976931348623157e308 { return "inf" }
+    if v < -1.7976931348623157e308 { return "-inf" }
+    return formatFloat(v, 4)
+}
+
 ## Compute the total element count represented by a shape tuple.
 ##
 ## @param shape Dimension sizes (every axis must be >= 0).
@@ -28,7 +54,9 @@ func ndComputeSize(shape: List<int>) -> int {
     if len(shape) == 0 { return 1 }
     sz = 1
     for i in range(len(shape)) {
-        if shape[i] < 0 { throw Error("negative dimension in shape") }
+        if shape[i] < 0 {
+            throw Error("negative dimension " + str(shape[i]) + " at axis " + str(i) + " in shape " + ndShapeStr(shape))
+        }
         sz *= shape[i]
     }
     return sz
@@ -52,14 +80,15 @@ func ndBroadcastShape(a: List<int>, b: List<int>) -> List<int> {
         ib = nb - 1 - i
         if ia >= 0 { da = a[ia] }
         if ib >= 0 { db = b[ib] }
+        ax = nd - 1 - i
         if da == db {
-            out[nd - 1 - i] = da
+            out[ax] = da
         } else if da == 1 {
-            out[nd - 1 - i] = db
+            out[ax] = db
         } else if db == 1 {
-            out[nd - 1 - i] = da
+            out[ax] = da
         } else {
-            throw Error("cannot broadcast shapes")
+            throw Error("cannot broadcast shapes " + ndShapeStr(a) + " and " + ndShapeStr(b) + " at axis " + str(ax) + " (dim " + str(da) + " vs " + str(db) + ")")
         }
     }
     return out
@@ -127,13 +156,17 @@ class NdArray {
     ## @return Flat index into this.data.
     func flatIndex(indices: List<int>) -> int {
         nd = len(this.shape)
-        if len(indices) != nd { throw Error("index rank mismatch") }
+        if len(indices) != nd {
+            throw Error("index rank mismatch: expected " + str(nd) + " indices for shape " + ndShapeStr(this.shape) + ", got " + str(len(indices)))
+        }
         idx = this.offset
         for i in range(nd) {
             k = indices[i]
             dim = this.shape[i]
             if k < 0 { k += dim }
-            if k < 0 || k >= dim { throw Error("NdArray index out of bounds") }
+            if k < 0 || k >= dim {
+                throw Error("NdArray index " + str(indices[i]) + " out of bounds for axis " + str(i) + " with size " + str(dim) + " (shape " + ndShapeStr(this.shape) + ")")
+            }
             idx += k * this.strides[i]
         }
         return idx
@@ -265,18 +298,20 @@ class NdArray {
         known = 1
         for i in range(len(resolved)) {
             if resolved[i] == -1 {
-                if inferIdx >= 0 { throw Error("reshape accepts at most one -1 dimension") }
+                if inferIdx >= 0 { throw Error("reshape accepts at most one -1 dimension (requested " + ndShapeStr(newShape) + ")") }
                 inferIdx = i
             } else {
                 known *= resolved[i]
             }
         }
         if inferIdx >= 0 {
-            if known <= 0 || this.size % known != 0 { throw Error("incompatible reshape size") }
+            if known <= 0 || this.size % known != 0 {
+                throw Error("incompatible reshape size: cannot reshape shape " + ndShapeStr(this.shape) + " (size " + str(this.size) + ") into " + ndShapeStr(newShape))
+            }
             resolved[inferIdx] = this.size / known
         }
         if ndComputeSize(resolved) != this.size {
-            throw Error("reshape total size mismatch")
+            throw Error("reshape total size mismatch: cannot reshape shape " + ndShapeStr(this.shape) + " (size " + str(this.size) + ") into " + ndShapeStr(newShape) + " (size " + str(ndComputeSize(resolved)) + ")")
         }
         src = this.toContiguous()
         return NdArray(resolved, src.data)
@@ -310,7 +345,9 @@ class NdArray {
         nd = len(this.shape)
         ax = axis
         if ax < 0 { ax = nd + 1 + ax }
-        if ax < 0 || ax > nd { throw Error("unsqueeze axis out of bounds") }
+        if ax < 0 || ax > nd {
+            throw Error("unsqueeze axis " + str(axis) + " out of bounds for shape " + ndShapeStr(this.shape) + " (expected in [" + str(-(nd + 1)) + ", " + str(nd) + "])")
+        }
         ns = List<int>()
         for i in range(nd + 1) {
             if i == ax { ns.push(1) }
@@ -323,7 +360,9 @@ class NdArray {
     ##
     ## @return Transposed 2D NdArray of shape [cols, rows].
     func transpose2D() -> NdArray {
-        if len(this.shape) != 2 { throw Error("transpose2D requires a 2D array") }
+        if len(this.shape) != 2 {
+            throw Error("transpose2D requires a 2D array, got shape " + ndShapeStr(this.shape))
+        }
         r = this.shape[0]
         c = this.shape[1]
         out = listFill(r * c, 0.0)
@@ -357,12 +396,16 @@ class NdArray {
     ## @return Contiguous NdArray with permuted axes.
     func permute(axes: List<int>) -> NdArray {
         nd = len(this.shape)
-        if len(axes) != nd { throw Error("permute axes rank mismatch") }
+        if len(axes) != nd {
+            throw Error("permute axes rank mismatch: expected " + str(nd) + " axes for shape " + ndShapeStr(this.shape) + ", got " + str(len(axes)))
+        }
         ns = List<int>()
         nst = List<int>()
         for i in range(nd) {
             ax = axes[i]
-            if ax < 0 || ax >= nd { throw Error("permute axis out of range") }
+            if ax < 0 || ax >= nd {
+                throw Error("permute axis " + str(ax) + " out of range for rank " + str(nd) + " (shape " + ndShapeStr(this.shape) + ")")
+            }
             ns.push(this.shape[ax])
             nst.push(this.strides[ax])
         }
@@ -378,7 +421,7 @@ class NdArray {
     ## @param stop Exclusive stop index along axis 0.
     ## @return Contiguous sliced NdArray.
     func sliceAxis0(start: int, stop: int) -> NdArray {
-        if len(this.shape) == 0 { throw Error("cannot slice 0D array") }
+        if len(this.shape) == 0 { throw Error("cannot slice 0D array (shape [])") }
         dim0 = this.shape[0]
         s = start
         e = stop
@@ -412,14 +455,16 @@ class NdArray {
             for i in range(n) { out[i] = this.get2(i, i) }
             return NdArray([n], out)
         }
-        throw Error("diag requires 1D or 2D array")
+        throw Error("diag requires 1D or 2D array, got shape " + ndShapeStr(this.shape))
     }
 
     ## Sum the elements along the main diagonal of a 2D matrix.
     ##
     ## @return Scalar trace value.
     func trace() -> float {
-        if len(this.shape) != 2 { throw Error("trace requires 2D array") }
+        if len(this.shape) != 2 {
+            throw Error("trace requires 2D array, got shape " + ndShapeStr(this.shape))
+        }
         n = this.shape[0]
         if this.shape[1] < n { n = this.shape[1] }
         s = 0.0
@@ -427,27 +472,118 @@ class NdArray {
         return s
     }
 
-    ## Format a compact human-readable summary showing shape and up to 12 elements.
+    ## Pretty-print this NdArray with shape, dtype=float64 header, and automatic ellipsis summarization for large arrays.
+    ##
+    ## @return Human-readable summary string.
+    func toString() -> str {
+        sb = StrBuf()
+        sb.append("NdArray(shape=")
+        sb.append(ndShapeStr(this.shape))
+        sb.append(", dtype=float64, ")
+        c = this.asContiguous()
+        nd = len(this.shape)
+        if this.size == 0 {
+            sb.append("[])")
+            return sb.str()
+        }
+        if nd == 0 {
+            sb.append("[")
+            sb.append(ndFmtElem(c.data[0]))
+            sb.append("])")
+            return sb.str()
+        }
+        if nd == 1 {
+            n = this.shape[0]
+            sb.append("[")
+            if n <= 8 {
+                for i in range(n) {
+                    if i > 0 { sb.append(", ") }
+                    sb.append(ndFmtElem(c.data[i]))
+                }
+            } else {
+                for i in range(3) {
+                    if i > 0 { sb.append(", ") }
+                    sb.append(ndFmtElem(c.data[i]))
+                }
+                sb.append(", ..., ")
+                for i in range(n - 3, n) {
+                    if i > n - 3 { sb.append(", ") }
+                    sb.append(ndFmtElem(c.data[i]))
+                }
+            }
+            sb.append("])")
+            return sb.str()
+        }
+        if nd == 2 {
+            r = this.shape[0]
+            cols = this.shape[1]
+            sb.append("\n  [")
+            rowIdxs = List<int>()
+            if r <= 6 {
+                for i in range(r) { rowIdxs.push(i) }
+            } else {
+                rowIdxs.push(0); rowIdxs.push(1); rowIdxs.push(2)
+                rowIdxs.push(-1)
+                rowIdxs.push(r - 3); rowIdxs.push(r - 2); rowIdxs.push(r - 1)
+            }
+            for ri in range(len(rowIdxs)) {
+                if ri > 0 { sb.append(",\n   ") }
+                row = rowIdxs[ri]
+                if row < 0 {
+                    sb.append("...")
+                    continue
+                }
+                sb.append("[")
+                base = row * cols
+                if cols <= 6 {
+                    for j in range(cols) {
+                        if j > 0 { sb.append(", ") }
+                        sb.append(ndFmtElem(c.data[base + j]))
+                    }
+                } else {
+                    for j in range(3) {
+                        if j > 0 { sb.append(", ") }
+                        sb.append(ndFmtElem(c.data[base + j]))
+                    }
+                    sb.append(", ..., ")
+                    for j in range(cols - 3, cols) {
+                        if j > cols - 3 { sb.append(", ") }
+                        sb.append(ndFmtElem(c.data[base + j]))
+                    }
+                }
+                sb.append("]")
+            }
+            sb.append("])")
+            return sb.str()
+        }
+        sb.append("size=")
+        sb.append(str(this.size))
+        sb.append(", data=[")
+        if this.size <= 8 {
+            for i in range(this.size) {
+                if i > 0 { sb.append(", ") }
+                sb.append(ndFmtElem(c.data[i]))
+            }
+        } else {
+            for i in range(4) {
+                if i > 0 { sb.append(", ") }
+                sb.append(ndFmtElem(c.data[i]))
+            }
+            sb.append(", ..., ")
+            for i in range(this.size - 4, this.size) {
+                if i > this.size - 4 { sb.append(", ") }
+                sb.append(ndFmtElem(c.data[i]))
+            }
+        }
+        sb.append("])")
+        return sb.str()
+    }
+
+    ## Alias for toString() returning the pretty-printed NdArray summary.
     ##
     ## @return Formatted string representation.
     func toStr() -> str {
-        sb = StrBuf()
-        sb.append("NdArray(shape=[")
-        for i in range(len(this.shape)) {
-            if i > 0 { sb.append(", ") }
-            sb.append(str(this.shape[i]))
-        }
-        sb.append("], data=[")
-        lim = this.size
-        if lim > 12 { lim = 12 }
-        c = this.toContiguous()
-        for i in range(lim) {
-            if i > 0 { sb.append(", ") }
-            sb.append(formatFloat(c.data[i], 4))
-        }
-        if this.size > 12 { sb.append(", ...") }
-        sb.append("])")
-        return sb.str()
+        return this.toString()
     }
 }
 
@@ -579,7 +715,9 @@ func ndVec(vals: List<float>) -> NdArray {
 ## @param vals Flat row-major data of length rows * cols.
 ## @return 2D NdArray of shape [rows, cols].
 func ndMat(rows: int, cols: int, vals: List<float>) -> NdArray {
-    if len(vals) != rows * cols { throw Error("ndMat length mismatch") }
+    if len(vals) != rows * cols {
+        throw Error("ndMat length mismatch: expected " + str(rows * cols) + " values for shape [" + str(rows) + ", " + str(cols) + "], got " + str(len(vals)))
+    }
     return NdArray([rows, cols], vals.clone())
 }
 
@@ -593,7 +731,9 @@ func ndFrom2D(rows: List<List<float>>) -> NdArray {
     c = len(rows[0])
     out = listFill(r * c, 0.0)
     for i in range(r) {
-        if len(rows[i]) != c { throw Error("ragged 2D input in ndFrom2D") }
+        if len(rows[i]) != c {
+            throw Error("ragged 2D input in ndFrom2D: row " + str(i) + " has length " + str(len(rows[i])) + ", expected " + str(c))
+        }
         for j in range(c) {
             out[i * c + j] = rows[i][j]
         }
@@ -607,21 +747,24 @@ func ndFrom2D(rows: List<List<float>>) -> NdArray {
 ## @param targetShape Destination shape compatible with a.shape.
 ## @return Contiguous NdArray of shape targetShape.
 func ndBroadcastTo(a: NdArray, targetShape: List<int>) -> NdArray {
-    src = a.toContiguous()
-    if ndShapesEqual(src.shape, targetShape) { return src }
+    src = a.asContiguous()
+    if ndShapesEqual(src.shape, targetShape) { return src.clone() }
     na = len(src.shape)
     nt = len(targetShape)
-    if na > nt { throw Error("cannot broadcast to fewer dimensions") }
+    if na > nt {
+        throw Error("cannot broadcast shape " + ndShapeStr(src.shape) + " to fewer dimensions " + ndShapeStr(targetShape))
+    }
     bStrides = listFill(nt, 0)
     for i in range(na) {
         da = src.shape[na - 1 - i]
         dt = targetShape[nt - 1 - i]
+        ax = nt - 1 - i
         if da == dt {
-            bStrides[nt - 1 - i] = src.strides[na - 1 - i]
+            bStrides[ax] = src.strides[na - 1 - i]
         } else if da == 1 {
-            bStrides[nt - 1 - i] = 0
+            bStrides[ax] = 0
         } else {
-            throw Error("incompatible broadcast dimension")
+            throw Error("incompatible broadcast dimension from shape " + ndShapeStr(src.shape) + " to " + ndShapeStr(targetShape) + " at axis " + str(ax) + " (dim " + str(da) + " vs " + str(dt) + ")")
         }
     }
     outSz = ndComputeSize(targetShape)
@@ -650,20 +793,28 @@ func ndBroadcastTo(a: NdArray, targetShape: List<int>) -> NdArray {
 ## @return Concatenated NdArray.
 func ndConcat(arrays: List<NdArray>, axis: int) -> NdArray {
     if len(arrays) == 0 { throw Error("ndConcat requires at least one array") }
-    first = arrays[0].toContiguous()
+    first = arrays[0].asContiguous()
     nd = len(first.shape)
     ax = axis
     if ax < 0 { ax += nd }
-    if ax < 0 || ax >= nd { throw Error("ndConcat axis out of bounds") }
+    if ax < 0 || ax >= nd {
+        throw Error("ndConcat axis " + str(axis) + " out of bounds for shape " + ndShapeStr(first.shape))
+    }
     outShape = first.shape.clone()
     totalAx = 0
+    contig = List<NdArray>()
     for k in range(len(arrays)) {
         ak = arrays[k]
-        if len(ak.shape) != nd { throw Error("ndConcat rank mismatch") }
+        if len(ak.shape) != nd {
+            throw Error("ndConcat rank mismatch at input " + str(k) + ": expected rank " + str(nd) + " (shape " + ndShapeStr(first.shape) + "), got shape " + ndShapeStr(ak.shape))
+        }
         for d in range(nd) {
-            if d != ax && ak.shape[d] != outShape[d] { throw Error("ndConcat shape mismatch") }
+            if d != ax && ak.shape[d] != outShape[d] {
+                throw Error("ndConcat shape mismatch at input " + str(k) + " axis " + str(d) + ": expected " + str(outShape[d]) + " (shape " + ndShapeStr(first.shape) + "), got " + str(ak.shape[d]) + " (shape " + ndShapeStr(ak.shape) + ")")
+            }
         }
         totalAx += ak.shape[ax]
+        contig.push(ak.asContiguous())
     }
     outShape[ax] = totalAx
     outer = 1
@@ -673,8 +824,8 @@ func ndConcat(arrays: List<NdArray>, axis: int) -> NdArray {
     outData = listFill(outer * totalAx * inner, 0.0)
     for o in range(outer) {
         axOff = 0
-        for k in range(len(arrays)) {
-            ak = arrays[k].toContiguous()
+        for k in range(len(contig)) {
+            ak = contig[k]
             chunk = ak.shape[ax] * inner
             srcBase = o * chunk
             dstBase = (o * totalAx + axOff) * inner
@@ -727,11 +878,14 @@ func ndHstack(a: NdArray, b: NdArray) -> NdArray {
 ## @param indices Flat element positions to gather.
 ## @return 1D NdArray of gathered values.
 func ndTake(a: NdArray, indices: List<int>) -> NdArray {
-    src = a.toContiguous()
+    src = a.asContiguous()
     out = listFill(len(indices), 0.0)
     for i in range(len(indices)) {
         idx = indices[i]
         if idx < 0 { idx += src.size }
+        if idx < 0 || idx >= src.size {
+            throw Error("ndTake index " + str(indices[i]) + " out of bounds for array of size " + str(src.size) + " (shape " + ndShapeStr(a.shape) + ")")
+        }
         out[i] = src.data[idx]
     }
     return NdArray([len(indices)], out)
@@ -744,7 +898,7 @@ func ndTake(a: NdArray, indices: List<int>) -> NdArray {
 ## @return Tiled NdArray with shape[0] multiplied by reps.
 func ndTile(a: NdArray, reps: int) -> NdArray {
     if reps <= 0 { return ndZeros([0]) }
-    src = a.toContiguous()
+    src = a.asContiguous()
     out = listFill(src.size * reps, 0.0)
     for r in range(reps) {
         base = r * src.size
@@ -803,8 +957,10 @@ func ndWhere(cond: NdArray, a: NdArray, b: NdArray) -> NdArray {
 ## Example:
 ##   padded = ndPad2D(ndOnes([2, 2]), 1, 1, 1, 1, 0.0)
 func ndPad2D(a: NdArray, padTop: int, padBottom: int, padLeft: int, padRight: int, val: float) -> NdArray {
-    if a.ndim() != 2 { throw Error("ndPad2D requires a 2D array") }
-    src = a.toContiguous()
+    if a.ndim() != 2 {
+        throw Error("ndPad2D requires a 2D array, got shape " + ndShapeStr(a.shape))
+    }
+    src = a.asContiguous()
     r = src.shape[0]
     c = src.shape[1]
     nr = r + padTop + padBottom
@@ -828,9 +984,11 @@ func ndPad2D(a: NdArray, padTop: int, padBottom: int, padLeft: int, padRight: in
 ##   x = ndVec([-2.0, 4.5, 0.0, 9.1])
 ##   positives = ndMaskSelect(x, ndGt(x, ndFull(x.shape, 0.0)))
 func ndMaskSelect(a: NdArray, mask: NdArray) -> NdArray {
-    aa = a.flatten()
-    mm = mask.flatten()
-    if aa.size != mm.size { throw Error("ndMaskSelect requires arrays with identical element count") }
+    aa = a.asContiguous()
+    mm = mask.asContiguous()
+    if aa.size != mm.size {
+        throw Error("ndMaskSelect requires arrays with identical element count: array shape " + ndShapeStr(a.shape) + " (size " + str(aa.size) + ") vs mask shape " + ndShapeStr(mask.shape) + " (size " + str(mm.size) + ")")
+    }
     cnt = 0
     for i in range(aa.size) {
         if mm.data[i] != 0.0 { cnt += 1 }
@@ -1001,8 +1159,8 @@ func ndTri(n: int, m: int = -1, k: int = 0) -> NdArray {
 ## @param k Diagonal offset (default 0).
 ## @return Lower-triangular 2D NdArray.
 func ndTril(a: NdArray, k: int = 0) -> NdArray {
-    if a.ndim() != 2 { throw Error("ndTril requires a 2D matrix") }
-    src = a.toContiguous()
+    if a.ndim() != 2 { throw Error("ndTril requires a 2D matrix, got shape " + ndShapeStr(a.shape)) }
+    src = a.asContiguous()
     r = src.shape[0]
     c = src.shape[1]
     out = listFill(r * c, 0.0)
@@ -1020,8 +1178,8 @@ func ndTril(a: NdArray, k: int = 0) -> NdArray {
 ## @param k Diagonal offset (default 0).
 ## @return Upper-triangular 2D NdArray.
 func ndTriu(a: NdArray, k: int = 0) -> NdArray {
-    if a.ndim() != 2 { throw Error("ndTriu requires a 2D matrix") }
-    src = a.toContiguous()
+    if a.ndim() != 2 { throw Error("ndTriu requires a 2D matrix, got shape " + ndShapeStr(a.shape)) }
+    src = a.asContiguous()
     r = src.shape[0]
     c = src.shape[1]
     out = listFill(r * c, 0.0)
@@ -1053,11 +1211,13 @@ func NdArray.triu(k: int = 0) -> NdArray => ndTriu(this, k)
 ## @param step Nonzero stride step (default 1; supports negative reversal).
 ## @return Contiguous sliced NdArray.
 func NdArray.sliceAxis(axis: int, start: int, stop: int, step: int = 1) -> NdArray {
-    if step == 0 { throw Error("sliceAxis step cannot be zero") }
+    if step == 0 { throw Error("sliceAxis step cannot be zero (axis " + str(axis) + ", shape " + ndShapeStr(this.shape) + ")") }
     nd = this.ndim()
     ax = axis
     if ax < 0 { ax += nd }
-    if ax < 0 || ax >= nd { throw Error("sliceAxis axis out of bounds") }
+    if ax < 0 || ax >= nd {
+        throw Error("sliceAxis axis " + str(axis) + " out of bounds for shape " + ndShapeStr(this.shape))
+    }
     dim = this.shape[ax]
     s = start
     e = stop
@@ -1119,7 +1279,7 @@ func NdArray.sliceAxis(axis: int, start: int, stop: int, step: int = 1) -> NdArr
 func NdArray.sliceND(starts: List<int>, stops: List<int>, steps: List<int>) -> NdArray {
     nd = this.ndim()
     if len(starts) != nd || len(stops) != nd || len(steps) != nd {
-        throw Error("sliceND requires starts, stops, and steps of length ndim")
+        throw Error("sliceND requires starts, stops, and steps of length " + str(nd) + " for shape " + ndShapeStr(this.shape) + " (got " + str(len(starts)) + ", " + str(len(stops)) + ", " + str(len(steps)) + ")")
     }
     cur = this
     for ax in range(nd) {
@@ -1137,8 +1297,12 @@ func NdArray.squeezeAxis(axis: int = -999) -> NdArray {
     nd = this.ndim()
     ax = axis
     if ax < 0 { ax += nd }
-    if ax < 0 || ax >= nd { throw Error("squeezeAxis axis out of bounds") }
-    if this.shape[ax] != 1 { throw Error("cannot squeeze an axis whose size is not 1") }
+    if ax < 0 || ax >= nd {
+        throw Error("squeezeAxis axis " + str(axis) + " out of bounds for shape " + ndShapeStr(this.shape))
+    }
+    if this.shape[ax] != 1 {
+        throw Error("cannot squeeze axis " + str(ax) + " of shape " + ndShapeStr(this.shape) + " (size " + str(this.shape[ax]) + " != 1)")
+    }
     newShape = List<int>()
     for i in range(nd) {
         if i != ax { newShape.push(this.shape[i]) }
@@ -1158,7 +1322,9 @@ func NdArray.swapaxes(axis1: int, axis2: int) -> NdArray {
     a2 = axis2
     if a1 < 0 { a1 += nd }
     if a2 < 0 { a2 += nd }
-    if a1 < 0 || a1 >= nd || a2 < 0 || a2 >= nd { throw Error("swapaxes out of bounds") }
+    if a1 < 0 || a1 >= nd || a2 < 0 || a2 >= nd {
+        throw Error("swapaxes (" + str(axis1) + ", " + str(axis2) + ") out of bounds for shape " + ndShapeStr(this.shape))
+    }
     perm = listFill(nd, 0)
     for i in range(nd) { perm[i] = i }
     perm[a1] = a2
@@ -1177,7 +1343,9 @@ func NdArray.moveaxis(src: int, dst: int) -> NdArray {
     d = dst
     if s < 0 { s += nd }
     if d < 0 { d += nd }
-    if s < 0 || s >= nd || d < 0 || d >= nd { throw Error("moveaxis out of bounds") }
+    if s < 0 || s >= nd || d < 0 || d >= nd {
+        throw Error("moveaxis (" + str(src) + " -> " + str(dst) + ") out of bounds for shape " + ndShapeStr(this.shape))
+    }
     order = List<int>()
     for i in range(nd) {
         if i != s { order.push(i) }
@@ -1203,7 +1371,7 @@ func NdArray.moveaxis(src: int, dst: int) -> NdArray {
 func NdArray.roll(shift: int, axis: int = -999) -> NdArray {
     if this.size == 0 { return this.clone() }
     if axis == -999 {
-        flat = this.flatten()
+        flat = this.asContiguous()
         n = flat.size
         sh = ((shift % n) + n) % n
         flatOut = listFill(n, 0.0)
@@ -1215,10 +1383,12 @@ func NdArray.roll(shift: int, axis: int = -999) -> NdArray {
     nd = this.ndim()
     ax = axis
     if ax < 0 { ax += nd }
-    if ax < 0 || ax >= nd { throw Error("roll axis out of bounds") }
+    if ax < 0 || ax >= nd {
+        throw Error("roll axis " + str(axis) + " out of bounds for shape " + ndShapeStr(this.shape))
+    }
     dim = this.shape[ax]
     sh = ((shift % dim) + dim) % dim
-    src = this.toContiguous()
+    src = this.asContiguous()
     out = listFill(src.size, 0.0)
     strides = src.strides
     for flatIdx in range(src.size) {
@@ -1244,7 +1414,9 @@ func NdArray.flip(axis: int = -999) -> NdArray {
     if axis != -999 {
         ax = axis
         if ax < 0 { ax += nd }
-        if ax < 0 || ax >= nd { throw Error("flip axis out of bounds") }
+        if ax < 0 || ax >= nd {
+            throw Error("flip axis " + str(axis) + " out of bounds for shape " + ndShapeStr(this.shape))
+        }
         dim = this.shape[ax]
         return this.sliceAxis(ax, dim - 1, -dim - 1, -1)
     }
@@ -1261,10 +1433,12 @@ func NdArray.flip(axis: int = -999) -> NdArray {
 ## @param k Number of 90 degree counter-clockwise rotations (default 1).
 ## @return Rotated 2D NdArray.
 func NdArray.rot90(k: int = 1) -> NdArray {
-    if this.ndim() != 2 { throw Error("rot90 requires a 2D matrix") }
+    if this.ndim() != 2 {
+        throw Error("rot90 requires a 2D matrix, got shape " + ndShapeStr(this.shape))
+    }
     rot = ((k % 4) + 4) % 4
     if rot == 0 { return this.toContiguous() }
-    src = this.toContiguous()
+    src = this.asContiguous()
     r = src.shape[0]
     c = src.shape[1]
     if rot == 1 {
@@ -1301,9 +1475,9 @@ func NdArray.rot90(k: int = 1) -> NdArray {
 ## @param axis Optional target axis (default -999 flattens).
 ## @return Repeated NdArray.
 func ndRepeat(a: NdArray, repeats: int, axis: int = -999) -> NdArray {
-    if repeats < 0 { throw Error("ndRepeat repeats must be non-negative") }
+    if repeats < 0 { throw Error("ndRepeat repeats must be non-negative, got " + str(repeats)) }
     if axis == -999 {
-        flat = a.flatten()
+        flat = a.asContiguous()
         out = listFill(flat.size * repeats, 0.0)
         for i in range(flat.size) {
             v = flat.data[i]
@@ -1315,8 +1489,10 @@ func ndRepeat(a: NdArray, repeats: int, axis: int = -999) -> NdArray {
     nd = a.ndim()
     ax = axis
     if ax < 0 { ax += nd }
-    if ax < 0 || ax >= nd { throw Error("ndRepeat axis out of bounds") }
-    src = a.toContiguous()
+    if ax < 0 || ax >= nd {
+        throw Error("ndRepeat axis " + str(axis) + " out of bounds for shape " + ndShapeStr(a.shape))
+    }
+    src = a.asContiguous()
     newShape = src.shape.clone()
     newShape[ax] = src.shape[ax] * repeats
     outSz = ndComputeSize(newShape)
@@ -1349,7 +1525,7 @@ func NdArray.repeatElements(repeats: int, axis: int = -999) -> NdArray => ndRepe
 ## @param reps List of repetition factors for trailing (or all) axes.
 ## @return Tiled NdArray.
 func ndTileND(a: NdArray, reps: List<int>) -> NdArray {
-    src = a.toContiguous()
+    src = a.asContiguous()
     na = src.ndim()
     nr = len(reps)
     nd = na
@@ -1390,13 +1566,17 @@ func NdArray.tileND(reps: List<int>) -> NdArray => ndTileND(this, reps)
 ## @param axis Split axis (default 0).
 ## @return List of sub-NdArrays.
 func ndSplit(a: NdArray, sections: int, axis: int = 0) -> List<NdArray> {
-    if sections <= 0 { throw Error("ndSplit requires sections > 0") }
+    if sections <= 0 { throw Error("ndSplit requires sections > 0, got " + str(sections)) }
     nd = a.ndim()
     ax = axis
     if ax < 0 { ax += nd }
-    if ax < 0 || ax >= nd { throw Error("ndSplit axis out of bounds") }
+    if ax < 0 || ax >= nd {
+        throw Error("ndSplit axis " + str(axis) + " out of bounds for shape " + ndShapeStr(a.shape))
+    }
     dim = a.shape[ax]
-    if dim % sections != 0 { throw Error("ndSplit array cannot be evenly divided") }
+    if dim % sections != 0 {
+        throw Error("ndSplit cannot evenly divide axis " + str(ax) + " of size " + str(dim) + " (shape " + ndShapeStr(a.shape) + ") into " + str(sections) + " sections")
+    }
     chunk = dim / sections
     parts = List<NdArray>()
     for i in range(sections) {
@@ -1412,11 +1592,13 @@ func ndSplit(a: NdArray, sections: int, axis: int = 0) -> List<NdArray> {
 ## @param axis Split axis (default 0).
 ## @return List of sub-NdArrays.
 func ndArraySplit(a: NdArray, sections: int, axis: int = 0) -> List<NdArray> {
-    if sections <= 0 { throw Error("ndArraySplit requires sections > 0") }
+    if sections <= 0 { throw Error("ndArraySplit requires sections > 0, got " + str(sections)) }
     nd = a.ndim()
     ax = axis
     if ax < 0 { ax += nd }
-    if ax < 0 || ax >= nd { throw Error("ndArraySplit axis out of bounds") }
+    if ax < 0 || ax >= nd {
+        throw Error("ndArraySplit axis " + str(axis) + " out of bounds for shape " + ndShapeStr(a.shape))
+    }
     dim = a.shape[ax]
     base = dim / sections
     rem = dim % sections
@@ -1447,7 +1629,9 @@ func ndHsplit(a: NdArray, sections: int) -> List<NdArray> {
 ## @param sections Number of equal sections.
 ## @return List of sub-NdArrays.
 func ndVsplit(a: NdArray, sections: int) -> List<NdArray> {
-    if a.ndim() < 2 { throw Error("ndVsplit requires >= 2D array") }
+    if a.ndim() < 2 {
+        throw Error("ndVsplit requires >= 2D array, got shape " + ndShapeStr(a.shape))
+    }
     return ndSplit(a, sections, 0)
 }
 
@@ -1589,7 +1773,7 @@ func ndFlatnonzero(a: NdArray) -> List<int> {
 ## @param a Input NdArray.
 ## @return List of coordinate lists (each of length a.ndim()).
 func ndArgwhere(a: NdArray) -> List<List<int>> {
-    c = a.toContiguous()
+    c = a.asContiguous()
     nd = c.ndim()
     coords = List<List<int>>()
     for flat in range(c.size) {
@@ -1630,14 +1814,16 @@ func ndNonzero(a: NdArray) -> List<List<int>> {
 ## @return Updated NdArray preserving a.shape.
 func ndPut(a: NdArray, indices: List<int>, values: List<float>) -> NdArray {
     if len(values) == 0 { return a.clone() }
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = c.data.clone()
     n = c.size
     nv = len(values)
     for i in range(len(indices)) {
         idx = indices[i]
         if idx < 0 { idx += n }
-        if idx < 0 || idx >= n { throw Error("ndPut index out of bounds") }
+        if idx < 0 || idx >= n {
+            throw Error("ndPut index " + str(indices[i]) + " out of bounds for size " + str(n) + " (shape " + ndShapeStr(a.shape) + ")")
+        }
         out[idx] = values[i % nv]
     }
     return NdArray(c.shape.clone(), out)
@@ -1653,11 +1839,13 @@ func ndChoose(indices: List<int>, choices: List<NdArray>) -> NdArray {
     k = len(choices)
     if k == 0 { throw Error("ndChoose requires non-empty choices") }
     flats = List<NdArray>()
-    for j in range(k) { flats.push(choices[j].flatten()) }
+    for j in range(k) { flats.push(choices[j].asContiguous()) }
     out = listFill(n, 0.0)
     for i in range(n) {
         ci = indices[i]
-        if ci < 0 || ci >= k { throw Error("ndChoose choice index out of bounds") }
+        if ci < 0 || ci >= k {
+            throw Error("ndChoose choice index " + str(ci) + " out of bounds for " + str(k) + " choices")
+        }
         arr = flats[ci]
         out[i] = arr.data[i % arr.size]
     }
@@ -1672,16 +1860,27 @@ func ndChoose(indices: List<int>, choices: List<NdArray>) -> NdArray {
 ## @return NdArray of selected values.
 func ndSelect(conds: List<NdArray>, choices: List<NdArray>, defaultVal: float = 0.0) -> NdArray {
     k = len(conds)
-    if k == 0 || k != len(choices) { throw Error("ndSelect requires matching non-empty conds and choices") }
+    if k == 0 || k != len(choices) {
+        throw Error("ndSelect requires matching non-empty conds and choices (got " + str(k) + " conds vs " + str(len(choices)) + " choices)")
+    }
     shape = conds[0].shape.clone()
     n = conds[0].size
+    flatConds = List<NdArray>()
+    flatChoices = List<NdArray>()
+    for j in range(k) {
+        fc = conds[j].asContiguous()
+        fch = choices[j].asContiguous()
+        if fc.size != n || fch.size != n {
+            throw Error("ndSelect shape mismatch at branch " + str(j) + ": expected size " + str(n) + " (shape " + ndShapeStr(shape) + "), got cond " + ndShapeStr(conds[j].shape) + " and choice " + ndShapeStr(choices[j].shape))
+        }
+        flatConds.push(fc)
+        flatChoices.push(fch)
+    }
     out = listFill(n, defaultVal)
     for i in range(n) {
         for j in range(k) {
-            c = conds[j].flatten()
-            if c.data[i] != 0.0 {
-                ch = choices[j].flatten()
-                out[i] = ch.data[i]
+            if flatConds[j].data[i] != 0.0 {
+                out[i] = flatChoices[j].data[i]
                 break
             }
         }

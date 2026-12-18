@@ -1,0 +1,287 @@
+# 1D/2D/N-D FFT, RFFT, windows, Welch PSD, FFTW3/pure-up plans, and edge-case tests
+
+import c
+import file
+import os
+import math
+import { CgWorkspace, CsrMatrix, DeviceArray, DeviceContext, DeviceInfo, DeviceSpec, Fft2Plan, FftPlan, LinalgWorkspace, NUM_PI, NdArray, NumRng, betainc, blasBackend, blasCholeskyInto, blasDot, blasEighInto, blasHasDot, blasHasEigh, blasHasLevel3, blasHasQr, blasHasSvd, blasIsAvailable, blasProbeLapackFlags, blasQrInto, blasResetProbe, blasSolveInto, blasSvdInto, blasTransposePtr, blasZeroF64, chi2Cdf, chi2GoodnessOfFit, chi2Pdf, cholesky, choleskyBlockedInto, choleskyInto, cooFromTriplets, correlate1d, csrCgSolve, csrCgSolveInto, csrFromDense, csvLoad, csvSave, cubicSplineFit, defaultRng, deviceAbs, deviceAnnotations, deviceAvailable, deviceClip, deviceCurrent, deviceDot, deviceForTarget, deviceFromCode, deviceHasAccelerate, deviceHasCublas, deviceHasCuda, deviceHasMps, deviceHasNpu, deviceHasRocm, deviceHasTpu, deviceInfo, deviceList, deviceMatmul, deviceNormalize, deviceReset, deviceResolve, deviceRun, deviceSet, deviceSum, deviceToCode, dftDirect, eigh, eighInto, exponCdf, exponPdf, exponPpf, fft, fft2, fftBatchParallel, fftFreq, fftNextPow2, fftShift, fftUnpackR2C1D, fftUnpackR2C2D, fftn, fftwBackend, fftwIsAvailable, fftwResetProbe, gammainc, ifft, ifft2, ifftn, ifftshift, interp1dCubic, interp1dLinear, irfft, irfft2, lgamma, linalgCond, linalgDet, linalgInv, linalgLstsq, linalgMatrixRank, linalgNorm, linalgNormFrob, linalgPinv, linalgSolve, linalgSolveInto, linalgTrace, loadtxt, luSolveBlockedInto, minimizeBfgs, minimizeBrent, minimizeCg, minimizeGradDescent, minimizeNelderMead, ndAbs, ndAdd, ndAddScalar, ndAll, ndAllClose, ndAny, ndArange, ndArgmax, ndArgmin, ndArgpartition, ndArgsort, ndArgwhere, ndArraySplit, ndAverage, ndBincount, ndBmm, ndBroadcastArrays, ndBroadcastTo, ndCeil, ndChoose, ndClip, ndColumnStack, ndConvolve1D, ndCorrcoef, ndCorrcoefMatrix, ndCorrelate1D, ndCos, ndCosh, ndCovMatrix, ndCumprod, ndCumsum, ndDiag, ndDiff, ndDiffN, ndDigitize, ndDiv, ndDivScalar, ndDot, ndDstack, ndEdiff1d, ndEinsum, ndEq, ndErf, ndExp, ndEye, ndFlatnonzero, ndFloor, ndFma, ndFrom2D, ndFull, ndFullLike, ndGe, ndGradient, ndGt, ndHistogram, ndHistogram2d, ndHsplit, ndHstack, ndIdentity, ndInner, ndInterp, ndIntersect1d, ndIsfinite, ndIsin, ndIsinf, ndIsnan, ndJacobian, ndKron, ndKurtosis, ndLe, ndLinspace, ndLog, ndLog10, ndLog2, ndLogspace, ndLt, ndMaskSelect, ndMat, ndMatmul, ndMatmulInto, ndMatmulPar, ndMatvec, ndMax, ndMean, ndMeanAxis, ndMedian, ndMeshgrid, ndMgrid, ndMin, ndMul, ndMulScalar, ndMultiDot, ndNanToNum, ndNanmax, ndNanmean, ndNanmedian, ndNanmin, ndNanstd, ndNansum, ndNanvar, ndNeg, ndNonzero, ndOnes, ndOnesLike, ndOuter, ndPad1D, ndPad2D, ndPartition, ndPercentile, ndPow, ndPowScalar, ndProd, ndPut, ndRound, ndSearchsorted, ndSelect, ndSetdiff1d, ndSign, ndSin, ndSinh, ndSkew, ndSoftplus, ndSort, ndSplit, ndSqrt, ndStack, ndStd, ndSub, ndSubScalar, ndSum, ndSumAxis, ndTake, ndTan, ndTanh, ndTensordot, ndTile, ndTri, ndTrimMemory, ndUnion1d, ndUnique, ndUniqueCounts, ndVar, ndVdot, ndVec, ndVsplit, ndVstack, ndWhere, ndZeros, ndZerosLike, ndZscore, normCdf, normPdf, normPpf, npyLoad, npySave, npzLoad, npzSave, odeRk4, odeRk45, odeRk4System, pcgRng, polyder, polyfit, polyint, polyroots, polyval, powerIteration, qrBlockedInto, qrDecomp, qrDecompInto, quadAdaptive, rfft, rfft2, rfftPower, rfftfreq, rootBisect, rootBrentq, rootNewton, savetxt, simpson, spearmanr, svd, svdInto, tCdf, tPdf, toNdArray, trapezoid, trapz, ttest1Samp, ttestInd, upNumVersion, watchArray, watchValue, welchPsd, windowBlackman, windowHamming, windowHann } from mod
+
+## Assert that two float64 values are within tol of each other.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 6), formatFloat(b, 6))
+    }
+}
+
+test "up.num: FFT, IFFT, RFFT, convolution, windows, PSD, 2D & N-D FFT, Welch" {
+    # Radix-2 FFT + IFFT roundtrip
+    sig = ndVec([1.0, 2.0, 3.0, 4.0, 4.0, 3.0, 2.0, 1.0])
+    spec = fft(sig)
+    assertEq(spec.len(), 8)
+    assertNear(spec.magnitude().get1(0), 20.0, 1e-9)
+    _ = spec.phase()
+    _ = spec.imag()
+    rec = ifft(spec).real()
+    assertTrue(ndAllClose(rec, sig, 1e-9, 1e-9))
+
+    # Non-power-of-two DFT + RFFT/IRFFT
+    sig5 = ndVec([1.0, 0.0, -1.0, 0.0, 2.0])
+    assertTrue(ndAllClose(ifft(fft(sig5)).real(), sig5, 1e-9, 1e-9))
+    rs = rfft(sig)
+    assertEq(rs.len(), 5)
+    assertTrue(ndAllClose(irfft(rs, 8), sig, 1e-9, 1e-9))
+    assertEq(fftNextPow2(5), 8)
+    assertEq(fftFreq(8, 0.125).size, 8)
+    assertEq(fftShift(sig).size, 8)
+
+    conv = ndConvolve1D(ndVec([1.0, 2.0, 3.0]), ndVec([0.5, 1.0]))
+    assertEq(conv.size, 4)
+    assertNear(conv.get1(1), 2.0, 1e-9)
+    corr = ndCorrelate1D(ndVec([1.0, 2.0, 3.0]), ndVec([1.0, 0.5]))
+    assertNear(corr.get1(1), 2.0, 1e-9)
+    # FFT windows, PSD, and 2D FFT roundtrip
+    wh = windowHann(8)
+    assertEq(wh.size, 8)
+    assertNear(wh.get1(0), 0.0, 1e-9)
+    assertNear(wh.get1(7), 0.0, 1e-9)
+    wm = windowHamming(8)
+    assertNear(wm.get1(0), 0.08, 1e-6)
+    wb = windowBlackman(8)
+    assertNear(wb.get1(0), 0.0, 1e-6)
+    assertEq(windowHann(1).size, 1)
+    assertEq(windowHamming(1).size, 1)
+    assertEq(windowBlackman(1).size, 1)
+
+    nSig = 64
+    sigCos = listFill(nSig, 0.0)
+    for i in range(nSig) {
+        sigCos[i] = math.cos(2.0 * NUM_PI * 4.0 * float(i) / float(nSig))
+    }
+    psd = rfftPower(NdArray([nSig], sigCos))
+    assertEq(psd.size, nSig / 2 + 1)
+    assertEq(ndArgmax(psd), 4)
+
+    img = ndMat(4, 4, [
+        1.0, 2.0, 3.0, 4.0,
+        5.0, 6.0, 7.0, 8.0,
+        2.0, 1.0, 4.0, 3.0,
+        8.0, 7.0, 6.0, 5.0
+    ])
+    sp2 = fft2(img)
+    mag2 = sp2.magnitude()
+    assertNear(mag2.get2(0, 0), img.sum(), 1e-6)
+    rec2 = ifft2(sp2)
+    assertTrue(ndAllClose(rec2.re, img, 1e-6, 1e-6))
+    # FFT N-D, rfft2/irfft2, rfftfreq, ifftshift, parallel batch FFT, correlate, interp, ComplexVec receivers
+    rf = rfftfreq(8, 0.25)
+    assertEq(rf.size, 5)
+    assertNear(rf.get1(4), 2.0, 1e-9)
+    sh = fftShift([0.0, 1.0, 2.0, 3.0, 4.0].toNdArray())
+    assertTrue(ifftshift(sh).allclose([0.0, 1.0, 2.0, 3.0, 4.0].toNdArray()))
+    img4 = ndArange(1.0, 17.0, 1.0).reshape([4, 4])
+    r2 = rfft2(img4)
+    assertEq(r2.cols, 3)
+    assertTrue(irfft2(r2, 4).allclose(img4, atol = 1e-6))
+    t3d = ndArange(1.0, 9.0, 1.0).reshape([2, 2, 2])
+    f3 = fftn(t3d)
+    rec3 = ifftn(f3, [2, 2, 2])
+    assertTrue(rec3.real().reshape([2, 2, 2]).allclose(t3d, atol = 1e-6))
+    batchSig = ndArange(0.0, 64.0, 1.0).reshape([8, 8])
+    bPar = fftBatchParallel(batchSig, workers = 2)
+    bSeq = fftBatchParallel(batchSig, workers = 1)
+    assertTrue(bPar.re.allclose(bSeq.re, atol = 1e-9))
+    assertTrue([1.0, 2.0, 3.0].toNdArray().correlate([0.0, 1.0, 0.5].toNdArray(), mode = "same").allclose([2.0, 3.5, 3.0].toNdArray()))
+    assertEq(len(correlate1d([1.0, 2.0, 3.0, 4.0].toNdArray(), [1.0, 1.0].toNdArray(), mode = "valid").toList()), 3)
+    assertTrue(ndInterp([-1.0, 0.5, 1.5, 5.0].toNdArray(), [0.0, 1.0, 2.0].toNdArray(), [0.0, 10.0, 30.0].toNdArray()).allclose([0.0, 5.0, 20.0, 30.0].toNdArray()))
+    cv = [1.0, 2.0, 3.0, 4.0].toNdArray().fft()
+    assertTrue(cv.ifft().real().allclose([1.0, 2.0, 3.0, 4.0].toNdArray(), atol = 1e-9))
+    assertTrue([1.0, 2.0, 3.0, 4.0].toNdArray().rfft().irfft(4).allclose([1.0, 2.0, 3.0, 4.0].toNdArray(), atol = 1e-9))
+    assertNear(cv.conj().im[1], -cv.im[1], 1e-9)
+    assertNear(cv.add(cv).re[0], 2.0 * cv.re[0], 1e-9)
+    assertNear(cv.mul(cv.conj()).im[1], 0.0, 1e-9)
+    rng = NumRng(42)
+    # 3. Single-pass N/2 real-packed FFT/RFFT + stage>=16 radix-2 + fast FFT2 (16x16 & non-pow2 6x6)
+    sig32 = rng.ndRandn([32])
+    sp32 = fft(sig32)
+    sp32Ref = dftDirect(sig32.data, listFill(32, 0.0), false)
+    for k in range(32) {
+        assertNear(sp32.re[k], sp32Ref.re[k], 1e-10)
+        assertNear(sp32.im[k], sp32Ref.im[k], 1e-10)
+    }
+    rec32 = ifft(sp32)
+    for k in range(32) { assertNear(rec32.re[k], sig32.data[k], 1e-10) }
+    rsp32 = rfft(sig32)
+    assertEq(rsp32.len(), 17)
+    for k in range(17) {
+        assertNear(rsp32.re[k], sp32Ref.re[k], 1e-10)
+        assertNear(rsp32.im[k], sp32Ref.im[k], 1e-10)
+    }
+    # Odd-tail / size-2 fftRadix2 coverage
+    sp2Vec = fft(ndVec([3.0, 1.0]))
+    assertNear(sp2Vec.re[0], 4.0, 1e-12)
+    assertNear(sp2Vec.re[1], 2.0, 1e-12)
+    # 16x16 and 32x32 fast fft2 + roundtrip ifft2 (covers radix-4 + radix-2 stages)
+    sig64 = rng.ndRandn([64])
+    sp64 = fft(sig64)
+    assertTrue(ifft(sp64).real().allclose(sig64, atol = 1e-9))
+    img16 = rng.ndRandn([16, 16])
+    f2 = fft2(img16)
+    inv2 = ifft2(f2)
+    assertTrue(inv2.re.allclose(img16, atol = 1e-9))
+    img32 = rng.ndRandn([32, 32])
+    assertTrue(ifft2(fft2(img32)).re.allclose(img32, atol = 1e-9))
+    # Non-power-of-2 6x6 fft2 fallback
+    img6 = rng.ndRandn([6, 6])
+    f6 = fft2(img6)
+    inv6 = ifft2(f6)
+    assertTrue(inv6.re.allclose(img6, atol = 1e-9))
+    # 2. Welch PSD estimator
+    t = ndLinspace(0.0, 1.0, 256)
+    sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0))
+    w = welchPsd(sig, fs = 256.0, nperseg = 64)
+    assertEq(w.freqs.size, 33)
+    assertEq(w.psd.size, 33)
+    peakIdx = ndArgmax(w.psd)
+    assertNear(w.freqs.get1(peakIdx), 16.0, 4.1)
+}
+
+test "up.num: reusable 1D & 2D FFT plans, FFTW3/pure-up parity, and Hermitian unpack" {
+    rng = NumRng(777)
+    # 2. Reusable 1D & 2D FFT plans (power-of-2, non-power-of-2, FFTW3 + pure-up parity, 0-byte leak destroy)
+    fb = fftwBackend()
+    assertTrue(fb == "fftw3" || fb == "pure-up")
+    sig128 = rng.ndRandn([128])
+    refFft = fft(sig128)
+    refRfft = rfft(sig128)
+    p1d = FftPlan(128, false)
+    gotFft = p1d.forward(sig128)
+    gotRfft = p1d.rfft(sig128)
+    for k in range(128) {
+        assertNear(gotFft.re[k], refFft.re[k], 1e-8)
+        assertNear(gotFft.im[k], refFft.im[k], 1e-8)
+    }
+    for k in range(65) {
+        assertNear(gotRfft.re[k], refRfft.re[k], 1e-8)
+        assertNear(gotRfft.im[k], refRfft.im[k], 1e-8)
+    }
+    p1d.destroy()
+    p1d.destroy()
+
+    # Small non-power-of-2 & pure-up 1D plan paths
+    sig12 = rng.ndRandn([12])
+    p12 = FftPlan(12, false)
+    f12 = p12.forward(sig12)
+    r12 = p12.rfft(sig12)
+    ref12 = fft(sig12)
+    assertNear(f12.re[3], ref12.re[3], 1e-9)
+    assertEq(r12.len(), 7)
+    p12.destroy()
+
+    # Pure-up 1D & 2D power-of-2 plans via UP_NUM_NO_FFTW=1
+    prevNoFftw = os.env("UP_NUM_NO_FFTW")
+    os.setEnv("UP_NUM_NO_FFTW", "1")
+    fftwResetProbe()
+    assertEq(fftwBackend(), "pure-up")
+    pPure = FftPlan(128, false)
+    gPure = pPure.forward(sig128)
+    gPureR = pPure.rfft(sig128)
+    assertNear(gPure.re[11], refFft.re[11], 1e-8)
+    assertNear(gPureR.im[11], refRfft.im[11], 1e-8)
+    pPure.destroy()
+
+    img16 = rng.ndRandn([16, 16])
+    ref2d = fft2(img16)
+    p2Pure = Fft2Plan(16, 16, false)
+    g2Pure = p2Pure.forward(img16)
+    assertNear(g2Pure.re.data[3 * 16 + 5], ref2d.re.data[3 * 16 + 5], 1e-8)
+    assertNear(g2Pure.im.data[3 * 16 + 5], ref2d.im.data[3 * 16 + 5], 1e-8)
+    p2Pure.destroy()
+    p2Small = Fft2Plan(3, 3, false)
+    g2Small = p2Small.forward(ndOnes([3, 3]))
+    assertNear(g2Small.re.data[0], 9.0, 1e-9)
+    p2Small.destroy()
+
+    os.setEnv("UP_NUM_NO_FFTW", prevNoFftw)
+    prevFftwLib = os.env("UP_NUM_FFTW_LIB")
+    os.setEnv("UP_NUM_NO_FFTW", ""); os.setEnv("UP_NUM_FFTW_LIB", "__nonexistent_fftw__")
+    fftwResetProbe()
+    _ = fftwBackend()
+    os.setEnv("UP_NUM_NO_FFTW", prevNoFftw); os.setEnv("UP_NUM_FFTW_LIB", prevFftwLib)
+    fftwResetProbe()
+    if fftwIsAvailable() {
+        p2Fast = Fft2Plan(16, 16, false)
+        g2Fast = p2Fast.forward(img16)
+        assertNear(g2Fast.re.data[3 * 16 + 5], ref2d.re.data[3 * 16 + 5], 1e-8)
+        assertNear(g2Fast.im.data[3 * 16 + 5], ref2d.im.data[3 * 16 + 5], 1e-8)
+        p2Fast.destroy()
+    }
+    # Directly unit-test Hermitian r2c 1D and 2D unpack helpers (runs on every platform including without FFTW3)
+    inter1d = [10.0, 0.0, 2.0, -3.0, 4.0, 0.0]
+    uRe1 = listFill(4, 0.0); uIm1 = listFill(4, 0.0)
+    fftUnpackR2C1D(inter1d.cPtr(), 4, uRe1.cPtr(), uIm1.cPtr())
+    assertNear(uRe1[3], 2.0, 1e-12)
+    assertNear(uIm1[3], 3.0, 1e-12)
+    inter2d = [
+        1.0, 0.0, 2.0, 3.0, 4.0, 0.0,
+        5.0, 1.0, 6.0, -2.0, 7.0, 0.5,
+        8.0, 0.0, 9.0, 4.0, 10.0, 0.0,
+        5.0, -1.0, 11.0, 1.5, 7.0, -0.5
+    ]
+    uRe2 = listFill(16, 0.0); uIm2 = listFill(16, 0.0)
+    fftUnpackR2C2D(inter2d.cPtr(), 4, 4, uRe2.cPtr(), uIm2.cPtr())
+    assertNear(uRe2[3], 2.0, 1e-12)
+    assertNear(uIm2[3], -3.0, 1e-12)
+    assertNear(uRe2[3 * 4 + 3], 6.0, 1e-12)
+    assertNear(uIm2[3 * 4 + 3], 2.0, 1e-12)
+}
+
+test "up.num: FFT 0-length, non-2D/shape-mismatch diagnostics, non-pow2, and NaN/Inf propagation" {
+    # 0-length inputs handled cleanly
+    z1 = ndZeros([0])
+    assertEq(fft(z1).len(), 0)
+    assertEq(rfft(z1).len(), 0)
+    z2 = ndZeros([0, 4])
+    s2 = fft2(z2)
+    assertEq(s2.rows, 0)
+    assertEq(ifft2(s2).rows, 0)
+    assertEq(fftn(z1).len(), 0)
+    assertEq(ifftn(fftn(z1), [0]).len(), 0)
+    assertEq(fftBatchParallel(z2, 2).rows, 0)
+
+    # Shape & length mismatch diagnostics
+    fErr = 0
+    try { _ = fft2(ndOnes([4])) } catch e { if e.message().contains("[4]") { fErr += 1 } }
+    try { _ = fftBatchParallel(ndOnes([4]), 2) } catch e { if e.message().contains("[4]") { fErr += 1 } }
+    try { _ = ifftn(fftn(ndOnes([2, 2])), [3, 3]) } catch e { if e.message().contains("[3, 3]") && e.message().contains("4") { fErr += 1 } }
+    try { _ = FftPlan(0, false) } catch e { fErr += 1 }
+    try { _ = Fft2Plan(0, 4, false) } catch e { fErr += 1 }
+    pE = FftPlan(8, false)
+    try { pE.forwardInto(ndOnes([4]), listFill(8, 0.0), listFill(8, 0.0)) } catch e { if e.message().contains("[4]") && e.message().contains("8") { fErr += 1 } }
+    try { pE.rfftInto(ndOnes([4]), listFill(5, 0.0), listFill(5, 0.0)) } catch e { if e.message().contains("[4]") && e.message().contains("8") { fErr += 1 } }
+    pE.destroy()
+    p2E = Fft2Plan(4, 4, false)
+    try { p2E.forwardInto(ndOnes([2, 2]), listFill(16, 0.0), listFill(16, 0.0)) } catch e { if e.message().contains("[4, 4]") && e.message().contains("[2, 2]") { fErr += 1 } }
+    p2E.destroy()
+    assertEq(fErr, 8)
+
+    # Non-power-of-2 2D and 3D FFT/IFFT roundtrip accuracy (hoisted scratch buffers)
+    m35 = ndArange(1.0, 16.0, 1.0).reshape([3, 5])
+    rec35 = ifft2(fft2(m35)).re
+    assertTrue(ndAllClose(rec35, m35, 1e-8, 1e-8))
+    t235 = ndArange(0.0, 30.0, 1.0).reshape([2, 3, 5])
+    rec3d = ifftn(fftn(t235), [2, 3, 5]).real().reshape([2, 3, 5])
+    assertTrue(ndAllClose(rec3d, t235, 1e-8, 1e-8))
+
+    # NaN and subnormal propagation through FFT
+    nanVal = 0.0 / 0.0
+    nanSpec = fft(ndVec([1.0, nanVal, 2.0, 3.0]))
+    assertTrue(nanSpec.re[0] != nanSpec.re[0])
+    sub = 1e-305
+    subSig = ndVec([sub, 2.0 * sub, 3.0 * sub, 4.0 * sub])
+    subRec = ifft(fft(subSig)).real()
+    assertTrue(subRec.get1(0) > 0.0 && abs(subRec.get1(3) - 4.0 * sub) < 1e-300)
+}

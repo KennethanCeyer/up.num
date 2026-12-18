@@ -1,0 +1,654 @@
+# NdArray core container, views, broadcasting, ops, reductions, pretty-print, and edge-case tests
+
+import c
+import file
+import os
+import math
+import { CgWorkspace, CsrMatrix, DeviceArray, DeviceContext, DeviceInfo, DeviceSpec, Fft2Plan, FftPlan, LinalgWorkspace, NUM_PI, NdArray, NumRng, betainc, blasBackend, blasCholeskyInto, blasDot, blasEighInto, blasHasDot, blasHasEigh, blasHasLevel3, blasHasQr, blasHasSvd, blasIsAvailable, blasProbeLapackFlags, blasQrInto, blasResetProbe, blasSolveInto, blasSvdInto, blasTransposePtr, blasZeroF64, chi2Cdf, chi2GoodnessOfFit, chi2Pdf, cholesky, choleskyBlockedInto, choleskyInto, cooFromTriplets, correlate1d, csrCgSolve, csrCgSolveInto, csrFromDense, csvLoad, csvSave, cubicSplineFit, defaultRng, deviceAbs, deviceAnnotations, deviceAvailable, deviceClip, deviceCurrent, deviceDot, deviceForTarget, deviceFromCode, deviceHasAccelerate, deviceHasCublas, deviceHasCuda, deviceHasMps, deviceHasNpu, deviceHasRocm, deviceHasTpu, deviceInfo, deviceList, deviceMatmul, deviceNormalize, deviceReset, deviceResolve, deviceRun, deviceSet, deviceSum, deviceToCode, dftDirect, eigh, eighInto, exponCdf, exponPdf, exponPpf, fft, fft2, fftBatchParallel, fftFreq, fftNextPow2, fftShift, fftUnpackR2C1D, fftUnpackR2C2D, fftn, fftwBackend, fftwIsAvailable, fftwResetProbe, gammainc, ifft, ifft2, ifftn, ifftshift, interp1dCubic, interp1dLinear, irfft, irfft2, lgamma, linalgCond, linalgDet, linalgInv, linalgLstsq, linalgMatrixRank, linalgNorm, linalgNormFrob, linalgPinv, linalgSolve, linalgSolveInto, linalgTrace, loadtxt, luSolveBlockedInto, minimizeBfgs, minimizeBrent, minimizeCg, minimizeGradDescent, minimizeNelderMead, ndAbs, ndAdd, ndAddScalar, ndAll, ndAllClose, ndAny, ndArange, ndArgmax, ndArgmin, ndArgpartition, ndArgsort, ndArgwhere, ndArraySplit, ndAverage, ndBincount, ndBmm, ndBroadcastArrays, ndBroadcastTo, ndCeil, ndChoose, ndClip, ndColumnStack, ndConcat, ndConvolve1D, ndCorrcoef, ndCorrcoefMatrix, ndCorrelate1D, ndCos, ndCosh, ndCov, ndCovMatrix, ndCumprod, ndCumsum, ndDiag, ndDiff, ndDiffN, ndDigitize, ndDiv, ndDivScalar, ndDot, ndDstack, ndEdiff1d, ndEinsum, ndEq, ndErf, ndExp, ndEye, ndFlatnonzero, ndFloor, ndFma, ndFrom2D, ndFull, ndFullLike, ndGe, ndGradient, ndGt, ndHistogram, ndHistogram2d, ndHsplit, ndHstack, ndIdentity, ndInner, ndInterp, ndIntersect1d, ndIsfinite, ndIsin, ndIsinf, ndIsnan, ndJacobian, ndKron, ndKurtosis, ndLe, ndLinspace, ndLog, ndLog10, ndLog2, ndLogspace, ndLt, ndMaskSelect, ndMat, ndMatmul, ndMatmulInto, ndMatmulPar, ndMatvec, ndMax, ndMean, ndMeanAxis, ndMedian, ndMeshgrid, ndMgrid, ndMin, ndMul, ndMulScalar, ndMultiDot, ndNanToNum, ndNanmax, ndNanmean, ndNanmedian, ndNanmin, ndNanstd, ndNansum, ndNanvar, ndNeg, ndNonzero, ndOnes, ndOnesLike, ndOuter, ndPad1D, ndPad2D, ndPartition, ndPercentile, ndPow, ndPowScalar, ndProd, ndPut, ndQuantile, ndRepeat, ndRound, ndSearchsorted, ndSelect, ndSetdiff1d, ndSign, ndSin, ndSinh, ndSkew, ndSoftplus, ndSort, ndSplit, ndSqrt, ndStack, ndStd, ndSub, ndSubScalar, ndSum, ndSumAxis, ndTake, ndTan, ndTanh, ndTensordot, ndTile, ndTri, ndTril, ndTrimMemory, ndTriu, ndUnion1d, ndUnique, ndUniqueCounts, ndVar, ndVdot, ndVec, ndVsplit, ndVstack, ndWhere, ndZeros, ndZerosLike, ndZscore, normCdf, normPdf, normPpf, npyLoad, npySave, npzLoad, npzSave, odeRk4, odeRk45, odeRk4System, pcgRng, polyder, polyfit, polyint, polyroots, polyval, powerIteration, qrBlockedInto, qrDecomp, qrDecompInto, quadAdaptive, rfft, rfft2, rfftPower, rfftfreq, rootBisect, rootBrentq, rootNewton, savetxt, simpson, spearmanr, svd, svdInto, tCdf, tPdf, toNdArray, trapezoid, trapz, ttest1Samp, ttestInd, upNumVersion, watchArray, watchValue, welchPsd, windowBlackman, windowHamming, windowHann } from mod
+
+## Assert that two float64 values are within tol of each other.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 6), formatFloat(b, 6))
+    }
+}
+
+test "up.num: ndarray creation, views, reshaping, slicing, broadcast, concat, stack" {
+    assertEq(upNumVersion(), "0.1.0")
+    z = ndZeros([2, 3])
+    assertEq(z.ndim(), 2)
+    assertEq(z.rows(), 2)
+    assertEq(z.cols(), 3)
+    assertEq(z.size, 6)
+    assertTrue(z.isContiguous())
+    assertTrue(z.toStr().contains("NdArray(shape=[2, 3]"))
+
+    o = ndOnes([2, 2])
+    assertNear(o.trace(), 2.0, 1e-9)
+    f = ndFull([3], 4.5)
+    assertNear(f.get1(-1), 4.5, 1e-9)
+    f.set1(0, 1.5)
+    assertNear(f.get1(0), 1.5, 1e-9)
+
+    ar = ndArange(0.0, 5.0, 1.0)
+    assertEq(ar.size, 5)
+    assertNear(ar.at([4]), 4.0, 1e-9)
+    arRev = ndArange(3.0, 0.0, -1.0)
+    assertEq(arRev.size, 3)
+
+    ls = ndLinspace(0.0, 10.0, 5)
+    assertNear(ls.get1(2), 5.0, 1e-9)
+    assertEq(ndLinspace(1.0, 2.0, 1).size, 1)
+    assertEq(ndLinspace(1.0, 2.0, 0).size, 0)
+    lgs = ndLogspace(0.0, 2.0, 3, 10.0)
+    assertNear(lgs.get1(2), 100.0, 1e-9)
+
+    e = ndEye(3)
+    assertNear(e.get2(1, 1), 1.0, 1e-9)
+    assertNear(e.get2(0, 2), 0.0, 1e-9)
+    e.set2(0, 2, 7.0)
+    assertNear(e.get2(0, 2), 7.0, 1e-9)
+    d = ndDiag([2.0, 3.0, 4.0])
+    assertNear(d.trace(), 9.0, 1e-9)
+    assertNear(d.diag().get1(1), 3.0, 1e-9)
+    assertNear(ndVec([1.0, 2.0]).diag().get2(1, 1), 2.0, 1e-9)
+
+    m = ndFrom2D([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+    assertEq(m.rows(), 2)
+    assertEq(m.cols(), 3)
+    m.set([1, 2], 9.0)
+    assertNear(m.at([-1, -1]), 9.0, 1e-9)
+    rsh = m.reshape([3, -1])
+    assertEq(rsh.rows(), 3)
+    assertEq(rsh.cols(), 2)
+    assertEq(m.flatten().size, 6)
+    assertEq(ndZeros([1, 3, 1]).squeeze().shape[0], 3)
+    assertEq(ndVec([1.0, 2.0]).unsqueeze(0).shape[0], 1)
+    assertEq(ndVec([1.0, 2.0]).unsqueeze(-1).shape[1], 1)
+
+    mt = m.transpose()
+    assertEq(mt.rows(), 3)
+    assertEq(mt.cols(), 2)
+    assertNear(mt.get2(2, 1), 9.0, 1e-9)
+    assertEq(ndVec([1.0, 2.0]).transpose().size, 2)
+
+    t3 = ndArange(0.0, 24.0, 1.0).reshape([2, 3, 4])
+    t3p = t3.transpose()
+    assertEq(t3p.shape[0], 4)
+    assertEq(t3p.shape[2], 2)
+    sl = m.sliceAxis0(1, 2)
+    assertEq(sl.rows(), 1)
+    assertNear(sl.get2(0, 0), 4.0, 1e-9)
+
+    bc = ndBroadcastTo(ndMat(1, 3, [1.0, 2.0, 3.0]), [2, 3])
+    assertNear(bc.get2(1, 2), 3.0, 1e-9)
+    cat0 = ndVstack(ndOnes([1, 2]), ndZeros([1, 2]))
+    assertEq(cat0.rows(), 2)
+    cat1 = ndHstack(ndOnes([2, 1]), ndZeros([2, 1]))
+    assertEq(cat1.cols(), 2)
+    assertEq(ndHstack(ndVec([1.0]), ndVec([2.0])).size, 2)
+    st = ndStack([ndVec([1.0, 2.0]), ndVec([3.0, 4.0])])
+    assertEq(st.rows(), 2)
+    tk = ndTake(ndVec([10.0, 20.0, 30.0]), [2, 0, -1])
+    assertNear(tk.get1(0), 30.0, 1e-9)
+    tl = ndTile(ndVec([1.0, 2.0]), 3)
+    assertEq(tl.size, 6)
+    pd = ndPad1D(ndVec([5.0, 6.0]), 1, 2, 0.0)
+    assertEq(pd.size, 5)
+    wh = ndWhere(ndVec([1.0, 0.0, 1.0]), ndVec([10.0, 20.0, 30.0]), ndVec([-1.0, -2.0, -3.0]))
+    assertNear(wh.get1(1), -2.0, 1e-9)
+}
+
+test "up.num: broadcasting ops, ufuncs, comparisons, reductions, and statistics" {
+    a = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    b = ndVec([10.0, 20.0, 30.0])
+    c = a.add(b)
+    assertNear(c.get2(0, 0), 11.0, 1e-9)
+    assertNear(c.get2(1, 2), 36.0, 1e-9)
+    assertNear(a.sub(b).get2(0, 0), -9.0, 1e-9)
+    assertNear(a.mul(b).get2(1, 1), 100.0, 1e-9)
+    assertNear(c.div(b).get2(0, 0), 1.1, 1e-9)
+    assertNear(ndPow(ndVec([2.0, 3.0]), ndVec([3.0, 2.0])).get1(0), 8.0, 1e-9)
+    assertNear(ndAddScalar(a, 1.0).get2(0, 0), 2.0, 1e-9)
+    assertNear(ndSubScalar(a, 1.0).get2(0, 0), 0.0, 1e-9)
+    assertNear(a.scale(2.0).get2(1, 2), 12.0, 1e-9)
+    assertNear(ndDivScalar(a, 2.0).get2(0, 1), 1.0, 1e-9)
+    assertNear(ndPowScalar(ndVec([3.0]), 2.0).get1(0), 9.0, 1e-9)
+    assertNear(ndFma(ndVec([2.0]), ndVec([3.0]), ndVec([4.0])).get1(0), 10.0, 1e-9)
+    assertNear(ndNeg(ndVec([5.0])).get1(0), -5.0, 1e-9)
+    assertNear(ndAbs(ndVec([-5.0])).get1(0), 5.0, 1e-9)
+    assertNear(ndClip(ndVec([-2.0, 0.5, 5.0]), 0.0, 1.0).get1(2), 1.0, 1e-9)
+
+    v = ndVec([0.0, 1.0, 2.0])
+    assertNear(ndExp(v).get1(0), 1.0, 1e-9)
+    assertNear(ndLog(ndExp(v)).get1(2), 2.0, 1e-9)
+    assertNear(ndLog2(ndVec([8.0])).get1(0), 3.0, 1e-9)
+    assertNear(ndLog10(ndVec([1000.0])).get1(0), 3.0, 1e-9)
+    assertNear(ndSqrt(ndVec([9.0])).get1(0), 3.0, 1e-9)
+    assertNear(ndSin(ndVec([0.0])).get1(0), 0.0, 1e-9)
+    assertNear(ndCos(ndVec([0.0])).get1(0), 1.0, 1e-9)
+    assertNear(ndTan(ndVec([0.0])).get1(0), 0.0, 1e-9)
+    assertNear(ndTanh(ndVec([0.0, 30.0, -30.0])).get1(1), 1.0, 1e-9)
+    assertNear(ndSinh(ndVec([0.0])).get1(0), 0.0, 1e-9)
+    assertNear(ndCosh(ndVec([0.0])).get1(0), 1.0, 1e-9)
+    assertNear(ndErf(ndVec([0.0, 1.0, -1.0])).get1(1), 0.84270079, 1e-5)
+    assertNear(ndVec([0.0, -2.0]).sigmoid().get1(0), 0.5, 1e-9)
+    assertNear(ndVec([-3.0, 4.0]).relu().get1(0), 0.0, 1e-9)
+    assertNear(ndSoftplus(ndVec([0.0, 30.0])).get1(0), math.log(2.0), 1e-9)
+    assertNear(ndFloor(ndVec([1.9])).get1(0), 1.0, 1e-9)
+    assertNear(ndCeil(ndVec([1.1])).get1(0), 2.0, 1e-9)
+    assertNear(ndRound(ndVec([1.6])).get1(0), 2.0, 1e-9)
+    assertNear(ndSign(ndVec([-2.0, 0.0, 3.0])).get1(2), 1.0, 1e-9)
+
+    sm = ndVec([1.0, 2.0, 3.0]).softmax()
+    assertNear(sm.sum(), 1.0, 1e-9)
+
+    assertTrue(ndAll(ndEq(ndVec([1.0, 2.0]), ndVec([1.0, 2.0]))))
+    assertTrue(ndAny(ndGt(ndVec([1.0, 5.0]), ndVec([2.0, 2.0]))))
+    assertTrue(ndAll(ndGe(ndVec([2.0, 3.0]), ndVec([2.0, 2.0]))))
+    assertTrue(ndAll(ndLt(ndVec([1.0, 2.0]), ndVec([2.0, 3.0]))))
+    assertTrue(ndAll(ndLe(ndVec([2.0, 2.0]), ndVec([2.0, 3.0]))))
+    assertTrue(ndAllClose(ndVec([1.0, 2.0]), ndVec([1.0 + 1e-7, 2.0]), 1e-6, 1e-5))
+
+    s = ndVec([1.0, 2.0, 3.0, 4.0, 5.0])
+    assertNear(s.sum(), 15.0, 1e-9)
+    assertNear(ndProd(s), 120.0, 1e-9)
+    assertNear(s.mean(), 3.0, 1e-9)
+    assertNear(ndVar(s, 0), 2.0, 1e-9)
+    assertNear(s.std(), sqrt(2.0), 1e-9)
+    assertNear(ndMin(s), 1.0, 1e-9)
+    assertNear(ndMax(s), 5.0, 1e-9)
+    assertEq(ndArgmin(s), 0)
+    assertEq(ndArgmax(s), 4)
+    assertNear(ndSumAxis(a, 0).get1(0), 5.0, 1e-9)
+    assertNear(ndMeanAxis(a, 1).get1(0), 2.0, 1e-9)
+    assertNear(ndCumsum(s).get1(4), 15.0, 1e-9)
+    assertNear(ndCumprod(s).get1(3), 24.0, 1e-9)
+    assertNear(ndVec([3.0, 4.0]).norm(), 5.0, 1e-9)
+    assertNear(ndMedian(s), 3.0, 1e-9)
+    assertNear(ndPercentile(s, 25.0), 2.0, 1e-9)
+    assertNear(ndCorrcoef(s, s.scale(2.0)), 1.0, 1e-9)
+    hist = ndHistogram(s, 5)
+    assertEq(len(hist.counts), 5)
+    assertEq(hist.counts[0], 1)
+}
+
+
+test "up.num: receivers, fluent chaining, N-D slicing, grids, manipulation, padding, indexing" {
+    # Native list receiver conversions
+    vf = [1.0, 2.0, 3.0, 4.0].toNdArray()
+    vi = [1, 2, 3, 4].toNdArray()
+    assertTrue(vf.allclose(vi))
+    assertEq(len(vf.toList()), 4)
+    m2 = [[1.0, 2.0], [3.0, 4.0]].toNdArray()
+    assertEq(m2.rows(), 2)
+    assertEq(m2.cols(), 2)
+    fz = vf.frozen()
+    assertTrue(is_frozen(fz))
+
+    # Creation helpers & grids
+    assertTrue(ndZerosLike(m2).allclose(ndZeros([2, 2])))
+    assertTrue(ndOnesLike(m2).allclose(ndOnes([2, 2])))
+    assertTrue(ndFullLike(m2, 7.0).allclose(ndFull([2, 2], 7.0)))
+    assertTrue(ndIdentity(3).allclose(ndEye(3)))
+
+    mg = ndMeshgrid([1.0, 2.0, 3.0].toNdArray(), [10.0, 20.0].toNdArray())
+    assertEq(mg.x.rows(), 2)
+    assertEq(mg.x.cols(), 3)
+    assertNear(mg.x.get2(1, 2), 3.0, 1e-12)
+    assertNear(mg.y.get2(1, 2), 20.0, 1e-12)
+    mg2 = ndMgrid(0.0, 2.0, 3, 0.0, 1.0, 2)
+    assertNear(mg2.x.get2(0, 1), 1.0, 1e-12)
+
+    t3 = ndTri(3, 3, 0)
+    assertNear(t3.sum(), 6.0, 1e-12)
+    assertNear(m2.tril().get2(0, 1), 0.0, 1e-12)
+    assertNear(m2.triu().get2(1, 0), 0.0, 1e-12)
+
+    # Full N-D slicing with start/stop/step & negative indices
+    a6 = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0].toNdArray()
+    s1 = a6.sliceAxis(0, 1, 5, 2)
+    assertTrue(s1.allclose([1.0, 3.0].toNdArray()))
+    sRev = a6.sliceAxis(0, -1, -7, -2)
+    assertTrue(sRev.allclose([5.0, 3.0, 1.0].toNdArray()))
+    mat34 = ndArange(0.0, 12.0, 1.0).reshape([3, 4])
+    sub = mat34.sliceND([0, 1], [3, 4], [2, 2])
+    assertEq(sub.rows(), 2)
+    assertEq(sub.cols(), 2)
+    assertNear(sub.get2(0, 0), 1.0, 1e-12)
+    assertNear(sub.get2(1, 1), 11.0, 1e-12)
+
+    # Squeeze, swapaxes, moveaxis, roll, flip, rot90, repeat, tileND
+    sq = ndOnes([1, 3, 1]).squeezeAxis(0)
+    assertEq(sq.ndim(), 2)
+    assertEq(sq.shape[0], 3)
+    assertEq(ndOnes([1, 3, 1]).squeezeAxis().ndim(), 1)
+    t3d = ndArange(0.0, 6.0, 1.0).reshape([1, 2, 3])
+    assertEq(t3d.swapaxes(0, 2).shape[0], 3)
+    assertEq(t3d.moveaxis(2, 0).shape[0], 3)
+    assertTrue([1.0, 2.0, 3.0, 4.0].toNdArray().roll(1).allclose([4.0, 1.0, 2.0, 3.0].toNdArray()))
+    assertNear(m2.roll(1, axis = 1).get2(0, 0), 2.0, 1e-12)
+    assertTrue([1.0, 2.0, 3.0].toNdArray().flip().allclose([3.0, 2.0, 1.0].toNdArray()))
+    assertNear(m2.flip(axis = 0).get2(0, 0), 3.0, 1e-12)
+    assertNear(m2.rot90(1).get2(0, 0), 2.0, 1e-12)
+    assertNear(m2.rot90(2).get2(0, 0), 4.0, 1e-12)
+    assertNear(m2.rot90(3).get2(0, 0), 3.0, 1e-12)
+    assertNear(m2.rot90(0).get2(0, 0), 1.0, 1e-12)
+    assertTrue([1.0, 2.0].toNdArray().repeatElements(2).allclose([1.0, 1.0, 2.0, 2.0].toNdArray()))
+    assertEq(m2.repeatElements(2, axis = 0).rows(), 4)
+    tiled = m2.tileND([2, 3])
+    assertEq(tiled.rows(), 4)
+    assertEq(tiled.cols(), 6)
+
+    # Split, dstack, column_stack, broadcast_arrays
+    sp = ndSplit(a6, 3)
+    assertEq(len(sp), 3)
+    assertNear(sp[1].get1(0), 2.0, 1e-12)
+    asp = ndArraySplit(a6, 4)
+    assertEq(len(asp), 4)
+    assertEq(asp[0].size, 2)
+    assertEq(asp[2].size, 1)
+    assertEq(len(ndHsplit(m2, 2)), 2)
+    assertEq(len(ndVsplit(m2, 2)), 2)
+    assertEq(ndDstack([1.0, 2.0].toNdArray(), [3.0, 4.0].toNdArray()).ndim(), 3)
+    cs = ndColumnStack([1.0, 2.0].toNdArray(), [3.0, 4.0].toNdArray())
+    assertEq(cs.rows(), 2)
+    assertEq(cs.cols(), 2)
+    ba = ndBroadcastArrays([[1.0], [2.0]].toNdArray(), [10.0, 20.0].toNdArray())
+    assertEq(ba[0].rows(), 2)
+    assertEq(ba[1].cols(), 2)
+
+    # Pad modes: constant, edge, reflect, symmetric
+    pBase = [1.0, 2.0, 3.0].toNdArray()
+    assertTrue(pBase.pad(1, 1, mode = "constant", val = 9.0).allclose([9.0, 1.0, 2.0, 3.0, 9.0].toNdArray()))
+    assertTrue(pBase.pad(2, 1, mode = "edge").allclose([1.0, 1.0, 1.0, 2.0, 3.0, 3.0].toNdArray()))
+    assertTrue(pBase.pad(2, 2, mode = "reflect").allclose([3.0, 2.0, 1.0, 2.0, 3.0, 2.0, 1.0].toNdArray()))
+    assertTrue(pBase.pad(2, 2, mode = "symmetric").allclose([2.0, 1.0, 1.0, 2.0, 3.0, 3.0, 2.0].toNdArray()))
+
+    # Nonzero, argwhere, flatnonzero, put, choose, select
+    nzMat = [[0.0, 5.0], [3.0, 0.0]].toNdArray()
+    assertEq(len(ndFlatnonzero(nzMat)), 2)
+    aw = ndArgwhere(nzMat)
+    assertEq(aw[0][0], 0)
+    assertEq(aw[0][1], 1)
+    nz = ndNonzero(nzMat)
+    assertEq(nz[0][1], 1)
+    assertTrue(ndPut([1.0, 2.0, 3.0].toNdArray(), [0, -1], [9.0, 8.0]).allclose([9.0, 2.0, 8.0].toNdArray()))
+    ch = ndChoose([0, 1, 0], [[10.0, 20.0, 30.0].toNdArray(), [100.0, 200.0, 300.0].toNdArray()])
+    assertTrue(ch.allclose([10.0, 200.0, 30.0].toNdArray()))
+    sel = ndSelect([[1.0, 0.0, 0.0].toNdArray(), [0.0, 1.0, 0.0].toNdArray()], [[5.0, 5.0, 5.0].toNdArray(), [9.0, 9.0, 9.0].toNdArray()], defaultVal = -1.0)
+    assertTrue(sel.allclose([5.0, 9.0, -1.0].toNdArray()))
+}
+
+test "up.num: fluent ops, block lambdas, sorting, searching, sets, stats, and NaN suite" {
+    # Fluent chaining + named args + trailing block lambdas
+    x = [1.0, 2.0, 3.0, 4.0].toNdArray()
+    chain = x.subScalar(2.0).mulScalar(2.0).clip(-1.0, 3.0).relu().addScalar(1.0).divScalar(2.0)
+    assertTrue(chain.allclose([0.5, 0.5, 1.5, 2.0].toNdArray()))
+    assertTrue(x.powScalar(2.0).allclose(x.pow(ndFull([4], 2.0))))
+    assertTrue(x.neg().abs().allclose(x))
+    assertNear(x.exp().log().sum(), x.sum(), 1e-9)
+    assertNear(x.log2().get1(3), 2.0, 1e-9)
+    assertNear([10.0, 100.0].toNdArray().log10().get1(1), 2.0, 1e-9)
+    assertNear(x.sqrt().get1(3), 2.0, 1e-9)
+    assertNear([0.0].toNdArray().sin().get1(0), 0.0, 1e-9)
+    assertNear([0.0].toNdArray().cos().get1(0), 1.0, 1e-9)
+    assertNear([0.0].toNdArray().tan().get1(0), 0.0, 1e-9)
+    assertNear([0.0].toNdArray().sinh().get1(0), 0.0, 1e-9)
+    assertNear([0.0].toNdArray().cosh().get1(0), 1.0, 1e-9)
+    assertNear([0.0].toNdArray().tanh().get1(0), 0.0, 1e-9)
+    assertNear([0.0].toNdArray().erf().get1(0), 0.0, 1e-6)
+    assertNear([1.7].toNdArray().floor().get1(0), 1.0, 1e-9)
+    assertNear([1.2].toNdArray().ceil().get1(0), 2.0, 1e-9)
+    assertNear([1.6].toNdArray().round().get1(0), 2.0, 1e-9)
+    assertNear([-3.0].toNdArray().sign().get1(0), -1.0, 1e-9)
+    assertTrue([0.0].toNdArray().softplus().get1(0) > 0.69)
+
+    mapped = x.map { it * 3.0 + 1.0 }
+    assertTrue(mapped.allclose([4.0, 7.0, 10.0, 13.0].toNdArray()))
+    mask = [-1.0, 2.0, -3.0, 4.0].toNdArray().whereMask { it > 0.0 }
+    assertTrue(mask.allclose([0.0, 1.0, 0.0, 1.0].toNdArray()))
+    filt = [-1.0, 2.0, -3.0, 4.0].toNdArray().filter { it > 0.0 }
+    assertTrue(filt.allclose([2.0, 4.0].toNdArray()))
+    assertNear(x.reduce(0.0, (a: float, b: float) => a + b), 10.0, 1e-9)
+
+    # Axis reductions with keepdims + scalar stats receivers
+    m = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]].toNdArray()
+    sk = m.sumAxis(axis = 1, keepdims = true)
+    assertEq(sk.rows(), 2)
+    assertEq(sk.cols(), 1)
+    assertNear(sk.get2(1, 0), 15.0, 1e-9)
+    mk = m.meanAxis(axis = 0, keepdims = true)
+    assertEq(mk.rows(), 1)
+    assertEq(mk.cols(), 3)
+    assertNear(mk.get2(0, 1), 3.5, 1e-9)
+    assertNear(x.std(ddof = 1), sqrt(5.0 / 3.0), 1e-9)
+    assertNear(x.var(ddof = 0), 1.25, 1e-9)
+    assertNear(x.min(), 1.0, 1e-9)
+    assertNear(x.max(), 4.0, 1e-9)
+    assertEq(x.argmin(), 0)
+    assertEq(x.argmax(), 3)
+    assertNear(x.prod(), 24.0, 1e-9)
+    assertTrue(x.all())
+    assertTrue(x.any())
+    assertNear(x.cumsum().get1(3), 10.0, 1e-9)
+    assertNear(x.cumprod().get1(3), 24.0, 1e-9)
+
+    # Sorting, searching, unique, bincount, digitize, histogram2d, average, cov/corr matrix, diff
+    uns = [3.0, 1.0, 2.0, 1.0].toNdArray()
+    assertTrue(uns.sort().allclose([1.0, 1.0, 2.0, 3.0].toNdArray()))
+    assertEq(uns.argsort()[0], 1)
+    assertNear(ndPartition(uns, 2).get1(2), 2.0, 1e-9)
+    assertEq(ndArgpartition(uns, 1)[0], 1)
+    ssL = ndSearchsorted([1.0, 2.0, 2.0, 5.0].toNdArray(), [2.0, 4.0].toNdArray(), searchSide = "left")
+    ssR = ndSearchsorted([1.0, 2.0, 2.0, 5.0].toNdArray(), [2.0, 4.0].toNdArray(), searchSide = "right")
+    assertEq(ssL[0], 1)
+    assertEq(ssR[0], 3)
+    assertEq(ssL[1], 3)
+    uq = ndUniqueCounts(uns)
+    assertTrue(uq.values.allclose([1.0, 2.0, 3.0].toNdArray()))
+    assertEq(uq.counts[0], 2)
+    assertEq(uq.inverse[0], 2)
+    assertTrue(ndUnique(uns).allclose([1.0, 2.0, 3.0].toNdArray()))
+    bc = ndBincount([0.0, 1.0, 1.0, 3.0].toNdArray(), minlength = 5)
+    assertEq(len(bc), 5)
+    assertEq(bc[1], 2)
+    dig = ndDigitize([0.5, 1.5, 2.5].toNdArray(), [1.0, 2.0].toNdArray())
+    assertEq(dig[0], 0)
+    assertEq(dig[1], 1)
+    assertEq(dig[2], 2)
+    h2 = ndHistogram2d([0.1, 0.2, 0.9, 0.8].toNdArray(), [0.1, 0.2, 0.9, 0.8].toNdArray(), 2, 2)
+    assertNear(h2.counts.get2(0, 0), 2.0, 1e-9)
+    assertNear(h2.counts.get2(1, 1), 2.0, 1e-9)
+    assertNear(ndAverage([1.0, 2.0, 3.0].toNdArray(), [1.0, 2.0, 1.0].toNdArray()), 2.0, 1e-9)
+    cm = ndCovMatrix([[1.0, 2.0, 3.0], [2.0, 4.0, 6.0]].toNdArray())
+    assertNear(cm.get2(0, 1), 2.0, 1e-9)
+    crm = ndCorrcoefMatrix([[1.0, 2.0, 3.0], [2.0, 4.0, 6.0]].toNdArray())
+    assertNear(crm.get2(0, 1), 1.0, 1e-9)
+    assertTrue(ndDiffN([1.0, 2.0, 4.0, 7.0].toNdArray(), 2).allclose([1.0, 1.0].toNdArray()))
+    assertTrue(ndEdiff1d([1.0, 4.0, 9.0].toNdArray()).allclose([3.0, 5.0].toNdArray()))
+
+    # NaN / Inf suite
+    nanVal = 0.0 / 0.0
+    infVal = 1.0 / 0.0
+    arrNan = [1.0, nanVal, 3.0, infVal, -infVal].toNdArray()
+    assertNear(ndIsnan(arrNan).sum(), 1.0, 1e-9)
+    assertNear(ndIsinf(arrNan).sum(), 2.0, 1e-9)
+    assertNear(ndIsfinite(arrNan).sum(), 2.0, 1e-9)
+    clean = ndNanToNum(arrNan, nan = 0.0, posinf = 99.0, neginf = -99.0)
+    assertTrue(clean.allclose([1.0, 0.0, 3.0, 99.0, -99.0].toNdArray()))
+    onlyNan = [1.0, nanVal, 5.0, 3.0].toNdArray()
+    assertNear(ndNansum(onlyNan), 9.0, 1e-9)
+    assertNear(ndNanmean(onlyNan), 3.0, 1e-9)
+    assertNear(ndNanvar(onlyNan, ddof = 1), 4.0, 1e-9)
+    assertNear(ndNanstd(onlyNan, ddof = 1), 2.0, 1e-9)
+    assertNear(ndNanmin(onlyNan), 1.0, 1e-9)
+    assertNear(ndNanmax(onlyNan), 5.0, 1e-9)
+    assertNear(ndNanmedian(onlyNan), 3.0, 1e-9)
+
+    # Set ops
+    sa = [1.0, 2.0, 3.0, 2.0].toNdArray()
+    sb = [2.0, 3.0, 4.0].toNdArray()
+    assertTrue(ndIntersect1d(sa, sb).allclose([2.0, 3.0].toNdArray()))
+    assertTrue(ndUnion1d(sa, sb).allclose([1.0, 2.0, 3.0, 4.0].toNdArray()))
+    assertTrue(ndSetdiff1d(sa, sb).allclose([1.0].toNdArray()))
+    assertTrue(ndIsin(sa, sb).allclose([0.0, 1.0, 1.0, 1.0].toNdArray()))
+}
+
+
+test "up.num: padding, masking, argsort, radix sort, and row-broadcast SIMD ops" {
+    # 2D padding and boolean masking
+    p2 = ndPad2D(ndOnes([2, 2]), 1, 1, 1, 1, 0.0)
+    assertEq(p2.shape[0], 4)
+    assertEq(p2.shape[1], 4)
+    assertNear(p2.get2(0, 0), 0.0, 1e-9)
+    assertNear(p2.get2(1, 1), 1.0, 1e-9)
+    assertNear(p2.sum(), 4.0, 1e-9)
+
+    vals = ndVec([-3.0, 4.0, -1.0, 7.0, 0.0, 2.0])
+    pos = ndMaskSelect(vals, ndGt(vals, ndFull([6], 0.0)))
+    assertEq(pos.size, 3)
+    assertNear(pos.get1(0), 4.0, 1e-9)
+    assertNear(pos.get1(1), 7.0, 1e-9)
+    assertNear(pos.get1(2), 2.0, 1e-9)
+
+    # Argsort
+    ordIdx = ndArgsort(ndVec([30.0, 10.0, 50.0, 20.0, 40.0]))
+    assertEq(len(ordIdx), 5)
+    assertEq(ordIdx[0], 1)
+    assertEq(ordIdx[1], 3)
+    assertEq(ordIdx[2], 0)
+    assertEq(ordIdx[3], 4)
+    assertEq(ordIdx[4], 2)
+    rng = NumRng(42)
+    # 2. 11-bit MSB IEEE-754 float64 Radix Sort (negatives, positives, duplicates, cluster recursion)
+    r512 = rng.ndRandn([512])
+    s512 = ndSort(r512)
+    assertEq(s512.size, 512)
+    for i in range(1, 512) { assertTrue(s512.data[i - 1] <= s512.data[i]) }
+    # Tight duplicate cluster to exercise deep radix sub-bucket recursion
+    dup = listFill(400, 1.25)
+    for i in range(100) { dup[i] = -0.5 }
+    for i in range(100, 200) { dup[i] = 1.25 + float(i) * 1e-12 }
+    sDup = ndSort(NdArray([400], dup))
+    for i in range(1, 400) { assertTrue(sDup.data[i - 1] <= sDup.data[i]) }
+    assertNear(sDup.data[0], -0.5, 1e-12)
+    assertNear(sDup.data[399], 1.25 + 199.0 * 1e-12, 1e-15)
+
+    mRb = ndMat(2, 3, [2.0, 3.0, 4.0, 5.0, 6.0, 7.0])
+    rRb = ndVec([1.0, 2.0, 3.0])
+    assertNear(ndSub(rRb, mRb).get2(0, 0), -1.0, 1e-12)
+    assertNear(ndSub(mRb, rRb).get2(0, 0), 1.0, 1e-12)
+    assertNear(ndMul(mRb, rRb).get2(0, 2), 12.0, 1e-12)
+    assertNear(ndDiv(rRb, mRb).get2(0, 0), 0.5, 1e-12)
+    assertNear(ndDiv(mRb, rRb).get2(0, 0), 2.0, 1e-12)
+    assertNear(ndPow(rRb, mRb).get2(0, 1), 8.0, 1e-12)
+    assertNear(ndPow(mRb, rRb).get2(0, 1), 9.0, 1e-12)
+    # SIMD ops wide-row broadcast, scalar add/sub, var, sumAxis
+    mWide = rng.ndRandn([5, 11])
+    rWide = rng.ndRandn([11])
+    vBig = ndLinspace(-5.0, 5.0, 35)
+    assertTrue(ndAdd(mWide, rWide).allclose(ndAdd(rWide, mWide), 1e-12))
+    assertTrue(ndSub(mWide, rWide).allclose(ndNeg(ndSub(rWide, mWide)), 1e-12))
+    assertTrue(ndMul(mWide, rWide).allclose(ndMul(rWide, mWide), 1e-12))
+    assertTrue(ndDiv(mWide, ndAddScalar(ndAbs(rWide), 1.0)).shape[1] == 11)
+    assertTrue(ndDiv(ndAddScalar(ndAbs(rWide), 1.0), ndAddScalar(ndAbs(mWide), 1.0)).shape[0] == 5)
+    assertTrue(ndFma(mWide, mWide, mWide).allclose(ndAdd(ndMul(mWide, mWide), mWide), 1e-12))
+    assertNear(ndVar(vBig, 1), ndStd(vBig, 1) * ndStd(vBig, 1), 1e-10)
+    assertEq(ndSumAxis(mWide, 0).size, 11)
+}
+
+test "up.num: NdArray pretty-print toString/toStr formatting, ellipsis, and NaN/Inf literals" {
+    # Empty 1D and 2D arrays
+    e1 = ndZeros([0])
+    sE1 = e1.toString()
+    assertTrue(sE1.contains("NdArray(shape=[0], dtype=float64, [])"))
+    assertEq(e1.toStr(), sE1)
+    e2 = ndZeros([2, 0])
+    assertTrue(e2.toString().contains("shape=[2, 0], dtype=float64, []"))
+
+    # 0D scalar
+    sc = NdArray([], [3.5])
+    assertTrue(sc.toString().contains("shape=[], dtype=float64, [3.5000]"))
+
+    # 1D small (<= 8) vs large (> 8 with ellipsis)
+    vSmall = ndVec([1.0, 2.0, 3.0])
+    sSmall = vSmall.toString()
+    assertTrue(sSmall.contains("dtype=float64"))
+    assertTrue(!sSmall.contains("..."))
+    vLarge = ndArange(0.0, 25.0, 1.0)
+    sLarge = vLarge.toString()
+    assertTrue(sLarge.contains("shape=[25], dtype=float64"))
+    assertTrue(sLarge.contains("..."))
+    assertTrue(sLarge.contains("0.0000"))
+    assertTrue(sLarge.contains("24.0000"))
+
+    # 2D small vs large (> 6 rows and > 6 cols with row & col ellipsis)
+    mSmall = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    sMSmall = mSmall.toString()
+    assertTrue(sMSmall.contains("NdArray(shape=[2, 3], dtype=float64"))
+    assertTrue(!sMSmall.contains("..."))
+    mLarge = ndArange(0.0, 64.0, 1.0).reshape([8, 8])
+    sMLarge = mLarge.toString()
+    assertTrue(sMLarge.contains("shape=[8, 8], dtype=float64"))
+    assertTrue(sMLarge.contains("..."))
+    assertTrue(sMLarge.contains("63.0000"))
+
+    # 3D small (<= 8) and 3D large (> 8)
+    t3Small = ndArange(0.0, 8.0, 1.0).reshape([2, 2, 2])
+    assertTrue(t3Small.toString().contains("shape=[2, 2, 2], dtype=float64, size=8"))
+    t3Large = ndArange(0.0, 24.0, 1.0).reshape([2, 3, 4])
+    sT3 = t3Large.toString()
+    assertTrue(sT3.contains("shape=[2, 3, 4], dtype=float64, size=24"))
+    assertTrue(sT3.contains("..."))
+
+    # NaN, +Inf, -Inf formatting
+    nanVal = 0.0 / 0.0
+    posInf = 1.0 / 0.0
+    negInf = -1.0 / 0.0
+    special = ndVec([nanVal, posInf, negInf, 1.25])
+    sSpec = special.toString()
+    assertTrue(sSpec.contains("nan"))
+    assertTrue(sSpec.contains("inf"))
+    assertTrue(sSpec.contains("-inf"))
+}
+
+test "up.num: broadcasting, shape, axis, index, and empty-array defensive diagnostics" {
+    # Broadcast shape mismatch includes shapes and axis
+    bcastMsg = ""
+    try { _ = ndAdd(ndOnes([2, 3]), ndOnes([2, 4])) } catch e { bcastMsg = e.message() }
+    assertTrue(bcastMsg.contains("[2, 3]") && bcastMsg.contains("[2, 4]") && bcastMsg.contains("axis 1"))
+
+    btoMsg = ""
+    try { _ = ndBroadcastTo(ndOnes([2, 3]), [2, 4]) } catch e { btoMsg = e.message() }
+    assertTrue(btoMsg.contains("[2, 3]") && btoMsg.contains("[2, 4]") && btoMsg.contains("axis 1"))
+
+    btoFewer = ""
+    try { _ = ndBroadcastTo(ndOnes([2, 3]), [3]) } catch e { btoFewer = e.message() }
+    assertTrue(btoFewer.contains("[2, 3]") && btoFewer.contains("[3]"))
+
+    # Negative shape dimension
+    negMsg = ""
+    try { _ = ndZeros([2, -3]) } catch e { negMsg = e.message() }
+    assertTrue(negMsg.contains("axis 1") && negMsg.contains("-3"))
+
+    # Index rank & bounds
+    m23 = ndZeros([2, 3])
+    idxRank = ""
+    try { _ = m23.at([0]) } catch e { idxRank = e.message() }
+    assertTrue(idxRank.contains("[2, 3]") && idxRank.contains("expected 2"))
+    idxOob = ""
+    try { _ = m23.at([0, 5]) } catch e { idxOob = e.message() }
+    assertTrue(idxOob.contains("axis 1") && idxOob.contains("[2, 3]"))
+
+    # Reshape mismatch
+    rshMsg = ""
+    try { _ = m23.reshape([2, 2]) } catch e { rshMsg = e.message() }
+    assertTrue(rshMsg.contains("[2, 3]") && rshMsg.contains("[2, 2]"))
+    rshInf = ""
+    try { _ = m23.reshape([-1, -1]) } catch e { rshInf = e.message() }
+    assertTrue(rshInf.contains("-1"))
+    rshBad = ""
+    try { _ = m23.reshape([4, -1]) } catch e { rshBad = e.message() }
+    assertTrue(rshBad.contains("[2, 3]"))
+
+    # Axis & rank errors with shape info
+    errCnt = 0
+    try { _ = m23.unsqueeze(5) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = ndVec([1.0, 2.0]).transpose2D() } catch e { if e.message().contains("[2]") { errCnt += 1 } }
+    try { _ = m23.permute([0]) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = m23.permute([0, 5]) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = NdArray([], [1.0]).sliceAxis0(0, 1) } catch e { if e.message().contains("0D") { errCnt += 1 } }
+    try { _ = ndZeros([2, 2, 2]).diag() } catch e { if e.message().contains("[2, 2, 2]") { errCnt += 1 } }
+    try { _ = ndVec([1.0, 2.0]).trace() } catch e { if e.message().contains("[2]") { errCnt += 1 } }
+    try { _ = ndMat(2, 2, [1.0, 2.0]) } catch e { if e.message().contains("[2, 2]") { errCnt += 1 } }
+    try { _ = ndFrom2D([[1.0, 2.0], [3.0]]) } catch e { if e.message().contains("row 1") { errCnt += 1 } }
+    try { _ = ndConcat([ndOnes([2, 3]), ndOnes([2, 4])], 0) } catch e { if e.message().contains("axis 1") { errCnt += 1 } }
+    try { _ = ndConcat([ndOnes([2, 3]), ndOnes([2])], 0) } catch e { if e.message().contains("rank") { errCnt += 1 } }
+    try { _ = ndConcat([ndOnes([2, 3])], 4) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = ndTake(ndVec([1.0, 2.0]), [9]) } catch e { if e.message().contains("[2]") { errCnt += 1 } }
+    try { _ = ndPad2D(ndVec([1.0]), 1, 1, 1, 1, 0.0) } catch e { if e.message().contains("[1]") { errCnt += 1 } }
+    try { _ = ndMaskSelect(ndVec([1.0, 2.0]), ndVec([1.0])) } catch e { if e.message().contains("[2]") { errCnt += 1 } }
+    try { _ = ndTril(ndVec([1.0])) } catch e { if e.message().contains("[1]") { errCnt += 1 } }
+    try { _ = ndTriu(ndVec([1.0])) } catch e { if e.message().contains("[1]") { errCnt += 1 } }
+    try { _ = m23.sliceAxis(0, 0, 1, 0) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = m23.sliceAxis(5, 0, 1, 1) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = m23.sliceND([0], [1], [1]) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = m23.squeezeAxis(5) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = m23.squeezeAxis(0) } catch e { if e.message().contains("axis 0") { errCnt += 1 } }
+    try { _ = m23.swapaxes(0, 5) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = m23.moveaxis(0, 5) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = m23.roll(1, 5) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = m23.flip(5) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = ndVec([1.0]).rot90(1) } catch e { if e.message().contains("[1]") { errCnt += 1 } }
+    try { _ = ndRepeat(m23, -1) } catch e { if e.message().contains("-1") { errCnt += 1 } }
+    try { _ = ndRepeat(m23, 2, 5) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = ndSplit(m23, 0, 0) } catch e { if e.message().contains("0") { errCnt += 1 } }
+    try { _ = ndSplit(m23, 2, 5) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = ndSplit(m23, 2, 1) } catch e { if e.message().contains("axis 1") { errCnt += 1 } }
+    try { _ = ndArraySplit(m23, 0, 0) } catch e { if e.message().contains("0") { errCnt += 1 } }
+    try { _ = ndArraySplit(m23, 2, 5) } catch e { if e.message().contains("[2, 3]") { errCnt += 1 } }
+    try { _ = ndVsplit(ndVec([1.0, 2.0]), 2) } catch e { if e.message().contains("[2]") { errCnt += 1 } }
+    try { _ = ndPut(ndVec([1.0, 2.0]), [9], [5.0]) } catch e { if e.message().contains("[2]") { errCnt += 1 } }
+    try { _ = ndChoose([5], [ndVec([1.0])]) } catch e { if e.message().contains("5") { errCnt += 1 } }
+    try { _ = ndSelect([ndOnes([2])], [ndOnes([3])]) } catch e { if e.message().contains("[2]") && e.message().contains("[3]") { errCnt += 1 } }
+    try { _ = ndSelect(List<NdArray>(), List<NdArray>()) } catch e { if e.message().contains("0") { errCnt += 1 } }
+    assertEq(errCnt, 39)
+
+    # Empty array & ops diagnostics
+    empty = ndZeros([0])
+    opsErr = 0
+    try { _ = ndMin(empty) } catch e { if e.message().contains("[0]") { opsErr += 1 } }
+    try { _ = ndMax(empty) } catch e { if e.message().contains("[0]") { opsErr += 1 } }
+    try { _ = ndArgmin(empty) } catch e { if e.message().contains("[0]") { opsErr += 1 } }
+    try { _ = ndArgmax(empty) } catch e { if e.message().contains("[0]") { opsErr += 1 } }
+    try { _ = ndSumAxis(m23, 4) } catch e { if e.message().contains("[2, 3]") { opsErr += 1 } }
+    try { _ = ndQuantile(empty, 0.5) } catch e { if e.message().contains("[0]") { opsErr += 1 } }
+    try { _ = ndCov(ndVec([1.0]), ndVec([1.0])) } catch e { if e.message().contains("[1]") { opsErr += 1 } }
+    try { _ = ndHistogram(empty, 5) } catch e { if e.message().contains("[0]") { opsErr += 1 } }
+    try { _ = ndAverage(ndVec([1.0, 2.0]), ndVec([1.0])) } catch e { if e.message().contains("[2]") { opsErr += 1 } }
+    try { _ = ndCovMatrix(ndVec([1.0, 2.0])) } catch e { if e.message().contains("[2]") { opsErr += 1 } }
+    try { _ = ndCovMatrix(ndMat(2, 1, [1.0, 2.0]), 1) } catch e { if e.message().contains("ddof=1") { opsErr += 1 } }
+    assertEq(opsErr, 11)
+}
+
+test "up.num: NaN, Inf, and subnormal propagation in elementwise ops and reductions" {
+    nanVal = 0.0 / 0.0
+    posInf = 1.0 / 0.0
+    negInf = -1.0 / 0.0
+    subnorm = 5e-324
+
+    # NaN propagation in ndMin, ndMax, ndSign, ndSum, ndMean, ndAllClose
+    withNan = ndVec([1.0, nanVal, 3.0])
+    assertTrue(ndMin(withNan) != ndMin(withNan))
+    assertTrue(ndMax(withNan) != ndMax(withNan))
+    firstNan = ndVec([nanVal, 1.0])
+    assertTrue(ndMin(firstNan) != ndMin(firstNan))
+    assertTrue(ndMax(firstNan) != ndMax(firstNan))
+    sgn = ndSign(withNan)
+    assertEq(sgn.get1(0), 1.0)
+    assertTrue(sgn.get1(1) != sgn.get1(1))
+    assertEq(sgn.get1(2), 1.0)
+    assertTrue(!ndAllClose(withNan, ndVec([1.0, 2.0, 3.0]), 1e-6, 1e-6))
+    assertTrue(!ndAllClose(withNan, withNan, 1e-6, 1e-6))
+
+    # Inf comparison & propagation
+    infVec = ndVec([posInf, negInf, 1.0])
+    assertTrue(ndAllClose(infVec, ndVec([posInf, negInf, 1.0]), 1e-6, 1e-6))
+    assertTrue(!ndAllClose(infVec, ndVec([negInf, negInf, 1.0]), 1e-6, 1e-6))
+    assertEq(ndMax(infVec), posInf)
+    assertEq(ndMin(infVec), negInf)
+
+    # Subnormal preservation in arithmetic and reductions
+    subVec = ndVec([subnorm, subnorm, 2.0 * subnorm])
+    subSum = ndSum(subVec)
+    assertTrue(subSum > 0.0 && subSum < 1e-300)
+    subScaled = ndMulScalar(subVec, 2.0)
+    assertTrue(subScaled.get1(0) > 0.0 && subScaled.get1(0) >= subnorm)
+    subAdded = ndAdd(subVec, subVec)
+    assertTrue(subAdded.get1(2) > subVec.get1(2))
+}

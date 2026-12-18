@@ -1,0 +1,436 @@
+# LazyArray fusion, ParallelArray, WatchValue/NumStream, and @device hardware acceleration tests
+
+import c
+import file
+import os
+import math
+import { CgWorkspace, CsrMatrix, DeviceArray, DeviceContext, DeviceInfo, DeviceSpec, Fft2Plan, FftPlan, LinalgWorkspace, NUM_PI, NdArray, NumRng, betainc, blasBackend, blasCholeskyInto, blasDot, blasEighInto, blasHasDot, blasHasEigh, blasHasLevel3, blasHasQr, blasHasSvd, blasIsAvailable, blasProbeLapackFlags, blasQrInto, blasResetProbe, blasSolveInto, blasSvdInto, blasTransposePtr, blasZeroF64, chi2Cdf, chi2GoodnessOfFit, chi2Pdf, cholesky, choleskyBlockedInto, choleskyInto, cooFromTriplets, correlate1d, csrCgSolve, csrCgSolveInto, csrFromDense, csvLoad, csvSave, cubicSplineFit, defaultRng, deviceAbs, deviceAnnotations, deviceAvailable, deviceClip, deviceCurrent, deviceDot, deviceForTarget, deviceFromCode, deviceHasAccelerate, deviceHasCublas, deviceHasCuda, deviceHasMps, deviceHasNpu, deviceHasRocm, deviceHasTpu, deviceInfo, deviceList, deviceMatmul, deviceNormalize, deviceReset, deviceResolve, deviceRun, deviceSet, deviceSum, deviceToCode, dftDirect, eigh, eighInto, exponCdf, exponPdf, exponPpf, fft, fft2, fftBatchParallel, fftFreq, fftNextPow2, fftShift, fftUnpackR2C1D, fftUnpackR2C2D, fftn, fftwBackend, fftwIsAvailable, fftwResetProbe, gammainc, ifft, ifft2, ifftn, ifftshift, interp1dCubic, interp1dLinear, irfft, irfft2, lgamma, linalgCond, linalgDet, linalgInv, linalgLstsq, linalgMatrixRank, linalgNorm, linalgNormFrob, linalgPinv, linalgSolve, linalgSolveInto, linalgTrace, loadtxt, luSolveBlockedInto, minimizeBfgs, minimizeBrent, minimizeCg, minimizeGradDescent, minimizeNelderMead, ndAbs, ndAdd, ndAddScalar, ndAll, ndAllClose, ndAny, ndArange, ndArgmax, ndArgmin, ndArgpartition, ndArgsort, ndArgwhere, ndArraySplit, ndAverage, ndBincount, ndBmm, ndBroadcastArrays, ndBroadcastTo, ndCeil, ndChoose, ndClip, ndColumnStack, ndConvolve1D, ndCorrcoef, ndCorrcoefMatrix, ndCorrelate1D, ndCos, ndCosh, ndCovMatrix, ndCumprod, ndCumsum, ndDiag, ndDiff, ndDiffN, ndDigitize, ndDiv, ndDivScalar, ndDot, ndDstack, ndEdiff1d, ndEinsum, ndEq, ndErf, ndExp, ndEye, ndFlatnonzero, ndFloor, ndFma, ndFrom2D, ndFull, ndFullLike, ndGe, ndGradient, ndGt, ndHistogram, ndHistogram2d, ndHsplit, ndHstack, ndIdentity, ndInner, ndInterp, ndIntersect1d, ndIsfinite, ndIsin, ndIsinf, ndIsnan, ndJacobian, ndKron, ndKurtosis, ndLe, ndLinspace, ndLog, ndLog10, ndLog2, ndLogspace, ndLt, ndMaskSelect, ndMat, ndMatmul, ndMatmulInto, ndMatmulPar, ndMatvec, ndMax, ndMean, ndMeanAxis, ndMedian, ndMeshgrid, ndMgrid, ndMin, ndMul, ndMulScalar, ndMultiDot, ndNanToNum, ndNanmax, ndNanmean, ndNanmedian, ndNanmin, ndNanstd, ndNansum, ndNanvar, ndNeg, ndNonzero, ndOnes, ndOnesLike, ndOuter, ndPad1D, ndPad2D, ndPartition, ndPercentile, ndPow, ndPowScalar, ndProd, ndPut, ndRound, ndSearchsorted, ndSelect, ndSetdiff1d, ndSign, ndSin, ndSinh, ndSkew, ndSoftplus, ndSort, ndSplit, ndSqrt, ndStack, ndStd, ndSub, ndSubScalar, ndSum, ndSumAxis, ndTake, ndTan, ndTanh, ndTensordot, ndTile, ndTri, ndTrimMemory, ndUnion1d, ndUnique, ndUniqueCounts, ndVar, ndVdot, ndVec, ndVsplit, ndVstack, ndWhere, ndZeros, ndZerosLike, ndZscore, normCdf, normPdf, normPpf, npyLoad, npySave, npzLoad, npzSave, odeRk4, odeRk45, odeRk4System, pcgRng, polyder, polyfit, polyint, polyroots, polyval, powerIteration, qrBlockedInto, qrDecomp, qrDecompInto, quadAdaptive, rfft, rfft2, rfftPower, rfftfreq, rootBisect, rootBrentq, rootNewton, savetxt, simpson, spearmanr, svd, svdInto, tCdf, tPdf, toNdArray, trapezoid, trapz, ttest1Samp, ttestInd, upNumVersion, watchArray, watchValue, welchPsd, windowBlackman, windowHamming, windowHann } from mod
+
+## Assert that two float64 values are within tol of each other.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 6), formatFloat(b, 6))
+    }
+}
+
+## Test kernel annotated with @device("mps").
+##
+## @param ctx Device execution context.
+@device("mps")
+func testMpsMatmulKernel(ctx: DeviceContext) {
+    _ = ctx.matmul()
+    ctx.tag = "mps-ok"
+}
+
+## Test kernel annotated with @device("gpu") and SIMD FP32 fallback.
+##
+## @param ctx Device execution context.
+@device("gpu", fallback = "simd", precision = "fp32")
+func testGpuFallbackKernel(ctx: DeviceContext) {
+    _ = ctx.matmul()
+    ctx.tag = "gpu-ok"
+}
+
+## Test kernel annotated with @device("tpu").
+##
+## @param ctx Device execution context.
+@device("tpu")
+func testTpuAddKernel(ctx: DeviceContext) {
+    _ = ctx.add()
+    ctx.tag = "tpu-ok"
+}
+
+## Test kernel annotated with @device("npu").
+##
+## @param ctx Device execution context.
+@device("npu")
+func testNpuDotKernel(ctx: DeviceContext) {
+    _ = ctx.dot()
+    ctx.tag = "npu-ok"
+}
+
+## Test kernel annotated with @device("simd").
+##
+## @param ctx Device execution context.
+@device("simd")
+func testSimdSumKernel(ctx: DeviceContext) {
+    _ = ctx.sum()
+    ctx.tag = "simd-ok"
+}
+
+## Test kernel annotated with @device("cuda") that deliberately throws to verify scope restoration.
+##
+## @param ctx Device execution context.
+@device("cuda")
+func testCudaErrKernel(ctx: DeviceContext) {
+    _ = ctx
+    throw Error("expected kernel error")
+}
+
+## Helper class exercising method-level @device("metal") reflection dispatch.
+class DeviceKernelRunner {
+    ## Execute a matmul step inside a Metal/CPU fallback device scope.
+    ##
+    ## @param ctx Device execution context.
+    @device("metal", fallback = "cpu")
+    func runStep(ctx: DeviceContext) {
+        _ = ctx.matmul()
+        ctx.tag = "method-ok"
+    }
+}
+
+test "up.num: zero-allocation LazyArray kernel fusion and upflow ParallelArray" {
+    # Verify exact numerical equivalence between eager fluent chain and single-loop fused LazyArray
+    x = [0.25, 0.5, 1.0, 2.0, -1.5, 3.0].toNdArray()
+    b = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0].toNdArray()
+    eager = x.add(b).mulScalar(2.0).subScalar(0.5).clip(-1.0, 5.0).relu().addScalar(1.0).sqrt().map { it + 0.1 }
+    fused = x.lazy().add(b).mulScalar(2.0).subScalar(0.5).clip(-1.0, 5.0).relu().addScalar(1.0).sqrt().map { it + 0.1 }.eval()
+    assertTrue(fused.allclose(eager, atol = 1e-12))
+
+    # Verify all remaining fused ops and zero-allocation scalar terminal reductions
+    lz = [0.5, 1.0, 1.5, 2.0].toNdArray().lazy().divScalar(2.0).powScalar(2.0).neg().abs().exp().log().sin().cos().tanh().sigmoid()
+    matLz = lz.toNdArray()
+    assertNear(lz.sum(), matLz.sum(), 1e-12)
+    assertNear(lz.mean(), matLz.mean(), 1e-12)
+    assertNear(lz.min(), matLz.min(), 1e-12)
+    assertNear(lz.max(), matLz.max(), 1e-12)
+    assertNear(lz.norm(), matLz.norm(), 1e-12)
+    w = [1.0, 2.0, 3.0, 4.0].toNdArray()
+    assertNear(lz.dot(w), matLz.dot(w), 1e-12)
+
+    # Verify parallel fused LazyArray on >= 4096 elements matches single-threaded bit-for-bit
+    big = ndLinspace(-2.0, 2.0, 5000)
+    seqBig = big.lazy().mulScalar(1.5).addScalar(0.25).clip(-2.0, 2.0).relu().eval()
+    parBig = big.lazy().parallel(4).mulScalar(1.5).addScalar(0.25).clip(-2.0, 2.0).relu().eval()
+    assertTrue(parBig.allclose(seqBig, atol = 1e-12))
+    assertNear(big.lazy().parallel(4).mulScalar(1.5).addScalar(0.25).clip(-2.0, 2.0).relu().sum(), seqBig.sum(), 1e-9)
+
+    # Verify ParallelArray ergonomic API on both large and small arrays
+    assertNear(big.parallel(4).sum(), big.sum(), 1e-9)
+    assertNear(big.parallel(4).mean(), big.mean(), 1e-9)
+    assertTrue(big.parallel(4).scale(2.0).allclose(big.mulScalar(2.0), atol = 1e-12))
+    assertTrue(big.parallel(4).relu().allclose(big.relu(), atol = 1e-12))
+    assertTrue(big.parallel(4).add(big).allclose(big.add(big), atol = 1e-12))
+    assertTrue(big.parallel(4).mul(big).allclose(big.mul(big), atol = 1e-12))
+    m16 = ndEye(16)
+    assertTrue(m16.parallel(4).matmul(m16).allclose(m16, atol = 1e-12))
+    b8 = ndOnes([8, 8])
+    assertEq(b8.parallel(2).fftRows().rows, 8)
+}
+
+test "up.num: reactive WatchValue, NumStream rolling stats/EMA/z-score/threshold, and WatchArray" {
+    sensor = watchValue(0.0)
+    transitions = List<float>()
+    sensor.subscribe { oldV, newV => transitions.push(newV - oldV) }
+    assertEq(sensor.subscriberCount(), 1)
+
+    rm = sensor.stream().rollingMean(3).collect()
+    rs = sensor.stream().rollingStd(3).collect()
+    em = sensor.stream().ema(0.5).collect()
+    zs = sensor.stream().zscore(4).collect()
+    alerts = sensor.stream().filter { it > 0.0 }.map { it * 2.0 }.threshold(15.0).collect()
+
+    sensor.feed([2.0, 4.0, 6.0, 10.0, 20.0].toNdArray())
+    assertNear(sensor.get(), 20.0, 1e-9)
+    assertEq(len(transitions), 5)
+    assertEq(rm.count(), 5)
+    assertNear(rm.toNdArray().get1(2), 4.0, 1e-9)
+    assertNear(rm.toNdArray().get1(4), 12.0, 1e-9)
+    assertTrue(rs.toNdArray().get1(2) > 1.6)
+    assertNear(em.toNdArray().get1(0), 2.0, 1e-9)
+    assertNear(em.toNdArray().get1(1), 3.0, 1e-9)
+    assertTrue(zs.toNdArray().get1(4) > 1.0)
+    # 10.0 * 2 = 20 > 15, 20.0 * 2 = 40 > 15
+    assertEq(alerts.count(), 2)
+    assertNear(alerts.toNdArray().get1(0), 20.0, 1e-9)
+    assertNear(alerts.toNdArray().get1(1), 40.0, 1e-9)
+
+    sensor.unsubscribeAll()
+    assertEq(sensor.subscriberCount(), 0)
+
+    # Reactive WatchArray stream
+    wa = watchArray(ndZeros([2]))
+    sums = List<float>()
+    _ = wa.stream().map { it.mulScalar(2.0) }.subscribe { arr => sums.push(arr.sum()) }
+    wa.set([1.0, 2.0].toNdArray())
+    wa.set([3.0, 4.0].toNdArray())
+    assertEq(len(sums), 2)
+    assertNear(sums[0], 6.0, 1e-9)
+    assertNear(sums[1], 14.0, 1e-9)
+    assertNear(wa.get().sum(), 7.0, 1e-9)
+}
+
+
+test "up.num: fused branchless LazyArray fast paths, empty/tail stages, and evalInto" {
+    rng = NumRng(42)
+    # 5. Fused branchless LazyArray fast paths (affine, affine+clamp, affine+relu, affine+add+clamp, binary ops, row broadcast)
+    x50 = rng.ndRandn([50]); y50 = rng.ndRandn([50])
+    sClamp = x50.lazy().subScalar(0.1).mulScalar(1.25).clip(-1.0, 2.0).relu().sum()
+    eClamp = x50.subScalar(0.1).mulScalar(1.25).clip(-1.0, 2.0).relu().sum()
+    assertNear(sClamp, eClamp, 1e-10)
+    sRelu = x50.lazy().addScalar(0.2).divScalar(2.0).relu().sum()
+    eRelu = x50.addScalar(0.2).divScalar(2.0).relu().sum()
+    assertNear(sRelu, eRelu, 1e-10)
+    sAddClamp = x50.lazy().subScalar(0.1).mulScalar(1.25).add(y50).clip(-2.0, 2.0).relu().sum()
+    eAddClamp = x50.subScalar(0.1).mulScalar(1.25).add(y50).clip(-2.0, 2.0).relu().sum()
+    assertNear(sAddClamp, eAddClamp, 1e-10)
+    assertNear(x50.lazy().sub(y50).clip(-1.0, 1.0).sum(), x50.sub(y50).clip(-1.0, 1.0).sum(), 1e-10)
+    assertNear(x50.lazy().mul(y50).relu().sum(), x50.mul(y50).relu().sum(), 1e-10)
+    assertNear(x50.lazy().div(y50.abs().addScalar(1.0)).sum(), x50.div(y50.abs().addScalar(1.0)).sum(), 1e-10)
+    # Row-broadcast lazy sum
+    mb = rng.ndRandn([10, 8]); bb = rng.ndRandn([1, 8])
+    assertNear(mb.lazy().add(bb).sum(), ndSum(ndAdd(mb, bb)), 1e-10)
+    # Multiple clips + relu-then-clip fusion + pure transcendental fallback
+    assertNear(x50.lazy().relu().clip(-1.0, 1.5).clip(-0.5, 1.0).sum(), x50.relu().clip(0.0, 1.0).sum(), 1e-10)
+    assertNear(x50.lazy().exp().sum(), x50.exp().sum(), 1e-9)
+
+    # Cover empty/tail lazy paths and full pure/parallel ufunc stages
+    assertNear(NdArray([0], List<float>()).lazy().sum(), 0.0, 1e-12)
+    x51 = rng.ndRandn([51]); y51 = rng.ndRandn([51])
+    assertNear(x51.lazy().mulScalar(2.0).addScalar(1.0).sum(), x51.mulScalar(2.0).addScalar(1.0).sum(), 1e-10)
+    assertNear(x51.lazy().clip(-1.0, 1.0).sum(), x51.clip(-1.0, 1.0).sum(), 1e-10)
+    assertNear(x51.lazy().relu().sum(), x51.relu().sum(), 1e-10)
+    assertNear(x51.lazy().add(y51).clip(-1.0, 1.0).sum(), x51.add(y51).clip(-1.0, 1.0).sum(), 1e-10)
+    pos4k = ndLinspace(0.5, 2.0, 4096)
+    pChain = pos4k.lazy().parallel(2).addScalar(0.5).subScalar(0.1).mulScalar(1.2).divScalar(1.1).powScalar(1.5).abs().neg().abs().exp().log().sqrt().sin().cos().tanh().sigmoid()
+    sChain = pos4k.lazy().addScalar(0.5).subScalar(0.1).mulScalar(1.2).divScalar(1.1).powScalar(1.5).abs().neg().abs().exp().log().sqrt().sin().cos().tanh().sigmoid()
+    assertTrue(pChain.eval().allclose(sChain.eval(), atol = 1e-9))
+    assertNear(pChain.sum(), sChain.sum(), 1e-7)
+    assertNear(x51.lazy().map { it * 2.0 }.sum(), x51.sum() * 2.0, 1e-10)
+    blasProbeLapackFlags(false)
+    blasProbeLapackFlags(true)
+    blasResetProbe()
+    m64 = ndAdd(rng.ndRandn([64, 64]), ndMulScalar(ndEye(64), 20.0))
+    rhs64 = rng.ndRandn([64])
+    x64 = linalgSolve(m64, rhs64)
+    assertTrue(ndMatvec(m64, x64).allclose(rhs64, atol = 1e-9))
+    spd64 = ndAdd(ndMatmul(m64.transpose2D(), m64), ndMulScalar(ndEye(64), 5.0))
+    l64 = cholesky(spd64)
+    assertTrue(ndMatmul(l64, l64.transpose2D()).allclose(spd64, atol = 1e-8))
+    inv64 = linalgInv(m64)
+    assertTrue(ndMatmul(m64, inv64).allclose(ndEye(64), atol = 1e-8))
+    assertTrue(abs(linalgDet(m64)) > 0.0)
+    # 3. LazyArray.evalInto zero-allocation SIMD fused materialization
+    va = rng.ndRandn([35])
+    vb = rng.ndRandn([35])
+    oLazy = ndZeros([35])
+    va.lazy().mulScalar(1.5).addScalar(-0.2).evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().mulScalar(1.5).addScalar(-0.2).eval(), 1e-11))
+    va.lazy().mulScalar(1.25).clip(-1.0, 1.0).evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().mulScalar(1.25).clip(-1.0, 1.0).eval(), 1e-11))
+    va.lazy().mulScalar(1.25).relu().evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().mulScalar(1.25).relu().eval(), 1e-11))
+    va.lazy().mulScalar(1.25).add(vb).evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().mulScalar(1.25).add(vb).eval(), 1e-11))
+    va.lazy().subScalar(0.1).mulScalar(1.25).add(vb).clip(-2.0, 2.0).relu().evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().subScalar(0.1).mulScalar(1.25).add(vb).clip(-2.0, 2.0).relu().eval(), 1e-11))
+    va.lazy().add(vb).relu().evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().add(vb).relu().eval(), 1e-11))
+    va.lazy().divScalar(2.0).relu().clip(-0.5, 1.5).clip(0.1, 1.0).evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().divScalar(2.0).relu().clip(-0.5, 1.5).clip(0.1, 1.0).eval(), 1e-11))
+    va.lazy().map((x: float) -> float => x * x + 1.0).evalInto(oLazy)
+    assertTrue(oLazy.allclose(va.lazy().map((x: float) -> float => x * x + 1.0).eval(), 1e-11))
+
+}
+
+test "up.num: @device annotations, hardware acceleration fallback, and DeviceArray" {
+    # 1. Normalization and code round-trips across every hardware alias
+    assertEq(deviceNormalize(""), "auto")
+    assertEq(deviceNormalize("AUTO"), "auto")
+    assertEq(deviceNormalize("cpu"), "cpu")
+    assertEq(deviceNormalize("avx2"), "simd")
+    assertEq(deviceNormalize("openblas"), "blas")
+    assertEq(deviceNormalize("amx"), "accelerate")
+    assertEq(deviceNormalize("Metal:0"), "mps")
+    assertEq(deviceNormalize("cuda:0"), "cuda")
+    assertEq(deviceNormalize("HIP"), "rocm")
+    assertEq(deviceNormalize("GPU"), "gpu")
+    assertEq(deviceNormalize("TPU:0"), "tpu")
+    assertEq(deviceNormalize("ANE"), "npu")
+    assertEq(deviceNormalize("unknown-device"), "auto")
+    allDevs = ["auto", "cpu", "simd", "blas", "accelerate", "mps", "cuda", "rocm", "gpu", "tpu", "npu"]
+    for i in range(len(allDevs)) {
+        assertEq(deviceFromCode(deviceToCode(allDevs[i])), allDevs[i])
+    }
+
+    # 2. Capability probing and error-free resolution
+    deviceReset()
+    assertTrue(deviceAvailable("auto"))
+    assertTrue(deviceAvailable("cpu"))
+    assertTrue(deviceAvailable("simd"))
+    _ = deviceAvailable("blas")
+    _ = deviceAvailable("accelerate")
+    _ = deviceAvailable("mps")
+    _ = deviceAvailable("cuda")
+    _ = deviceAvailable("rocm")
+    _ = deviceAvailable("gpu")
+    _ = deviceAvailable("tpu")
+    _ = deviceAvailable("npu")
+    # Cached second probe hits fast paths
+    _ = deviceHasAccelerate()
+    _ = deviceHasMps()
+    _ = deviceHasCuda()
+    _ = deviceHasRocm()
+    _ = deviceHasTpu()
+    _ = deviceHasNpu()
+    assertEq(deviceResolve("cpu"), "cpu")
+    assertEq(deviceResolve("simd"), "simd")
+    assertTrue(deviceResolve("mps") != "")
+    assertTrue(deviceResolve("gpu", "simd") != "")
+    assertTrue(deviceResolve("tpu", "cpu") != "")
+    assertTrue(deviceResolve("npu") != "")
+    assertTrue(deviceResolve("cuda") != "")
+    assertTrue(deviceResolve("rocm") != "")
+    assertTrue(deviceResolve("blas") != "")
+    assertTrue(deviceResolve("accelerate") != "")
+    devs = deviceList()
+    assertTrue(len(devs) >= 2)
+
+    # 3. Scoped device selection & DeviceInfo
+    _ = deviceSet("mps")
+    assertEq(deviceCurrent(), "mps")
+    info = deviceInfo()
+    assertEq(info.requested, "mps")
+    assertTrue(info.toStr().contains("DeviceInfo("))
+    infoCpu = deviceInfo("cpu")
+    assertEq(infoCpu.resolved, "cpu")
+    _ = deviceSet("auto")
+    assertEq(deviceCurrent(), "auto")
+
+    # 4. @device("...") annotation reflection and zero-error dispatch via deviceRun
+    anns = deviceAnnotations()
+    assertTrue(len(anns) >= 6)
+    specMps = deviceForTarget("testMpsMatmulKernel")
+    assertEq(specMps.device, "mps")
+    specGpu = deviceForTarget("testGpuFallbackKernel")
+    assertEq(specGpu.device, "gpu")
+    assertEq(specGpu.fallback, "simd")
+    assertEq(specGpu.precision, "fp32")
+    specMissing = deviceForTarget("nonExistentKernel")
+    assertEq(specMissing.device, "auto")
+
+    rng = defaultRng(2026)
+    a19 = rng.ndRandn([19, 17])
+    b19 = rng.ndRandn([17, 23])
+    ref19 = ndMatmul(a19, b19)
+
+    ctxMps = DeviceContext(a19, b19)
+    assertTrue(deviceRun("testMpsMatmulKernel", ctxMps))
+    assertEq(ctxMps.tag, "mps-ok")
+    assertEq(ctxMps.requested, "mps")
+    assertTrue(ctxMps.out.allclose(ref19, 1e-10))
+
+    ctxGpu = DeviceContext(a19, b19)
+    assertTrue(deviceRun("testGpuFallbackKernel", ctxGpu))
+    assertEq(ctxGpu.tag, "gpu-ok")
+    assertEq(ctxGpu.precision, "fp32")
+    assertTrue(ctxGpu.out.allclose(ref19, 1e-4))
+
+    ctxTpu = DeviceContext(ndOnes([2, 3]), ndFull([2, 3], 2.5))
+    assertTrue(deviceRun("testTpuAddKernel", ctxTpu))
+    assertEq(ctxTpu.tag, "tpu-ok")
+    assertNear(ctxTpu.out.get2(1, 2), 3.5, 1e-12)
+
+    vA = ndLinspace(1.0, 20.0, 20)
+    vB = ndOnes([20])
+    ctxNpu = DeviceContext(vA, vB)
+    assertTrue(deviceRun("testNpuDotKernel", ctxNpu))
+    assertEq(ctxNpu.tag, "npu-ok")
+    assertNear(ctxNpu.scalar, 210.0, 1e-10)
+
+    ctxSimd = DeviceContext(vA)
+    assertTrue(deviceRun("testSimdSumKernel", ctxSimd))
+    assertEq(ctxSimd.tag, "simd-ok")
+    assertNear(ctxSimd.scalar, 210.0, 1e-10)
+
+    ctxMethod = DeviceContext(a19, b19)
+    assertTrue(deviceRun("DeviceKernelRunner.runStep", ctxMethod))
+    assertEq(ctxMethod.tag, "method-ok")
+    assertTrue(ctxMethod.out.allclose(ref19, 1e-10))
+
+    # Unknown target returns false; throwing kernel restores prior device cleanly
+    assertTrue(!deviceRun("missingTargetFunc", DeviceContext()))
+    _ = deviceSet("simd")
+    caughtDevErr = false
+    try { _ = deviceRun("testCudaErrKernel", DeviceContext()) } catch e { caughtDevErr = true }
+    assertTrue(caughtDevErr)
+    assertEq(deviceCurrent(), "simd")
+    _ = deviceSet("auto")
+
+    # 5. Fluent DeviceArray (.onDevice / .toDevice) & edge cases
+    da = a19.onDevice("mps")
+    assertEq(da.requested(), "mps")
+    assertTrue(da.backend() != "")
+    assertTrue(da.matmul(b19).toCpu().allclose(ref19, 1e-10))
+    da2 = ndVec([-2.0, 1.0, 3.0, -4.0]).toDevice("gpu")
+    assertNear(da2.add(ndOnes([4])).sub(ndOnes([4])).mul(ndFull([4], 2.0)).relu().sum(), 8.0, 1e-12)
+    assertNear(da2.dot(ndOnes([4])), -2.0, 1e-12)
+    assertTrue(da2.abs().toCpu().allclose(ndVec([2.0, 1.0, 3.0, 4.0]), 1e-12))
+    assertTrue(da2.clip(-1.0, 2.0).toCpu().allclose(ndVec([-1.0, 1.0, 2.0, -1.0]), 1e-12))
+    ctxVec = DeviceContext(ndVec([-3.0, 0.5, 4.0]))
+    assertTrue(ctxVec.abs().allclose(ndVec([3.0, 0.5, 4.0]), 1e-12))
+    assertTrue(ctxVec.clip(-1.0, 2.0).allclose(ndVec([-1.0, 0.5, 2.0]), 1e-12))
+    assertEq(deviceMatmul(ndZeros([0, 3]), ndZeros([3, 2]), "simd").size, 0)
+    assertNear(deviceDot(ndZeros([0]), ndZeros([0]), "simd"), 0.0, 1e-12)
+    assertNear(deviceSum(ndZeros([0]), "simd"), 0.0, 1e-12)
+    assertTrue(deviceMatmul(ndVec([1.0, 2.0, 3.0]), ndVec([4.0, 5.0, 6.0]), "auto").allclose(ndVec([32.0]), 1e-12))
+    dimErr = 0
+    try { _ = deviceMatmul(ndOnes([2, 3]), ndOnes([4, 2]), "simd") } catch e { dimErr += 1 }
+    try { _ = deviceDot(ndOnes([2]), ndOnes([3]), "simd") } catch e { dimErr += 1 }
+    assertEq(dimErr, 2)
+
+    # Large vector dot/sum/abs/clip (exercises vDSP on macOS and accel_simd on Linux/Windows)
+    vBig = rng.ndRandn([4096])
+    assertNear(deviceDot(vBig, vBig, "mps"), vBig.data.dot(vBig.data), 1e-7)
+    assertNear(deviceSum(vBig, "mps"), ndSum(vBig), 1e-7)
+    assertTrue(deviceAbs(vBig, "mps").allclose(ndAbs(vBig), 1e-12))
+    assertTrue(deviceClip(vBig, -1.0, 1.0, "mps").allclose(ndClip(vBig, -1.0, 1.0), 1e-12))
+    assertTrue(deviceAbs(vBig).allclose(ndAbs(vBig), 1e-12))
+    assertTrue(deviceClip(vBig, -0.5, 0.5).allclose(ndClip(vBig, -0.5, 0.5), 1e-12))
+    # Env override guards (UP_NUM_NO_ACCEL, UP_NUM_NO_MPS, UP_NUM_NO_CUDA, PJRT_DEVICE=TPU) + clean reset
+    prevNoAcc = os.env("UP_NUM_NO_ACCEL"); prevNoMps = os.env("UP_NUM_NO_MPS")
+    prevNoCuda = os.env("UP_NUM_NO_CUDA"); prevPjrt = os.env("PJRT_DEVICE")
+    os.setEnv("UP_NUM_NO_ACCEL", "1"); os.setEnv("UP_NUM_NO_MPS", "1")
+    os.setEnv("UP_NUM_NO_CUDA", "1"); os.setEnv("PJRT_DEVICE", "TPU")
+    deviceReset()
+    assertTrue(!deviceHasAccelerate())
+    assertTrue(!deviceHasMps())
+    assertTrue(!deviceHasCuda())
+    assertTrue(!deviceHasCublas())
+    assertTrue(deviceHasTpu())
+    assertEq(deviceResolve("tpu"), "tpu")
+    assertTrue(len(deviceList()) >= 3)
+    os.setEnv("UP_NUM_NO_ACCEL", prevNoAcc); os.setEnv("UP_NUM_NO_MPS", prevNoMps)
+    os.setEnv("UP_NUM_NO_CUDA", prevNoCuda); os.setEnv("PJRT_DEVICE", prevPjrt)
+    deviceReset()
+}
+
+test "up.num: LazyArray & @device shape/size diagnostics, 0-length, and NaN/Inf/subnormal pipelines" {
+    # LazyArray shape/size/empty errors
+    lErr = 0
+    try { ndOnes([4]).lazy().evalInto(ndZeros([3])) } catch e { if e.message().contains("[4]") && e.message().contains("[3]") { lErr += 1 } }
+    try { _ = ndOnes([4]).lazy().dot(ndOnes([3])) } catch e { if e.message().contains("[4]") && e.message().contains("[3]") { lErr += 1 } }
+    try { _ = ndZeros([0]).lazy().min() } catch e { lErr += 1 }
+    try { _ = ndZeros([0]).lazy().max() } catch e { lErr += 1 }
+    try { _ = deviceMatmul(ndOnes([2, 3]), ndOnes([4, 2])) } catch e { if e.message().contains("[2, 3]") && e.message().contains("[4, 2]") { lErr += 1 } }
+    try { _ = deviceDot(ndOnes([3]), ndOnes([5])) } catch e { if e.message().contains("[3]") && e.message().contains("[5]") { lErr += 1 } }
+    assertEq(lErr, 6)
+
+    # 0-length lazy evalInto
+    ndZeros([0]).lazy().mulScalar(2.0).addScalar(1.0).evalInto(ndZeros([0]))
+
+    # NaN, Inf, subnormal propagation through fused LazyArray pipelines
+    nanVal = 0.0 / 0.0
+    posInf = 1.0 / 0.0
+    sub = 1e-310
+    mixed = ndVec([1.0, nanVal, posInf, sub])
+    fused = mixed.lazy().mulScalar(2.0).addScalar(0.5).eval()
+    assertNear(fused.get1(0), 2.5, 1e-12)
+    assertTrue(fused.get1(1) != fused.get1(1))
+    assertEq(fused.get1(2), posInf)
+    assertNear(fused.get1(3), 0.5, 1e-12)
+}

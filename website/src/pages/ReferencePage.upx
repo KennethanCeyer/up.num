@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CodeBlock, CopyButton, HeadingAnchor, SegmentedControl, highlightCode, scrollToCurrentHash } from 'wrapup'
 import { REFERENCE_ITEMS, REFERENCE_MODULES, REFERENCE_STATS } from '../data/reference.upx'
 
@@ -10,27 +10,98 @@ const KIND_OPTIONS = [
     { value: "const", label: "Constants" }
 ]
 
+const BATCH_SIZE = 60
+
 export func ReferencePage() {
     const [activeModule, setActiveModule] = useState("all")
     const [activeKind, setActiveKind] = useState("all")
     const [query, setQuery] = useState("")
+    const [visibleCount, setVisibleCount] = useState(BATCH_SIZE)
+    const searchInputRef = useRef(null)
+    const listStartRef = useRef(null)
+
+    const indexedItems = useMemo(() => {
+        return REFERENCE_ITEMS.map((item) => ({
+            item: item,
+            hay: (item.name + " " + item.signature + " " + item.summary + " " + item.module + " " + item.moduleTitle).toLowerCase(),
+            nameLower: item.name.toLowerCase()
+        }))
+    }, [])
 
     useEffect(() => {
+        if typeof window === "undefined" { return }
+        const rawHash = window.location.hash ? window.location.hash.slice(1) : ""
+        if rawHash !== "" {
+            const idx = REFERENCE_ITEMS.findIndex((it) => it.id === rawHash)
+            if idx >= 0 {
+                const target = REFERENCE_ITEMS[idx]
+                if idx >= BATCH_SIZE {
+                    setActiveModule(target.module)
+                }
+                setTimeout(() => { scrollToCurrentHash(88) }, 80)
+                return
+            }
+        }
         setTimeout(() => { scrollToCurrentHash(88) }, 40)
     }, [])
 
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase()
-        return REFERENCE_ITEMS.filter((item) => {
-            if activeModule !== "all" && item.module !== activeModule { return false }
-            if activeKind !== "all" && item.kind !== activeKind { return false }
-            if q !== "" {
-                const hay = (item.name + " " + item.signature + " " + item.summary + " " + item.moduleTitle).toLowerCase()
-                if hay.indexOf(q) < 0 { return false }
+        const out = []
+        for (let i = 0; i < indexedItems.length; i = i + 1) {
+            const entry = indexedItems[i]
+            const item = entry.item
+            if activeModule !== "all" && item.module !== activeModule { continue }
+            if activeKind !== "all" && item.kind !== activeKind { continue }
+            if q !== "" && entry.hay.indexOf(q) < 0 { continue }
+            out.push(entry)
+        }
+        if q !== "" {
+            out.sort((a, b) => {
+                const aExact = a.nameLower === q ? 0 : (a.nameLower.startsWith(q) ? 1 : (a.nameLower.indexOf(q) >= 0 ? 2 : 3))
+                const bExact = b.nameLower === q ? 0 : (b.nameLower.startsWith(q) ? 1 : (b.nameLower.indexOf(q) >= 0 ? 2 : 3))
+                return aExact - bExact
+            })
+        }
+        return out.map((e) => e.item)
+    }, [indexedItems, activeModule, activeKind, query])
+
+    const isNarrowed = activeModule !== "all" || activeKind !== "all" || query.trim() !== ""
+    const effectiveLimit = isNarrowed ? Math.max(visibleCount, 120) : visibleCount
+    const visibleItems = useMemo(() => filtered.slice(0, effectiveLimit), [filtered, effectiveLimit])
+    const remaining = filtered.length - visibleItems.length
+
+    const selectModule = (modId) => {
+        setActiveModule(modId)
+        setVisibleCount(BATCH_SIZE)
+        if listStartRef.current && typeof window !== "undefined" {
+            const top = listStartRef.current.getBoundingClientRect().top + window.scrollY - 88
+            if top < window.scrollY {
+                window.scrollTo(0, Math.max(0, top))
             }
-            return true
-        })
-    }, [activeModule, activeKind, query])
+        }
+    }
+
+    const resetFilters = () => {
+        setActiveModule("all")
+        setActiveKind("all")
+        setQuery("")
+        setVisibleCount(BATCH_SIZE)
+        if searchInputRef.current { searchInputRef.current.focus() }
+    }
+
+    const activeModuleObj = useMemo(() => {
+        if activeModule === "all" { return null }
+        for (let i = 0; i < REFERENCE_MODULES.length; i = i + 1) {
+            if REFERENCE_MODULES[i].id === activeModule { return REFERENCE_MODULES[i] }
+        }
+        return null
+    }, [activeModule])
+
+    const statusText = "Showing " + String(visibleItems.length) + " of " + String(filtered.length) + " matching symbols" +
+        (filtered.length !== REFERENCE_STATS.totalSymbols ? (" (" + String(REFERENCE_STATS.totalSymbols) + " total)") : "") +
+        (activeModuleObj ? (" in " + activeModuleObj.id) : "") +
+        (query.trim() !== "" ? (" for \"" + query.trim() + "\"") : "")
 
     return <div className="num-page">
         <div className="num-section-head">
@@ -41,55 +112,111 @@ export func ReferencePage() {
             </p>
         </div>
 
-        <div className="num-ref-controls">
-            <input
-                type="search"
-                className="num-ref-search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter by symbol name, parameter, or description..."
-                aria-label="Filter API symbols"
-            />
-            <SegmentedControl
-                options={KIND_OPTIONS}
-                value={activeKind}
-                onChange={setActiveKind}
-                ariaLabel="Filter by symbol kind"
-            />
-        </div>
+        <nav className="num-ref-toolbar" aria-label="API reference search and category filters">
+            <div className="num-ref-controls">
+                <div className="num-ref-search-wrap">
+                    <i className="ri-search-line num-ref-search-icon" aria-hidden="true" />
+                    <input
+                        ref={searchInputRef}
+                        type="search"
+                        className="num-ref-search"
+                        value={query}
+                        onChange={(e) => {
+                            setQuery(e.target.value)
+                            setVisibleCount(BATCH_SIZE)
+                        }}
+                        onKeyDown={(e) => {
+                            if e.key === "Escape" && query !== "" {
+                                setQuery("")
+                                setVisibleCount(BATCH_SIZE)
+                            }
+                        }}
+                        placeholder="Search symbols, signatures, parameters (e.g. ndMatmul, linalgSolve, fft2)..."
+                        aria-label="Filter API symbols"
+                    />
+                    {query !== "" && <button
+                        type="button"
+                        className="num-ref-clear-btn"
+                        onClick={() => {
+                            setQuery("")
+                            setVisibleCount(BATCH_SIZE)
+                            if searchInputRef.current { searchInputRef.current.focus() }
+                        }}
+                        aria-label="Clear search query"
+                    >
+                        <i className="ri-close-line" aria-hidden="true" />
+                    </button>}
+                </div>
+                <SegmentedControl
+                    options={KIND_OPTIONS}
+                    value={activeKind}
+                    onChange={(k) => {
+                        setActiveKind(k)
+                        setVisibleCount(BATCH_SIZE)
+                    }}
+                    ariaLabel="Filter by symbol kind"
+                />
+            </div>
 
-        <div className="num-filter-pills" role="group" aria-label="Filter by module">
-            <button
-                type="button"
-                className={activeModule === "all" ? "num-pill-btn active" : "num-pill-btn"}
-                onClick={() => setActiveModule("all")}
-            >
-                All ({String(REFERENCE_STATS.totalSymbols)})
-            </button>
-            {REFERENCE_MODULES.map((m) => (
+            <div className="num-filter-pills" role="group" aria-label="Jump to module category">
                 <button
-                    key={m.id}
                     type="button"
-                    className={activeModule === m.id ? "num-pill-btn active" : "num-pill-btn"}
-                    onClick={() => setActiveModule(m.id)}
+                    aria-pressed={activeModule === "all"}
+                    className={activeModule === "all" ? "num-pill-btn active" : "num-pill-btn"}
+                    onClick={() => selectModule("all")}
                 >
-                    {m.id} ({String(m.count)})
+                    All ({String(REFERENCE_STATS.totalSymbols)})
                 </button>
-            ))}
+                {REFERENCE_MODULES.map((m) => (
+                    <button
+                        key={m.id}
+                        type="button"
+                        aria-pressed={activeModule === m.id}
+                        className={activeModule === m.id ? "num-pill-btn active" : "num-pill-btn"}
+                        onClick={() => selectModule(m.id)}
+                        title={m.title}
+                    >
+                        {m.id} ({String(m.count)})
+                    </button>
+                ))}
+            </div>
+        </nav>
+
+        <div ref={listStartRef} className="num-ref-status-row">
+            <p className="num-muted num-tnum" role="status" aria-live="polite" aria-atomic="true">
+                {statusText}
+            </p>
+            {isNarrowed && <button type="button" className="num-pill-btn" onClick={resetFilters}>
+                Reset filters
+            </button>}
         </div>
 
-        <p className="num-muted num-tnum" style={{ marginBottom: "16px" }}>
-            Showing {String(filtered.length)} of {String(REFERENCE_STATS.totalSymbols)} symbols
-        </p>
+        {activeModuleObj && <div className="num-ref-module-banner">
+            <span className="num-kicker">Module: {activeModuleObj.id}</span>
+            <p className="num-muted">{activeModuleObj.title}</p>
+        </div>}
 
-        <div className="num-ref-list">
-            {filtered.map((item) => (
+        {filtered.length === 0 ? <div className="num-ref-empty" role="status" aria-live="polite">
+            <p className="num-h3">No matching symbols</p>
+            <p className="num-muted">Try a broader keyword, switch the symbol kind to All, or reset filters.</p>
+            <button type="button" className="num-btn-secondary" onClick={resetFilters}>
+                Reset filters
+            </button>
+        </div> : <div className="num-ref-list">
+            {visibleItems.map((item) => (
                 <article key={item.id} className="num-ref-card">
                     <div className="num-ref-card-head">
                         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", minWidth: 0 }}>
                             <HeadingAnchor id={item.id} as="h2" title={item.name} className="num-h3 num-tnum">{item.name}</HeadingAnchor>
                             <span className="num-ref-tag">{item.kind}</span>
-                            <span className="num-ref-tag">{item.file}:{String(item.line)}</span>
+                            <button
+                                type="button"
+                                className="num-ref-tag num-ref-tag-btn"
+                                onClick={() => selectModule(item.module)}
+                                title={"Filter module " + item.module}
+                            >
+                                {item.file}:{String(item.line)}
+                            </button>
                         </div>
                         <CopyButton text={item.signature} label="Copy" copiedLabel="Copied" showText={false} />
                     </div>
@@ -109,6 +236,23 @@ export func ReferencePage() {
                     {item.example && <CodeBlock code={item.example} title="Example" lang="up" />}
                 </article>
             ))}
-        </div>
+
+            {remaining > 0 && <div className="num-ref-more-row">
+                <button
+                    type="button"
+                    className="num-btn-primary"
+                    onClick={() => setVisibleCount((prev) => prev + BATCH_SIZE)}
+                >
+                    Show {String(Math.min(BATCH_SIZE, remaining))} more ({String(remaining)} remaining)
+                </button>
+                <button
+                    type="button"
+                    className="num-btn-secondary"
+                    onClick={() => setVisibleCount(filtered.length)}
+                >
+                    Show all {String(filtered.length)}
+                </button>
+            </div>}
+        </div>}
     </div>
 }

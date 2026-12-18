@@ -1,13 +1,13 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 833 exported symbols across 14 modules.
+Complete API reference for `up.num` covering 836 exported symbols across 14 modules.
 
 ## Modules
 
 | Module | Source | Symbols | Description |
 | --- | --- | ---: | --- |
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
-| [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 98 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
+| [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 101 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
 | [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 166 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
 | [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 61 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
 | [Linear Algebra](#linalg) | `src/linalg.up` | 101 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
@@ -57,6 +57,32 @@ Parameters:
 - `shape`: Dimension sizes from outermost to innermost axis.
 
 Returns: Stride list matching the length of shape.
+
+### `ndShapeStr`
+
+```up
+func ndShapeStr(shape: List<int>) -> str
+```
+
+Format a shape dimension list as a bracketed tuple string such as "[3, 4]".
+
+Parameters:
+- `shape`: Dimension sizes.
+
+Returns: Human-readable shape string.
+
+### `ndFmtElem`
+
+```up
+func ndFmtElem(v: float) -> str
+```
+
+Format a single float64 element for NdArray pretty-printing, preserving NaN and Inf literals.
+
+Parameters:
+- `v`: Scalar float64 value.
+
+Returns: Formatted string representation.
 
 ### `ndComputeSize`
 
@@ -405,13 +431,23 @@ Sum the elements along the main diagonal of a 2D matrix.
 
 Returns: Scalar trace value.
 
+### `NdArray.toString`
+
+```up
+func NdArray.toString() -> str
+```
+
+Pretty-print this NdArray with shape, dtype=float64 header, and automatic ellipsis summarization for large arrays.
+
+Returns: Human-readable summary string.
+
 ### `NdArray.toStr`
 
 ```up
 func NdArray.toStr() -> str
 ```
 
-Format a compact human-readable summary showing shape and up to 12 elements.
+Alias for toString() returning the pretty-printed NdArray summary.
 
 Returns: Formatted string representation.
 

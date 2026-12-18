@@ -4,7 +4,7 @@ import c
 import os
 import json
 import reflect
-import NdArray, ndZeros, ndShapesEqual from ndarray
+import NdArray, ndZeros, ndShapesEqual, ndShapeStr from ndarray
 import ndAbs, ndAdd, ndClip, ndSub, ndMul, ndRelu, ndSum from ops
 import blasIsAvailable, blasBackend, blasMatmul from blas
 import ndMatmul, ndGemmStripPtr, ndDot from linalg
@@ -584,7 +584,9 @@ func deviceMatmul(a: NdArray, b: NdArray, device: str = "", precision: str = "fp
     res = deviceResolve(req)
     if len(a.shape) == 2 && len(b.shape) == 2 {
         m = a.shape[0]; k = a.shape[1]; n = b.shape[1]
-        if b.shape[0] != k { throw Error("deviceMatmul inner dimension mismatch") }
+        if b.shape[0] != k {
+            throw Error("deviceMatmul inner dimension mismatch: a=" + ndShapeStr(a.shape) + " (cols=" + str(k) + ") vs b=" + ndShapeStr(b.shape) + " (rows=" + str(b.shape[0]) + ")")
+        }
         if m == 0 || k == 0 || n == 0 { return NdArray([m, n], listFill(m * n, 0.0)) }
         if res == "simd" || res == "cpu" {
             aa = a.asContiguous(); bb = b.asContiguous()
@@ -664,7 +666,9 @@ func deviceDot(a: NdArray, b: NdArray, device: str = "") -> float {
     req = if device == "" { deviceCurrent() } else { deviceNormalize(device) }
     res = deviceResolve(req)
     aa = a.asContiguous(); bb = b.asContiguous()
-    if aa.size != bb.size { throw Error("deviceDot length mismatch") }
+    if aa.size != bb.size {
+        throw Error("deviceDot length mismatch: a=" + ndShapeStr(a.shape) + " (size " + str(aa.size) + ") vs b=" + ndShapeStr(b.shape) + " (size " + str(bb.size) + ")")
+    }
     if aa.size == 0 { return 0.0 }
     if (res == "accelerate" || res == "mps") && deviceHasAccelerate() && aa.size >= 1024 {
         out = listFill(1, 0.0)

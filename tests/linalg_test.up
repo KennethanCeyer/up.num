@@ -1,0 +1,583 @@
+# Linear algebra, BLIS 4x8 SIMD GEMM, decompositions, workspaces, BLAS/Simd parity, and edge-case tests
+
+import c
+import file
+import os
+import math
+import { CgWorkspace, CsrMatrix, DeviceArray, DeviceContext, DeviceInfo, DeviceSpec, Fft2Plan, FftPlan, LinalgWorkspace, NUM_PI, NdArray, NumRng, betainc, blasBackend, blasCholeskyInto, blasDot, blasEighInto, blasHasDot, blasHasEigh, blasHasLevel3, blasHasQr, blasHasSvd, blasIsAvailable, blasProbeLapackFlags, blasQrInto, blasResetProbe, blasSolveInto, blasSvdInto, blasTransposePtr, blasZeroF64, chi2Cdf, chi2GoodnessOfFit, chi2Pdf, cholesky, choleskyBlockedInto, choleskyInto, cooFromTriplets, correlate1d, csrCgSolve, csrCgSolveInto, csrFromDense, csvLoad, csvSave, cubicSplineFit, defaultRng, deviceAbs, deviceAnnotations, deviceAvailable, deviceClip, deviceCurrent, deviceDot, deviceForTarget, deviceFromCode, deviceHasAccelerate, deviceHasCublas, deviceHasCuda, deviceHasMps, deviceHasNpu, deviceHasRocm, deviceHasTpu, deviceInfo, deviceList, deviceMatmul, deviceNormalize, deviceReset, deviceResolve, deviceRun, deviceSet, deviceSum, deviceToCode, dftDirect, eigh, eighInto, exponCdf, exponPdf, exponPpf, fft, fft2, fftBatchParallel, fftFreq, fftNextPow2, fftShift, fftUnpackR2C1D, fftUnpackR2C2D, fftn, fftwBackend, fftwIsAvailable, fftwResetProbe, gammainc, ifft, ifft2, ifftn, ifftshift, interp1dCubic, interp1dLinear, irfft, irfft2, lgamma, linalgCond, linalgDet, linalgInv, linalgLstsq, linalgMatrixRank, linalgNorm, linalgNormFrob, linalgPinv, linalgSolve, linalgSolveInto, linalgTrace, loadtxt, luSolveBlockedInto, minimizeBfgs, minimizeBrent, minimizeCg, minimizeGradDescent, minimizeNelderMead, ndAbs, ndAdd, ndAddScalar, ndAll, ndAllClose, ndAny, ndArange, ndArgmax, ndArgmin, ndArgpartition, ndArgsort, ndArgwhere, ndArraySplit, ndAverage, ndBincount, ndBmm, ndBroadcastArrays, ndBroadcastTo, ndCeil, ndChoose, ndClip, ndColumnStack, ndConvolve1D, ndCorrcoef, ndCorrcoefMatrix, ndCorrelate1D, ndCos, ndCosh, ndCovMatrix, ndCumprod, ndCumsum, ndDiag, ndDiff, ndDiffN, ndDigitize, ndDiv, ndDivScalar, ndDot, ndDstack, ndEdiff1d, ndEinsum, ndEq, ndErf, ndExp, ndEye, ndFlatnonzero, ndFloor, ndFma, ndFrom2D, ndFull, ndFullLike, ndGe, ndGradient, ndGt, ndHistogram, ndHistogram2d, ndHsplit, ndHstack, ndIdentity, ndInner, ndInterp, ndIntersect1d, ndIsfinite, ndIsin, ndIsinf, ndIsnan, ndJacobian, ndKron, ndKurtosis, ndLe, ndLinspace, ndLog, ndLog10, ndLog2, ndLogspace, ndLt, ndMaskSelect, ndMat, ndMatmul, ndMatmulInto, ndMatmulPar, ndMatvec, ndMax, ndMean, ndMeanAxis, ndMedian, ndMeshgrid, ndMgrid, ndMin, ndMul, ndMulScalar, ndMultiDot, ndNanToNum, ndNanmax, ndNanmean, ndNanmedian, ndNanmin, ndNanstd, ndNansum, ndNanvar, ndNeg, ndNonzero, ndOnes, ndOnesLike, ndOuter, ndPad1D, ndPad2D, ndPartition, ndPercentile, ndPow, ndPowScalar, ndProd, ndPut, ndRound, ndSearchsorted, ndSelect, ndSetdiff1d, ndSign, ndSin, ndSinh, ndSkew, ndSoftplus, ndSort, ndSplit, ndSqrt, ndStack, ndStd, ndSub, ndSubScalar, ndSum, ndSumAxis, ndTake, ndTan, ndTanh, ndTensordot, ndTile, ndTri, ndTrimMemory, ndUnion1d, ndUnique, ndUniqueCounts, ndVar, ndVdot, ndVec, ndVsplit, ndVstack, ndWhere, ndZeros, ndZerosLike, ndZscore, normCdf, normPdf, normPpf, npyLoad, npySave, npzLoad, npzSave, odeRk4, odeRk45, odeRk4System, pcgRng, polyder, polyfit, polyint, polyroots, polyval, powerIteration, qrBlockedInto, qrDecomp, qrDecompInto, quadAdaptive, rfft, rfft2, rfftPower, rfftfreq, rootBisect, rootBrentq, rootNewton, savetxt, simpson, spearmanr, svd, svdInto, tCdf, tPdf, toNdArray, trapezoid, trapz, ttest1Samp, ttestInd, upNumVersion, watchArray, watchValue, welchPsd, windowBlackman, windowHamming, windowHann } from mod
+
+## Assert that two float64 values are within tol of each other.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 6), formatFloat(b, 6))
+    }
+}
+
+test "up.num: linear algebra GEMM, parallel GEMM, BMM, LU, Cholesky, QR, Eigh, SVD, pinv" {
+    a = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    b = ndMat(3, 2, [7.0, 8.0, 9.0, 10.0, 11.0, 12.0])
+    c = a.matmul(b)
+    assertNear(c.get2(0, 0), 58.0, 1e-9)
+    assertNear(c.get2(1, 1), 154.0, 1e-9)
+
+    assertNear(ndVec([1.0, 2.0, 3.0]).dot(ndVec([4.0, 5.0, 6.0])), 32.0, 1e-9)
+    out = ndOuter(ndVec([1.0, 2.0]), ndVec([3.0, 4.0]))
+    assertNear(out.get2(1, 1), 8.0, 1e-9)
+    assertNear(ndMatmul(ndVec([1.0, 2.0]), ndVec([3.0, 4.0])).get1(0), 11.0, 1e-9)
+    assertNear(ndMatmul(ndEye(2), ndVec([5.0, 7.0])).get1(1), 7.0, 1e-9)
+
+    # Parallel GEMM on 32x32
+    rng = NumRng(42)
+    m1 = rng.ndRandn([32, 24])
+    m2 = rng.ndRandn([24, 20])
+    seq = ndMatmul(m1, m2)
+    par = ndMatmulPar(m1, m2, 4)
+    assertTrue(ndAllClose(seq, par, 1e-9, 1e-9))
+
+    # BMM & Kron
+    ba = ndOnes([2, 2, 3])
+    bb = ndOnes([2, 3, 2])
+    bc = ndBmm(ba, bb)
+    assertNear(bc.at([1, 1, 1]), 3.0, 1e-9)
+    kr = ndKron(ndEye(2), ndOnes([2, 2]))
+    assertEq(kr.rows(), 4)
+    assertNear(kr.get2(0, 1), 1.0, 1e-9)
+
+    # LU, solve, inv, det
+    sq = ndMat(3, 3, [2.0, 1.0, 1.0, 4.0, -6.0, 0.0, -2.0, 7.0, 2.0])
+    rhs = ndVec([5.0, -2.0, 9.0])
+    sol = linalgSolve(sq, rhs)
+    assertTrue(ndAllClose(ndMatvec(sq, sol), rhs, 1e-9, 1e-9))
+    invSq = linalgInv(sq)
+    assertTrue(ndAllClose(ndMatmul(sq, invSq), ndEye(3), 1e-9, 1e-9))
+    assertNear(linalgDet(sq), -16.0, 1e-9)
+    assertNear(linalgDet(ndZeros([2, 2])), 0.0, 1e-9)
+
+    # Cholesky on SPD matrix
+    spd = ndMat(3, 3, [4.0, 12.0, -16.0, 12.0, 37.0, -43.0, -16.0, -43.0, 98.0])
+    l = cholesky(spd)
+    assertTrue(ndAllClose(ndMatmul(l, l.transpose()), spd, 1e-9, 1e-9))
+
+    # QR & lstsq
+    qr = qrDecomp(sq)
+    assertTrue(ndAllClose(ndMatmul(qr.q, qr.r), sq, 1e-9, 1e-9))
+    assertTrue(ndAllClose(ndMatmul(qr.q.transpose(), qr.q), ndEye(3), 1e-9, 1e-9))
+    lsSol = linalgLstsq(sq, rhs)
+    assertTrue(ndAllClose(lsSol, sol, 1e-8, 1e-8))
+
+    # Symmetric eigendecomposition
+    sym = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 3.0, 1.0, 0.0, 1.0, 2.0])
+    eg = eigh(sym)
+    rebuilt = ndMatmul(ndMatmul(eg.vectors, eg.values.diag()), eg.vectors.transpose())
+    assertTrue(ndAllClose(rebuilt, sym, 1e-8, 1e-8))
+
+    # SVD (tall & wide), pinv, rank, cond, normFrob
+    sv = svd(a.transpose())
+    rec = ndMatmul(ndMatmul(sv.u, sv.s.diag()), sv.vt)
+    assertTrue(ndAllClose(rec, a.transpose(), 1e-8, 1e-8))
+    svWide = svd(a)
+    recW = ndMatmul(ndMatmul(svWide.u, svWide.s.diag()), svWide.vt)
+    assertTrue(ndAllClose(recW, a, 1e-8, 1e-8))
+
+    pi = linalgPinv(sq, 1e-12)
+    assertTrue(ndAllClose(ndMatmul(sq, pi), ndEye(3), 1e-8, 1e-8))
+    assertEq(linalgMatrixRank(sq, 1e-9), 3)
+    assertTrue(linalgCond(ndEye(3)) < 1.001)
+    assertNear(linalgNormFrob(ndEye(4)), 2.0, 1e-9)
+}
+
+
+test "up.num: linalg trace, norms, power iteration, tensors, eig, and triangular/Cholesky solve" {
+    # Linear algebra trace, norms, and power iteration
+    assertNear(linalgTrace(ndEye(4)), 4.0, 1e-9)
+    nv = ndVec([-3.0, 4.0, 0.0])
+    assertNear(linalgNorm(nv, "l1"), 7.0, 1e-9)
+    assertNear(linalgNorm(nv, "l2"), 5.0, 1e-9)
+    assertNear(linalgNorm(nv, "fro"), 5.0, 1e-9)
+    assertNear(linalgNorm(nv, "inf"), 4.0, 1e-9)
+
+    symMat = ndMat(2, 2, [4.0, 1.0, 1.0, 3.0])
+    dom = powerIteration(symMat, 1e-11, 100)
+    expectedLam = 0.5 * (7.0 + sqrt(5.0))
+    assertNear(dom.eigenvalue, expectedLam, 1e-7)
+    assertNear(linalgNorm(dom.eigenvector, "l2"), 1.0, 1e-9)
+    assertTrue(dom.iterations > 0)
+    # Linalg tensor contractions & fluent receivers
+    a = [[1.0, 2.0], [3.0, 4.0]].toNdArray()
+    b = [[5.0, 6.0], [7.0, 8.0]].toNdArray()
+    assertTrue(ndInner([1.0, 2.0].toNdArray(), [3.0, 4.0].toNdArray()).allclose([11.0].toNdArray()))
+    assertTrue(a.inner(b).allclose(a.matmul(b.transpose2D())))
+    assertNear(ndVdot(a, b), 70.0, 1e-9)
+    assertTrue([1.0, 0.0, 0.0].toNdArray().cross([0.0, 1.0, 0.0].toNdArray()).allclose([0.0, 0.0, 1.0].toNdArray()))
+    assertEq(a.kron(b).rows(), 4)
+    assertEq([1.0, 2.0].toNdArray().outer([3.0, 4.0].toNdArray()).rows(), 2)
+    assertTrue(ndTensordot(a, b, axes = 1).allclose(a.matmul(b)))
+    assertEq(ndTensordot([1.0, 2.0].toNdArray(), [3.0, 4.0].toNdArray(), axes = 0).rows(), 2)
+    assertTrue(ndEinsum("ij,jk->ik", a, b).allclose(a.matmul(b)))
+    assertTrue(ndEinsum("ij,kj->ik", a, b).allclose(a.matmul(b.transpose2D())))
+    assertTrue(ndEinsum("ji,jk->ik", a, b).allclose(a.transpose2D().matmul(b)))
+    assertTrue(ndEinsum("ij,j->i", a, [1.0, 2.0].toNdArray()).allclose([5.0, 11.0].toNdArray()))
+    assertNear(ndEinsum("i,i->", [1.0, 2.0].toNdArray(), [3.0, 4.0].toNdArray()).get1(0), 11.0, 1e-9)
+    assertNear(ndEinsum("ii->", a, a).get1(0), 5.0, 1e-9)
+    assertTrue(ndEinsum("ij->i", a, a).allclose([3.0, 7.0].toNdArray()))
+    assertTrue(ndEinsum("ij->j", a, a).allclose([4.0, 6.0].toNdArray()))
+    assertTrue(ndEinsum("ij->ji", a, a).allclose(a.transpose2D()))
+    assertTrue(ndMultiDot([a, ndEye(2), b]).allclose(a.matmul(b)))
+    assertTrue(a.matrixPower(2).allclose(a.matmul(a)))
+    assertTrue(a.matrixPower(0).allclose(ndEye(2)))
+    assertTrue(a.matrixPower(-1).matmul(a).allclose(ndEye(2), atol = 1e-9))
+
+    # Slogdet, eig, eigvals, normOrd, fluent linalg receivers
+    spd = [[4.0, 1.0], [1.0, 3.0]].toNdArray()
+    sd = spd.slogdet()
+    assertNear(sd.sign, 1.0, 1e-9)
+    assertNear(math.exp(sd.logabsdet), 11.0, 1e-9)
+    assertNear(spd.det(), 11.0, 1e-9)
+    assertEq(spd.rank(), 2)
+    assertTrue(spd.cond() > 1.0)
+    assertTrue(spd.inv().matmul(spd).allclose(ndEye(2), atol = 1e-9))
+    assertTrue(spd.pinv().matmul(spd).allclose(ndEye(2), atol = 1e-8))
+    assertTrue(spd.solve([5.0, 4.0].toNdArray()).allclose([1.0, 1.0].toNdArray(), atol = 1e-9))
+    assertTrue(spd.lstsq([5.0, 4.0].toNdArray()).allclose([1.0, 1.0].toNdArray(), atol = 1e-8))
+    assertEq(spd.svd().s.size, 2)
+    assertEq(spd.qr().q.rows(), 2)
+    assertEq(spd.cholesky().rows(), 2)
+    assertEq(spd.lu().lu.rows(), 2)
+    assertEq(spd.eigh().values.size, 2)
+    nonSym = [[3.0, 1.0], [0.0, 2.0]].toNdArray()
+    ev = nonSym.eigvals()
+    assertNear(ev.sum(), 5.0, 1e-6)
+    eg = nonSym.eig()
+    assertNear(eg.values.sum(), 5.0, 1e-6)
+    assertNear(spd.normOrd("fro"), sqrt(27.0), 1e-9)
+    assertNear(spd.normOrd("1"), 9.0, 1e-9)
+    assertNear(spd.normOrd("inf"), 4.0, 1e-9)
+    assertNear(spd.normOrd("-inf"), 1.0, 1e-9)
+    assertTrue(spd.normOrd("2") > 4.0)
+    assertTrue(spd.normOrd("nuc") > 6.5)
+    # 1. Triangular solve & Cholesky solve
+    lo = ndMat(3, 3, [2.0, 0.0, 0.0, 1.0, 3.0, 0.0, 4.0, -1.0, 2.0])
+    b3 = ndVec([4.0, 5.0, 7.0])
+    xl = lo.solveTriangular(b3, lower = true)
+    assertTrue(ndMatvec(lo, xl).allclose(b3, atol = 1e-12))
+    upMat = lo.transpose2D()
+    xu = upMat.solveTriangular(b3, lower = false)
+    assertTrue(ndMatvec(upMat, xu).allclose(b3, atol = 1e-12))
+    spd = ndMat(3, 3, [9.0, 3.0, 1.0, 3.0, 8.0, 2.0, 1.0, 2.0, 7.0])
+    chol = spd.cholesky()
+    xc = chol.choleskySolve(b3)
+    assertTrue(ndMatvec(spd, xc).allclose(b3, atol = 1e-12))
+}
+
+test "up.num: high-performance linalg kernels, BLAS probe, and BLIS 4x8 SIMD GEMM" {
+    rng = NumRng(42)
+    # 4. High-performance linalg: 8-way ndDot, 4-row ndMatvec, Householder eigh, row-major QR, Cholesky, Inv
+    v65a = rng.ndRandn([65]); v65b = rng.ndRandn([65])
+    dotRef = 0.0
+    for i in range(65) { dotRef += v65a.data[i] * v65b.data[i] }
+    assertNear(ndDot(v65a, v65b), dotRef, 1e-10)
+    assertNear(ndSum(v65a), v65a.lazy().sum(), 1e-10)
+
+    m17 = rng.ndRandn([17, 17]); v17 = rng.ndRandn([17])
+    mv17 = ndMatvec(m17, v17)
+    assertEq(mv17.size, 17)
+    mvRef0 = 0.0
+    for j in range(17) { mvRef0 += m17.get2(0, j) * v17.get1(j) }
+    assertNear(mv17.get1(0), mvRef0, 1e-10)
+
+    sym16 = ndAdd(rng.ndRandn([16, 16]), ndEye(16))
+    sym16 = ndAdd(sym16, sym16.transpose2D())
+    eg16 = eigh(sym16)
+    for i in range(1, 16) { assertTrue(eg16.values.get1(i - 1) <= eg16.values.get1(i) + 1e-12) }
+    av16 = ndMatmul(sym16, eg16.vectors)
+    for r in range(16) {
+        for c in range(16) {
+            assertNear(av16.get2(r, c), eg16.vectors.get2(r, c) * eg16.values.get1(c), 1e-9)
+        }
+    }
+    assertEq(eigh(ndMat(1, 1, [7.0])).values.get1(0), 7.0)
+    assertEq(eigh(NdArray([0, 0], List<float>())).values.size, 0)
+
+    qr16 = qrDecomp(m17)
+    assertTrue(ndMatmul(qr16.q, qr16.r).allclose(m17, atol = 1e-9))
+
+    spd16 = ndAdd(ndMatmul(m17.transpose2D(), m17), ndMulScalar(ndEye(17), 5.0))
+    chol16 = cholesky(spd16)
+    assertTrue(ndMatmul(chol16, chol16.transpose2D()).allclose(spd16, atol = 1e-9))
+    inv16 = linalgInv(spd16)
+    assertTrue(ndMatmul(spd16, inv16).allclose(ndEye(17), atol = 1e-9))
+
+    # 6. Runtime BLAS backend probe API, zero-copy cPtr BLAS/Simd paths, and >=64 matrix paths
+    blasResetProbe()
+    bk = blasBackend()
+    assertTrue(bk == "pure-up" || bk == "cblas" || bk == "cblas64")
+    _ = blasIsAvailable()
+    _ = blasHasDot()
+    # Exercise pure-up Simd 4x8 + 4x4 + scalar-tail GEMM, 4-row Simd matvec, and 16-wide Simd dot
+    m19a = rng.ndRandn([19, 21]); m19b = rng.ndRandn([21, 15])
+    c19 = ndMatmul(m19a, m19b)
+    assertEq(c19.rows(), 19); assertEq(c19.cols(), 15)
+    c19Ref = 0.0
+    for p in range(21) { c19Ref += m19a.get2(18, p) * m19b.get2(p, 14) }
+    assertNear(c19.get2(18, 14), c19Ref, 1e-10)
+    # Verify empty guards and 16k matvec + 4096 dot numerical accuracy (hits zero-copy BLAS when available, accel_simd otherwise)
+    assertNear(ndDot(NdArray([0], List<float>()), NdArray([0], List<float>())), 0.0, 1e-12)
+    assertEq(ndMatvec(NdArray([0, 2], List<float>()), ndVec([1.0, 2.0])).size, 0)
+    mv128 = rng.ndRandn([128, 128]); vec128 = rng.ndRandn([128])
+    mvOut = ndMatvec(mv128, vec128)
+    mvChk = 0.0
+    for j in range(128) { mvChk += mv128.get2(0, j) * vec128.get1(j) }
+    assertNear(mvOut.get1(0), mvChk, 1e-9)
+    pos4k = rng.ndUniform([4096], 0.5, 2.5)
+    d4k = ndDot(pos4k, pos4k)
+    assertNear(d4k, ndSum(ndMul(pos4k, pos4k)), 1e-7)
+    if blasHasDot() { assertNear(blasDot(pos4k, pos4k), d4k, 1e-7) }
+    # 6. BLIS 5-loop 4x8 SIMD GEMM (multiple-of-8, tail-4, tail-1, large >64, parallel) & SIMD ops parity
+    a70 = rng.ndRandn([70, 67])
+    b70 = rng.ndRandn([67, 75])
+    cSimd = deviceMatmul(a70, b70, "simd")
+    cAuto = ndMatmul(a70, b70)
+    cPar = ndMatmulPar(a70, b70, 2)
+    assertTrue(cSimd.allclose(cAuto, 1e-9))
+    assertTrue(cSimd.allclose(cPar, 1e-9))
+    assertTrue(deviceMatmul(a70, b70, "mps", "fp32").allclose(cAuto, 1e-3))
+    assertTrue(deviceMatmul(a70, b70, "cuda").allclose(cAuto, 1e-9))
+    # Blocked linalgSolve, cholesky, and SIMD linalgInv at n=35 (exercises n>=32 fast path & remainder loops)
+    a35 = ndAdd(rng.ndRandn([35, 35]), ndMulScalar(ndEye(35), 15.0))
+    b35 = rng.ndRandn([35])
+    x35 = linalgSolve(a35, b35)
+    assertTrue(ndMatvec(a35, x35).allclose(b35, 1e-9))
+    inv35 = linalgInv(a35)
+    assertTrue(ndMatmul(a35, inv35).allclose(ndEye(35), 1e-9))
+    spd35 = ndAdd(ndMatmul(a35.transpose2D(), a35), ndMulScalar(ndEye(35), 5.0))
+    l35 = cholesky(spd35)
+    assertTrue(ndMatmul(l35, l35.transpose2D()).allclose(spd35, 1e-9))
+}
+
+test "up.num: up 0.3.0 Simd.fma and accel_simd parity" {
+    # Verify 4-lane Simd.loadPtr / Simd.fma / Simd.storePtr via zero-copy List<float>.cPtr()
+    va = [1.5, -2.25, 3.5, 4.0]
+    vb = [2.0, 4.0, -2.0, 0.5]
+    vc = [0.25, 1.0, 10.0, -1.5]
+    out = listFill(4, 0.0)
+    sa = Simd.loadPtr(va.cPtr(), 0)
+    sb = Simd.loadPtr(vb.cPtr(), 0)
+    sc = Simd.loadPtr(vc.cPtr(), 0)
+    Simd.storePtr(out.cPtr(), 0, sa.fma(sb, sc))
+    assertNear(out[0], 3.25, 1e-12)
+    assertNear(out[1], -8.0, 1e-12)
+    assertNear(out[2], 3.0, 1e-12)
+    assertNear(out[3], 0.5, 1e-12)
+
+    # Verify ndDot / ndSum accel_simd <4 x double> reductions match scalar reference
+    n = 128
+    xs = listFill(n, 0.0)
+    ys = listFill(n, 0.0)
+    refDot = 0.0
+    refSum = 0.0
+    for i in range(n) {
+        xv = math.sin(float(i) * 0.07)
+        yv = math.cos(float(i) * 0.11)
+        xs[i] = xv
+        ys[i] = yv
+        refDot = refDot + xv * yv
+        refSum = refSum + xv
+    }
+    assertNear(ndDot(ndVec(xs), ndVec(ys)), refDot, 1e-11)
+    assertNear(ndSum(ndVec(xs)), refSum, 1e-11)
+}
+
+
+test "up.num: LinalgWorkspace buffer reuse, blocked/recursive SIMD kernels, and *Into guards" {
+    # 1. Reusable LinalgWorkspace & in-place linear algebra APIs
+    ws = LinalgWorkspace(32)
+    rng = defaultRng(2026)
+    a16 = rng.ndRandn([16, 16])
+    b16 = rng.ndRandn([16, 16])
+    c16 = ndZeros([16, 16])
+    a16.matmulInto(b16, c16)
+    cRef = ndMatmul(a16, b16)
+    assertTrue(c16.allclose(cRef, 1e-9))
+
+    # Solve into reusable output buffer
+    aLu = ndAdd(a16, ndMulScalar(ndEye(16), 12.0))
+    rhs = rng.ndRandn([16])
+    xOut = ndZeros([16])
+    linalgSolveInto(aLu, rhs, xOut, ws)
+    assertTrue(ndMatvec(aLu, xOut).allclose(rhs, 1e-9))
+
+    # Cholesky into reusable output buffer
+    spd = ndAdd(ndMatmul(a16.transpose2D(), a16), ndMulScalar(ndEye(16), 5.0))
+    lOut = ndZeros([16, 16])
+    choleskyInto(spd, lOut, ws)
+    assertTrue(ndMatmul(lOut, lOut.transpose2D()).allclose(spd, 1e-9))
+
+    # QR into reusable output buffers (square, tall m > n, wide m < n, and 20x18 non-multiple-of-4)
+    q16 = ndZeros([16, 16]); r16 = ndZeros([16, 16])
+    qrDecompInto(a16, q16, r16, ws)
+    assertTrue(ndMatmul(q16, r16).allclose(a16, 1e-9))
+    aTall = rng.ndRandn([19, 11])
+    qT = ndZeros([19, 19]); rT = ndZeros([19, 11])
+    qrDecompInto(aTall, qT, rT, ws)
+    assertTrue(ndMatmul(qT, rT).allclose(aTall, 1e-9))
+
+    # SVD into reusable output buffers (square, tall, wide, rank-1)
+    u16 = ndZeros([16, 16]); s16 = ndZeros([16]); vt16 = ndZeros([16, 16])
+    svdInto(a16, u16, s16, vt16, ws)
+    us16 = ndMatmul(u16, s16.diag())
+    assertTrue(ndMatmul(us16, vt16).allclose(a16, 1e-8))
+    aWide = rng.ndRandn([6, 10])
+    uW = ndZeros([6, 6]); sW = ndZeros([6]); vtW = ndZeros([6, 10])
+    svdInto(aWide, uW, sW, vtW, ws)
+    assertTrue(ndMatmul(ndMatmul(uW, sW.diag()), vtW).allclose(aWide, 1e-8))
+    aCol = ndMat(4, 1, [3.0, 4.0, 0.0, 0.0])
+    uC = ndZeros([4, 1]); sC = ndZeros([1]); vtC = ndZeros([1, 1])
+    svdInto(aCol, uC, sC, vtC, ws)
+    assertNear(sC.data[0], 5.0, 1e-9)
+
+    # Eigh into reusable output buffers (n=0, n=1, n=18)
+    e0v = ndZeros([0]); e0m = ndZeros([0, 0])
+    eighInto(NdArray([0, 0], List<float>()), e0v, e0m, ws)
+    e1v = ndZeros([1]); e1m = ndZeros([1, 1])
+    eighInto(ndMat(1, 1, [9.5]), e1v, e1m, ws)
+    assertNear(e1v.data[0], 9.5, 1e-12)
+    sym18 = rng.ndRandn([18, 18])
+    sym18 = ndAdd(sym18, sym18.transpose2D())
+    ev18 = ndZeros([18]); vec18 = ndZeros([18, 18])
+    eighInto(sym18, ev18, vec18, ws)
+    assertTrue(ndMatmul(sym18, vec18).allclose(ndMatmul(vec18, ev18.diag()), 1e-8))
+
+    # Exercise LAPACK workspace sizing helpers + transpose/zero + memory trim + probe queries + unavailable-symbol guards
+    ws.ensureSolve(16)
+    ws.ensureQr(20, 16, true)
+    ws.ensureEigh(16, true)
+    ws.ensureSvd(16, 16, true)
+    _ = blasHasQr(); _ = blasHasSvd(); _ = blasHasEigh()
+    prevNoBlas = os.env("UP_NUM_NO_BLAS"); prevBlasLib = os.env("UP_NUM_BLAS_LIB")
+    os.setEnv("UP_NUM_NO_BLAS", ""); os.setEnv("UP_NUM_BLAS_LIB", "__nonexistent_blas_lib__")
+    blasResetProbe()
+    _ = blasBackend()
+    blasProbeLapackFlags(false); blasProbeLapackFlags(true)
+    if !blasIsAvailable() {
+        dummy = listFill(16, 0.0); dInt = listFill(8, 0)
+        assertTrue(!blasSolveInto(ndEye(4), ndOnes([4]), dummy, dummy, dInt, dInt))
+        assertTrue(!blasCholeskyInto(ndEye(4), dummy, dInt))
+        assertTrue(!blasQrInto(ndEye(4), dummy, dummy, dummy, dummy, dummy, dInt))
+        assertTrue(!blasSvdInto(ndEye(4), dummy, dummy, dummy, dummy, dummy, dInt, dInt))
+        assertTrue(!blasEighInto(ndEye(4), dummy, dummy, dummy, dummy, dInt, dInt))
+    }
+    os.setEnv("UP_NUM_NO_BLAS", prevNoBlas); os.setEnv("UP_NUM_BLAS_LIB", prevBlasLib)
+    blasResetProbe()
+    srcT = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    dstT = listFill(18, 0.0)
+    blasTransposePtr(srcT.cPtr(), dstT.cPtr(), 2, 3)
+    assertNear(dstT[1], 4.0, 1e-12)
+    blasZeroF64(dstT.cPtr(), 18)
+    assertNear(dstT[1], 0.0, 1e-12)
+    _ = ndTrimMemory()
+
+    # Zero-column QR + diagonal eigh + zero-col SVD edge cases
+    zCol = ndMat(5, 5, [
+        0.0, 1.0, 2.0, 3.0, 4.0,
+        0.0, 2.0, 1.0, 0.0, 1.0,
+        0.0, 0.0, 3.0, 1.0, 2.0,
+        0.0, 1.0, 0.0, 2.0, 1.0,
+        0.0, 0.0, 1.0, 1.0, 3.0
+    ])
+    qZ = ndZeros([5, 5]); rZ = ndZeros([5, 5])
+    qrDecompInto(zCol, qZ, rZ, ws)
+    assertTrue(ndMatmul(qZ, rZ).allclose(zCol, 1e-9))
+    diagMat = ndDiag([3.0, 1.0, 4.0, 2.0, 5.0])
+    dEv = ndZeros([5]); dVec = ndZeros([5, 5])
+    eighInto(diagMat, dEv, dVec, ws)
+    assertNear(dEv.data[0], 1.0, 1e-9)
+    zCol1 = ndMat(4, 1, [0.0, 0.0, 0.0, 0.0])
+    uZ1 = ndZeros([4, 1]); sZ1 = ndZeros([1]); vtZ1 = ndZeros([1, 1])
+    svdInto(zCol1, uZ1, sZ1, vtZ1, ws)
+    assertNear(sZ1.data[0], 0.0, 1e-12)
+    # Error-guard branch coverage for linalg *Into helpers
+    badCnt = 0
+    try { ndMatmulInto(ndOnes([2]), ndOnes([2, 2]), ndZeros([2, 2])) } catch e { badCnt += 1 }
+    try { ndMatmulInto(ndOnes([2, 3]), ndOnes([2, 2]), ndZeros([2, 2])) } catch e { badCnt += 1 }
+    ndMatmulInto(ndZeros([0, 2]), ndZeros([2, 0]), ndZeros([0, 0]))
+    try { linalgSolveInto(ndOnes([2, 3]), ndOnes([2]), ndZeros([2]), ws) } catch e { badCnt += 1 }
+    try { linalgSolveInto(ndEye(2), ndOnes([3]), ndZeros([2]), ws) } catch e { badCnt += 1 }
+    try { choleskyInto(ndOnes([2, 3]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    try { choleskyInto(ndEye(2), ndZeros([3, 3]), ws) } catch e { badCnt += 1 }
+    try { qrDecompInto(ndOnes([2]), ndZeros([2, 2]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    try { qrDecompInto(ndEye(2), ndZeros([3, 3]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    try { svdInto(ndOnes([2]), ndZeros([2, 2]), ndZeros([2]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    try { svdInto(ndEye(2), ndZeros([3, 3]), ndZeros([2]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    svdInto(ndZeros([0, 2]), ndZeros([0, 0]), ndZeros([0]), ndZeros([0, 2]), ws)
+    try { eighInto(ndOnes([2, 3]), ndZeros([2]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    try { eighInto(ndEye(2), ndZeros([3]), ndZeros([2, 2]), ws) } catch e { badCnt += 1 }
+    assertEq(badCnt, 12)
+    # 5. Blocked/recursive linear algebra paths (n = 37 > 32, exercises SIMD + scalar tail + pivoting + multi-block paths)
+    nB = 37
+    wsB = LinalgWorkspace(nB)
+    # Non-diagonally-dominant shifted matrix guarantees partial-pivoting row swaps (pRow != col)
+    aLuB = rng.ndRandn([nB, nB])
+    for i in range(nB) { aLuB.data[i * nB + ((i + 1) % nB)] += 12.0 }
+    bLuB = rng.ndRandn([nB])
+    xLuB = ndZeros([nB])
+    linalgSolveInto(aLuB, bLuB, xLuB, wsB)
+    assertTrue(ndMatvec(aLuB, xLuB).allclose(bLuB, 1e-9))
+    mSpdB = rng.ndRandn([nB, nB])
+    spdB = ndAdd(ndMatmul(mSpdB.transpose2D(), mSpdB), ndMulScalar(ndEye(nB), 8.0))
+    lB = ndZeros([nB, nB])
+    choleskyInto(spdB, lB, wsB)
+    assertTrue(ndMatmul(lB, lB.transpose2D()).allclose(spdB, 1e-9))
+    aQrB = rng.ndRandn([nB, nB])
+    qB = ndZeros([nB, nB]); rB = ndZeros([nB, nB])
+    qrDecompInto(aQrB, qB, rB, wsB)
+    assertTrue(ndMatmul(qB, rB).allclose(aQrB, 1e-9))
+    assertTrue(ndMatmul(qB.transpose2D(), qB).allclose(ndEye(nB), 1e-9))
+    # Zero column guard in blocked QR
+    aQrZ = aQrB.clone()
+    for i in range(nB) { aQrZ.data[i * nB + 2] = 0.0 }
+    qrDecompInto(aQrZ, qB, rB, wsB)
+    assertTrue(ndMatmul(qB, rB).allclose(aQrZ, 1e-9))
+    # Singular & non-SPD guard branches in blocked kernels
+    blkErr = 0
+    try { linalgSolveInto(ndZeros([nB, nB]), ndOnes([nB]), xLuB, wsB) } catch e { blkErr += 1 }
+    try { choleskyInto(ndMulScalar(ndEye(nB), -1.0), lB, wsB) } catch e { blkErr += 1 }
+    assertEq(blkErr, 2)
+    # Explicit pure-up SIMD path verification (ensures full branch coverage even when native BLAS/Accelerate is active)
+    wsB.ensureSolve(nB)
+    wsB.ensureQr(nB, nB, false)
+    # Row-reversed matrix forces partial pivoting (pRow != r) across all recursive/unrolled pivot swaps
+    aLuRev = ndZeros([nB, nB]); bLuRev = ndZeros([nB])
+    for i in range(nB) {
+        srcR = nB - 1 - i
+        bLuRev.data[i] = bLuB.data[srcR]
+        for j in range(nB) { aLuRev.data[i * nB + j] = aLuB.data[srcR * nB + j] }
+    }
+    luSolveBlockedInto(aLuRev.data, bLuRev.data, nB, xLuB.data, wsB.workA, wsB.ipiv, false)
+    assertTrue(ndMatvec(aLuRev, xLuB).allclose(bLuRev, 1e-9))
+    choleskyBlockedInto(spdB.data, nB, lB.data, wsB.workA, false)
+    assertTrue(ndMatmul(lB, lB.transpose2D()).allclose(spdB, 1e-9))
+    qrBlockedInto(aQrB.data, nB, nB, qB.data, rB.data, wsB.workA, wsB.workB, wsB.workLapack, wsB.vec1, false)
+    assertTrue(ndMatmul(qB, rB).allclose(aQrB, 1e-9))
+    # Recursive lower-Cholesky & padded n=64 LU verification (exercises nb=64 outer block, ld=n+8 padding, and leaf=8 split)
+    n53 = 53
+    ws53 = LinalgWorkspace(n53)
+    m53 = rng.ndRandn([n53, n53])
+    spd53 = ndAdd(ndMatmul(m53.transpose2D(), m53), ndMulScalar(ndEye(n53), 10.0))
+    l53 = ndZeros([n53, n53])
+    choleskyInto(spd53, l53, ws53)
+    assertTrue(ndMatmul(l53, l53.transpose2D()).allclose(spd53, 1e-9))
+    n64 = 64
+    ws64 = LinalgWorkspace(n64)
+    a64 = ndAdd(rng.ndRandn([n64, n64]), ndMulScalar(ndEye(n64), 12.0))
+    b64 = rng.ndRandn([n64])
+    x64 = ndZeros([n64])
+    linalgSolveInto(a64, b64, x64, ws64)
+    assertTrue(ndMatvec(a64, x64).allclose(b64, 1e-9))
+    spd64 = ndAdd(ndMatmul(a64.transpose2D(), a64), ndMulScalar(ndEye(n64), 10.0))
+    l64 = ndZeros([n64, n64])
+    choleskyInto(spd64, l64, ws64)
+    assertTrue(ndMatmul(l64, l64.transpose2D()).allclose(spd64, 1e-9))
+    n72 = 72
+    ws72 = LinalgWorkspace(n72)
+    a72 = ndAdd(rng.ndRandn([n72, n72]), ndMulScalar(ndEye(n72), 14.0))
+    b72 = rng.ndRandn([n72])
+    x72 = ndZeros([n72])
+    linalgSolveInto(a72, b72, x72, ws72)
+    assertTrue(ndMatvec(a72, x72).allclose(b72, 1e-9))
+    spd72 = ndAdd(ndMatmul(a72.transpose2D(), a72), ndMulScalar(ndEye(n72), 10.0))
+    l72 = ndZeros([n72, n72])
+    choleskyInto(spd72, l72, ws72)
+    assertTrue(ndMatmul(l72, l72.transpose2D()).allclose(spd72, 1e-9))
+    # Edge-case SVD & Eigh + row-broadcast arithmetic coverage
+    svdInto(ndMat(3, 1, [3.0, 4.0, 0.0]), ndZeros([3, 1]), ndZeros([1]), ndZeros([1, 1]), ws)
+    svdInto(ndZeros([3, 1]), ndZeros([3, 1]), ndZeros([1]), ndZeros([1, 1]), ws)
+    aWide = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    uW = ndZeros([2, 2]); sW = ndZeros([2]); vtW = ndZeros([2, 3])
+    svdInto(aWide, uW, sW, vtW, ws)
+    assertTrue(sW.data[0] > sW.data[1])
+    eighInto(ndZeros([0, 0]), ndZeros([0]), ndZeros([0, 0]), ws)
+    e1V = ndZeros([1]); e1Vec = ndZeros([1, 1])
+    eighInto(ndMat(1, 1, [7.5]), e1V, e1Vec, ws)
+    assertNear(e1V.data[0], 7.5, 1e-12)
+    _ = blasHasLevel3()
+    _ = ndTrimMemory()
+}
+
+test "up.num: linalg singular, non-square, non-SPD, 0-length, and NaN/Inf defensive edge cases" {
+    # Non-square matrix diagnostics (including linalgDet which must throw, not return 0.0)
+    rect = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    nsErr = 0
+    try { _ = linalgDet(rect) } catch e { if e.message().contains("[2, 3]") { nsErr += 1 } }
+    try { _ = linalgSolve(rect, ndVec([1.0, 2.0])) } catch e { if e.message().contains("[2, 3]") { nsErr += 1 } }
+    try { _ = linalgInv(rect) } catch e { if e.message().contains("[2, 3]") { nsErr += 1 } }
+    try { _ = cholesky(rect) } catch e { if e.message().contains("[2, 3]") { nsErr += 1 } }
+    try { _ = eigh(rect) } catch e { if e.message().contains("[2, 3]") { nsErr += 1 } }
+    try { _ = powerIteration(rect, 1e-9, 50) } catch e { if e.message().contains("[2, 3]") { nsErr += 1 } }
+    try { _ = rect.eigvals() } catch e { if e.message().contains("[2, 3]") { nsErr += 1 } }
+    try { _ = rect.eig() } catch e { if e.message().contains("[2, 3]") { nsErr += 1 } }
+    try { _ = rect.solveTriangular(ndVec([1.0, 2.0]), true) } catch e { if e.message().contains("[2, 3]") { nsErr += 1 } }
+    try { _ = rect.choleskySolve(ndVec([1.0, 2.0])) } catch e { if e.message().contains("[2, 3]") { nsErr += 1 } }
+    assertEq(nsErr, 10)
+
+    # Singular square matrix: linalgDet returns 0.0; solve/inv/triangular/choleskySolve throw with index & shape
+    sing = ndMat(2, 2, [1.0, 2.0, 2.0, 4.0])
+    assertNear(linalgDet(sing), 0.0, 1e-12)
+    singErr = 0
+    try { _ = linalgSolve(sing, ndVec([1.0, 2.0])) } catch e { if e.message().contains("singular") && e.message().contains("[2, 2]") { singErr += 1 } }
+    try { _ = linalgInv(sing) } catch e { if e.message().contains("singular") { singErr += 1 } }
+    try { _ = ndMat(2, 2, [0.0, 0.0, 1.0, 2.0]).solveTriangular(ndVec([1.0, 2.0]), true) } catch e { if e.message().contains("singular") { singErr += 1 } }
+    try { _ = ndMat(2, 2, [2.0, 1.0, 0.0, 0.0]).solveTriangular(ndVec([1.0, 2.0]), false) } catch e { if e.message().contains("singular") { singErr += 1 } }
+    try { _ = ndMat(2, 2, [0.0, 0.0, 1.0, 2.0]).choleskySolve(ndVec([1.0, 2.0])) } catch e { if e.message().contains("singular") { singErr += 1 } }
+    # Non-SPD Cholesky error includes shape and pivot index
+    try { _ = cholesky(ndMat(2, 2, [1.0, 2.0, 2.0, 1.0])) } catch e { if e.message().contains("[2, 2]") && e.message().contains("index 1") { singErr += 1 } }
+    assertEq(singErr, 6)
+
+    # Shape / dimension mismatch diagnostics
+    dimErr = 0
+    try { _ = ndMatmul(ndOnes([2, 3]), ndOnes([4, 2])) } catch e { if e.message().contains("[2, 3]") && e.message().contains("[4, 2]") { dimErr += 1 } }
+    try { _ = ndMatmul(ndOnes([2, 2, 2]), ndOnes([2, 2])) } catch e { if e.message().contains("[2, 2, 2]") { dimErr += 1 } }
+    try { _ = ndMatmulPar(ndOnes([2, 3]), ndOnes([4, 2]), 2) } catch e { if e.message().contains("[2, 3]") { dimErr += 1 } }
+    try { _ = ndDot(ndOnes([3]), ndOnes([4])) } catch e { if e.message().contains("[3]") && e.message().contains("[4]") { dimErr += 1 } }
+    try { _ = ndMatvec(ndOnes([3]), ndOnes([3])) } catch e { if e.message().contains("[3]") { dimErr += 1 } }
+    try { _ = ndMatvec(ndOnes([2, 3]), ndOnes([4])) } catch e { if e.message().contains("[2, 3]") && e.message().contains("[4]") { dimErr += 1 } }
+    try { _ = ndBmm(ndOnes([2, 2]), ndOnes([2, 2])) } catch e { if e.message().contains("[2, 2]") { dimErr += 1 } }
+    try { _ = ndBmm(ndOnes([2, 3, 4]), ndOnes([2, 5, 6])) } catch e { if e.message().contains("[2, 3, 4]") && e.message().contains("[2, 5, 6]") { dimErr += 1 } }
+    try { _ = ndKron(ndOnes([2]), ndOnes([2, 2])) } catch e { if e.message().contains("[2]") { dimErr += 1 } }
+    try { _ = linalgSolve(ndEye(2), ndOnes([3])) } catch e { if e.message().contains("[2, 2]") && e.message().contains("[3]") { dimErr += 1 } }
+    try { _ = qrDecomp(ndOnes([3])) } catch e { if e.message().contains("[3]") { dimErr += 1 } }
+    try { _ = svd(ndOnes([3])) } catch e { if e.message().contains("[3]") { dimErr += 1 } }
+    try { _ = ndInner(ndOnes([2, 2, 2]), ndOnes([2, 2, 2])) } catch e { if e.message().contains("[2, 2, 2]") { dimErr += 1 } }
+    try { _ = ndEye(2).solveTriangular(ndOnes([3]), true) } catch e { if e.message().contains("[2, 2]") { dimErr += 1 } }
+    try { _ = ndEye(2).choleskySolve(ndOnes([3])) } catch e { if e.message().contains("[2, 2]") { dimErr += 1 } }
+    assertEq(dimErr, 15)
+
+    # 0-length / 0x0 matrices handled cleanly without crashing
+    z00 = ndZeros([0, 0])
+    z0 = ndZeros([0])
+    assertNear(linalgDet(z00), 1.0, 1e-12)
+    assertEq(linalgSolve(z00, z0).size, 0)
+    assertEq(cholesky(z00).size, 0)
+    assertEq(powerIteration(z00, 1e-9, 10).iterations, 0)
+    assertEq(z00.eigvals().size, 0)
+    assertEq(z00.eig().values.size, 0)
+    ws0 = LinalgWorkspace(4)
+    linalgSolveInto(z00, z0, z0, ws0)
+    choleskyInto(z00, z00, ws0)
+    qrDecompInto(z00, z00, z00, ws0)
+    eighInto(z00, z0, z00, ws0)
+
+    # NaN / Inf / subnormal propagation in dot, matvec, matmul
+    nanVal = 0.0 / 0.0
+    dNan = ndDot(ndVec([1.0, nanVal, 3.0]), ndVec([1.0, 2.0, 3.0]))
+    assertTrue(dNan != dNan)
+    mvNan = ndMatvec(ndMat(2, 2, [1.0, nanVal, 0.0, 1.0]), ndVec([1.0, 2.0]))
+    assertTrue(mvNan.get1(0) != mvNan.get1(0))
+    assertNear(mvNan.get1(1), 2.0, 1e-12)
+    sub = 1e-310
+    mmSub = ndMatmul(ndMat(2, 2, [sub, 0.0, 0.0, sub]), ndMat(2, 2, [2.0, 0.0, 0.0, 3.0]))
+    assertTrue(mmSub.get2(0, 0) > 0.0 && mmSub.get2(1, 1) > mmSub.get2(0, 0))
+}

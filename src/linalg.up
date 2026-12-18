@@ -2,7 +2,7 @@
 
 import math
 import c
-import NdArray, ndZeros, ndEye from ndarray
+import NdArray, ndZeros, ndEye, ndShapeStr from ndarray
 import blasIsAvailable, blasHasDot, blasHasQr, blasHasSvd, blasHasEigh, blasHasLevel3, blasDgemmRaw, blasDtrsmRaw, blasDsyrkRaw, blasDtrmmRaw, blasMatmul, blasMatmulInto, blasGramAtAInto, blasMatmulABtInto, blasMatvec, blasDot, blasSolve, blasSolveInto, blasDet, blasCholesky, blasCholeskyInto, blasInv, blasQrInto, blasSvdInto, blasEighInto, blasZeroF64 from blas
 
 ## Reusable scratch workspace eliminating repeated heap allocations across linear algebra solves and decompositions.
@@ -113,7 +113,9 @@ class LinalgWorkspace {
 func choleskyTileUpperSimd(pU: Ptr, n: int, invD: Ptr) {
     for k in range(n) {
         rK = k * n; d = pU.readF64((rK + k) * 8)
-        if d <= 0.0 { throw Error("matrix is not symmetric positive definite") }
+        if d <= 0.0 {
+            throw Error("cholesky: matrix is not symmetric positive definite (pivot " + formatFloat(d, 6) + " at index " + str(k) + ")")
+        }
         rk = sqrt(d); invR = 1.0 / rk; pU.writeF64((rK + k) * 8, rk); invD.writeF64(k * 8, invR)
         vInv = Simd.splat(invR); j = k + 1
         while j + 3 < n { Simd.storePtr(pU, rK + j, Simd.loadPtr(pU, rK + j) * vInv); j += 4 }
@@ -570,7 +572,9 @@ func luColRecPanel(pb: Ptr, ld: int, n: int, r0: int, c0: int, w: int, pp: Ptr) 
                 v = abs(pb.readF64((cBase + i) * 8))
                 if v > maxVal { maxVal = v; pRow = i }
             }
-            if maxVal < 1e-15 { throw Error("singular matrix in linalgSolve") }
+            if maxVal < 1e-15 {
+                throw Error("singular matrix in linalgSolve (shape [" + str(n) + ", " + str(n) + "], zero pivot at column " + str(col) + ")")
+            }
             pp.writeI64(r * 8, pRow)
             if pRow != r {
                 for cc in range(c0, cEnd) {
@@ -1296,11 +1300,11 @@ func eighSimdCore(aData: List<float>, n: int, valsOut: List<float>, vecsOut: Lis
 ## @param out Pre-allocated contiguous 2D matrix [m, n] overwritten with A * B.
 func ndMatmulInto(a: NdArray, b: NdArray, out: NdArray) {
     if len(a.shape) != 2 || len(b.shape) != 2 || len(out.shape) != 2 {
-        throw Error("ndMatmulInto requires 2D matrices")
+        throw Error("ndMatmulInto requires 2D matrices, got a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape) + ", out=" + ndShapeStr(out.shape))
     }
     m = a.shape[0]; k = a.shape[1]; n = b.shape[1]
     if b.shape[0] != k || out.shape[0] != m || out.shape[1] != n {
-        throw Error("ndMatmulInto dimension mismatch")
+        throw Error("ndMatmulInto dimension mismatch: a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape) + " requires out=[" + str(m) + ", " + str(n) + "] and b.shape[0]==" + str(k) + ", got out=" + ndShapeStr(out.shape))
     }
     if m == 0 || k == 0 || n == 0 { return }
     aa = a.asContiguous()
@@ -1320,7 +1324,9 @@ func ndMatmulInto(a: NdArray, b: NdArray, out: NdArray) {
 func ndDot(a: NdArray, b: NdArray) -> float {
     aa = a.asContiguous()
     bb = b.asContiguous()
-    if aa.size != bb.size { throw Error("ndDot length mismatch") }
+    if aa.size != bb.size {
+        throw Error("ndDot length mismatch: a shape " + ndShapeStr(a.shape) + " (size " + str(aa.size) + ") vs b shape " + ndShapeStr(b.shape) + " (size " + str(bb.size) + ")")
+    }
     n = aa.size
     if n == 0 { return 0.0 }
     if n >= 2097152 && blasHasDot() { return blasDot(aa, bb) }
@@ -1333,8 +1339,8 @@ func ndDot(a: NdArray, b: NdArray) -> float {
 ## @param b Second vector of length n.
 ## @return 2D NdArray of shape [m, n].
 func ndOuter(a: NdArray, b: NdArray) -> NdArray {
-    aa = a.flatten()
-    bb = b.flatten()
+    aa = a.asContiguous()
+    bb = b.asContiguous()
     m = aa.size
     n = bb.size
     out = listFill(m * n, 0.0)
@@ -1354,12 +1360,16 @@ func ndOuter(a: NdArray, b: NdArray) -> NdArray {
 ## @param x Input vector NdArray of length k.
 ## @return Result vector NdArray of shape [m].
 func ndMatvec(a: NdArray, x: NdArray) -> NdArray {
-    if len(a.shape) != 2 { throw Error("ndMatvec requires 2D matrix") }
+    if len(a.shape) != 2 {
+        throw Error("ndMatvec requires 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
     aa = a.asContiguous()
     xx = x.asContiguous()
     m = aa.shape[0]
     k = aa.shape[1]
-    if xx.size != k { throw Error("ndMatvec dimension mismatch") }
+    if xx.size != k {
+        throw Error("ndMatvec dimension mismatch: matrix shape " + ndShapeStr(a.shape) + " expects vector of length " + str(k) + ", got shape " + ndShapeStr(x.shape) + " (size " + str(xx.size) + ")")
+    }
     if m == 0 || k == 0 { return NdArray([m], listFill(m, 0.0)) }
     if m * k >= 16384 && blasIsAvailable() {
         bres = blasMatvec(aa, xx)
@@ -1547,11 +1557,13 @@ func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
         return ndMatvec(a, b)
     }
     if len(a.shape) != 2 || len(b.shape) != 2 {
-        throw Error("ndMatmul requires 1D or 2D arrays")
+        throw Error("ndMatmul requires 1D or 2D arrays, got a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape))
     }
     m = a.shape[0]
     k = a.shape[1]
-    if b.shape[0] != k { throw Error("ndMatmul inner dimension mismatch") }
+    if b.shape[0] != k {
+        throw Error("ndMatmul inner dimension mismatch: a=" + ndShapeStr(a.shape) + " (cols=" + str(k) + ") vs b=" + ndShapeStr(b.shape) + " (rows=" + str(b.shape[0]) + ")")
+    }
     n = b.shape[1]
     aa = a.asContiguous()
     bb = b.asContiguous()
@@ -1576,7 +1588,9 @@ func ndMatmulPar(a: NdArray, b: NdArray, workers: int) -> NdArray {
     }
     m = a.shape[0]
     k = a.shape[1]
-    if b.shape[0] != k { throw Error("ndMatmulPar inner dimension mismatch") }
+    if b.shape[0] != k {
+        throw Error("ndMatmulPar inner dimension mismatch: a=" + ndShapeStr(a.shape) + " (cols=" + str(k) + ") vs b=" + ndShapeStr(b.shape) + " (rows=" + str(b.shape[0]) + ")")
+    }
     n = b.shape[1]
     w = workers
     if w <= 1 || m < 16 { return ndMatmul(a, b) }
@@ -1608,14 +1622,18 @@ func ndMatmulPar(a: NdArray, b: NdArray, workers: int) -> NdArray {
 ## @param b Right 3D tensor of shape [B, K, N].
 ## @return Batched product tensor of shape [B, M, N].
 func ndBmm(a: NdArray, b: NdArray) -> NdArray {
-    if len(a.shape) != 3 || len(b.shape) != 3 { throw Error("ndBmm requires 3D tensors [B, M, K] and [B, K, N]") }
+    if len(a.shape) != 3 || len(b.shape) != 3 {
+        throw Error("ndBmm requires 3D tensors [B, M, K] and [B, K, N], got a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape))
+    }
     batch = a.shape[0]
     m = a.shape[1]
     k = a.shape[2]
-    if b.shape[0] != batch || b.shape[1] != k { throw Error("ndBmm shape mismatch") }
+    if b.shape[0] != batch || b.shape[1] != k {
+        throw Error("ndBmm shape mismatch: a=" + ndShapeStr(a.shape) + " expects b=[" + str(batch) + ", " + str(k) + ", N], got b=" + ndShapeStr(b.shape))
+    }
     n = b.shape[2]
-    aa = a.toContiguous()
-    bb = b.toContiguous()
+    aa = a.asContiguous()
+    bb = b.asContiguous()
     out = listFill(batch * m * n, 0.0)
     for bi in range(batch) {
         aOff = bi * m * k
@@ -1639,7 +1657,9 @@ func ndBmm(a: NdArray, b: NdArray) -> NdArray {
 ## @param b Second 2D matrix [m2, n2].
 ## @return 2D block matrix of shape [m1 * m2, n1 * n2].
 func ndKron(a: NdArray, b: NdArray) -> NdArray {
-    if len(a.shape) != 2 || len(b.shape) != 2 { throw Error("ndKron requires 2D arrays") }
+    if len(a.shape) != 2 || len(b.shape) != 2 {
+        throw Error("ndKron requires 2D arrays, got a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape))
+    }
     m1 = a.shape[0]; n1 = a.shape[1]
     m2 = b.shape[0]; n2 = b.shape[1]
     out = listFill(m1 * m2 * n1 * n2, 0.0)
@@ -1682,7 +1702,7 @@ class LuResult {
 ## @return LuResult containing packed LU matrix, pivot indices, and permutation sign.
 func luDecomp(a: NdArray) -> LuResult {
     if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
-        throw Error("luDecomp requires a square 2D matrix")
+        throw Error("luDecomp requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
     }
     n = a.shape[0]
     lu = a.toContiguous()
@@ -1698,7 +1718,9 @@ func luDecomp(a: NdArray) -> LuResult {
             v = abs(d[i * n + k])
             if v > maxVal { maxVal = v; pRow = i }
         }
-        if maxVal < 1e-15 { throw Error("singular matrix in luDecomp") }
+        if maxVal < 1e-15 {
+            throw Error("singular matrix in luDecomp (shape " + ndShapeStr(a.shape) + ", zero pivot at column " + str(k) + ")")
+        }
         if pRow != k {
             tmpP = piv[k]; piv[k] = piv[pRow]; piv[pRow] = tmpP
             sgn = -sgn
@@ -1743,7 +1765,10 @@ func luDecomp(a: NdArray) -> LuResult {
 ## @param a Square 2D NdArray.
 ## @return Scalar determinant.
 func linalgDet(a: NdArray) -> float {
-    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 64 && blasIsAvailable() && c.getGlobal(241).addr() != 0 {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgDet requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    if a.shape[0] >= 64 && blasIsAvailable() && c.getGlobal(241).addr() != 0 {
         return blasDet(a.asContiguous())
     }
     try {
@@ -1768,19 +1793,23 @@ func linalgDet(a: NdArray) -> float {
 ##   b = ndVec([5.0, 4.0])
 ##   x = linalgSolve(a, b)
 func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
-    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 32 {
-        n = a.shape[0]
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgSolve requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    bb = b.asContiguous()
+    if bb.size != n {
+        throw Error("linalgSolve RHS dimension mismatch: matrix shape " + ndShapeStr(a.shape) + " expects RHS of length " + str(n) + ", got shape " + ndShapeStr(b.shape) + " (size " + str(bb.size) + ")")
+    }
+    if n >= 32 {
         xOut = NdArray([n], listFill(n, 0.0))
         ws = LinalgWorkspace(n)
-        linalgSolveInto(a, b, xOut, ws)
+        linalgSolveInto(a, bb, xOut, ws)
         return xOut
     }
     res = luDecomp(a)
-    n = a.shape[0]
     lu = res.lu.data
     piv = res.piv
-    bb = b.asContiguous()
-    if bb.size != n { throw Error("linalgSolve RHS dimension mismatch") }
     y = listFill(n, 0.0)
     for i in range(n) {
         s = bb.data[piv[i]]
@@ -1910,7 +1939,7 @@ func linalgInv(a: NdArray) -> NdArray {
 ## @return Lower-triangular matrix L of shape [n, n].
 func cholesky(a: NdArray) -> NdArray {
     if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
-        throw Error("cholesky requires square SPD matrix")
+        throw Error("cholesky requires square SPD matrix, got shape " + ndShapeStr(a.shape))
     }
     n = a.shape[0]
     if n >= 32 {
@@ -1923,7 +1952,9 @@ func cholesky(a: NdArray) -> NdArray {
     for k in range(n) {
         kBase = k * n
         diag = u[kBase + k]
-        if diag <= 0.0 { throw Error("matrix is not symmetric positive definite") }
+        if diag <= 0.0 {
+            throw Error("cholesky: matrix of shape " + ndShapeStr(a.shape) + " is not symmetric positive definite (pivot " + formatFloat(diag, 6) + " at index " + str(k) + ")")
+        }
         sd = sqrt(diag)
         invSd = 1.0 / sd
         u[kBase + k] = sd
@@ -1963,7 +1994,9 @@ class QrResult {
 ## @param a Input 2D matrix of shape [m, n].
 ## @return QrResult containing orthogonal Q [m, m] and upper-triangular R [m, n].
 func qrDecomp(a: NdArray) -> QrResult {
-    if len(a.shape) != 2 { throw Error("qrDecomp requires 2D matrix") }
+    if len(a.shape) != 2 {
+        throw Error("qrDecomp requires 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
     m = a.shape[0]
     n = a.shape[1]
     qOut = NdArray([m, m], listFill(m * m, 0.0))
@@ -2017,7 +2050,7 @@ class EighResult {
 ## @return EighResult with eigenvalues sorted ascending and matching eigenvector columns.
 func eigh(a: NdArray) -> EighResult {
     if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
-        throw Error("eigh requires a square symmetric matrix")
+        throw Error("eigh requires a square symmetric matrix, got shape " + ndShapeStr(a.shape))
     }
     n = a.shape[0]
     if n == 0 { return EighResult(NdArray([0], List<float>()), NdArray([0, 0], List<float>())) }
@@ -2052,7 +2085,9 @@ class SvdResult {
 ## @param a Input 2D matrix of shape [m, n].
 ## @return SvdResult with singular values sorted descending.
 func svd(a: NdArray) -> SvdResult {
-    if len(a.shape) != 2 { throw Error("svd requires 2D matrix") }
+    if len(a.shape) != 2 {
+        throw Error("svd requires 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
     m = a.shape[0]
     n = a.shape[1]
     k = m; if n < k { k = n }
@@ -2207,9 +2242,10 @@ class PowerIterResult {
 ##   dom = powerIteration(ndMat(2, 2, [4.0, 1.0, 1.0, 3.0]), 1e-10, 100)
 func powerIteration(a: NdArray, tol: float, maxIter: int) -> PowerIterResult {
     if a.ndim() != 2 || a.shape[0] != a.shape[1] {
-        throw Error("powerIteration requires a square 2D matrix")
+        throw Error("powerIteration requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
     }
     n = a.shape[0]
+    if n == 0 { return PowerIterResult(0.0, ndZeros([0]), 0) }
     v = listFill(n, 0.0)
     for i in range(n) { v[i] = 1.0 / sqrt(float(n)) }
     vec = NdArray([n], v)
@@ -2220,11 +2256,9 @@ func powerIteration(a: NdArray, tol: float, maxIter: int) -> PowerIterResult {
         iters = k + 1
         w = ndMatvec(a, vec)
         nrm = linalgNormFrob(w)
-        if nrm <= 1e-15 { break }
+        if nrm <= 1e-15 || nrm != nrm { break }
         invN = 1.0 / nrm
-        nextData = listFill(n, 0.0)
-        for i in range(n) { nextData[i] = w.data[i] * invN }
-        vec = NdArray([n], nextData)
+        for i in range(n) { vec.data[i] = w.data[i] * invN }
         av = ndMatvec(a, vec)
         lam = ndDot(vec, av)
         if k > 0 && abs(lam - prevLam) <= tol { break }
@@ -2245,7 +2279,7 @@ func ndInner(a: NdArray, b: NdArray) -> NdArray {
     if a.ndim() == 2 && b.ndim() == 2 {
         return ndMatmul(a, b.transpose2D())
     }
-    throw Error("ndInner supports 1D or 2D arrays")
+    throw Error("ndInner supports 1D or 2D arrays, got a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape))
 }
 
 ## Compute the flattened vector dot product of 2 arrays, matching NumPy vdot for real arrays.
@@ -2254,7 +2288,7 @@ func ndInner(a: NdArray, b: NdArray) -> NdArray {
 ## @param b Second NdArray.
 ## @return Scalar dot product.
 func ndVdot(a: NdArray, b: NdArray) -> float {
-    return ndDot(a.flatten(), b.flatten())
+    return ndDot(a.asContiguous(), b.asContiguous())
 }
 
 ## Compute the 3D vector cross product a x b, matching NumPy cross.
@@ -2461,10 +2495,11 @@ func linalgSlogdet(a: NdArray) -> SlogdetResult {
 ## @return 1D NdArray of eigenvalues (sorted descending for symmetric matrices).
 func linalgEigvals(a: NdArray) -> NdArray {
     if a.ndim() != 2 || a.shape[0] != a.shape[1] {
-        throw Error("linalgEigvals requires a square 2D matrix")
+        throw Error("linalgEigvals requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
     }
     n = a.shape[0]
-    c = a.toContiguous()
+    if n == 0 { return ndZeros([0]) }
+    c = a.asContiguous()
     # Fast symmetric path using Jacobi eigh
     isSym = true
     for i in range(n) {
@@ -2479,15 +2514,14 @@ func linalgEigvals(a: NdArray) -> NdArray {
     if isSym {
         return eigh(c).values
     }
-    # Shifted QR iteration on general real matrix
+    # Shifted QR iteration on general real matrix (reusing shifted scratch buffer)
     ak = c.clone()
-    eyeN = ndEye(n)
+    shiftedMat = NdArray([n, n], listFill(n * n, 0.0))
     for iter in range(200) {
         mu = ak.data[(n - 1) * n + (n - 1)]
-        shifted = listFill(n * n, 0.0)
-        for i in range(n * n) { shifted[i] = ak.data[i] }
-        for i in range(n) { shifted[i * n + i] = shifted[i * n + i] - mu }
-        qrRes = qrDecomp(NdArray([n, n], shifted))
+        for i in range(n * n) { shiftedMat.data[i] = ak.data[i] }
+        for i in range(n) { shiftedMat.data[i * n + i] = shiftedMat.data[i * n + i] - mu }
+        qrRes = qrDecomp(shiftedMat)
         rq = ndMatmul(qrRes.r, qrRes.q)
         for i in range(n) { rq.data[i * n + i] = rq.data[i * n + i] + mu }
         ak = rq
@@ -2497,7 +2531,7 @@ func linalgEigvals(a: NdArray) -> NdArray {
                 offNorm += abs(ak.data[i * n + j])
             }
         }
-        if offNorm < 1e-11 { break }
+        if offNorm < 1e-11 || offNorm != offNorm { break }
     }
     vals = listFill(n, 0.0)
     for i in range(n) { vals[i] = ak.data[i * n + i] }
@@ -2512,10 +2546,11 @@ func linalgEigvals(a: NdArray) -> NdArray {
 ## @return EighResult containing eigenvalues (.values) and column eigenvectors (.vectors).
 func linalgEig(a: NdArray) -> EighResult {
     if a.ndim() != 2 || a.shape[0] != a.shape[1] {
-        throw Error("linalgEig requires a square 2D matrix")
+        throw Error("linalgEig requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
     }
     n = a.shape[0]
-    c = a.toContiguous()
+    if n == 0 { return EighResult(ndZeros([0]), ndZeros([0, 0])) }
+    c = a.asContiguous()
     isSym = true
     for i in range(n) {
         for j in range(i + 1, n) {
@@ -2529,23 +2564,24 @@ func linalgEig(a: NdArray) -> EighResult {
     if isSym { return eigh(c) }
     vals = linalgEigvals(c)
     vecs = listFill(n * n, 0.0)
+    mData = listFill(n * n, 0.0)
+    vBuf = listFill(n, 0.0)
     for k in range(n) {
         lam = vals.data[k]
         # Inverse iteration with small shift for eigenvector corresponding to lam
-        mData = c.data.clone()
+        for i in range(n * n) { mData[i] = c.data[i] }
         for i in range(n) { mData[i * n + i] = mData[i * n + i] - (lam + 1e-9) }
         shifted = NdArray([n, n], mData)
-        v = listFill(n, 1.0 / sqrt(float(n)))
-        v[k % n] = v[k % n] + 0.5
-        vec = NdArray([n], v)
+        invSqrtN = 1.0 / sqrt(float(n))
+        for i in range(n) { vBuf[i] = invSqrtN }
+        vBuf[k % n] = vBuf[k % n] + 0.5
+        vec = NdArray([n], vBuf)
         for it in range(6) {
             w = linalgSolve(shifted, vec)
             nrm = linalgNormFrob(w)
-            if nrm <= 1e-15 { break }
+            if nrm <= 1e-15 || nrm != nrm { break }
             invN = 1.0 / nrm
-            nv = listFill(n, 0.0)
-            for i in range(n) { nv[i] = w.data[i] * invN }
-            vec = NdArray([n], nv)
+            for i in range(n) { vec.data[i] = w.data[i] * invN }
         }
         for i in range(n) { vecs[i * n + k] = vec.data[i] }
     }
@@ -2722,12 +2758,14 @@ func NdArray.normOrd(ord: str = "fro") -> float => linalgNormOrder(this, ord)
 ##   x = solveTriangular(l, ndVec([4.0, 5.0]), true)
 func solveTriangular(a: NdArray, b: NdArray, lower: bool = true) -> NdArray {
     if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
-        throw Error("solveTriangular requires a square 2D matrix")
+        throw Error("solveTriangular requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
     }
     n = a.shape[0]
     aa = a.asContiguous()
-    bb = b.flatten()
-    if bb.size != n { throw Error("solveTriangular dimension mismatch") }
+    bb = b.asContiguous()
+    if bb.size != n {
+        throw Error("solveTriangular dimension mismatch: matrix shape " + ndShapeStr(a.shape) + " expects RHS of length " + str(n) + ", got shape " + ndShapeStr(b.shape) + " (size " + str(bb.size) + ")")
+    }
     ad = aa.data
     bd = bb.data
     x = listFill(n, 0.0)
@@ -2739,7 +2777,9 @@ func solveTriangular(a: NdArray, b: NdArray, lower: bool = true) -> NdArray {
                 s -= ad[row + j] * x[j]
             }
             diag = ad[row + i]
-            if abs(diag) < 1e-15 { throw Error("solveTriangular singular diagonal") }
+            if abs(diag) < 1e-15 {
+                throw Error("solveTriangular singular diagonal at index " + str(i) + " (shape " + ndShapeStr(a.shape) + ")")
+            }
             x[i] = s / diag
         }
     } else {
@@ -2751,7 +2791,9 @@ func solveTriangular(a: NdArray, b: NdArray, lower: bool = true) -> NdArray {
                 s -= ad[row + j] * x[j]
             }
             diag = ad[row + i]
-            if abs(diag) < 1e-15 { throw Error("solveTriangular singular diagonal") }
+            if abs(diag) < 1e-15 {
+                throw Error("solveTriangular singular diagonal at index " + str(i) + " (shape " + ndShapeStr(a.shape) + ")")
+            }
             x[i] = s / diag
             i -= 1
         }
@@ -2773,12 +2815,14 @@ func solveTriangular(a: NdArray, b: NdArray, lower: bool = true) -> NdArray {
 ##   x = choleskySolve(l, ndVec([6.0, 5.0]))
 func choleskySolve(l: NdArray, b: NdArray) -> NdArray {
     if len(l.shape) != 2 || l.shape[0] != l.shape[1] {
-        throw Error("choleskySolve requires a square 2D lower triangular factor")
+        throw Error("choleskySolve requires a square 2D lower triangular factor, got shape " + ndShapeStr(l.shape))
     }
     n = l.shape[0]
     ll = l.asContiguous()
-    bb = b.flatten()
-    if bb.size != n { throw Error("choleskySolve dimension mismatch") }
+    bb = b.asContiguous()
+    if bb.size != n {
+        throw Error("choleskySolve dimension mismatch: factor shape " + ndShapeStr(l.shape) + " expects RHS of length " + str(n) + ", got shape " + ndShapeStr(b.shape) + " (size " + str(bb.size) + ")")
+    }
     ld = ll.data
     bd = bb.data
     y = listFill(n, 0.0)
@@ -2787,7 +2831,9 @@ func choleskySolve(l: NdArray, b: NdArray) -> NdArray {
         row = i * n
         for j in range(i) { s -= ld[row + j] * y[j] }
         diag = ld[row + i]
-        if abs(diag) < 1e-15 { throw Error("choleskySolve singular factor") }
+        if abs(diag) < 1e-15 {
+            throw Error("choleskySolve singular factor at diagonal index " + str(i) + " (shape " + ndShapeStr(l.shape) + ")")
+        }
         y[i] = s / diag
     }
     x = listFill(n, 0.0)
@@ -2833,12 +2879,15 @@ func NdArray.matmulInto(other: NdArray, out: NdArray) {
 ## @param ws Reusable LinalgWorkspace instance.
 func linalgSolveInto(a: NdArray, b: NdArray, out: NdArray, ws: LinalgWorkspace) {
     if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
-        throw Error("linalgSolveInto requires a square 2D matrix")
+        throw Error("linalgSolveInto requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
     }
     n = a.shape[0]
     aa = a.asContiguous()
     bb = b.asContiguous()
-    if bb.size != n || out.size != n { throw Error("linalgSolveInto dimension mismatch") }
+    if bb.size != n || out.size != n {
+        throw Error("linalgSolveInto dimension mismatch: a=" + ndShapeStr(a.shape) + " expects b and out of length " + str(n) + ", got b=" + ndShapeStr(b.shape) + ", out=" + ndShapeStr(out.shape))
+    }
+    if n == 0 { return }
     if n >= 32 {
         ws.ensureSolve(n)
         if blasHasLevel3() {
@@ -2862,10 +2911,13 @@ func linalgSolveInto(a: NdArray, b: NdArray, out: NdArray, ws: LinalgWorkspace) 
 ## @param ws Reusable LinalgWorkspace instance.
 func choleskyInto(a: NdArray, out: NdArray, ws: LinalgWorkspace) {
     if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
-        throw Error("choleskyInto requires a square SPD matrix")
+        throw Error("choleskyInto requires a square SPD matrix, got shape " + ndShapeStr(a.shape))
     }
     n = a.shape[0]
-    if out.size != n * n { throw Error("choleskyInto output dimension mismatch") }
+    if out.size != n * n {
+        throw Error("choleskyInto output dimension mismatch: expected size " + str(n * n) + " for shape " + ndShapeStr(a.shape) + ", got out=" + ndShapeStr(out.shape))
+    }
+    if n == 0 { return }
     aa = a.asContiguous()
     if n >= 32 {
         needT = 1088; if n > needT { needT = n }
@@ -2892,9 +2944,14 @@ func choleskyInto(a: NdArray, out: NdArray, ws: LinalgWorkspace) {
 ## @param rOut Pre-allocated contiguous 2D matrix [m, n] overwritten with upper-triangular R.
 ## @param ws Reusable LinalgWorkspace instance.
 func qrDecompInto(a: NdArray, qOut: NdArray, rOut: NdArray, ws: LinalgWorkspace) {
-    if len(a.shape) != 2 { throw Error("qrDecompInto requires 2D matrix") }
+    if len(a.shape) != 2 {
+        throw Error("qrDecompInto requires 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
     m = a.shape[0]; n = a.shape[1]
-    if qOut.size != m * m || rOut.size != m * n { throw Error("qrDecompInto output dimension mismatch") }
+    if qOut.size != m * m || rOut.size != m * n {
+        throw Error("qrDecompInto output dimension mismatch: a=" + ndShapeStr(a.shape) + " expects qOut=[" + str(m) + ", " + str(m) + "] and rOut=[" + str(m) + ", " + str(n) + "], got qOut=" + ndShapeStr(qOut.shape) + ", rOut=" + ndShapeStr(rOut.shape))
+    }
+    if m == 0 || n == 0 { return }
     aa = a.asContiguous()
     if m >= 32 && n >= 32 {
         ws.ensureQr(m, n, false)
@@ -2916,11 +2973,13 @@ func qrDecompInto(a: NdArray, qOut: NdArray, rOut: NdArray, ws: LinalgWorkspace)
 ## @param vtOut Pre-allocated contiguous 2D matrix [min(m, n), n].
 ## @param ws Reusable LinalgWorkspace instance.
 func svdInto(a: NdArray, uOut: NdArray, sOut: NdArray, vtOut: NdArray, ws: LinalgWorkspace) {
-    if len(a.shape) != 2 { throw Error("svdInto requires 2D matrix") }
+    if len(a.shape) != 2 {
+        throw Error("svdInto requires 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
     m = a.shape[0]; n = a.shape[1]
     k = m; if n < k { k = n }
     if uOut.size != m * k || sOut.size != k || vtOut.size != k * n {
-        throw Error("svdInto output dimension mismatch")
+        throw Error("svdInto output dimension mismatch: a=" + ndShapeStr(a.shape) + " expects uOut=[" + str(m) + ", " + str(k) + "], sOut=[" + str(k) + "], vtOut=[" + str(k) + ", " + str(n) + "], got uOut=" + ndShapeStr(uOut.shape) + ", sOut=" + ndShapeStr(sOut.shape) + ", vtOut=" + ndShapeStr(vtOut.shape))
     }
     aa = a.asContiguous()
     if m == 0 || n == 0 { return }
@@ -3006,10 +3065,13 @@ func svdInto(a: NdArray, uOut: NdArray, sOut: NdArray, vtOut: NdArray, ws: Linal
 ## @param ws Reusable LinalgWorkspace instance.
 func eighInto(a: NdArray, valsOut: NdArray, vecsOut: NdArray, ws: LinalgWorkspace) {
     if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
-        throw Error("eighInto requires a square symmetric matrix")
+        throw Error("eighInto requires a square symmetric matrix, got shape " + ndShapeStr(a.shape))
     }
     n = a.shape[0]
-    if valsOut.size != n || vecsOut.size != n * n { throw Error("eighInto output dimension mismatch") }
+    if valsOut.size != n || vecsOut.size != n * n {
+        throw Error("eighInto output dimension mismatch: a=" + ndShapeStr(a.shape) + " expects valsOut=[" + str(n) + "] and vecsOut=[" + str(n) + ", " + str(n) + "], got valsOut=" + ndShapeStr(valsOut.shape) + ", vecsOut=" + ndShapeStr(vecsOut.shape))
+    }
+    if n == 0 { return }
     if n == 0 { return }
     if n == 1 { valsOut.data[0] = a.get2(0, 0); vecsOut.data[0] = 1.0; return }
     aa = a.asContiguous()

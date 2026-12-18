@@ -31,32 +31,32 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout up.num
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: pkg
 
       - name: Checkout up (Linux leak-check harness & musl builder)
         if: matrix.coverage_gate
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: KennethanCeyer/up
           ref: main
           path: up
 
-      - name: Install standalone up v0.4.1 toolchain (Unix)
+      - name: Install standalone up v0.4.2 toolchain (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.1/install.sh | UP_VERSION=v0.4.1 sh
+          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.2/install.sh | UP_VERSION=v0.4.2 sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
           VER_OUT="$(up version --verbose)"
           printf '%s\n' "$VER_OUT"
-          printf '%s\n' "$VER_OUT" | grep -q "up 0.4.1"
+          printf '%s\n' "$VER_OUT" | grep -q "up 0.4.2"
           printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"
 
-      - name: Install standalone up v0.4.1 toolchain (Windows, zero Zig required)
+      - name: Install standalone up v0.4.2 toolchain (Windows, zero Zig required)
         if: runner.os == 'Windows'
         shell: pwsh
         env:
@@ -64,27 +64,30 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $Script = Join-Path $env:RUNNER_TEMP "install-up.ps1"
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.1/install.ps1" -OutFile $Script -UseBasicParsing
-          $env:UP_VERSION = "v0.4.1"
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.2/install.ps1" -OutFile $Script -UseBasicParsing
+          $env:UP_VERSION = "v0.4.2"
           pwsh -NoProfile -File $Script
           $UpBinDir = Join-Path $env:LOCALAPPDATA "up\bin"
           Add-Content -Path $env:GITHUB_PATH -Value $UpBinDir
           $UpExe = Join-Path $UpBinDir "up.exe"
           $ver = & $UpExe version --verbose
           Write-Host ($ver -join "`n")
-          if (($ver -join "`n") -notmatch "up 0\.4\.1") {
-            throw "Expected standalone up 0.4.1 release on Windows"
+          if (($ver -join "`n") -notmatch "up 0\.4\.2") {
+            throw "Expected standalone up 0.4.2 release on Windows"
           }
           if (($ver -join "`n") -notmatch "libLLVM 18 in-process") {
             throw "Expected embedded libLLVM 18 backend on Windows"
           }
 
-      - name: Check 100% docstring coverage and API reference sync
+      - name: Lint and check docstring coverage (>= 95% repo-wide, 100% src/)
         if: matrix.coverage_gate
         working-directory: pkg
         shell: bash
         run: |
           set -euo pipefail
+          up lint
+          up doc --check --min-coverage 95 src/
+          up doc --check --min-coverage 95
           node scripts/gen-docs.mjs --check
 
       - name: Verify all documentation and website code snippets
@@ -117,10 +120,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          UP_BACKEND=embedded up build -O3 --no-cache -o "${RUNNER_TEMP:-/tmp}/num_test_o3" tests/num_test.up
-          UP_NUM_NO_BLAS=1 "${RUNNER_TEMP:-/tmp}/num_test_o3"
-          UP_BACKEND=embedded up build -O3 --fp-contract --no-cache -o "${RUNNER_TEMP:-/tmp}/num_test_o3_fma" tests/num_test.up
-          UP_NUM_NO_BLAS=1 "${RUNNER_TEMP:-/tmp}/num_test_o3_fma"
+          for tf in tests/*_test.up; do
+            name="$(basename "$tf" .up)"
+            UP_BACKEND=embedded up build -O3 --no-cache -o "${RUNNER_TEMP:-/tmp}/${name}_o3" "$tf"
+            UP_NUM_NO_BLAS=1 "${RUNNER_TEMP:-/tmp}/${name}_o3"
+            UP_BACKEND=embedded up build -O3 --fp-contract --no-cache -o "${RUNNER_TEMP:-/tmp}/${name}_o3_fma" "$tf"
+            UP_NUM_NO_BLAS=1 "${RUNNER_TEMP:-/tmp}/${name}_o3_fma"
+          done
 
       - name: Install Zig 0.13.0 for Linux 0-byte malloc leak wrapper & Alpine musl artifact
         if: matrix.coverage_gate
@@ -133,13 +139,15 @@ jobs:
           ln -sf "$HOME/.local/opt/zig-linux-x86_64-0.13.0/zig" "$HOME/.local/bin/zig"
           "$HOME/.local/bin/zig" version
 
-      - name: Strict 0-byte memory leak check (Linux)
+      - name: Strict 0-byte memory leak check across all test suites (Linux)
         if: matrix.coverage_gate
         working-directory: pkg
         shell: bash
         run: |
           set -euo pipefail
-          OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh tests/num_test.up
+          for tf in tests/*_test.up; do
+            OPT=0 UP_BIN="$HOME/.local/bin/up" UP_RUNTIME_DIR="$HOME/.local/share/up/runtime" UP_LEAK_STRICT=1 bash ../up/tests/check_leaks.sh "$tf"
+          done
 
       - name: Run full test suite with coverage gate (>= 95%) (macOS)
         if: runner.os == 'macOS'
@@ -159,7 +167,7 @@ jobs:
           & up.exe test --coverage --min-coverage 95 --no-cache tests/
           if ($LASTEXITCODE -ne 0) { throw "up.num test suite failed on Windows (exit $LASTEXITCODE)" }
 
-      - name: Build native musl up v0.4.1 compiler artifact for Alpine Linux CI
+      - name: Build native musl up v0.4.2 compiler artifact for Alpine Linux CI
         if: matrix.coverage_gate
         working-directory: up
         shell: bash
@@ -173,7 +181,7 @@ jobs:
 
       - name: Upload musl up artifact
         if: matrix.coverage_gate
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: up-musl-x86_64
           path: ${{ runner.temp }}/up-musl-art/up-musl
@@ -232,13 +240,13 @@ jobs:
           esac
 
       - name: Checkout up.num
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: pkg
 
       - name: Checkout up runtime (Alpine musl)
         if: matrix.musl
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: KennethanCeyer/up
           ref: main
@@ -246,7 +254,7 @@ jobs:
 
       - name: Download musl up compiler (Alpine)
         if: matrix.musl
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: up-musl-x86_64
           path: /tmp/up-musl-boot
@@ -272,10 +280,10 @@ jobs:
             chmod +x /tmp/up-musl-boot/up-musl
             cp -f /tmp/up-musl-boot/up-musl "$HOME/.local/bin/up"
           else
-            curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.1/install.sh | UP_VERSION=v0.4.1 sh
+            curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.4.2/install.sh | UP_VERSION=v0.4.2 sh
             VER_OUT="$(up version --verbose)"
             printf '%s\n' "$VER_OUT"
-            printf '%s\n' "$VER_OUT" | grep -q "up 0.4.1"
+            printf '%s\n' "$VER_OUT" | grep -q "up 0.4.2"
             if printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"; then
               export UP_BACKEND=embedded
             else

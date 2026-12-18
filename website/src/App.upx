@@ -193,6 +193,7 @@ export func App({ initialPath }) {
     }
 
     return <div className="app-shell">
+        <a href="#main-content" className="skip-to-content">Skip to main content</a>
         <SiteHeader
             brand={{ name: "up.num", badge: "v0.1", href: "/", logoNode: <BrandMark /> }}
             navItems={[
@@ -220,7 +221,7 @@ export func App({ initialPath }) {
             repoUrl="https://github.com/KennethanCeyer/up.num"
             repoTitle="GitHub: KennethanCeyer/up.num"
         />
-        <main className="app-main">{page}</main>
+        <main id="main-content" tabIndex={-1} className="app-main">{page}</main>
         <SiteFooter
             brandName="up.num"
             metaText="Apache-2.0 License."

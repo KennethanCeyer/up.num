@@ -3,7 +3,7 @@
 import math
 import c
 import os
-import NdArray from ndarray
+import NdArray, ndZeros, ndComputeSize, ndShapeStr from ndarray
 import ndTrimMemory from blas
 
 ## External FFTW3 16/32-byte SIMD-aligned heap allocator (fftw_malloc).
@@ -549,6 +549,7 @@ func ifft(spec: ComplexVec) -> ComplexVec {
 func rfft(x: NdArray) -> ComplexVec {
     flat = x.asContiguous()
     n = flat.size
+    if n == 0 { return ComplexVec(List<float>(), List<float>()) }
     if n >= 4 && fftIsPow2(n) { return fftRealPacked(flat.data, false) }
     full = fft(flat)
     half = full.len() / 2 + 1
@@ -567,6 +568,7 @@ func rfft(x: NdArray) -> ComplexVec {
 ## @param n Target real output signal length.
 ## @return Reconstructed 1D real NdArray of length n.
 func irfft(spec: ComplexVec, n: int) -> NdArray {
+    if n <= 0 { return ndZeros([0]) }
     re = listFill(n, 0.0)
     im = listFill(n, 0.0)
     m = spec.len()
@@ -909,10 +911,15 @@ func fftStagesPrecomp(re: List<float>, im: List<float>, n: int, twRe: List<float
 ## Example:
 ##   spec2d = fft2(ndOnes([16, 16]))
 func fft2(a: NdArray) -> ComplexMat {
-    if a.ndim() != 2 { throw Error("fft2 requires a 2D array") }
+    if a.ndim() != 2 {
+        throw Error("fft2 requires a 2D array, got shape " + ndShapeStr(a.shape))
+    }
     src = a.asContiguous()
     r = src.shape[0]
     c = src.shape[1]
+    if r == 0 || c == 0 {
+        return ComplexMat(r, c, ndZeros([r, c]), ndZeros([r, c]))
+    }
     if r >= 4 && c >= 4 && fftIsPow2(r) && fftIsPow2(c) {
         sd = src.data
         outRe = listFill(r * c, 0.0)
@@ -985,8 +992,8 @@ func fft2(a: NdArray) -> ComplexMat {
     rowRe = listFill(r * c, 0.0)
     rowIm = listFill(r * c, 0.0)
     zeroCol = listFill(c, 0.0)
+    inRe = listFill(c, 0.0)
     for i in range(r) {
-        inRe = listFill(c, 0.0)
         for j in range(c) { inRe[j] = src.data[i * c + j] }
         vec = if fftIsPow2(c) { fftRadix2(inRe, zeroCol, false) } else { dftDirect(inRe, zeroCol, false) }
         for j in range(c) {
@@ -996,9 +1003,9 @@ func fft2(a: NdArray) -> ComplexMat {
     }
     outRe = listFill(r * c, 0.0)
     outIm = listFill(r * c, 0.0)
+    colRe = listFill(r, 0.0)
+    colIm = listFill(r, 0.0)
     for j in range(c) {
-        colRe = listFill(r, 0.0)
-        colIm = listFill(r, 0.0)
         for i in range(r) {
             colRe[i] = rowRe[i * c + j]
             colIm[i] = rowIm[i * c + j]
@@ -1019,11 +1026,14 @@ func fft2(a: NdArray) -> ComplexMat {
 func ifft2(spec: ComplexMat) -> ComplexMat {
     r = spec.rows
     c = spec.cols
+    if r == 0 || c == 0 {
+        return ComplexMat(r, c, ndZeros([r, c]), ndZeros([r, c]))
+    }
     colOutRe = listFill(r * c, 0.0)
     colOutIm = listFill(r * c, 0.0)
+    colRe = listFill(r, 0.0)
+    colIm = listFill(r, 0.0)
     for j in range(c) {
-        colRe = listFill(r, 0.0)
-        colIm = listFill(r, 0.0)
         for i in range(r) {
             colRe[i] = spec.re.data[i * c + j]
             colIm[i] = spec.im.data[i * c + j]
@@ -1036,9 +1046,9 @@ func ifft2(spec: ComplexMat) -> ComplexMat {
     }
     outRe = listFill(r * c, 0.0)
     outIm = listFill(r * c, 0.0)
+    rowRe = listFill(c, 0.0)
+    rowIm = listFill(c, 0.0)
     for i in range(r) {
-        rowRe = listFill(c, 0.0)
-        rowIm = listFill(c, 0.0)
         for j in range(c) {
             rowRe[j] = colOutRe[i * c + j]
             rowIm[j] = colOutIm[i * c + j]
@@ -1135,8 +1145,9 @@ func irfft2(spec: ComplexMat, origCols: int = -1) -> NdArray {
 ## @param a Input real NdArray of any rank >= 1.
 ## @return ComplexVec containing flat row-major complex N-D spectrum of length a.size.
 func fftn(a: NdArray) -> ComplexVec {
-    src = a.toContiguous()
+    src = a.asContiguous()
     n = src.size
+    if n == 0 { return ComplexVec(List<float>(), List<float>()) }
     nd = src.ndim()
     re = src.data.clone()
     im = listFill(n, 0.0)
@@ -1147,17 +1158,18 @@ func fftn(a: NdArray) -> ComplexVec {
         st = strides[ax]
         outerStride = dim * st
         blocks = n / outerStride
+        lineRe = listFill(dim, 0.0)
+        lineIm = listFill(dim, 0.0)
+        isP2 = fftIsPow2(dim)
         for b in range(blocks) {
             base = b * outerStride
             for inner in range(st) {
-                lineRe = listFill(dim, 0.0)
-                lineIm = listFill(dim, 0.0)
                 for k in range(dim) {
                     idx = base + k * st + inner
                     lineRe[k] = re[idx]
                     lineIm[k] = im[idx]
                 }
-                vec = if fftIsPow2(dim) { fftRadix2(lineRe, lineIm, false) } else { dftDirect(lineRe, lineIm, false) }
+                vec = if isP2 { fftRadix2(lineRe, lineIm, false) } else { dftDirect(lineRe, lineIm, false) }
                 for k in range(dim) {
                     idx = base + k * st + inner
                     re[idx] = vec.re[k]
@@ -1176,6 +1188,11 @@ func fftn(a: NdArray) -> ComplexVec {
 ## @return Reconstructed ComplexVec in row-major order.
 func ifftn(spec: ComplexVec, shape: List<int>) -> ComplexVec {
     n = spec.len()
+    expected = ndComputeSize(shape)
+    if expected != n {
+        throw Error("ifftn shape mismatch: shape " + ndShapeStr(shape) + " requires " + str(expected) + " elements, got spectrum length " + str(n))
+    }
+    if n == 0 { return ComplexVec(List<float>(), List<float>()) }
     nd = len(shape)
     re = spec.re.clone()
     im = spec.im.clone()
@@ -1193,17 +1210,18 @@ func ifftn(spec: ComplexVec, shape: List<int>) -> ComplexVec {
         st = strides[ax]
         outerStride = dim * st
         blocks = n / outerStride
+        lineRe = listFill(dim, 0.0)
+        lineIm = listFill(dim, 0.0)
+        isP2 = fftIsPow2(dim)
         for b in range(blocks) {
             base = b * outerStride
             for inner in range(st) {
-                lineRe = listFill(dim, 0.0)
-                lineIm = listFill(dim, 0.0)
                 for k in range(dim) {
                     idx = base + k * st + inner
                     lineRe[k] = re[idx]
                     lineIm[k] = im[idx]
                 }
-                vec = if fftIsPow2(dim) { fftRadix2(lineRe, lineIm, true) } else { dftDirect(lineRe, lineIm, true) }
+                vec = if isP2 { fftRadix2(lineRe, lineIm, true) } else { dftDirect(lineRe, lineIm, true) }
                 for k in range(dim) {
                     idx = base + k * st + inner
                     re[idx] = vec.re[k]
@@ -1306,20 +1324,25 @@ func fftRowStripPtr(inPtr: Ptr, outRePtr: Ptr, outImPtr: Ptr, r0: int, r1: int, 
 ## @param workers Number of parallel upflow workers (default 4).
 ## @return ComplexMat of shape [batch, n] holding per-row spectra.
 func fftBatchParallel(mat: NdArray, workers: int = 4) -> ComplexMat {
-    if mat.ndim() != 2 { throw Error("fftBatchParallel requires a 2D [batch, n] array") }
-    src = mat.toContiguous()
+    if mat.ndim() != 2 {
+        throw Error("fftBatchParallel requires a 2D [batch, n] array, got shape " + ndShapeStr(mat.shape))
+    }
+    src = mat.asContiguous()
     rows = src.shape[0]
     cols = src.shape[1]
+    if rows == 0 || cols == 0 {
+        return ComplexMat(rows, cols, ndZeros([rows, cols]), ndZeros([rows, cols]))
+    }
     w = workers
     if w > rows { w = rows }
     if w <= 1 || rows < 4 {
         outRe = listFill(rows * cols, 0.0)
         outIm = listFill(rows * cols, 0.0)
         isP2 = fftIsPow2(cols)
+        rowRe = listFill(cols, 0.0)
+        rowIm = listFill(cols, 0.0)
         for i in range(rows) {
-            rowRe = listFill(cols, 0.0)
-            rowIm = listFill(cols, 0.0)
-            for j in range(cols) { rowRe[j] = src.data[i * cols + j] }
+            for j in range(cols) { rowRe[j] = src.data[i * cols + j]; rowIm[j] = 0.0 }
             vec = if isP2 { fftRadix2(rowRe, rowIm, false) } else { dftDirect(rowRe, rowIm, false) }
             for j in range(cols) {
                 outRe[i * cols + j] = vec.re[j]
@@ -1706,7 +1729,9 @@ class FftPlan {
     ## @param outIm Pre-allocated imaginary output buffer of length >= n.
     func forwardInto(x: NdArray, outRe: List<float>, outIm: List<float>) {
         flat = x.asContiguous()
-        if flat.size != this.n { throw Error("FftPlan.forwardInto length mismatch") }
+        if flat.size != this.n {
+            throw Error("FftPlan.forwardInto length mismatch: expected " + str(this.n) + ", got shape " + ndShapeStr(x.shape) + " (size " + str(flat.size) + ")")
+        }
         n = this.n
         half = this.half
         pRe = outRe.cPtr(); pIm = outIm.cPtr()
@@ -1771,7 +1796,9 @@ class FftPlan {
     ## @param outIm Pre-allocated imaginary output buffer of length >= n/2 + 1.
     func rfftInto(x: NdArray, outRe: List<float>, outIm: List<float>) {
         flat = x.asContiguous()
-        if flat.size != this.n { throw Error("FftPlan.rfftInto length mismatch") }
+        if flat.size != this.n {
+            throw Error("FftPlan.rfftInto length mismatch: expected " + str(this.n) + ", got shape " + ndShapeStr(x.shape) + " (size " + str(flat.size) + ")")
+        }
         n = this.n
         half = this.half
         m = half + 1
@@ -1933,7 +1960,7 @@ class Fft2Plan {
     ## @param outIm Pre-allocated row-major imaginary output buffer of length >= rows * cols.
     func forwardInto(a: NdArray, outRe: List<float>, outIm: List<float>) {
         if a.ndim() != 2 || a.shape[0] != this.rows || a.shape[1] != this.cols {
-            throw Error("Fft2Plan.forwardInto shape mismatch")
+            throw Error("Fft2Plan.forwardInto shape mismatch: expected [" + str(this.rows) + ", " + str(this.cols) + "], got " + ndShapeStr(a.shape))
         }
         src = a.asContiguous()
         r = this.rows; col = this.cols; n = r * col
