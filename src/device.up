@@ -5,7 +5,7 @@ import os
 import json
 import reflect
 import NdArray, ndZeros, ndShapesEqual from ndarray
-import ndAdd, ndSub, ndMul, ndRelu, ndSum from ops
+import ndAbs, ndAdd, ndClip, ndSub, ndMul, ndRelu, ndSum from ops
 import blasIsAvailable, blasBackend, blasMatmul from blas
 import ndMatmul, ndGemmStripPtr, ndDot from linalg
 
@@ -25,6 +25,38 @@ func extCfRelease(obj: Ptr) -> nil
 @c.extern(lib = "up_num_cuda", sym = "cudaGetDeviceCount")
 func extCudaGetDeviceCount(countPtr: Ptr) -> int32
 
+## External NVIDIA CUDA runtime device allocation (cudaMalloc).
+@c.extern(lib = "up_num_cuda", sym = "cudaMalloc")
+func extCudaMalloc(devPtrPtr: Ptr, bytes: int64) -> int32
+
+## External NVIDIA CUDA runtime host/device memory transfer (cudaMemcpy).
+@c.extern(lib = "up_num_cuda", sym = "cudaMemcpy")
+func extCudaMemcpy(dst: Ptr, src: Ptr, bytes: int64, kind: int32) -> int32
+
+## External NVIDIA CUDA runtime device deallocation (cudaFree).
+@c.extern(lib = "up_num_cuda", sym = "cudaFree")
+func extCudaFree(devPtr: Ptr) -> int32
+
+## External NVIDIA CUDA driver API initialization (cuInit).
+@c.extern(lib = "up_num_cuda_drv", sym = "cuInit")
+func extCuInit(flags: int32) -> int32
+
+## External NVIDIA CUDA driver API device count query (cuDeviceGetCount).
+@c.extern(lib = "up_num_cuda_drv", sym = "cuDeviceGetCount")
+func extCuDeviceGetCount(countPtr: Ptr) -> int32
+
+## External NVIDIA cuBLAS handle creation (cublasCreate_v2).
+@c.extern(lib = "up_num_cublas", sym = "cublasCreate_v2")
+func extCublasCreate(handlePtr: Ptr) -> int32
+
+## External NVIDIA cuBLAS handle destruction (cublasDestroy_v2).
+@c.extern(lib = "up_num_cublas", sym = "cublasDestroy_v2")
+func extCublasDestroy(handle: Ptr) -> int32
+
+## External NVIDIA cuBLAS double-precision GEMM (cublasDgemm_v2).
+@c.extern(lib = "up_num_cublas", sym = "cublasDgemm_v2")
+func extCublasDgemm(handle: Ptr, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: Ptr, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: Ptr, cBuf: Ptr, ldc: int32) -> int32
+
 ## External Apple Accelerate single-precision GEMM (cblas_sgemm) for AMX FP32 acceleration.
 @c.extern(lib = "up_num_accel", sym = "cblas_sgemm")
 func extAccelSgemm(order: int32, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: float32, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: float32, cBuf: Ptr, ldc: int32) -> nil
@@ -36,6 +68,14 @@ func extVdspSumD(a: Ptr, stride: int64, out: Ptr, n: int64) -> nil
 ## External Apple Accelerate double-precision dot product (vDSP_dotprD).
 @c.extern(lib = "up_num_accel", sym = "vDSP_dotprD")
 func extVdspDotD(a: Ptr, sa: int64, b: Ptr, sb: int64, out: Ptr, n: int64) -> nil
+
+## External Apple Accelerate double-precision elementwise absolute value (vDSP_vabsD).
+@c.extern(lib = "up_num_accel", sym = "vDSP_vabsD")
+func extVdspAbsD(a: Ptr, sa: int64, out: Ptr, so: int64, n: int64) -> nil
+
+## External Apple Accelerate double-precision elementwise clamp (vDSP_vclipD).
+@c.extern(lib = "up_num_accel", sym = "vDSP_vclipD")
+func extVdspClipD(a: Ptr, sa: int64, loPtr: Ptr, hiPtr: Ptr, out: Ptr, so: int64, n: int64) -> nil
 
 ## Parsed metadata from a @device("...") compile-time annotation discovered via reflect.
 class DeviceSpec {
@@ -164,6 +204,24 @@ class DeviceContext {
         this.scalar = deviceSum(this.a, this.resolved)
         return this.scalar
     }
+
+    ## Compute elementwise absolute value of ctx.a on the context's resolved backend and store in ctx.out.
+    ##
+    ## @return Non-negative NdArray.
+    func abs() -> NdArray {
+        this.out = deviceAbs(this.a, this.resolved)
+        return this.out
+    }
+
+    ## Clamp elements of ctx.a to [lo, hi] on the context's resolved backend and store in ctx.out.
+    ##
+    ## @param lo Minimum allowed value.
+    ## @param hi Maximum allowed value.
+    ## @return Clamped NdArray.
+    func clip(lo: float, hi: float) -> NdArray {
+        this.out = deviceClip(this.a, lo, hi, this.resolved)
+        return this.out
+    }
 }
 
 ## Normalize a user-provided device name or alias into a canonical lowercase identifier.
@@ -235,7 +293,7 @@ func deviceHasAccelerate() -> bool {
     if v != 0 { return v == 2 }
     if os.env("UP_NUM_NO_ACCEL") == "1" { c.setGlobal(221, c.null().offset(1)); return false }
     fw = "@reg:up_num_accel=/System/Library/Frameworks/Accelerate.framework/Accelerate"
-    ok = c.hasSym(fw, "cblas_sgemm") && c.hasSym(fw, "vDSP_sveD") && c.hasSym(fw, "vDSP_dotprD")
+    ok = c.hasSym(fw, "cblas_sgemm") && c.hasSym(fw, "vDSP_sveD") && c.hasSym(fw, "vDSP_dotprD") && c.hasSym(fw, "vDSP_vabsD") && c.hasSym(fw, "vDSP_vclipD")
     c.setGlobal(221, c.null().offset(if ok { 2 } else { 1 }))
     return ok
 }
@@ -259,23 +317,48 @@ func deviceHasMps() -> bool {
     return ok
 }
 
-## Probe and cache availability of an NVIDIA CUDA GPU runtime at runtime.
+## Probe and cache availability of an NVIDIA CUDA GPU via CUDA Runtime or Driver API (nvcuda / libcuda).
 ##
-## @return True when libcudart reports at least one active CUDA device.
+## @return True when CUDA runtime or NVIDIA driver reports at least one active CUDA device.
 func deviceHasCuda() -> bool {
     v = c.getGlobal(223).addr()
-    if v != 0 { return v == 2 }
+    if v != 0 { return v >= 2 }
     if os.env("UP_NUM_NO_CUDA") == "1" { c.setGlobal(223, c.null().offset(1)); return false }
-    ok = false
-    cands = ["libcudart.so.12", "libcudart.so", "cudart64_12.dll", "cudart64_110.dll"]
+    mode = 1
+    cands = ["libcudart.so.13", "libcudart.so.12", "libcudart.so", "cudart64_13.dll", "cudart64_12.dll", "cudart64_120.dll", "cudart64_110.dll"]
     for i in range(len(cands)) {
         if c.hasSym("@reg:up_num_cuda=" + cands[i], "cudaGetDeviceCount") {
-            cnt = listFill(2, 0)
-            if extCudaGetDeviceCount(cnt.cPtr()) == 0 && cnt.cPtr().readI32(0) > 0 { ok = true }
+            cnt = listFill(2, 0); if extCudaGetDeviceCount(cnt.cPtr()) == 0 && cnt.cPtr().readI32(0) > 0 { mode = 3 }
             break
         }
     }
-    c.setGlobal(223, c.null().offset(if ok { 2 } else { 1 }))
+    if mode == 1 {
+        drvs = ["libcuda.so.1", "libcuda.so", "nvcuda.dll"]
+        for i in range(len(drvs)) {
+            if c.hasSym("@reg:up_num_cuda_drv=" + drvs[i], "cuInit") && c.hasSym("up_num_cuda_drv", "cuDeviceGetCount") {
+                cnt = listFill(2, 0); if extCuInit(0) == 0 && extCuDeviceGetCount(cnt.cPtr()) == 0 && cnt.cPtr().readI32(0) > 0 { mode = 2 }
+                break
+            }
+        }
+    }
+    c.setGlobal(223, c.null().offset(mode))
+    return mode >= 2
+}
+
+## Probe and cache availability of NVIDIA cuBLAS GPU GEMM (cublasDgemm_v2 + CUDA runtime memory APIs).
+##
+## @return True when cuBLAS GPU matrix multiplication can be invoked on this host.
+func deviceHasCublas() -> bool {
+    v = c.getGlobal(227).addr()
+    if v != 0 { return v == 2 }
+    ok = false
+    if deviceHasCuda() && c.getGlobal(223).addr() == 3 && c.hasSym("up_num_cuda", "cudaMalloc") && c.hasSym("up_num_cuda", "cudaMemcpy") && c.hasSym("up_num_cuda", "cudaFree") {
+        cands = ["libcublas.so.13", "libcublas.so.12", "libcublas.so", "cublas64_13.dll", "cublas64_12.dll", "cublas64_120.dll", "cublas64_110.dll"]
+        for i in range(len(cands)) {
+            if c.hasSym("@reg:up_num_cublas=" + cands[i], "cublasDgemm_v2") && c.hasSym("up_num_cublas", "cublasCreate_v2") && c.hasSym("up_num_cublas", "cublasDestroy_v2") { ok = true; break }
+        }
+    }
+    c.setGlobal(227, c.null().offset(if ok { 2 } else { 1 }))
     return ok
 }
 
@@ -312,9 +395,11 @@ func deviceHasNpu() -> bool {
     return ok
 }
 
-## Reset cached hardware device probe results and active device selection.
+## Reset cached hardware device probe results, active device selection, and any cached GPU cuBLAS handle.
 func deviceReset() {
-    for slot in range(220, 228) { c.setGlobal(slot, c.null()) }
+    h = c.getGlobal(228)
+    if !h.isNull() && c.getGlobal(227).addr() == 2 { _ = extCublasDestroy(h) }
+    for slot in range(220, 229) { c.setGlobal(slot, c.null()) }
 }
 
 ## Return true if the requested hardware device backend is natively available on this host.
@@ -518,9 +603,55 @@ func deviceMatmul(a: NdArray, b: NdArray, device: str = "", precision: str = "fp
             for i in range(m * n) { po.writeF64(i * 8, pfc.readF32(i * 4)) }
             return NdArray([m, n], out)
         }
+        if res == "cuda" && deviceHasCublas() && m * k * n >= 262144 {
+            aa = a.asContiguous(); bb = b.asContiguous(); out = listFill(m * n, 0.0)
+            h = c.getGlobal(228); if h.isNull() { hs = listFill(2, 0); if extCublasCreate(hs.cPtr()) == 0 { h = hs.cPtr().readPtr(0); c.setGlobal(228, h) } }
+            if !h.isNull() {
+                dp = listFill(4, 0); p = dp.cPtr(); ba = m * k * 8; bb2 = k * n * 8; bc = m * n * 8
+                ok = extCudaMalloc(p, ba) == 0 && extCudaMalloc(p.offset(8), bb2) == 0 && extCudaMalloc(p.offset(16), bc) == 0
+                dA = p.readPtr(0); dB = p.readPtr(8); dC = p.readPtr(16)
+                if ok {
+                    ab = [1.0, 0.0]; ok = extCudaMemcpy(dA, aa.data.cPtr(), ba, 1) == 0 && extCudaMemcpy(dB, bb.data.cPtr(), bb2, 1) == 0 && extCublasDgemm(h, 0, 0, n, m, k, ab.cPtr(), dB, n, dA, k, ab.cPtr().offset(8), dC, n) == 0 && extCudaMemcpy(out.cPtr(), dC, bc, 2) == 0
+                }
+                if !dA.isNull() { _ = extCudaFree(dA) }; if !dB.isNull() { _ = extCudaFree(dB) }; if !dC.isNull() { _ = extCudaFree(dC) }
+                if ok { return NdArray([m, n], out) }
+            }
+        }
         if m * k * n >= 32768 && blasIsAvailable() { return blasMatmul(a.asContiguous(), b.asContiguous()) }
     }
     return ndMatmul(a, b)
+}
+
+## Compute elementwise absolute value |x| using the requested hardware backend (Apple vDSP_vabsD or accel_simd).
+##
+## @param a Input NdArray.
+## @param device Optional target device (defaults to deviceCurrent()).
+## @return Non-negative NdArray.
+func deviceAbs(a: NdArray, device: str = "") -> NdArray {
+    req = if device == "" { deviceCurrent() } else { deviceNormalize(device) }
+    res = deviceResolve(req)
+    aa = a.asContiguous()
+    if (res == "accelerate" || res == "mps") && deviceHasAccelerate() && aa.size >= 4096 {
+        out = listFill(aa.size, 0.0); extVdspAbsD(aa.data.cPtr(), 1, out.cPtr(), 1, aa.size); return NdArray(aa.shape, out)
+    }
+    return ndAbs(aa)
+}
+
+## Clamp every element into [lo, hi] using the requested hardware backend (Apple vDSP_vclipD or accel_simd).
+##
+## @param a Input NdArray.
+## @param lo Minimum allowed value.
+## @param hi Maximum allowed value.
+## @param device Optional target device (defaults to deviceCurrent()).
+## @return Clamped NdArray.
+func deviceClip(a: NdArray, lo: float, hi: float, device: str = "") -> NdArray {
+    req = if device == "" { deviceCurrent() } else { deviceNormalize(device) }
+    res = deviceResolve(req)
+    aa = a.asContiguous()
+    if (res == "accelerate" || res == "mps") && deviceHasAccelerate() && aa.size >= 4096 {
+        out = listFill(aa.size, 0.0); bnd = [lo, hi]; extVdspClipD(aa.data.cPtr(), 1, bnd.cPtr(), bnd.cPtr().offset(8), out.cPtr(), 1, aa.size); return NdArray(aa.shape, out)
+    }
+    return ndClip(aa, lo, hi)
 }
 
 ## Compute inner product sum(a_i * b_i) using the requested hardware backend (Apple vDSP, CBLAS, or accel_simd).
@@ -625,6 +756,18 @@ class DeviceArray {
     ##
     ## @return New DeviceArray after ReLU.
     func relu() -> DeviceArray => DeviceArray(ndRelu(this.arr), this.requestedDevice, this.precision)
+
+    ## Compute elementwise absolute value |x| on the bound device (uses Apple vDSP_vabsD on macOS).
+    ##
+    ## @return New DeviceArray holding absolute values.
+    func abs() -> DeviceArray => DeviceArray(deviceAbs(this.arr, this.requestedDevice), this.requestedDevice, this.precision)
+
+    ## Clamp elements into [lo, hi] on the bound device (uses Apple vDSP_vclipD on macOS).
+    ##
+    ## @param lo Minimum allowed value.
+    ## @param hi Maximum allowed value.
+    ## @return New DeviceArray holding clamped values.
+    func clip(lo: float, hi: float) -> DeviceArray => DeviceArray(deviceClip(this.arr, lo, hi, this.requestedDevice), this.requestedDevice, this.precision)
 
     ## Compute dot product with other on the bound device.
     ##

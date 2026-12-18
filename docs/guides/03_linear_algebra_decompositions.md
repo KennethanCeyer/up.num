@@ -98,7 +98,7 @@ func main() {
     y = [1.0, 2.25, 4.0, 6.25, 9.0].toNdArray() # exact: 1 + 2x + x^2
     coef = v.lstsq(y)
     qr = v.qr()
-    orthErr = qr.q.T().matmul(qr.q).sub(ndEye(5)).norm()
+    orthErr = qr.q.transpose().matmul(qr.q).sub(ndEye(5)).norm()
     print("coeffs:", coef.toStr(), "Q orthogonality err:", formatFloat(orthErr, 10))
 }
 ```

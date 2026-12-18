@@ -31,7 +31,7 @@
 | `np.meshgrid`, `np.mgrid` | `ndMeshgrid`, `ndMgrid` (`Meshgrid2D`) | Parity |
 | `a[start:stop:step]` (N-D + negative) | `a.sliceAxis(axis, start, stop, step)`, `a.sliceND(starts, stops, steps)` | Parity |
 | `np.reshape`, `np.ravel` / `flatten` | `a.reshape`, `a.flatten` | Parity |
-| `np.transpose`, `np.swapaxes`, `np.moveaxis` | `a.transpose2D`, `a.permute`, `a.swapaxes`, `a.moveaxis` | Parity |
+| `np.transpose`, `np.swapaxes`, `np.moveaxis` | `a.transpose`, `a.transpose2D`, `a.permute`, `a.swapaxes`, `a.moveaxis` | Parity |
 | `np.expand_dims`, `np.squeeze(axis=...)` | `a.expandDims(axis)`, `a.squeeze()`, `a.squeezeAxis(axis)` | Parity |
 | `np.concatenate`, `np.stack`, `np.vstack`, `np.hstack`, `np.dstack`, `np.column_stack` | `ndConcat`, `ndStack`, `ndVstack`, `ndHstack`, `ndDstack`, `ndColumnStack` | Parity |
 | `np.split`, `np.array_split`, `np.hsplit`, `np.vsplit` | `ndSplit`, `ndArraySplit`, `ndHsplit`, `ndVsplit` | Parity |

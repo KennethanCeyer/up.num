@@ -338,7 +338,7 @@ class NdArray {
     ## Reverse all axes of this array (matrix transpose for 2D arrays).
     ##
     ## @return Transposed NdArray.
-    func T() -> NdArray {
+    func transpose() -> NdArray {
         if len(this.shape) == 1 { return this.clone() }
         if len(this.shape) == 2 { return this.transpose2D() }
         nd = len(this.shape)

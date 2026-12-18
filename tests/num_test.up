@@ -4,7 +4,7 @@ import c
 import file
 import os
 import math
-import { CgWorkspace, CsrMatrix, DeviceArray, DeviceContext, DeviceInfo, DeviceSpec, Fft2Plan, FftPlan, LinalgWorkspace, NUM_PI, NdArray, NumRng, betainc, blasBackend, blasCholeskyInto, blasDot, blasEighInto, blasHasDot, blasHasEigh, blasHasLevel3, blasHasQr, blasHasSvd, blasIsAvailable, blasProbeLapackFlags, blasQrInto, blasResetProbe, blasSolveInto, blasSvdInto, blasTransposePtr, blasZeroF64, chi2Cdf, chi2GoodnessOfFit, chi2Pdf, cholesky, choleskyBlockedInto, choleskyInto, cooFromTriplets, correlate1d, csrCgSolve, csrCgSolveInto, csrFromDense, csvLoad, csvSave, cubicSplineFit, defaultRng, deviceAnnotations, deviceAvailable, deviceCurrent, deviceDot, deviceForTarget, deviceFromCode, deviceHasAccelerate, deviceHasCuda, deviceHasMps, deviceHasNpu, deviceHasRocm, deviceHasTpu, deviceInfo, deviceList, deviceMatmul, deviceNormalize, deviceReset, deviceResolve, deviceRun, deviceSet, deviceSum, deviceToCode, dftDirect, eigh, eighInto, exponCdf, exponPdf, exponPpf, fft, fft2, fftBatchParallel, fftFreq, fftNextPow2, fftShift, fftUnpackR2C1D, fftUnpackR2C2D, fftn, fftwBackend, fftwIsAvailable, fftwResetProbe, gammainc, ifft, ifft2, ifftn, ifftshift, interp1dCubic, interp1dLinear, irfft, irfft2, lgamma, linalgCond, linalgDet, linalgInv, linalgLstsq, linalgMatrixRank, linalgNorm, linalgNormFrob, linalgPinv, linalgSolve, linalgSolveInto, linalgTrace, loadtxt, luSolveBlockedInto, minimizeBfgs, minimizeBrent, minimizeCg, minimizeGradDescent, minimizeNelderMead, ndAbs, ndAdd, ndAddScalar, ndAll, ndAllClose, ndAny, ndArange, ndArgmax, ndArgmin, ndArgpartition, ndArgsort, ndArgwhere, ndArraySplit, ndAverage, ndBincount, ndBmm, ndBroadcastArrays, ndBroadcastTo, ndCeil, ndChoose, ndClip, ndColumnStack, ndConvolve1D, ndCorrcoef, ndCorrcoefMatrix, ndCorrelate1D, ndCos, ndCosh, ndCovMatrix, ndCumprod, ndCumsum, ndDiag, ndDiff, ndDiffN, ndDigitize, ndDiv, ndDivScalar, ndDot, ndDstack, ndEdiff1d, ndEinsum, ndEq, ndErf, ndExp, ndEye, ndFlatnonzero, ndFloor, ndFma, ndFrom2D, ndFull, ndFullLike, ndGe, ndGradient, ndGt, ndHistogram, ndHistogram2d, ndHsplit, ndHstack, ndIdentity, ndInner, ndInterp, ndIntersect1d, ndIsfinite, ndIsin, ndIsinf, ndIsnan, ndJacobian, ndKron, ndKurtosis, ndLe, ndLinspace, ndLog, ndLog10, ndLog2, ndLogspace, ndLt, ndMaskSelect, ndMat, ndMatmul, ndMatmulInto, ndMatmulPar, ndMatvec, ndMax, ndMean, ndMeanAxis, ndMedian, ndMeshgrid, ndMgrid, ndMin, ndMul, ndMulScalar, ndMultiDot, ndNanToNum, ndNanmax, ndNanmean, ndNanmedian, ndNanmin, ndNanstd, ndNansum, ndNanvar, ndNeg, ndNonzero, ndOnes, ndOnesLike, ndOuter, ndPad1D, ndPad2D, ndPartition, ndPercentile, ndPow, ndPowScalar, ndProd, ndPut, ndRound, ndSearchsorted, ndSelect, ndSetdiff1d, ndSign, ndSin, ndSinh, ndSkew, ndSoftplus, ndSort, ndSplit, ndSqrt, ndStack, ndStd, ndSub, ndSubScalar, ndSum, ndSumAxis, ndTake, ndTan, ndTanh, ndTensordot, ndTile, ndTri, ndTrimMemory, ndUnion1d, ndUnique, ndUniqueCounts, ndVar, ndVdot, ndVec, ndVsplit, ndVstack, ndWhere, ndZeros, ndZerosLike, ndZscore, normCdf, normPdf, normPpf, npyLoad, npySave, npzLoad, npzSave, odeRk4, odeRk45, odeRk4System, pcgRng, polyder, polyfit, polyint, polyroots, polyval, powerIteration, qrBlockedInto, qrDecomp, qrDecompInto, quadAdaptive, rfft, rfft2, rfftPower, rfftfreq, rootBisect, rootBrentq, rootNewton, savetxt, simpson, spearmanr, svd, svdInto, tCdf, tPdf, toNdArray, trapezoid, trapz, ttest1Samp, ttestInd, upNumVersion, watchArray, watchValue, welchPsd, windowBlackman, windowHamming, windowHann } from mod
+import { CgWorkspace, CsrMatrix, DeviceArray, DeviceContext, DeviceInfo, DeviceSpec, Fft2Plan, FftPlan, LinalgWorkspace, NUM_PI, NdArray, NumRng, betainc, blasBackend, blasCholeskyInto, blasDot, blasEighInto, blasHasDot, blasHasEigh, blasHasLevel3, blasHasQr, blasHasSvd, blasIsAvailable, blasProbeLapackFlags, blasQrInto, blasResetProbe, blasSolveInto, blasSvdInto, blasTransposePtr, blasZeroF64, chi2Cdf, chi2GoodnessOfFit, chi2Pdf, cholesky, choleskyBlockedInto, choleskyInto, cooFromTriplets, correlate1d, csrCgSolve, csrCgSolveInto, csrFromDense, csvLoad, csvSave, cubicSplineFit, defaultRng, deviceAbs, deviceAnnotations, deviceAvailable, deviceClip, deviceCurrent, deviceDot, deviceForTarget, deviceFromCode, deviceHasAccelerate, deviceHasCublas, deviceHasCuda, deviceHasMps, deviceHasNpu, deviceHasRocm, deviceHasTpu, deviceInfo, deviceList, deviceMatmul, deviceNormalize, deviceReset, deviceResolve, deviceRun, deviceSet, deviceSum, deviceToCode, dftDirect, eigh, eighInto, exponCdf, exponPdf, exponPpf, fft, fft2, fftBatchParallel, fftFreq, fftNextPow2, fftShift, fftUnpackR2C1D, fftUnpackR2C2D, fftn, fftwBackend, fftwIsAvailable, fftwResetProbe, gammainc, ifft, ifft2, ifftn, ifftshift, interp1dCubic, interp1dLinear, irfft, irfft2, lgamma, linalgCond, linalgDet, linalgInv, linalgLstsq, linalgMatrixRank, linalgNorm, linalgNormFrob, linalgPinv, linalgSolve, linalgSolveInto, linalgTrace, loadtxt, luSolveBlockedInto, minimizeBfgs, minimizeBrent, minimizeCg, minimizeGradDescent, minimizeNelderMead, ndAbs, ndAdd, ndAddScalar, ndAll, ndAllClose, ndAny, ndArange, ndArgmax, ndArgmin, ndArgpartition, ndArgsort, ndArgwhere, ndArraySplit, ndAverage, ndBincount, ndBmm, ndBroadcastArrays, ndBroadcastTo, ndCeil, ndChoose, ndClip, ndColumnStack, ndConvolve1D, ndCorrcoef, ndCorrcoefMatrix, ndCorrelate1D, ndCos, ndCosh, ndCovMatrix, ndCumprod, ndCumsum, ndDiag, ndDiff, ndDiffN, ndDigitize, ndDiv, ndDivScalar, ndDot, ndDstack, ndEdiff1d, ndEinsum, ndEq, ndErf, ndExp, ndEye, ndFlatnonzero, ndFloor, ndFma, ndFrom2D, ndFull, ndFullLike, ndGe, ndGradient, ndGt, ndHistogram, ndHistogram2d, ndHsplit, ndHstack, ndIdentity, ndInner, ndInterp, ndIntersect1d, ndIsfinite, ndIsin, ndIsinf, ndIsnan, ndJacobian, ndKron, ndKurtosis, ndLe, ndLinspace, ndLog, ndLog10, ndLog2, ndLogspace, ndLt, ndMaskSelect, ndMat, ndMatmul, ndMatmulInto, ndMatmulPar, ndMatvec, ndMax, ndMean, ndMeanAxis, ndMedian, ndMeshgrid, ndMgrid, ndMin, ndMul, ndMulScalar, ndMultiDot, ndNanToNum, ndNanmax, ndNanmean, ndNanmedian, ndNanmin, ndNanstd, ndNansum, ndNanvar, ndNeg, ndNonzero, ndOnes, ndOnesLike, ndOuter, ndPad1D, ndPad2D, ndPartition, ndPercentile, ndPow, ndPowScalar, ndProd, ndPut, ndRound, ndSearchsorted, ndSelect, ndSetdiff1d, ndSign, ndSin, ndSinh, ndSkew, ndSoftplus, ndSort, ndSplit, ndSqrt, ndStack, ndStd, ndSub, ndSubScalar, ndSum, ndSumAxis, ndTake, ndTan, ndTanh, ndTensordot, ndTile, ndTri, ndTrimMemory, ndUnion1d, ndUnique, ndUniqueCounts, ndVar, ndVdot, ndVec, ndVsplit, ndVstack, ndWhere, ndZeros, ndZerosLike, ndZscore, normCdf, normPdf, normPpf, npyLoad, npySave, npzLoad, npzSave, odeRk4, odeRk45, odeRk4System, pcgRng, polyder, polyfit, polyint, polyroots, polyval, powerIteration, qrBlockedInto, qrDecomp, qrDecompInto, quadAdaptive, rfft, rfft2, rfftPower, rfftfreq, rootBisect, rootBrentq, rootNewton, savetxt, simpson, spearmanr, svd, svdInto, tCdf, tPdf, toNdArray, trapezoid, trapz, ttest1Samp, ttestInd, upNumVersion, watchArray, watchValue, welchPsd, windowBlackman, windowHamming, windowHann } from mod
 
 @device("mps")
 func testMpsMatmulKernel(ctx: DeviceContext) {
@@ -109,14 +109,14 @@ test "up.num: ndarray creation, views, reshaping, slicing, broadcast, concat, st
     assertEq(ndVec([1.0, 2.0]).unsqueeze(0).shape[0], 1)
     assertEq(ndVec([1.0, 2.0]).unsqueeze(-1).shape[1], 1)
 
-    mt = m.T()
+    mt = m.transpose()
     assertEq(mt.rows(), 3)
     assertEq(mt.cols(), 2)
     assertNear(mt.get2(2, 1), 9.0, 1e-9)
-    assertEq(ndVec([1.0, 2.0]).T().size, 2)
+    assertEq(ndVec([1.0, 2.0]).transpose().size, 2)
 
     t3 = ndArange(0.0, 24.0, 1.0).reshape([2, 3, 4])
-    t3p = t3.T()
+    t3p = t3.transpose()
     assertEq(t3p.shape[0], 4)
     assertEq(t3p.shape[2], 2)
     sl = m.sliceAxis0(1, 2)
@@ -259,25 +259,25 @@ test "up.num: linear algebra GEMM, parallel GEMM, BMM, LU, Cholesky, QR, Eigh, S
     # Cholesky on SPD matrix
     spd = ndMat(3, 3, [4.0, 12.0, -16.0, 12.0, 37.0, -43.0, -16.0, -43.0, 98.0])
     l = cholesky(spd)
-    assertTrue(ndAllClose(ndMatmul(l, l.T()), spd, 1e-9, 1e-9))
+    assertTrue(ndAllClose(ndMatmul(l, l.transpose()), spd, 1e-9, 1e-9))
 
     # QR & lstsq
     qr = qrDecomp(sq)
     assertTrue(ndAllClose(ndMatmul(qr.q, qr.r), sq, 1e-9, 1e-9))
-    assertTrue(ndAllClose(ndMatmul(qr.q.T(), qr.q), ndEye(3), 1e-9, 1e-9))
+    assertTrue(ndAllClose(ndMatmul(qr.q.transpose(), qr.q), ndEye(3), 1e-9, 1e-9))
     lsSol = linalgLstsq(sq, rhs)
     assertTrue(ndAllClose(lsSol, sol, 1e-8, 1e-8))
 
     # Symmetric eigendecomposition
     sym = ndMat(3, 3, [4.0, 1.0, 0.0, 1.0, 3.0, 1.0, 0.0, 1.0, 2.0])
     eg = eigh(sym)
-    rebuilt = ndMatmul(ndMatmul(eg.vectors, eg.values.diag()), eg.vectors.T())
+    rebuilt = ndMatmul(ndMatmul(eg.vectors, eg.values.diag()), eg.vectors.transpose())
     assertTrue(ndAllClose(rebuilt, sym, 1e-8, 1e-8))
 
     # SVD (tall & wide), pinv, rank, cond, normFrob
-    sv = svd(a.T())
+    sv = svd(a.transpose())
     rec = ndMatmul(ndMatmul(sv.u, sv.s.diag()), sv.vt)
-    assertTrue(ndAllClose(rec, a.T(), 1e-8, 1e-8))
+    assertTrue(ndAllClose(rec, a.transpose(), 1e-8, 1e-8))
     svWide = svd(a)
     recW = ndMatmul(ndMatmul(svWide.u, svWide.s.diag()), svWide.vt)
     assertTrue(ndAllClose(recW, a, 1e-8, 1e-8))
@@ -1779,6 +1779,11 @@ test "up.num: @device annotations, hardware acceleration fallback, BLIS 4x8 SIMD
     da2 = ndVec([-2.0, 1.0, 3.0, -4.0]).toDevice("gpu")
     assertNear(da2.add(ndOnes([4])).sub(ndOnes([4])).mul(ndFull([4], 2.0)).relu().sum(), 8.0, 1e-12)
     assertNear(da2.dot(ndOnes([4])), -2.0, 1e-12)
+    assertTrue(da2.abs().toCpu().allclose(ndVec([2.0, 1.0, 3.0, 4.0]), 1e-12))
+    assertTrue(da2.clip(-1.0, 2.0).toCpu().allclose(ndVec([-1.0, 1.0, 2.0, -1.0]), 1e-12))
+    ctxVec = DeviceContext(ndVec([-3.0, 0.5, 4.0]))
+    assertTrue(ctxVec.abs().allclose(ndVec([3.0, 0.5, 4.0]), 1e-12))
+    assertTrue(ctxVec.clip(-1.0, 2.0).allclose(ndVec([-1.0, 0.5, 2.0]), 1e-12))
     assertEq(deviceMatmul(ndZeros([0, 3]), ndZeros([3, 2]), "simd").size, 0)
     assertNear(deviceDot(ndZeros([0]), ndZeros([0]), "simd"), 0.0, 1e-12)
     assertNear(deviceSum(ndZeros([0]), "simd"), 0.0, 1e-12)
@@ -1797,10 +1802,32 @@ test "up.num: @device annotations, hardware acceleration fallback, BLIS 4x8 SIMD
     assertTrue(cSimd.allclose(cAuto, 1e-9))
     assertTrue(cSimd.allclose(cPar, 1e-9))
     assertTrue(deviceMatmul(a70, b70, "mps", "fp32").allclose(cAuto, 1e-3))
-    # Large vector dot/sum (exercises vDSP on macOS and accel_simd on Linux/Windows)
-    vBig = rng.ndRandn([2048])
+    assertTrue(deviceMatmul(a70, b70, "cuda").allclose(cAuto, 1e-9))
+    _ = deviceHasCublas()
+    # Large vector dot/sum/abs/clip (exercises vDSP on macOS and accel_simd on Linux/Windows)
+    vBig = rng.ndRandn([4096])
     assertNear(deviceDot(vBig, vBig, "mps"), vBig.data.dot(vBig.data), 1e-7)
     assertNear(deviceSum(vBig, "mps"), ndSum(vBig), 1e-7)
+    assertTrue(deviceAbs(vBig, "mps").allclose(ndAbs(vBig), 1e-12))
+    assertTrue(deviceClip(vBig, -1.0, 1.0, "mps").allclose(ndClip(vBig, -1.0, 1.0), 1e-12))
+    assertTrue(deviceAbs(vBig).allclose(ndAbs(vBig), 1e-12))
+    assertTrue(deviceClip(vBig, -0.5, 0.5).allclose(ndClip(vBig, -0.5, 0.5), 1e-12))
+    # Env override guards (UP_NUM_NO_ACCEL, UP_NUM_NO_MPS, UP_NUM_NO_CUDA, PJRT_DEVICE=TPU) + clean reset
+    prevNoAcc = os.env("UP_NUM_NO_ACCEL"); prevNoMps = os.env("UP_NUM_NO_MPS")
+    prevNoCuda = os.env("UP_NUM_NO_CUDA"); prevPjrt = os.env("PJRT_DEVICE")
+    os.setEnv("UP_NUM_NO_ACCEL", "1"); os.setEnv("UP_NUM_NO_MPS", "1")
+    os.setEnv("UP_NUM_NO_CUDA", "1"); os.setEnv("PJRT_DEVICE", "TPU")
+    deviceReset()
+    assertTrue(!deviceHasAccelerate())
+    assertTrue(!deviceHasMps())
+    assertTrue(!deviceHasCuda())
+    assertTrue(!deviceHasCublas())
+    assertTrue(deviceHasTpu())
+    assertEq(deviceResolve("tpu"), "tpu")
+    assertTrue(len(deviceList()) >= 3)
+    os.setEnv("UP_NUM_NO_ACCEL", prevNoAcc); os.setEnv("UP_NUM_NO_MPS", prevNoMps)
+    os.setEnv("UP_NUM_NO_CUDA", prevNoCuda); os.setEnv("PJRT_DEVICE", prevPjrt)
+    deviceReset()
     # SIMD ops wide-row broadcast, scalar add/sub, var, sumAxis, linalgInv
     mWide = rng.ndRandn([5, 11])
     rWide = rng.ndRandn([11])

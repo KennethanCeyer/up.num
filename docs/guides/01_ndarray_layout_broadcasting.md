@@ -22,7 +22,7 @@ $$
 
 | Operation | `up.num` API | View or Copy | Complexity |
 | --- | --- | --- | --- |
-| Transpose 2D | `a.T()`, `a.transpose2D()` | Copy / Stride swap | $O(1)$ metadata or $O(N)$ contiguous |
+| Transpose 2D | `a.transpose()`, `a.transpose2D()` | Copy / Stride swap | $O(1)$ metadata or $O(N)$ contiguous |
 | Axis 0 slice | `a.sliceAxis0(start, stop)` | Zero-copy view (`offset` shift) | $O(1)$ time, $O(1)$ extra memory |
 | Arbitrary N-D slice with step | `a.sliceAxis(axis, start, stop, step)`, `a.sliceND(...)` | Strided copy | $O(M)$ output size |
 | Contiguous reshape | `a.reshape(shape)` | View when contiguous | $O(1)$ when contiguous |
@@ -110,7 +110,7 @@ func main() {
     row = [[10.0, 20.0, 30.0]].toNdArray()
     pair = ndBroadcastArrays(col, row)
     sumGrid = pair[0].add(pair[1])
-    transposed = sumGrid.T().toContiguous()
+    transposed = sumGrid.transpose().toContiguous()
     print("broadcast shape:", pair[0].shape, "sumGrid[2,1]:", formatFloat(sumGrid.get2(2, 1), 1))
     print("transposed[1,2]:", formatFloat(transposed.get2(1, 2), 1))
 }

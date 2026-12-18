@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 816 exported symbols across 14 modules.
+Complete API reference for `up.num` covering 833 exported symbols across 14 modules.
 
 ## Modules
 
@@ -19,7 +19,7 @@ Complete API reference for `up.num` covering 816 exported symbols across 14 modu
 | [NumPy and CSV I/O](#io) | `src/io.up` | 23 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
 | [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 59 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
 | [Reactive Numeric Streams](#stream) | `src/stream.up` | 37 | Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts. |
-| [Hardware Device Acceleration and @device Annotations](#device) | `src/device.up` | 54 | Zero-error @device("...") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution. |
+| [Hardware Device Acceleration and @device Annotations](#device) | `src/device.up` | 71 | Zero-error @device("...") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution. |
 
 <a id="mod"></a>
 ## Package Entry Point
@@ -348,10 +348,10 @@ Transpose a 2D matrix by swapping rows and columns.
 
 Returns: Transposed 2D NdArray of shape [cols, rows].
 
-### `NdArray.T`
+### `NdArray.transpose`
 
 ```up
-func NdArray.T() -> NdArray
+func NdArray.transpose() -> NdArray
 ```
 
 Reverse all axes of this array (matrix transpose for 2D arrays).
@@ -10214,6 +10214,70 @@ func extCudaGetDeviceCount(countPtr: Ptr) -> int32
 
 External NVIDIA CUDA runtime device count query (cudaGetDeviceCount).
 
+### `extCudaMalloc`
+
+```up
+func extCudaMalloc(devPtrPtr: Ptr, bytes: int64) -> int32
+```
+
+External NVIDIA CUDA runtime device allocation (cudaMalloc).
+
+### `extCudaMemcpy`
+
+```up
+func extCudaMemcpy(dst: Ptr, src: Ptr, bytes: int64, kind: int32) -> int32
+```
+
+External NVIDIA CUDA runtime host/device memory transfer (cudaMemcpy).
+
+### `extCudaFree`
+
+```up
+func extCudaFree(devPtr: Ptr) -> int32
+```
+
+External NVIDIA CUDA runtime device deallocation (cudaFree).
+
+### `extCuInit`
+
+```up
+func extCuInit(flags: int32) -> int32
+```
+
+External NVIDIA CUDA driver API initialization (cuInit).
+
+### `extCuDeviceGetCount`
+
+```up
+func extCuDeviceGetCount(countPtr: Ptr) -> int32
+```
+
+External NVIDIA CUDA driver API device count query (cuDeviceGetCount).
+
+### `extCublasCreate`
+
+```up
+func extCublasCreate(handlePtr: Ptr) -> int32
+```
+
+External NVIDIA cuBLAS handle creation (cublasCreate_v2).
+
+### `extCublasDestroy`
+
+```up
+func extCublasDestroy(handle: Ptr) -> int32
+```
+
+External NVIDIA cuBLAS handle destruction (cublasDestroy_v2).
+
+### `extCublasDgemm`
+
+```up
+func extCublasDgemm(handle: Ptr, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: Ptr, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: Ptr, cBuf: Ptr, ldc: int32) -> int32
+```
+
+External NVIDIA cuBLAS double-precision GEMM (cublasDgemm_v2).
+
 ### `extAccelSgemm`
 
 ```up
@@ -10237,6 +10301,22 @@ func extVdspDotD(a: Ptr, sa: int64, b: Ptr, sb: int64, out: Ptr, n: int64) -> ni
 ```
 
 External Apple Accelerate double-precision dot product (vDSP_dotprD).
+
+### `extVdspAbsD`
+
+```up
+func extVdspAbsD(a: Ptr, sa: int64, out: Ptr, so: int64, n: int64) -> nil
+```
+
+External Apple Accelerate double-precision elementwise absolute value (vDSP_vabsD).
+
+### `extVdspClipD`
+
+```up
+func extVdspClipD(a: Ptr, sa: int64, loPtr: Ptr, hiPtr: Ptr, out: Ptr, so: int64, n: int64) -> nil
+```
+
+External Apple Accelerate double-precision elementwise clamp (vDSP_vclipD).
 
 ### `DeviceSpec`
 
@@ -10388,6 +10468,30 @@ Sum all elements of ctx.a using the context's resolved backend and store in ctx.
 
 Returns: Scalar sum.
 
+### `DeviceContext.abs`
+
+```up
+func DeviceContext.abs() -> NdArray
+```
+
+Compute elementwise absolute value of ctx.a on the context's resolved backend and store in ctx.out.
+
+Returns: Non-negative NdArray.
+
+### `DeviceContext.clip`
+
+```up
+func DeviceContext.clip(lo: float, hi: float) -> NdArray
+```
+
+Clamp elements of ctx.a to [lo, hi] on the context's resolved backend and store in ctx.out.
+
+Parameters:
+- `lo`: Minimum allowed value.
+- `hi`: Maximum allowed value.
+
+Returns: Clamped NdArray.
+
 ### `deviceNormalize`
 
 ```up
@@ -10453,9 +10557,19 @@ Returns: True when a Metal GPU supporting MPS is active on this host.
 func deviceHasCuda() -> bool
 ```
 
-Probe and cache availability of an NVIDIA CUDA GPU runtime at runtime.
+Probe and cache availability of an NVIDIA CUDA GPU via CUDA Runtime or Driver API (nvcuda / libcuda).
 
-Returns: True when libcudart reports at least one active CUDA device.
+Returns: True when CUDA runtime or NVIDIA driver reports at least one active CUDA device.
+
+### `deviceHasCublas`
+
+```up
+func deviceHasCublas() -> bool
+```
+
+Probe and cache availability of NVIDIA cuBLAS GPU GEMM (cublasDgemm_v2 + CUDA runtime memory APIs).
+
+Returns: True when cuBLAS GPU matrix multiplication can be invoked on this host.
 
 ### `deviceHasRocm`
 
@@ -10493,7 +10607,7 @@ Returns: True when a supported NPU runtime library is present on this host.
 func deviceReset() -> nil
 ```
 
-Reset cached hardware device probe results and active device selection.
+Reset cached hardware device probe results, active device selection, and any cached GPU cuBLAS handle.
 
 ### `deviceAvailable`
 
@@ -10620,6 +10734,36 @@ Parameters:
 - `precision`: Precision hint ("fp64" exact default, or "fp32" for Apple AMX cblas_sgemm fast path).
 
 Returns: Product 2D NdArray [m, n].
+
+### `deviceAbs`
+
+```up
+func deviceAbs(a: NdArray, device: str = "") -> NdArray
+```
+
+Compute elementwise absolute value |x| using the requested hardware backend (Apple vDSP_vabsD or accel_simd).
+
+Parameters:
+- `a`: Input NdArray.
+- `device`: Optional target device (defaults to deviceCurrent()).
+
+Returns: Non-negative NdArray.
+
+### `deviceClip`
+
+```up
+func deviceClip(a: NdArray, lo: float, hi: float, device: str = "") -> NdArray
+```
+
+Clamp every element into [lo, hi] using the requested hardware backend (Apple vDSP_vclipD or accel_simd).
+
+Parameters:
+- `a`: Input NdArray.
+- `lo`: Minimum allowed value.
+- `hi`: Maximum allowed value.
+- `device`: Optional target device (defaults to deviceCurrent()).
+
+Returns: Clamped NdArray.
 
 ### `deviceDot`
 
@@ -10768,6 +10912,30 @@ func DeviceArray.relu() -> DeviceArray
 Apply elementwise ReLU max(0, x) and keep the result bound to the same device.
 
 Returns: New DeviceArray after ReLU.
+
+### `DeviceArray.abs`
+
+```up
+func DeviceArray.abs() -> DeviceArray
+```
+
+Compute elementwise absolute value |x| on the bound device (uses Apple vDSP_vabsD on macOS).
+
+Returns: New DeviceArray holding absolute values.
+
+### `DeviceArray.clip`
+
+```up
+func DeviceArray.clip(lo: float, hi: float) -> DeviceArray
+```
+
+Clamp elements into [lo, hi] on the bound device (uses Apple vDSP_vclipD on macOS).
+
+Parameters:
+- `lo`: Minimum allowed value.
+- `hi`: Maximum allowed value.
+
+Returns: New DeviceArray holding clamped values.
 
 ### `DeviceArray.dot`
 
