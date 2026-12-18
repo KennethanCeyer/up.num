@@ -113,4 +113,4 @@ func main() {
 }
 ```
 
-See [docs/REFERENCE.md](./REFERENCE.md) for all 816 exported symbols across 14 modules, [docs/numpy_parity.md](./numpy_parity.md) for the NumPy 1:1 migration table, and [docs/PERFORMANCE.md](./PERFORMANCE.md) for GCP `n2-standard-8` peer benchmarks and kernel details.
+See [docs/REFERENCE.md](./REFERENCE.md) for all 833 exported symbols across 14 modules, [docs/numpy_parity.md](./numpy_parity.md) for the NumPy 1:1 migration table, and [docs/PERFORMANCE.md](./PERFORMANCE.md) for GCP `n2-standard-8` peer benchmarks and kernel details.

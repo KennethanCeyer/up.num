@@ -4,7 +4,7 @@
 
 ## Peer-Library Suite (GCP `n2-standard-8`)
 
-Measured on an isolated ephemeral GCP `n2-standard-8` VM (Intel Ice Lake Xeon @ 2.60 GHz, 8 vCPU, 31.3 GB RAM, Ubuntu 24.04.5 LTS) via [`bench-n2-gcp.yml` run `50150378157`](https://github.com/KennethanCeyer/up/actions/runs/50150378157).
+Measured on an isolated ephemeral GCP `n2-standard-8` VM (Intel Ice Lake Xeon @ 2.60 GHz, 8 vCPU, 31.3 GB RAM, Ubuntu 24.04.5 LTS, `up 0.4.1`) via [`bench-n2-gcp.yml` run `50242655070`](https://github.com/KennethanCeyer/up/actions/runs/50242655070).
 
 - **Setup**: 1 thread pinned across every library (`OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `faer::Parallelism::None`, `workers=1`), OS page caches dropped before timing, warmup + median of 7–11 runs, Peak RSS via `/usr/bin/time -v`.
 - **Verification**: All participating peers pass matrix residual (`< 1e-10`) and cross-peer FP64 checksum checks. Raw p95 and checksum data are stored in [benchmarks/results.json](../benchmarks/results.json).
@@ -14,25 +14,41 @@ Measured on an isolated ephemeral GCP `n2-standard-8` VM (Intel Ice Lake Xeon @ 
 
 | Workload | `up.num` (`-O3`) | `up.num` (pure) | NumPy 2.5.5 | SciPy 1.18.1 | C++ Eigen/BLAS/FFTW | Rust faer/ndarray |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Dense GEMM 256x256 | **0.617 ms** | 1.703 ms | 0.631 ms | 0.627 ms | 0.634 ms | 0.815 ms |
-| Dense GEMM 512x512 | **4.445 ms** | 19.980 ms | 4.599 ms | 4.578 ms | 4.523 ms | 6.102 ms |
-| LU Solve 256x256 | **0.497 ms** | 0.493 ms | 0.679 ms | 0.954 ms | 0.679 ms | 0.514 ms |
-| Cholesky 256x256 | **0.313 ms** | 0.365 ms | 0.633 ms | 0.466 ms | 0.319 ms | 0.369 ms |
-| Householder QR 128x128 | **0.375 ms** | 0.846 ms | 0.945 ms | 0.749 ms | 0.448 ms | 0.443 ms |
-| Thin SVD 64x64 | **0.289 ms** | 0.402 ms | 0.626 ms | 0.632 ms | 1.548 ms | 0.564 ms |
-| Symmetric Eigh 64x64 | **0.228 ms** | 0.237 ms | 0.397 ms | 0.541 ms | 0.305 ms | 0.339 ms |
-| 1D FFT 16,384 | **0.045 ms** | 0.154 ms | 0.198 ms | 0.096 ms | 0.071 ms | 0.061 ms |
-| 1D FFT 65,536 | **0.240 ms** | 0.626 ms | 1.252 ms | 0.579 ms | 0.394 ms | 0.390 ms |
-| 2D FFT 256x256 | **0.290 ms** | 1.137 ms | 0.831 ms | 0.381 ms | 0.898 ms | 0.811 ms |
-| Broadcast Add + Sum 500K | **0.130 ms** | 0.135 ms | 0.626 ms | - | 0.598 ms | 0.607 ms |
-| Fused 5 Op Chain 1M | **0.516 ms** | 0.567 ms | 6.025 ms | - | 0.527 ms | 1.553 ms |
-| CSR Sparse CG 4,096 | **0.232 ms** | 0.239 ms | - | 0.845 ms | 0.345 ms | 0.508 ms |
-| Peak Process RSS | **18.13 MB** | 18.12 MB | 83.02 MB | 82.48 MB | 28.47 MB | 25.20 MB |
+| Dense GEMM 256x256 | **0.599 ms** | 0.826 ms | 0.632 ms | 0.625 ms | 0.628 ms | 0.826 ms |
+| Dense GEMM 512x512 | **4.272 ms** | 7.951 ms | 4.383 ms | 4.454 ms | 4.426 ms | 5.927 ms |
+| LU Solve 256x256 | **0.486 ms** | 0.486 ms | 0.676 ms | 0.998 ms | 0.676 ms | 0.507 ms |
+| Cholesky 256x256 | 0.308 ms | 0.308 ms | 0.621 ms | 0.459 ms | 0.322 ms | **0.307 ms** |
+| Householder QR 128x128 | **0.366 ms** | 0.835 ms | 0.927 ms | 0.741 ms | 0.456 ms | 0.429 ms |
+| Thin SVD 64x64 | **0.286 ms** | 0.320 ms | 0.619 ms | 0.613 ms | 1.544 ms | 0.552 ms |
+| Symmetric Eigh 64x64 | **0.225 ms** | 0.224 ms | 0.389 ms | 0.539 ms | 0.315 ms | 0.332 ms |
+| 1D FFT 16,384 | **0.044 ms** | 0.151 ms | 0.201 ms | 0.095 ms | 0.070 ms | 0.053 ms |
+| 1D FFT 65,536 | **0.253 ms** | 0.677 ms | 1.146 ms | 0.615 ms | 0.399 ms | 0.372 ms |
+| 2D FFT 256x256 | **0.280 ms** | 1.122 ms | 0.780 ms | 0.346 ms | 0.902 ms | 0.841 ms |
+| Broadcast Add + Sum 500K | **0.112 ms** | 0.121 ms | 0.566 ms | - | 0.597 ms | 0.595 ms |
+| Fused 5 Op Chain 1M | **0.484 ms** | 0.526 ms | 4.976 ms | - | 0.555 ms | 1.217 ms |
+| CSR Sparse CG 4,096 | **0.231 ms** | 0.228 ms | - | 0.916 ms | 0.345 ms | 0.504 ms |
+| Peak Process RSS | **18.08 MB** | 18.02 MB | 83.11 MB | 82.47 MB | 28.45 MB | 25.30 MB |
 
 **Summary:**
-- **Linear algebra**: Zero-copy `cPtr()` dispatch matches or beats CBLAS/LAPACK on GEMM and QR, while pure-`up` SIMD recursive LU, upper-triangular Cholesky, flat-buffer TRED2/TQL2 Eigh, and Golub-Kahan SVD already beat all peers without external BLAS.
+- **Linear algebra**: Zero-copy `cPtr()` dispatch leads on GEMM and QR; pure-`up` BLIS 4x8 SIMD matches Rust `faer` on 256x256 GEMM (`0.826 ms`) with zero external BLAS, and pure-`up` LU, Cholesky, Eigh, and SVD stay competitive with or ahead of every peer.
 - **Spectral FFT**: Split-guru FFTW3 plan reuse removes interleaved-complex packing overhead on 1D and 2D transforms; pure-`up` falls back to fused radix-4 butterflies.
-- **Streaming & sparse**: `.lazy()` folds affine ops and row broadcasts algebraically into a single SIMD pass with zero intermediate buffers, and `csrCgSolveInto` reuses workspace vectors in place. Lazy backend probing keeps Peak RSS small.
+- **Streaming & sparse**: `.lazy()` folds affine ops and row broadcasts algebraically into a single SIMD pass with zero intermediate buffers, and `csrCgSolveInto` reuses workspace vectors in place. Lazy backend probing keeps Peak RSS at 18.1 MB.
+
+## Hardware Accelerator Benchmarks (`@device`)
+
+Measured on real accelerator hosts with `up 0.4.1 -O3 --fp-contract` (2 warmups + median of 5 runs, `maxAbsDiff` verified against pure-`up` SIMD FP64):
+
+| Host & Accelerator | Workload | Pure-`up` SIMD | Accelerated (`@device`) | Speedup | `maxAbsDiff` |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Apple M2 Pro (macOS arm64) | GEMM 512x512 (`@device("mps")` FP64 AMX) | 6.013 ms | **0.451 ms** | 13.3x | 0.0 |
+| Apple M2 Pro (macOS arm64) | GEMM 512x512 (`@device("mps", precision="fp32")`) | 6.013 ms | **0.320 ms** | 18.8x | 1.1e-4 |
+| Apple M2 Pro (macOS arm64) | GEMM 1024x1024 (`@device("mps")` FP64 AMX) | 44.765 ms | **3.486 ms** | 12.8x | 0.0 |
+| NVIDIA RTX 2080 SUPER (Windows) | GEMM 256x256 (`@device("cuda")` cuBLAS) | 13.000 ms | **1.000 ms** | 13.0x | 7.8e-14 |
+| NVIDIA RTX 2080 SUPER (Windows) | GEMM 512x512 (`@device("cuda")` cuBLAS) | 106.000 ms | **3.000 ms** | 35.3x | 2.1e-13 |
+| NVIDIA RTX 2080 SUPER (Windows) | GEMM 1024x1024 (`@device("gpu")` cuBLAS) | 856.000 ms | **14.000 ms** | 61.1x | 9.9e-14 |
+| NVIDIA RTX 2080 SUPER (WSL2) | GEMM 1024x1024 (`@device("cuda")` cuBLAS) | 689.289 ms | **15.971 ms** | 43.2x | 0.0 |
+
+On Apple Silicon, Accelerate AMX outperforms Metal GPU `MPSMatrixMultiplication` for host-FP64 arrays up through 2048x2048 (and Metal has no native FP64 GEMM), so `@device("mps")` dispatches directly to Accelerate AMX (`cblas_dgemm`/`cblas_sgemm`) and `vDSP` (`vDSP_dotprD`, `vDSP_sveD`, `vDSP_vabsD`, `vDSP_vclipD`). On NVIDIA GPUs, `@device("cuda")` / `@device("gpu")` dispatches directly to `cublasDgemm_v2` and falls back silently to CUDA Driver API detection (`nvcuda.dll`/`libcuda.so.1`) and BLAS/SIMD when cuBLAS is absent.
 
 ## Extended 22 Workload Comparison vs NumPy 2.5.5
 

@@ -454,7 +454,7 @@ export const NUM_DOC_CHAPTERS = [
         slug: "numpy-parity",
         group: "Sparse, Performance and Parity",
         title: "up-Native Pillars and NumPy Parity",
-        subtitle: "Receivers, fluent chaining, lazy fusion, @device acceleration, upflow parallelism, streams, and 816-symbol parity",
+        subtitle: "Receivers, fluent chaining, lazy fusion, @device acceleration, upflow parallelism, streams, and 833-symbol parity",
         description: "Combine up receiver extensions, fused LazyArray pipelines, @device hardware dispatch, upflow multi-threading, reactive numeric streams, and 1:1 NumPy/SciPy parity.",
         sections: [
             {
@@ -500,8 +500,8 @@ export const NUM_DOC_CHAPTERS = [
             },
             {
                 id: "parity-matrix",
-                heading: "1:1 NumPy and SciPy Parity Summary (816 Symbols)",
-                body: "up.num covers 14 modules with 816 documented symbols verified against NumPy and SciPy reference values.",
+                heading: "1:1 NumPy and SciPy Parity Summary (833 Symbols)",
+                body: "up.num covers 14 modules with 833 documented symbols verified against NumPy and SciPy reference values.",
                 table: {
                     headers: ["Subsystem", "Source Module", "Highlights"],
                     rows: [

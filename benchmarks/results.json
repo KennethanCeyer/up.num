@@ -8,17 +8,17 @@
     "memoryGb": 31.3,
     "kernel": "7.0.0-1021-gcp",
     "os": "Ubuntu 24.04.5 LTS (x86_64)",
-    "upVersion": "up 0.3.0",
-    "upCommit": "fa89709",
+    "upVersion": "up 0.4.1",
+    "upCommit": "0e9bd34",
     "upBackend": "cblas+fftw3",
-    "runId": "50150378157",
-    "runUrl": "https://github.com/KennethanCeyer/up/actions/runs/50150378157",
-    "timestampUtc": "2026-12-17T20:36:58Z",
+    "runId": "50242655070",
+    "runUrl": "https://github.com/KennethanCeyer/up/actions/runs/50242655070",
+    "timestampUtc": "2026-12-18T06:52:04Z",
     "threads": 1,
     "checksumsVerified": true,
     "methodology": "Isolated ephemeral GCP n2-standard-8 (Intel Ice Lake) VM, OS page caches dropped before timing, 1 thread pinned across all targets (OPENBLAS_NUM_THREADS=1, OMP_NUM_THREADS=1, faer::Parallelism::None, workers=1), warmup + median of 7 to 11 runs, strict numerical residual and cross-peer checksum verification, kernel Peak RSS via /usr/bin/time -v.",
     "compilers": {
-      "up": "up 0.3.0 (-O3, embedded libLLVM 18, backend=cblas+fftw3)",
+      "up": "up 0.4.1 (-O3, embedded libLLVM 18, backend=cblas+fftw3)",
       "cpp": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0 (-O3 -march=native -std=c++20)",
       "rust": "rustc 1.100.1 (20ddd0171 2026-11-25) (--release -C target-cpu=native)"
     },
@@ -34,59 +34,59 @@
   "sourceUrl": "https://github.com/KennethanCeyer/up.num/tree/main/benchmarks/peers",
   "pureUpMetrics": {
     "gemm_256": {
-      "medianMs": 1.703,
-      "p95Ms": 1.711
+      "medianMs": 0.826,
+      "p95Ms": 0.832
     },
     "gemm_512": {
-      "medianMs": 19.98,
-      "p95Ms": 20.132
+      "medianMs": 7.951,
+      "p95Ms": 7.961
     },
     "lu_solve_256": {
-      "medianMs": 0.493,
-      "p95Ms": 0.499
+      "medianMs": 0.486,
+      "p95Ms": 0.492
     },
     "cholesky_256": {
-      "medianMs": 0.365,
-      "p95Ms": 0.369
+      "medianMs": 0.308,
+      "p95Ms": 0.316
     },
     "qr_128": {
-      "medianMs": 0.846,
-      "p95Ms": 0.854
+      "medianMs": 0.835,
+      "p95Ms": 0.837
     },
     "svd_64": {
-      "medianMs": 0.402,
-      "p95Ms": 0.404
+      "medianMs": 0.32,
+      "p95Ms": 0.336
     },
     "eigh_64": {
-      "medianMs": 0.237,
-      "p95Ms": 0.238
+      "medianMs": 0.224,
+      "p95Ms": 0.228
     },
     "fft_1d_16384": {
-      "medianMs": 0.154,
-      "p95Ms": 0.159
+      "medianMs": 0.151,
+      "p95Ms": 0.154
     },
     "fft_1d_65536": {
-      "medianMs": 0.626,
-      "p95Ms": 0.635
+      "medianMs": 0.677,
+      "p95Ms": 0.688
     },
     "fft_2d_256": {
-      "medianMs": 1.137,
-      "p95Ms": 1.14
+      "medianMs": 1.122,
+      "p95Ms": 1.125
     },
     "bcast_reduce_500k": {
-      "medianMs": 0.135,
-      "p95Ms": 0.142
+      "medianMs": 0.121,
+      "p95Ms": 0.124
     },
     "fused_chain_1m": {
-      "medianMs": 0.567,
-      "p95Ms": 0.579
+      "medianMs": 0.526,
+      "p95Ms": 0.53
     },
     "sparse_cg_4096": {
-      "medianMs": 0.239,
-      "p95Ms": 0.246
+      "medianMs": 0.228,
+      "p95Ms": 0.238
     },
     "peak_rss": {
-      "mb": 18.12
+      "mb": 18.02
     }
   },
   "suites": [
@@ -100,13 +100,13 @@
       "measuredRuns": 9,
       "checksum": -11.282028,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.02x vs SciPy 1.18.1, 1.02x vs NumPy 2.5.5, 1.03x vs C++ Eigen/BLAS/FFTW, 1.32x vs Rust faer/ndarray (pure-up without BLAS: 1.703 ms).",
+      "note": "Zero-copy CBLAS dgemm via List<float>.cPtr(); pure-up fallback uses BLIS 4x8 SIMD.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.617,
-          "p95": 0.624,
+          "value": 0.599,
+          "p95": 0.603,
           "relErr": 0,
           "highlight": true,
           "group": "up"
@@ -114,17 +114,8 @@
         {
           "lang": "SciPy 1.18.1",
           "shortLang": "SciPy 1.18.1",
-          "value": 0.627,
+          "value": 0.625,
           "p95": 0.634,
-          "relErr": 0,
-          "peerLib": true,
-          "group": "python"
-        },
-        {
-          "lang": "NumPy 2.5.5 (OpenBLAS)",
-          "shortLang": "NumPy 2.5.5",
-          "value": 0.631,
-          "p95": 0.647,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -132,17 +123,26 @@
         {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 0.634,
-          "p95": 0.643,
+          "value": 0.628,
+          "p95": 0.637,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
         },
         {
+          "lang": "NumPy 2.5.5 (OpenBLAS)",
+          "shortLang": "NumPy 2.5.5",
+          "value": 0.632,
+          "p95": 0.641,
+          "relErr": 0,
+          "peerLib": true,
+          "group": "python"
+        },
+        {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 0.815,
-          "p95": 0.924,
+          "value": 0.826,
+          "p95": 0.929,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -159,22 +159,31 @@
       "measuredRuns": 7,
       "checksum": -5.527674,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.02x vs C++ Eigen/BLAS/FFTW, 1.03x vs SciPy 1.18.1, 1.03x vs NumPy 2.5.5, 1.37x vs Rust faer/ndarray (pure-up without BLAS: 19.980 ms).",
+      "note": "Zero-copy CBLAS dgemm; pure-up fallback uses L1/L2-tiled 4x8 SIMD FMA.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 4.445,
-          "p95": 4.473,
+          "value": 4.272,
+          "p95": 4.281,
           "relErr": 0,
           "highlight": true,
           "group": "up"
         },
         {
+          "lang": "NumPy 2.5.5 (OpenBLAS)",
+          "shortLang": "NumPy 2.5.5",
+          "value": 4.383,
+          "p95": 5.381,
+          "relErr": 0,
+          "peerLib": true,
+          "group": "python"
+        },
+        {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 4.523,
-          "p95": 4.537,
+          "value": 4.426,
+          "p95": 4.438,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -182,17 +191,8 @@
         {
           "lang": "SciPy 1.18.1",
           "shortLang": "SciPy 1.18.1",
-          "value": 4.578,
-          "p95": 4.599,
-          "relErr": 0,
-          "peerLib": true,
-          "group": "python"
-        },
-        {
-          "lang": "NumPy 2.5.5 (OpenBLAS)",
-          "shortLang": "NumPy 2.5.5",
-          "value": 4.599,
-          "p95": 5.567,
+          "value": 4.454,
+          "p95": 4.479,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -200,8 +200,8 @@
         {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 6.102,
-          "p95": 6.175,
+          "value": 5.927,
+          "p95": 5.976,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -218,13 +218,13 @@
       "measuredRuns": 9,
       "checksum": 0.093355,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.03x vs Rust faer/ndarray, 1.37x vs NumPy 2.5.5, 1.37x vs C++ Eigen/BLAS/FFTW, 1.92x vs SciPy 1.18.1.",
+      "note": "Column-major Toledo recursive LU with 4x8 SIMD panels and cache-conflict padding.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.497,
-          "p95": 0.498,
+          "value": 0.486,
+          "p95": 0.49,
           "relErr": 0,
           "highlight": true,
           "group": "up"
@@ -232,8 +232,8 @@
         {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 0.514,
-          "p95": 0.526,
+          "value": 0.507,
+          "p95": 0.511,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -241,8 +241,8 @@
         {
           "lang": "NumPy 2.5.5 (OpenBLAS)",
           "shortLang": "NumPy 2.5.5",
-          "value": 0.679,
-          "p95": 0.686,
+          "value": 0.676,
+          "p95": 0.68,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -250,7 +250,7 @@
         {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 0.679,
+          "value": 0.676,
           "p95": 0.681,
           "relErr": 0,
           "peerLib": true,
@@ -259,8 +259,8 @@
         {
           "lang": "SciPy 1.18.1",
           "shortLang": "SciPy 1.18.1",
-          "value": 0.954,
-          "p95": 0.979,
+          "value": 0.998,
+          "p95": 1.008,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -277,13 +277,22 @@
       "measuredRuns": 9,
       "checksum": 24.560686,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.02x vs C++ Eigen/BLAS/FFTW, 1.18x vs Rust faer/ndarray, 1.49x vs SciPy 1.18.1, 2.02x vs NumPy 2.5.5 (pure-up without BLAS: 0.365 ms).",
+      "note": "In-place upper-triangular Cholesky with 32x32 SIMD tiles and 4x8 FMA SYRK.",
       "rows": [
+        {
+          "lang": "Rust faer 0.19 / ndarray / rustfft",
+          "shortLang": "Rust faer/ndarray",
+          "value": 0.307,
+          "p95": 0.427,
+          "relErr": 0,
+          "peerLib": true,
+          "group": "native"
+        },
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.313,
-          "p95": 0.316,
+          "value": 0.308,
+          "p95": 0.317,
           "relErr": 0,
           "highlight": true,
           "group": "up"
@@ -291,17 +300,8 @@
         {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 0.319,
-          "p95": 0.329,
-          "relErr": 0,
-          "peerLib": true,
-          "group": "native"
-        },
-        {
-          "lang": "Rust faer 0.19 / ndarray / rustfft",
-          "shortLang": "Rust faer/ndarray",
-          "value": 0.369,
-          "p95": 0.558,
+          "value": 0.322,
+          "p95": 0.334,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -309,8 +309,8 @@
         {
           "lang": "SciPy 1.18.1",
           "shortLang": "SciPy 1.18.1",
-          "value": 0.466,
-          "p95": 0.477,
+          "value": 0.459,
+          "p95": 0.466,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -318,8 +318,8 @@
         {
           "lang": "NumPy 2.5.5 (OpenBLAS)",
           "shortLang": "NumPy 2.5.5",
-          "value": 0.633,
-          "p95": 0.645,
+          "value": 0.621,
+          "p95": 0.627,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -336,13 +336,13 @@
       "measuredRuns": 9,
       "checksum": 561.337484,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.18x vs Rust faer/ndarray, 1.19x vs C++ Eigen/BLAS/FFTW, 2.00x vs SciPy 1.18.1, 2.52x vs NumPy 2.5.5 (pure-up without BLAS: 0.846 ms).",
+      "note": "Blocked Compact WY Householder QR with Level-3 CBLAS updates.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.375,
-          "p95": 0.382,
+          "value": 0.366,
+          "p95": 0.374,
           "relErr": 0,
           "highlight": true,
           "group": "up"
@@ -350,8 +350,8 @@
         {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 0.443,
-          "p95": 0.523,
+          "value": 0.429,
+          "p95": 0.437,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -359,8 +359,8 @@
         {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 0.448,
-          "p95": 0.462,
+          "value": 0.456,
+          "p95": 0.463,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -368,8 +368,8 @@
         {
           "lang": "SciPy 1.18.1",
           "shortLang": "SciPy 1.18.1",
-          "value": 0.749,
-          "p95": 0.758,
+          "value": 0.741,
+          "p95": 0.746,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -377,8 +377,8 @@
         {
           "lang": "NumPy 2.5.5 (OpenBLAS)",
           "shortLang": "NumPy 2.5.5",
-          "value": 0.945,
-          "p95": 0.955,
+          "value": 0.927,
+          "p95": 0.937,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -395,13 +395,13 @@
       "measuredRuns": 7,
       "checksum": 260.41095,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.95x vs Rust faer/ndarray, 2.17x vs NumPy 2.5.5, 2.19x vs SciPy 1.18.1, 5.36x vs C++ Eigen/BLAS/FFTW (pure-up without BLAS: 0.402 ms).",
+      "note": "Flat-buffer Golub-Kahan bidiagonalization + implicit QR.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.289,
-          "p95": 0.292,
+          "value": 0.286,
+          "p95": 0.293,
           "relErr": 0,
           "highlight": true,
           "group": "up"
@@ -409,26 +409,26 @@
         {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 0.564,
-          "p95": 0.569,
+          "value": 0.552,
+          "p95": 0.554,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
         },
         {
-          "lang": "NumPy 2.5.5 (OpenBLAS)",
-          "shortLang": "NumPy 2.5.5",
-          "value": 0.626,
-          "p95": 0.642,
+          "lang": "SciPy 1.18.1",
+          "shortLang": "SciPy 1.18.1",
+          "value": 0.613,
+          "p95": 0.626,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
         },
         {
-          "lang": "SciPy 1.18.1",
-          "shortLang": "SciPy 1.18.1",
-          "value": 0.632,
-          "p95": 0.678,
+          "lang": "NumPy 2.5.5 (OpenBLAS)",
+          "shortLang": "NumPy 2.5.5",
+          "value": 0.619,
+          "p95": 0.642,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -436,8 +436,8 @@
         {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 1.548,
-          "p95": 1.56,
+          "value": 1.544,
+          "p95": 1.548,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -454,13 +454,13 @@
       "measuredRuns": 7,
       "checksum": 2793.564406,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.34x vs C++ Eigen/BLAS/FFTW, 1.49x vs Rust faer/ndarray, 1.74x vs NumPy 2.5.5, 2.37x vs SciPy 1.18.1.",
+      "note": "Flat-buffer Householder TRED2 + implicit Wilkinson QL.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.228,
-          "p95": 0.231,
+          "value": 0.225,
+          "p95": 0.23,
           "relErr": 0,
           "highlight": true,
           "group": "up"
@@ -468,8 +468,8 @@
         {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 0.305,
-          "p95": 0.314,
+          "value": 0.315,
+          "p95": 0.317,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -477,7 +477,7 @@
         {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 0.339,
+          "value": 0.332,
           "p95": 0.341,
           "relErr": 0,
           "peerLib": true,
@@ -486,8 +486,8 @@
         {
           "lang": "NumPy 2.5.5 (OpenBLAS)",
           "shortLang": "NumPy 2.5.5",
-          "value": 0.397,
-          "p95": 0.407,
+          "value": 0.389,
+          "p95": 0.401,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -495,8 +495,8 @@
         {
           "lang": "SciPy 1.18.1",
           "shortLang": "SciPy 1.18.1",
-          "value": 0.541,
-          "p95": 0.544,
+          "value": 0.539,
+          "p95": 0.545,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -513,13 +513,13 @@
       "measuredRuns": 11,
       "checksum": 23.167102,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.36x vs Rust faer/ndarray, 1.58x vs C++ Eigen/BLAS/FFTW, 2.13x vs SciPy 1.18.1, 4.40x vs NumPy 2.5.5 (pure-up without BLAS: 0.154 ms).",
+      "note": "Zero-copy split-guru FFTW3 plan reuse; pure-up uses fused radix-4 butterflies.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.045,
-          "p95": 0.045,
+          "value": 0.044,
+          "p95": 0.044,
           "relErr": 0,
           "highlight": true,
           "group": "up"
@@ -527,8 +527,8 @@
         {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 0.061,
-          "p95": 0.063,
+          "value": 0.053,
+          "p95": 0.058,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -536,8 +536,8 @@
         {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 0.071,
-          "p95": 0.083,
+          "value": 0.07,
+          "p95": 0.075,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -545,8 +545,8 @@
         {
           "lang": "SciPy 1.18.1",
           "shortLang": "SciPy 1.18.1",
-          "value": 0.096,
-          "p95": 0.107,
+          "value": 0.095,
+          "p95": 0.106,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -554,8 +554,8 @@
         {
           "lang": "NumPy 2.5.5 (OpenBLAS)",
           "shortLang": "NumPy 2.5.5",
-          "value": 0.198,
-          "p95": 0.206,
+          "value": 0.201,
+          "p95": 0.211,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -572,13 +572,13 @@
       "measuredRuns": 9,
       "checksum": 360.753353,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.63x vs Rust faer/ndarray, 1.64x vs C++ Eigen/BLAS/FFTW, 2.41x vs SciPy 1.18.1, 5.22x vs NumPy 2.5.5 (pure-up without BLAS: 0.626 ms).",
+      "note": "Split-guru FFTW3 plan reuse with cached 1D plans and radix-4 fallback.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.24,
-          "p95": 0.244,
+          "value": 0.253,
+          "p95": 0.258,
           "relErr": 0,
           "highlight": true,
           "group": "up"
@@ -586,8 +586,8 @@
         {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 0.39,
-          "p95": 0.399,
+          "value": 0.372,
+          "p95": 0.378,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -595,8 +595,8 @@
         {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 0.394,
-          "p95": 0.399,
+          "value": 0.399,
+          "p95": 0.403,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -604,8 +604,8 @@
         {
           "lang": "SciPy 1.18.1",
           "shortLang": "SciPy 1.18.1",
-          "value": 0.579,
-          "p95": 0.594,
+          "value": 0.615,
+          "p95": 0.651,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -613,8 +613,8 @@
         {
           "lang": "NumPy 2.5.5 (OpenBLAS)",
           "shortLang": "NumPy 2.5.5",
-          "value": 1.252,
-          "p95": 1.991,
+          "value": 1.146,
+          "p95": 1.851,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -631,13 +631,13 @@
       "measuredRuns": 7,
       "checksum": -11.861795,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.31x vs SciPy 1.18.1, 2.80x vs Rust faer/ndarray, 2.87x vs NumPy 2.5.5, 3.10x vs C++ Eigen/BLAS/FFTW (pure-up without BLAS: 1.137 ms).",
+      "note": "Cached 2D split-guru FFTW3 plan with Hermitian row symmetry fallback.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.29,
-          "p95": 0.299,
+          "value": 0.28,
+          "p95": 0.283,
           "relErr": 0,
           "highlight": true,
           "group": "up"
@@ -645,8 +645,17 @@
         {
           "lang": "SciPy 1.18.1",
           "shortLang": "SciPy 1.18.1",
-          "value": 0.381,
-          "p95": 0.404,
+          "value": 0.346,
+          "p95": 0.368,
+          "relErr": 0,
+          "peerLib": true,
+          "group": "python"
+        },
+        {
+          "lang": "NumPy 2.5.5 (OpenBLAS)",
+          "shortLang": "NumPy 2.5.5",
+          "value": 0.78,
+          "p95": 0.788,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -654,26 +663,17 @@
         {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 0.811,
-          "p95": 0.823,
+          "value": 0.841,
+          "p95": 0.843,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
         },
         {
-          "lang": "NumPy 2.5.5 (OpenBLAS)",
-          "shortLang": "NumPy 2.5.5",
-          "value": 0.831,
-          "p95": 0.838,
-          "relErr": 0,
-          "peerLib": true,
-          "group": "python"
-        },
-        {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 0.898,
-          "p95": 0.904,
+          "value": 0.902,
+          "p95": 0.908,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -690,43 +690,43 @@
       "measuredRuns": 11,
       "checksum": 4289.895357,
       "checksumVerified": true,
-      "note": "up.num relative speed: 4.60x vs C++ Eigen/BLAS/FFTW, 4.67x vs Rust faer/ndarray, 4.82x vs NumPy 2.5.5.",
+      "note": "Algebraically collapses sum(A + row) into 16-wide SIMD reductions.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.13,
-          "p95": 0.14,
+          "value": 0.112,
+          "p95": 0.122,
           "relErr": 0,
           "highlight": true,
           "group": "up"
         },
         {
-          "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
-          "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 0.598,
+          "lang": "NumPy 2.5.5 (OpenBLAS)",
+          "shortLang": "NumPy 2.5.5",
+          "value": 0.566,
+          "p95": 0.573,
+          "relErr": 0,
+          "peerLib": true,
+          "group": "python"
+        },
+        {
+          "lang": "Rust faer 0.19 / ndarray / rustfft",
+          "shortLang": "Rust faer/ndarray",
+          "value": 0.595,
           "p95": 0.6,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
         },
         {
-          "lang": "Rust faer 0.19 / ndarray / rustfft",
-          "shortLang": "Rust faer/ndarray",
-          "value": 0.607,
-          "p95": 0.611,
+          "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
+          "shortLang": "C++ Eigen/BLAS/FFTW",
+          "value": 0.597,
+          "p95": 0.599,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
-        },
-        {
-          "lang": "NumPy 2.5.5 (OpenBLAS)",
-          "shortLang": "NumPy 2.5.5",
-          "value": 0.626,
-          "p95": 0.648,
-          "relErr": 0,
-          "peerLib": true,
-          "group": "python"
         }
       ]
     },
@@ -740,13 +740,13 @@
       "measuredRuns": 9,
       "checksum": 319566.311205,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.02x vs C++ Eigen/BLAS/FFTW, 3.01x vs Rust faer/ndarray, 11.68x vs NumPy 2.5.5.",
+      "note": "Single-pass fused affine + branchless clip/ReLU SIMD reduction, zero intermediates.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.516,
-          "p95": 0.536,
+          "value": 0.484,
+          "p95": 0.498,
           "relErr": 0,
           "highlight": true,
           "group": "up"
@@ -754,8 +754,8 @@
         {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 0.527,
-          "p95": 0.539,
+          "value": 0.555,
+          "p95": 0.561,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -763,8 +763,8 @@
         {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 1.553,
-          "p95": 1.621,
+          "value": 1.217,
+          "p95": 1.227,
           "relErr": 0,
           "peerLib": true,
           "group": "native"
@@ -772,8 +772,8 @@
         {
           "lang": "NumPy 2.5.5 (OpenBLAS)",
           "shortLang": "NumPy 2.5.5",
-          "value": 6.025,
-          "p95": 6.086,
+          "value": 4.976,
+          "p95": 5.069,
           "relErr": 0,
           "peerLib": true,
           "group": "python"
@@ -790,13 +790,13 @@
       "measuredRuns": 11,
       "checksum": 1.232051,
       "checksumVerified": true,
-      "note": "up.num relative speed: 1.49x vs C++ Eigen/BLAS/FFTW, 2.19x vs Rust faer/ndarray, 3.64x vs SciPy 1.18.1.",
+      "note": "Allocation-free CSR SpMV + fused SIMD Conjugate Gradient workspace.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 0.232,
-          "p95": 0.247,
+          "value": 0.231,
+          "p95": 0.249,
           "relErr": 1e-12,
           "highlight": true,
           "group": "up"
@@ -805,7 +805,7 @@
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
           "value": 0.345,
-          "p95": 0.354,
+          "p95": 0.356,
           "relErr": 1e-12,
           "peerLib": true,
           "group": "native"
@@ -813,8 +813,8 @@
         {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 0.508,
-          "p95": 0.515,
+          "value": 0.504,
+          "p95": 0.508,
           "relErr": 1e-12,
           "peerLib": true,
           "group": "native"
@@ -822,8 +822,8 @@
         {
           "lang": "SciPy 1.18.1",
           "shortLang": "SciPy 1.18.1",
-          "value": 0.845,
-          "p95": 0.983,
+          "value": 0.916,
+          "p95": 0.954,
           "relErr": 1e-12,
           "peerLib": true,
           "group": "python"
@@ -839,40 +839,40 @@
       "warmupRuns": 0,
       "measuredRuns": 1,
       "checksumVerified": true,
-      "note": "Kernel ru_maxrss via /usr/bin/time -v: 1.39x smaller than Rust faer/ndarray, 1.57x smaller than C++ Eigen/BLAS/FFTW, 4.55x smaller than SciPy 1.18.1, 4.58x smaller than NumPy 2.5.5.",
+      "note": "Kernel ru_maxrss via /usr/bin/time -v with lazy-loaded runtime backends.",
       "rows": [
         {
           "lang": "up.num (-O3)",
           "shortLang": "up.num (-O3)",
-          "value": 18.13,
+          "value": 18.08,
           "highlight": true,
           "group": "up"
         },
         {
           "lang": "Rust faer 0.19 / ndarray / rustfft",
           "shortLang": "Rust faer/ndarray",
-          "value": 25.2,
+          "value": 25.3,
           "peerLib": true,
           "group": "native"
         },
         {
           "lang": "C++ Eigen 3.4 / OpenBLAS / FFTW3",
           "shortLang": "C++ Eigen/BLAS/FFTW",
-          "value": 28.47,
+          "value": 28.45,
           "peerLib": true,
           "group": "native"
         },
         {
           "lang": "SciPy 1.18.1",
           "shortLang": "SciPy 1.18.1",
-          "value": 82.48,
+          "value": 82.47,
           "peerLib": true,
           "group": "python"
         },
         {
           "lang": "NumPy 2.5.5 (OpenBLAS)",
           "shortLang": "NumPy 2.5.5",
-          "value": 83.02,
+          "value": 83.11,
           "peerLib": true,
           "group": "python"
         }
