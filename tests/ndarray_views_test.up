@@ -1,0 +1,215 @@
+# Zero-copy strided views, Ellipsis/negative-step sliceSpec, fancy indexing, boolean masking, and general N-D broadcasting tests
+
+import { NdArray, ndAdd, ndArange, ndBroadcastTo, ndBroadcastView, ndDiv, ndEye, ndFancyIndex2D, ndFull, ndMat, ndMul, ndOnes, ndPow, ndScalar, ndSub, ndVec, ndZeros, ndShapeStr } from mod
+
+## Assert two float64 values are within tol.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 10), formatFloat(b, 10))
+    }
+}
+
+test "up.num: zero-copy strided views (sliceAxis, sliceND, transpose, permute, broadcastView)" {
+    a = ndArange(0.0, 24.0, 1.0).reshape([2, 3, 4])
+    # Zero-copy slice along axis 2 with negative step
+    vRev = a.viewSliceAxis(2, -2147483648, -2147483648, -1)
+    assert(vRev.sharesMemory(a))
+    assertEq(ndShapeStr(vRev.shape), "[2, 3, 4]")
+    assertNear(vRev.at([0, 0, 0]), 3.0, 1e-12)
+    assertNear(vRev.at([0, 0, 3]), 0.0, 1e-12)
+    assertNear(vRev.at([1, 2, 0]), 23.0, 1e-12)
+    assertNear(vRev.at([1, 2, 3]), 20.0, 1e-12)
+    # Contiguous materialization of negative-stride view preserves exact order
+    cRev = vRev.toContiguous()
+    assert(!cRev.sharesMemory(a))
+    assertNear(cRev.at([0, 1, 0]), 7.0, 1e-12)
+    assertNear(cRev.at([0, 1, 3]), 4.0, 1e-12)
+
+    # Zero-copy strided slice with positive step > 1
+    vStep = a.viewSliceND([0, 0, 1], [2, 3, 4], [1, 2, 2])
+    assert(vStep.sharesMemory(a))
+    assertEq(ndShapeStr(vStep.shape), "[2, 2, 2]")
+    assertNear(vStep.at([0, 0, 0]), 1.0, 1e-12)
+    assertNear(vStep.at([0, 0, 1]), 3.0, 1e-12)
+    assertNear(vStep.at([0, 1, 0]), 9.0, 1e-12)
+    assertNear(vStep.at([1, 1, 1]), 23.0, 1e-12)
+
+    # Zero-copy transpose & permute share backing buffer and reflect live mutations
+    m = ndArange(1.0, 7.0, 1.0).reshape([2, 3])
+    mt = m.viewTranspose()
+    assert(mt.sharesMemory(m))
+    assertEq(ndShapeStr(mt.shape), "[3, 2]")
+    assertNear(mt.get2(2, 1), 6.0, 1e-12)
+    m.set2(1, 2, 99.0)
+    assertNear(mt.get2(2, 1), 99.0, 1e-12)
+
+    p = a.viewPermute([2, 0, 1])
+    assert(p.sharesMemory(a))
+    assertEq(ndShapeStr(p.shape), "[4, 2, 3]")
+    assertNear(p.at([3, 1, 2]), a.at([1, 2, 3]), 1e-12)
+
+    # Zero-copy O(1) broadcast view uses stride-0
+    row = ndVec([10.0, 20.0, 30.0])
+    bv = ndBroadcastView(row, [4, 2, 3])
+    assert(bv.sharesMemory(row))
+    assertEq(ndShapeStr(bv.shape), "[4, 2, 3]")
+    assertEq(ndShapeStr(bv.strides), "[0, 0, 1]")
+    assertNear(bv.at([3, 1, 2]), 30.0, 1e-12)
+    assertNear(bv.at([0, 0, 0]), 10.0, 1e-12)
+}
+
+test "up.num: sliceSpec with Ellipsis (...), negative steps, scalar index, and newaxis" {
+    t = ndArange(0.0, 24.0, 1.0).reshape([2, 3, 4])
+    # Ellipsis expanding leading axes + negative step on last axis
+    v1 = t.sliceSpec("..., ::-2")
+    assert(v1.sharesMemory(t))
+    assertEq(ndShapeStr(v1.shape), "[2, 3, 2]")
+    assertNear(v1.at([0, 0, 0]), 3.0, 1e-12)
+    assertNear(v1.at([0, 0, 1]), 1.0, 1e-12)
+    assertNear(v1.at([1, 2, 0]), 23.0, 1e-12)
+
+    # Single integer index drops axis, Ellipsis matches middle, newaxis inserts length-1
+    v2 = t.sliceSpec("1, ..., newaxis, -1")
+    assert(v2.sharesMemory(t))
+    assertEq(ndShapeStr(v2.shape), "[3, 1]")
+    assertNear(v2.get2(0, 0), 15.0, 1e-12)
+    assertNear(v2.get2(1, 0), 19.0, 1e-12)
+    assertNear(v2.get2(2, 0), 23.0, 1e-12)
+
+    # Negative start/stop with negative step on 1D vector
+    vec = ndArange(0.0, 10.0, 1.0)
+    v3 = vec.sliceSpec("8:2:-2")
+    assert(v3.sharesMemory(vec))
+    assertEq(ndShapeStr(v3.shape), "[3]")
+    assertNear(v3.get1(0), 8.0, 1e-12)
+    assertNear(v3.get1(1), 6.0, 1e-12)
+    assertNear(v3.get1(2), 4.0, 1e-12)
+
+    # Trailing axes auto-filled with ":"
+    v4 = t.sliceSpec("0")
+    assertEq(ndShapeStr(v4.shape), "[3, 4]")
+    assertNear(v4.get2(2, 3), 11.0, 1e-12)
+
+    # Invalid sliceSpec errors
+    sawErr = false
+    try { _ = t.sliceSpec("..., ..., 0") } catch e { sawErr = true }
+    assert(sawErr)
+    sawStep0 = false
+    try { _ = vec.sliceSpec("::0") } catch e { sawStep0 = true }
+    assert(sawStep0)
+    sawRank = false
+    try { _ = vec.sliceSpec("0, 1") } catch e { sawRank = true }
+    assert(sawRank)
+}
+
+test "up.num: fancy indexing, 2D paired indexing, and boolean mask get/set/fill" {
+    m = ndArange(0.0, 12.0, 1.0).reshape([3, 4])
+    # Fancy index rows with repetition and negative indices
+    fr = m.fancyIndex(0, [2, -3, 2])
+    assertEq(ndShapeStr(fr.shape), "[3, 4]")
+    assertNear(fr.get2(0, 1), 9.0, 1e-12)
+    assertNear(fr.get2(1, 1), 1.0, 1e-12)
+    assertNear(fr.get2(2, 3), 11.0, 1e-12)
+
+    # Fancy index along axis 1
+    fc = m.fancyIndex(1, [3, 0])
+    assertEq(ndShapeStr(fc.shape), "[3, 2]")
+    assertNear(fc.get2(1, 0), 7.0, 1e-12)
+    assertNear(fc.get2(2, 1), 8.0, 1e-12)
+
+    # Paired 2D fancy indexing A[[0, 2, -1], [1, 3, -4]]
+    paired = ndFancyIndex2D(m, [0, 2, -1], [1, 3, -4])
+    assertEq(ndShapeStr(paired.shape), "[3]")
+    assertNear(paired.get1(0), 1.0, 1e-12)
+    assertNear(paired.get1(1), 11.0, 1e-12)
+    assertNear(paired.get1(2), 8.0, 1e-12)
+
+    # Boolean masking: maskGet, maskSet, maskFill
+    mask = ndMat(3, 4, [
+        0.0, 1.0, 0.0, 1.0,
+        1.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0
+    ])
+    got = m.maskGet(mask)
+    assertEq(ndShapeStr(got.shape), "[4]")
+    assertNear(got.get1(0), 1.0, 1e-12)
+    assertNear(got.get1(1), 3.0, 1e-12)
+    assertNear(got.get1(2), 4.0, 1e-12)
+    assertNear(got.get1(3), 10.0, 1e-12)
+
+    updated = m.maskSet(mask, ndVec([100.0, 200.0, 300.0, 400.0]))
+    assertNear(updated.get2(0, 1), 100.0, 1e-12)
+    assertNear(updated.get2(0, 3), 200.0, 1e-12)
+    assertNear(updated.get2(1, 0), 300.0, 1e-12)
+    assertNear(updated.get2(2, 2), 400.0, 1e-12)
+    assertNear(updated.get2(0, 0), 0.0, 1e-12)
+
+    filled = m.maskFill(mask, -5.0)
+    assertNear(filled.get2(0, 1), -5.0, 1e-12)
+    assertNear(filled.get2(2, 2), -5.0, 1e-12)
+    assertNear(filled.get2(1, 1), 5.0, 1e-12)
+
+    # Bounds & shape error diagnostics
+    sawOob = false
+    try { _ = m.fancyIndex(0, [5]) } catch e { sawOob = true }
+    assert(sawOob)
+    sawMaskErr = false
+    try { _ = m.maskSet(ndOnes([2, 2]), ndVec([1.0])) } catch e { sawMaskErr = true }
+    assert(sawMaskErr)
+}
+
+test "up.num: general N-D broadcasting (3D, 4D, strided views, 0D scalar) arithmetic" {
+    # 4D broadcasting: [2, 1, 3, 1] + [1, 4, 1, 5] -> [2, 4, 3, 5]
+    a4 = ndArange(1.0, 7.0, 1.0).reshape([2, 1, 3, 1])
+    b4 = ndArange(10.0, 30.0, 1.0).reshape([1, 4, 1, 5])
+    s4 = ndAdd(a4, b4)
+    assertEq(ndShapeStr(s4.shape), "[2, 4, 3, 5]")
+    for i in range(2) {
+        for j in range(4) {
+            for k in range(3) {
+                for l in range(5) {
+                    expVal = a4.at([i, 0, k, 0]) + b4.at([0, j, 0, l])
+                    assertNear(s4.at([i, j, k, l]), expVal, 1e-12)
+                }
+            }
+        }
+    }
+    # Sub, Mul, Div, Pow over 3D broadcast with non-contiguous negative-stride view!
+    x3 = ndArange(1.0, 13.0, 1.0).reshape([2, 1, 6]).sliceSpec(":, :, ::-2")
+    y3 = ndArange(1.0, 4.0, 1.0).reshape([1, 3, 1])
+    p3 = ndMul(x3, y3)
+    assertEq(ndShapeStr(p3.shape), "[2, 3, 3]")
+    assertNear(p3.at([0, 2, 0]), 6.0 * 3.0, 1e-12)
+    assertNear(p3.at([1, 1, 2]), 8.0 * 2.0, 1e-12)
+    d3 = ndDiv(ndSub(p3, y3), y3)
+    assertNear(d3.at([0, 2, 0]), 5.0, 1e-12)
+    pw3 = ndPow(ndFull([2, 1], 2.0), ndVec([1.0, 2.0, 3.0]))
+    assertEq(ndShapeStr(pw3.shape), "[2, 3]")
+    assertNear(pw3.get2(1, 2), 8.0, 1e-12)
+
+    # 0-D scalar arithmetic & broadcasting
+    sc = ndScalar(3.5)
+    assertEq(sc.ndim(), 0)
+    assertEq(sc.size, 1)
+    assertNear(sc.item(), 3.5, 1e-12)
+    sc2 = ndScalar(2.0)
+    scSum = ndAdd(sc, sc2)
+    assertEq(scSum.ndim(), 0)
+    assertNear(scSum.item(), 5.5, 1e-12)
+    scBroad = ndMul(ndVec([2.0, 4.0, 6.0]), sc)
+    assertEq(ndShapeStr(scBroad.shape), "[3]")
+    assertNear(scBroad.get1(0), 7.0, 1e-12)
+    assertNear(scBroad.get1(2), 21.0, 1e-12)
+
+    # Incompatible broadcast throws diagnostic with shapes & axis
+    sawBcErr = false
+    try { _ = ndAdd(ndZeros([2, 3, 4]), ndZeros([2, 5, 4])) } catch e { sawBcErr = true }
+    assert(sawBcErr)
+    sawItemErr = false
+    try { _ = ndVec([1.0, 2.0]).item() } catch e { sawItemErr = true }
+    assert(sawItemErr)
+}

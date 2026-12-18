@@ -1,0 +1,150 @@
+# L-BFGS, Levenberg-Marquardt nonlinear least squares, RK45, and stiff ODE (Implicit Euler & BDF) tests
+
+import math
+import { LmResult, OdeResult, OptResult, leastSquaresLm, minimizeLbfgs, odeBdf, odeImplicitEuler, odeRk45 } from mod
+
+## Assert two float64 values are within tol.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 10), formatFloat(b, 10))
+    }
+}
+
+test "up.num: L-BFGS two-loop recursion on 2D and 10D Rosenbrock + ill-conditioned quadratic" {
+    # 1. 2D Rosenbrock f(x, y) = (1 - x)^2 + 100*(y - x^2)^2 -> minimum at (1, 1)
+    rosen2 = (x: List<float>) -> float => {
+        dx = 1.0 - x[0]
+        dy = x[1] - x[0] * x[0]
+        return dx * dx + 100.0 * dy * dy
+    }
+    res2 = minimizeLbfgs(rosen2, [-1.2, 1.0], 1e-8, 300, 8)
+    assert(res2.converged)
+    assertNear(res2.x[0], 1.0, 1e-5)
+    assertNear(res2.x[1], 1.0, 1e-5)
+    assert(res2.fun < 1e-10)
+
+    # 2. 10D coupled Rosenbrock -> minimum at [1, 1, ..., 1]
+    rosen10 = (x: List<float>) -> float => {
+        s = 0.0
+        for i in range(9) {
+            t1 = 1.0 - x[i]
+            t2 = x[i + 1] - x[i] * x[i]
+            s += t1 * t1 + 100.0 * t2 * t2
+        }
+        return s
+    }
+    x0 = listFill(10, 0.0)
+    for i in range(10) { x0[i] = 0.25 + 0.05 * float(i) }
+    res10 = minimizeLbfgs(rosen10, x0, 1e-6, 400, 10)
+    assert(res10.converged)
+    assert(res10.fun < 1e-9)
+    for i in range(10) { assertNear(res10.x[i], 1.0, 1e-4) }
+
+    # 3. Ill-conditioned 8D diagonal quadratic (kappa = 1000)
+    quad8 = (x: List<float>) -> float => {
+        s = 0.0
+        for i in range(8) {
+            w = 1.0 + 140.0 * float(i)
+            d = x[i] - float(i + 1) * 0.5
+            s += 0.5 * w * d * d
+        }
+        return s
+    }
+    rq = minimizeLbfgs(quad8, listFill(8, 0.0), 1e-9, 200, 6)
+    assert(rq.converged)
+    for i in range(8) { assertNear(rq.x[i], float(i + 1) * 0.5, 1e-7) }
+}
+
+test "up.num: Levenberg-Marquardt nonlinear least squares (exponential decay & Gaussian curve fit)" {
+    # 1. Exponential decay y(t) = a * exp(-b * t) + c with true params (2.5, 0.8, 0.4)
+    ts = listFill(20, 0.0)
+    ys = listFill(20, 0.0)
+    for i in range(20) {
+        t = 0.25 * float(i)
+        ts[i] = t
+        ys[i] = 2.5 * math.exp(-0.8 * t) + 0.4
+    }
+    expRes = (p: List<float>) -> List<float> => {
+        out = listFill(20, 0.0)
+        for i in range(20) {
+            out[i] = p[0] * math.exp(-p[1] * ts[i]) + p[2] - ys[i]
+        }
+        return out
+    }
+    lm1 = leastSquaresLm(expRes, [1.0, 0.2, 0.0], 1e-11, 200)
+    assert(lm1.converged)
+    assertNear(lm1.x[0], 2.5, 1e-8)
+    assertNear(lm1.x[1], 0.8, 1e-8)
+    assertNear(lm1.x[2], 0.4, 1e-8)
+    assert(lm1.cost < 1e-16)
+
+    # 2. Nonlinear Gaussian peak fit: y(x) = A * exp(-0.5 * ((x - mu) / sig)^2), true=(3.0, 1.5, 0.7)
+    gx = listFill(25, 0.0)
+    gy = listFill(25, 0.0)
+    for i in range(25) {
+        xv = -1.0 + 0.2 * float(i)
+        gx[i] = xv
+        u = (xv - 1.5) / 0.7
+        gy[i] = 3.0 * math.exp(-0.5 * u * u)
+    }
+    gaussRes = (p: List<float>) -> List<float> => {
+        out = listFill(25, 0.0)
+        for i in range(25) {
+            u = (gx[i] - p[1]) / p[2]
+            out[i] = p[0] * math.exp(-0.5 * u * u) - gy[i]
+        }
+        return out
+    }
+    lm2 = leastSquaresLm(gaussRes, [2.0, 1.0, 1.2], 1e-11, 200)
+    assert(lm2.converged)
+    assertNear(lm2.x[0], 3.0, 1e-8)
+    assertNear(lm2.x[1], 1.5, 1e-8)
+    assertNear(lm2.x[2], 0.7, 1e-8)
+    assert(lm2.cost < 1e-16)
+}
+
+test "up.num: Stiff ODE solvers (Implicit Euler & adaptive BDF-2) + RK45 harmonic energy conservation" {
+    # 1. Classic stiff scalar equation: y' = -1000*(y - cos(t)) - sin(t), y(0) = 0
+    # Exact analytic solution: y(t) = cos(t) - exp(-1000*t)
+    stiffScalar = (t: float, y: List<float>) -> List<float> => {
+        return [-1000.0 * (y[0] - math.cos(t)) - math.sin(t)]
+    }
+    solIe = odeImplicitEuler(stiffScalar, [0.0], 0.0, 1.0, 200, 1e-12)
+    yIeEnd = solIe.y.get2(solIe.steps, 0)
+    exactEnd = math.cos(1.0) - math.exp(-1000.0)
+    assertNear(yIeEnd, exactEnd, 5e-3)
+
+    solBdf = odeBdf(stiffScalar, [0.0], 0.0, 1.0, 1e-5, 1e-8, 2000)
+    yBdfEnd = solBdf.y.get2(solBdf.steps, 0)
+    assertNear(solBdf.t.get1(solBdf.steps), 1.0, 1e-12)
+    assertNear(yBdfEnd, exactEnd, 5e-4)
+
+    # 2. Stiff 2x2 coupled linear system:
+    # u' = -500.5*u + 499.5*v, v' = 499.5*u - 500.5*v (eigenvalues -1 and -1000!)
+    # With y(0) = [2.0, 0.0]: exact u(t) = exp(-t) + exp(-1000*t), v(t) = exp(-t) - exp(-1000*t)
+    stiffSys = (t: float, y: List<float>) -> List<float> => {
+        return [-500.5 * y[0] + 499.5 * y[1], 499.5 * y[0] - 500.5 * y[1]]
+    }
+    solSysBdf = odeBdf(stiffSys, [2.0, 0.0], 0.0, 1.0, 1e-5, 1e-8, 2000)
+    nPts = solSysBdf.steps
+    eNeg1 = math.exp(-1.0)
+    assertNear(solSysBdf.y.get2(nPts, 0), eNeg1, 5e-4)
+    assertNear(solSysBdf.y.get2(nPts, 1), eNeg1, 5e-4)
+
+    solSysIe = odeImplicitEuler(stiffSys, [2.0, 0.0], 0.0, 1.0, 250, 1e-12)
+    assertNear(solSysIe.y.get2(250, 0), eNeg1, 5e-3)
+    assertNear(solSysIe.y.get2(250, 1), eNeg1, 5e-3)
+
+    # 3. Non-stiff harmonic oscillator with adaptive RK45: energy 0.5*(y0^2 + y1^2) == 0.5 conserved!
+    harm = (t: float, y: List<float>) -> List<float> => [y[1], -y[0]]
+    solRk = odeRk45(harm, [1.0, 0.0], 0.0, 6.283185307179586, 1e-9, 1e-11, 2000)
+    last = solRk.steps
+    y0f = solRk.y.get2(last, 0); y1f = solRk.y.get2(last, 1)
+    assertNear(y0f, 1.0, 1e-7)
+    assertNear(y1f, 0.0, 1e-7)
+    assertNear(0.5 * (y0f * y0f + y1f * y1f), 0.5, 1e-7)
+}

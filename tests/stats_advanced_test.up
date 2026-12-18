@@ -1,0 +1,144 @@
+# Statistical distributions, Multivariate Normal, ANOVA, Mann-Whitney U, KS tests, Pearson/Spearman/Kendall & CIs vs SciPy golden values
+
+import math
+import { CiResult, CorrCiResult, NumRng, StatTestResult, defaultRng, fCdf, fOneWay, kendalltau, ks1Samp, ks2Samp, mannwhitneyu, meanConfidenceInterval, multivariateNormalLogpdf, multivariateNormalPdf, multivariateNormalSample, ndMat, ndVec, normCdf, pearsonr, spearmanrCi, tCdf, tPpf, ndShapeStr } from mod
+
+## Assert two float64 values are within tol.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 10), formatFloat(b, 10))
+    }
+}
+
+test "up.num: Multivariate Normal logpdf/pdf exact SciPy parity (< 1e-12) and Cholesky sampling moments" {
+    x = ndVec([1.5, -0.5])
+    mu = ndVec([1.0, 0.0])
+    cov = ndMat(2, 2, [2.0, 0.5, 0.5, 1.0])
+    lp = multivariateNormalLogpdf(x, mu, cov)
+    p = multivariateNormalPdf(x, mu, cov)
+    # Exact analytical / scipy.stats.multivariate_normal golden values
+    assertNear(lp, -2.403399246091342, 1e-12)
+    assertNear(p, 0.090410104165175, 1e-12)
+
+    # Empirical mean & covariance of 4000 multivariate normal draws
+    rng = defaultRng(42)
+    draws = multivariateNormalSample(rng, mu, cov, 4000)
+    assertEq(ndShapeStr(draws.shape), "[4000, 2]")
+    m0 = 0.0; m1 = 0.0
+    for i in range(4000) { m0 += draws.get2(i, 0); m1 += draws.get2(i, 1) }
+    m0 /= 4000.0; m1 /= 4000.0
+    assertNear(m0, 1.0, 0.08)
+    assertNear(m1, 0.0, 0.08)
+    c00 = 0.0; c01 = 0.0; c11 = 0.0
+    for i in range(4000) {
+        d0 = draws.get2(i, 0) - m0
+        d1 = draws.get2(i, 1) - m1
+        c00 += d0 * d0; c01 += d0 * d1; c11 += d1 * d1
+    }
+    c00 /= 3999.0; c01 /= 3999.0; c11 /= 3999.0
+    assertNear(c00, 2.0, 0.12)
+    assertNear(c01, 0.5, 0.08)
+    assertNear(c11, 1.0, 0.08)
+
+    # Empty sample count & dimension mismatch guard
+    emptyDraw = multivariateNormalSample(rng, mu, cov, 0)
+    assertEq(ndShapeStr(emptyDraw.shape), "[0, 2]")
+    sawErr = false
+    try { _ = multivariateNormalLogpdf(ndVec([1.0]), mu, cov) } catch e { sawErr = true }
+    assert(sawErr)
+}
+
+test "up.num: One-Way ANOVA (fOneWay), F-CDF, Student-t PPF, and Mean Confidence Interval vs SciPy golden values" {
+    # Exact F-distribution CDF & Student-t quantile inversion
+    assertNear(fCdf(0.0, 2.0, 9.0), 0.0, 1e-14)
+    assertNear(1.0 - fCdf(38.4, 2.0, 9.0), 0.000039210149408, 1e-12)
+    for df in [3.0, 10.0, 25.0] {
+        q975 = tPpf(0.975, df)
+        assertNear(tCdf(q975, df), 0.975, 1e-11)
+        assertNear(tPpf(0.025, df), -q975, 1e-11)
+    }
+    assertNear(tPpf(0.5, 10.0), 0.0, 1e-14)
+
+    # One-way ANOVA exact golden reference: F = 38.4, p = 3.9210149408e-5
+    g1 = ndVec([2.0, 3.0, 4.0, 5.0])
+    g2 = ndVec([6.0, 7.0, 8.0, 9.0])
+    g3 = ndVec([10.0, 11.0, 12.0, 13.0])
+    anova = fOneWay([g1, g2, g3])
+    assertNear(anova.statistic, 38.4, 1e-11)
+    assertNear(anova.pvalue, 0.000039210149408, 1e-11)
+
+    # Identical groups produce F = 0, p = 1
+    eqAnova = fOneWay([g1, g1])
+    assertNear(eqAnova.statistic, 0.0, 1e-12)
+    assertNear(eqAnova.pvalue, 1.0, 1e-12)
+
+    # Exact Student-t 95% CI for sample mean: [10, 12, 14, 16, 18] -> mean=14, sd=sqrt(10), se=sqrt(2), df=4
+    ci = meanConfidenceInterval(ndVec([10.0, 12.0, 14.0, 16.0, 18.0]), 0.05)
+    tCrit4 = tPpf(0.975, 4.0)
+    margin = tCrit4 * sqrt(2.0)
+    assertNear(ci.estimate, 14.0, 1e-12)
+    assertNear(ci.low, 14.0 - margin, 1e-11)
+    assertNear(ci.high, 14.0 + margin, 1e-11)
+}
+
+test "up.num: Mann-Whitney U, Kolmogorov-Smirnov (1-samp & 2-samp), Pearson, Spearman CI, and Kendall tau-b" {
+    # 1. Mann-Whitney U exact golden values: x=[1..5], y=[6..10] -> U1 = 0, p = 0.012185780355345
+    x1 = ndVec([1.0, 2.0, 3.0, 4.0, 5.0])
+    y1 = ndVec([6.0, 7.0, 8.0, 9.0, 10.0])
+    mwu = mannwhitneyu(x1, y1)
+    assertNear(mwu.statistic, 0.0, 1e-12)
+    assertNear(mwu.pvalue, 0.012185780355345, 1e-11)
+
+    # Mann-Whitney U with ties
+    mwuTie = mannwhitneyu(ndVec([1.0, 2.0, 2.0, 3.0]), ndVec([2.0, 3.0, 4.0, 4.0]))
+    assert(mwuTie.statistic >= 0.0 && mwuTie.pvalue > 0.0 && mwuTie.pvalue <= 1.0)
+
+    # 2. Kolmogorov-Smirnov 1-sample against standard normal CDF
+    stdNormSample = ndVec([-1.5, -0.8, -0.3, 0.1, 0.4, 0.9, 1.4])
+    ks1 = ks1Samp(stdNormSample, (v: float) -> float => normCdf(v))
+    assert(ks1.statistic >= 0.0 && ks1.statistic < 0.25)
+    assert(ks1.pvalue > 0.5)
+
+    # Shifted sample strongly rejects N(0, 1)
+    ks1Shift = ks1Samp(ndVec([4.0, 4.5, 5.0, 5.5, 6.0, 6.5]), (v: float) -> float => normCdf(v))
+    assert(ks1Shift.statistic > 0.99)
+    assert(ks1Shift.pvalue < 1e-4)
+
+    # 3. Kolmogorov-Smirnov 2-sample: disjoint samples have exact D = 1.0, identical have D = 0.0
+    ks2Disjoint = ks2Samp(x1, y1)
+    assertNear(ks2Disjoint.statistic, 1.0, 1e-12)
+    assert(ks2Disjoint.pvalue < 0.02)
+    ks2Same = ks2Samp(x1, x1)
+    assertNear(ks2Same.statistic, 0.0, 1e-12)
+    assertNear(ks2Same.pvalue, 1.0, 1e-12)
+
+    # 4. Pearson r + exact Student-t p-value + Fisher-z 95% CI vs golden values (< 1e-11)
+    px = ndVec([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0])
+    py = ndVec([1.1, 2.3, 2.8, 4.2, 4.9, 6.1, 6.8, 8.2])
+    pr = pearsonr(px, py, 0.05)
+    assertNear(pr.r, 0.996933577002490, 1e-12)
+    assertNear(pr.pValue, 0.000000071917878, 1e-11)
+    assertNear(pr.ciLow, 0.982428702725194, 1e-11)
+    assertNear(pr.ciHigh, 0.999468081476573, 1e-11)
+
+    # Spearman CI on monotone data
+    sr = spearmanrCi(px, py, 0.05)
+    assertNear(sr.r, 1.0, 1e-12)
+    assertNear(sr.pValue, 0.0, 1e-12)
+
+    # 5. Kendall tau-b exact golden values (no ties): tau = 11/15, p = 0.038777504392307
+    kx = ndVec([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    ky = ndVec([1.0, 3.0, 2.0, 4.0, 6.0, 5.0])
+    kt = kendalltau(kx, ky)
+    assertNear(kt.statistic, 0.733333333333333, 1e-12)
+    assertNear(kt.pvalue, 0.038777504392307, 1e-11)
+
+    # Kendall tau-b with ties in both x and y
+    ktTie = kendalltau(ndVec([1.0, 2.0, 2.0, 3.0, 4.0, 4.0]), ndVec([1.0, 1.0, 2.0, 3.0, 3.0, 4.0]))
+    assert(ktTie.statistic > 0.7 && ktTie.statistic < 1.0)
+    assert(ktTie.pvalue < 0.08)
+}

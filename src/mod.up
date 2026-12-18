@@ -1,16 +1,33 @@
-# up.num: Unified entry point re-exporting N-D arrays, ops, linear algebra, FFT, RNG, calculus, sparse, lazy/parallel, streams, and I/O
+# up.num: Unified entry point re-exporting N-D arrays, ops, einsum, linear algebra, FFT, RNG, stats, calculus, ODE, sparse, lazy/parallel, streams, device, and I/O
 
 import ndarray
+import ndarray.create
+import ndarray.shape
+import ops.arith
+import ops.reduce
+import ops.sort_stats
 import ops
 import blas
+import linalg.blas_kernels
+import linalg.decompositions
+import linalg.svd
+import linalg.eig
+import linalg.solve
 import linalg
+import ops.einsum
+import fft.core
+import fft.nd
+import fft.backend
 import fft
 import random
 import stats
 import calculus
+import calculus.opt_ode
 import sparse
+import sparse.solvers
 import io
 import lazy
+import lazy.parallel
 import stream
 import device
 

@@ -180,16 +180,23 @@ const snippets = extractSnippets();
 const concurrency = Math.max(1, Math.min(4, os.cpus().length || 2));
 console.log(`[verify-snippets] Executing ${snippets.length} up.num snippets via real \`up run\` (workers=${concurrency})...`);
 
-// Collect all exported symbol names from src/*.up so single-line reference examples
+// Collect all exported symbol names from src/**/*.up so single-line reference examples
 // can construct explicit `import { ... } from mod` headers when wrapped in `func main()`.
 const ALL_MOD_EXPORTS = new Set();
-for (const fn of fs.readdirSync(srcDir)) {
-  if (!fn.endsWith(".up")) continue;
-  const txt = fs.readFileSync(path.join(srcDir, fn), "utf8");
-  for (const m of txt.matchAll(/^(?:func|class|enum|const)\s+(?:\[[^\]]+\]\.)?([A-Za-z][A-Za-z0-9_]*)\b/gm)) {
-    if (!m[1].startsWith("_")) ALL_MOD_EXPORTS.add(m[1]);
+function collectExports(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectExports(full);
+    } else if (entry.name.endsWith(".up")) {
+      const txt = fs.readFileSync(full, "utf8");
+      for (const m of txt.matchAll(/^(?:func|class|enum|const)\s+(?:\[[^\]]+\]\.)?([A-Za-z][A-Za-z0-9_]*)\b/gm)) {
+        if (!m[1].startsWith("_")) ALL_MOD_EXPORTS.add(m[1]);
+      }
+    }
   }
 }
+collectExports(srcDir);
 
 function runOneSnippet(s, workerId) {
   return new Promise((resolve) => {

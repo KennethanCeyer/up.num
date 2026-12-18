@@ -1,9 +1,12 @@
-# up.num: Probability distributions (PDF/CDF/PPF), special math, moments, and statistical hypothesis tests
+# up.num: Special functions, probability distributions, multivariate normal, hypothesis tests, correlations, and confidence intervals
 
 import math
 import NdArray from ndarray
-import NUM_PI from fft
-import ndErfScalar, ndArgsort, ndCorrcoef from ops
+import NUM_PI from fft.core
+import ndErfScalar from ops.arith
+import ndArgsort, ndCorrcoef, ndSortCopy from ops.sort_stats
+import cholesky from linalg.decompositions
+import NumRng from random
 
 ## Compute the natural logarithm of the Gamma function ln(Gamma(x)) for x > 0 via the Lanczos approximation.
 ##
@@ -562,4 +565,494 @@ func ndZscore(a: NdArray, ddof: int = 0) -> NdArray {
         for i in range(n) { out[i] = (c.data[i] - m) * invSd }
     }
     return NdArray(c.shape.clone(), out)
+}
+
+
+## Confidence interval result returned by meanConfidenceInterval.
+class CiResult {
+    estimate: float
+    low: float
+    high: float
+
+    ## Initialize a CiResult container.
+    ##
+    ## @param estimate Point estimate.
+    ## @param low Lower confidence bound.
+    ## @param high Upper confidence bound.
+    func init(estimate: float, low: float, high: float) {
+        this.estimate = estimate
+        this.low = low
+        this.high = high
+    }
+}
+
+## Correlation coefficient with hypothesis test p-value and Fisher-z confidence interval.
+class CorrCiResult {
+    r: float
+    pValue: float
+    ciLow: float
+    ciHigh: float
+
+    ## Initialize a CorrCiResult container.
+    ##
+    ## @param r Correlation coefficient in [-1, 1].
+    ## @param pValue Two-sided p-value against H0: correlation == 0.
+    ## @param ciLow Lower bound of the (1 - alpha) confidence interval.
+    ## @param ciHigh Upper bound of the (1 - alpha) confidence interval.
+    func init(r: float, pValue: float, ciLow: float, ciHigh: float) {
+        this.r = r
+        this.pValue = pValue
+        this.ciLow = ciLow
+        this.ciHigh = ciHigh
+    }
+}
+
+## Evaluate the Snedecor F-distribution CDF P(F <= x) with numerator df1 and denominator df2.
+##
+## Matches scipy.stats.f.cdf(x, df1, df2) via regularized incomplete beta function.
+##
+## @param x Evaluation point (returns 0.0 for x <= 0).
+## @param df1 Numerator degrees of freedom (> 0).
+## @param df2 Denominator degrees of freedom (> 0).
+## @return Cumulative probability in [0, 1].
+func fCdf(x: float, df1: float, df2: float) -> float {
+    if df1 <= 0.0 || df2 <= 0.0 { throw Error("fCdf requires positive degrees of freedom") }
+    if x <= 0.0 { return 0.0 }
+    z = (df1 * x) / (df1 * x + df2)
+    return betainc(0.5 * df1, 0.5 * df2, z)
+}
+
+## Evaluate the Student-t quantile (PPF) by inverting tCdf via bracketed bisection to 1e-12 accuracy.
+##
+## @param p Target cumulative probability in (0, 1).
+## @param df Degrees of freedom (> 0).
+## @return Quantile t such that tCdf(t, df) == p.
+func tPpf(p: float, df: float) -> float {
+    if p <= 0.0 || p >= 1.0 { throw Error("tPpf requires probability p in (0, 1)") }
+    if df <= 0.0 { throw Error("tPpf requires positive df") }
+    if p == 0.5 { return 0.0 }
+    sign = 1.0
+    target = p
+    if p < 0.5 { sign = -1.0; target = 1.0 - p }
+    lo = 0.0
+    hi = 1.0
+    while tCdf(hi, df) < target && hi < 1e8 { hi *= 2.0 }
+    for it in range(80) {
+        mid = 0.5 * (lo + hi)
+        if tCdf(mid, df) < target { lo = mid } else { hi = mid }
+        if hi - lo <= 1e-13 * (1.0 + abs(mid)) { break }
+    }
+    return sign * 0.5 * (lo + hi)
+}
+
+## Evaluate the log-probability density of a d-dimensional Multivariate Normal distribution N(mean, cov).
+##
+## Uses Cholesky factorization cov = L * L^T matching scipy.stats.multivariate_normal.logpdf to < 1e-12.
+##
+## @param x Observation vector NdArray of length d.
+## @param mean Mean vector NdArray of length d.
+## @param cov Symmetric positive definite covariance matrix [d, d].
+## @return Scalar log density log p(x).
+func multivariateNormalLogpdf(x: NdArray, mean: NdArray, cov: NdArray) -> float {
+    xv = x.asContiguous()
+    mv = mean.asContiguous()
+    d = xv.size
+    if mv.size != d || cov.ndim() != 2 || cov.shape[0] != d || cov.shape[1] != d {
+        throw Error("multivariateNormalLogpdf dimension mismatch")
+    }
+    chol = cholesky(cov)
+    lMat = chol.data
+    diff = listFill(d, 0.0)
+    for i in range(d) { diff[i] = xv.data[i] - mv.data[i] }
+    # Forward solve L * y = (x - mean)
+    y = listFill(d, 0.0)
+    logDetHalf = 0.0
+    quad = 0.0
+    for i in range(d) {
+        s = diff[i]
+        for j in range(i) { s -= lMat[i * d + j] * y[j] }
+        lii = lMat[i * d + i]
+        yi = s / lii
+        y[i] = yi
+        quad += yi * yi
+        logDetHalf += math.log(lii)
+    }
+    return -0.5 * (float(d) * math.log(2.0 * NUM_PI) + 2.0 * logDetHalf + quad)
+}
+
+## Evaluate the probability density of a Multivariate Normal distribution N(mean, cov).
+##
+## @param x Observation vector NdArray of length d.
+## @param mean Mean vector NdArray of length d.
+## @param cov Symmetric positive definite covariance matrix [d, d].
+## @return Scalar probability density p(x).
+func multivariateNormalPdf(x: NdArray, mean: NdArray, cov: NdArray) -> float {
+    return math.exp(multivariateNormalLogpdf(x, mean, cov))
+}
+
+## Draw nSamples i.i.d. vectors from Multivariate Normal N(mean, cov) via Cholesky factor L.
+##
+## @param rng Mutable NumRng random generator.
+## @param mean Mean vector NdArray of length d.
+## @param cov Symmetric positive definite covariance matrix [d, d].
+## @param nSamples Number of multivariate samples to draw.
+## @return 2D NdArray of shape [nSamples, d].
+func multivariateNormalSample(rng: NumRng, mean: NdArray, cov: NdArray, nSamples: int) -> NdArray {
+    mv = mean.asContiguous()
+    d = mv.size
+    if cov.ndim() != 2 || cov.shape[0] != d || cov.shape[1] != d {
+        throw Error("multivariateNormalSample dimension mismatch")
+    }
+    if nSamples <= 0 { return NdArray([0, d], List<float>()) }
+    lMat = cholesky(cov).data
+    out = listFill(nSamples * d, 0.0)
+    z = listFill(d, 0.0)
+    for s in range(nSamples) {
+        for j in range(d) { z[j] = rng.normal(0.0, 1.0) }
+        base = s * d
+        for i in range(d) {
+            acc = mv.data[i]
+            for j in range(i + 1) { acc += lMat[i * d + j] * z[j] }
+            out[base + i] = acc
+        }
+    }
+    return NdArray([nSamples, d], out)
+}
+
+## Perform a one-way Analysis of Variance (ANOVA) F-test across k >= 2 independent sample groups.
+##
+## Matches scipy.stats.f_oneway(g1, g2, ...) returning the F-statistic and exact upper-tail p-value.
+##
+## @param groups List of >= 2 non-empty 1D sample NdArrays.
+## @return StatTestResult with F-statistic (.statistic) and p-value (.pValue).
+func fOneWay(groups: List<NdArray>) -> StatTestResult {
+    k = len(groups)
+    if k < 2 { throw Error("fOneWay requires at least 2 sample groups") }
+    totalN = 0
+    grandSum = 0.0
+    gSizes = listFill(k, 0)
+    gMeans = listFill(k, 0.0)
+    contigs = List<NdArray>()
+    for g in range(k) {
+        cg = groups[g].asContiguous()
+        if cg.size == 0 { throw Error("fOneWay group " + str(g) + " is empty") }
+        contigs.push(cg)
+        gs = 0.0
+        for i in range(cg.size) { gs += cg.data[i] }
+        gSizes[g] = cg.size
+        gMeans[g] = gs / float(cg.size)
+        totalN += cg.size
+        grandSum += gs
+    }
+    if totalN <= k { throw Error("fOneWay requires total sample count > number of groups") }
+    grandMean = grandSum / float(totalN)
+    ssBetween = 0.0
+    ssWithin = 0.0
+    for g in range(k) {
+        dm = gMeans[g] - grandMean
+        ssBetween += float(gSizes[g]) * dm * dm
+        cg = contigs[g]
+        mg = gMeans[g]
+        for i in range(cg.size) {
+            dw = cg.data[i] - mg
+            ssWithin += dw * dw
+        }
+    }
+    df1 = float(k - 1)
+    df2 = float(totalN - k)
+    msBetween = ssBetween / df1
+    msWithin = ssWithin / df2
+    if msWithin <= 1e-30 {
+        if msBetween <= 1e-30 { return StatTestResult(0.0, 1.0, df1) }
+        return StatTestResult(1e30, 0.0, df1)
+    }
+    fStat = msBetween / msWithin
+    pVal = 1.0 - fCdf(fStat, df1, df2)
+    if pVal < 0.0 { pVal = 0.0 }
+    if pVal > 1.0 { pVal = 1.0 }
+    return StatTestResult(fStat, pVal, df1)
+}
+
+## Perform the two-sample Mann-Whitney U rank-sum test with tie correction and continuity-corrected normal p-value.
+##
+## Matches scipy.stats.mannwhitneyu(x, y, method="asymptotic", use_continuity=True).
+##
+## @param x First sample NdArray.
+## @param y Second sample NdArray.
+## @return StatTestResult with U1 statistic (.statistic) and two-sided p-value (.pValue).
+func mannwhitneyu(x: NdArray, y: NdArray) -> StatTestResult {
+    cx = x.asContiguous()
+    cy = y.asContiguous()
+    n1 = cx.size; n2 = cy.size
+    if n1 == 0 || n2 == 0 { throw Error("mannwhitneyu requires non-empty samples") }
+    nTot = n1 + n2
+    pooled = listFill(nTot, 0.0)
+    for i in range(n1) { pooled[i] = cx.data[i] }
+    for i in range(n2) { pooled[n1 + i] = cy.data[i] }
+    ranks = ndRankData(NdArray([nTot], pooled))
+    r1 = 0.0
+    for i in range(n1) { r1 += ranks.data[i] }
+    u1 = r1 - float(n1 * (n1 + 1)) * 0.5
+    # Tie correction term sum(t^3 - t)
+    sortedP = ndSortCopy(pooled)
+    tieSum = 0.0
+    idx = 0
+    while idx < nTot {
+        j = idx + 1
+        while j < nTot && sortedP[j] == sortedP[idx] { j += 1 }
+        t = float(j - idx)
+        if t > 1.0 { tieSum += t * t * t - t }
+        idx = j
+    }
+    nf = float(nTot)
+    meanU = 0.5 * float(n1) * float(n2)
+    varU = (float(n1) * float(n2) / 12.0) * ((nf + 1.0) - tieSum / (nf * (nf - 1.0)))
+    if varU <= 1e-30 { return StatTestResult(u1, 1.0, nf) }
+    # Continuity correction toward meanU
+    diff = abs(u1 - meanU) - 0.5
+    if diff < 0.0 { diff = 0.0 }
+    z = diff / sqrt(varU)
+    pVal = 2.0 * (1.0 - normCdf(z))
+    if pVal > 1.0 { pVal = 1.0 }
+    if pVal < 0.0 { pVal = 0.0 }
+    return StatTestResult(u1, pVal, nf)
+}
+
+## Evaluate the asymptotic Kolmogorov-Smirnov survival function P(K >= z) = 2 * sum_{k>=1} (-1)^{k-1} exp(-2 k^2 z^2).
+##
+## @param z Non-negative scaled KS statistic sqrt(n) * D.
+## @return Upper-tail probability in [0, 1].
+func ksSurvival(z: float) -> float {
+    if z <= 0.0 { return 1.0 }
+    if z < 0.27 { return 1.0 }
+    if z > 6.0 { return 0.0 }
+    s = 0.0
+    sgn = 1.0
+    for k in range(1, 100) {
+        kf = float(k)
+        term = math.exp(-2.0 * kf * kf * z * z)
+        s += sgn * term
+        sgn = -sgn
+        if term < 1e-15 { break }
+    }
+    p = 2.0 * s
+    if p < 0.0 { p = 0.0 }
+    if p > 1.0 { p = 1.0 }
+    return p
+}
+
+## Perform a one-sample Kolmogorov-Smirnov goodness-of-fit test against a reference continuous CDF.
+##
+## @param x Sample NdArray.
+## @param cdfFn Reference cumulative distribution function F(t).
+## @return StatTestResult with supremum distance D (.statistic) and asymptotic p-value (.pValue).
+func ks1Samp(x: NdArray, cdfFn: (float) -> float) -> StatTestResult {
+    cx = x.asContiguous()
+    n = cx.size
+    if n == 0 { throw Error("ks1Samp requires non-empty sample") }
+    s = ndSortCopy(cx.data)
+    dMax = 0.0
+    nf = float(n)
+    for i in range(n) {
+        fVal = cdfFn(s[i])
+        dPlus = float(i + 1) / nf - fVal
+        dMinus = fVal - float(i) / nf
+        if dPlus > dMax { dMax = dPlus }
+        if dMinus > dMax { dMax = dMinus }
+    }
+    en = sqrt(nf)
+    # Stephens modification for asymptotic Kolmogorov distribution
+    z = (en + 0.12 + 0.11 / en) * dMax
+    return StatTestResult(dMax, ksSurvival(z), nf)
+}
+
+## Perform a two-sample Kolmogorov-Smirnov test comparing two empirical distributions.
+##
+## @param x First sample NdArray.
+## @param y Second sample NdArray.
+## @return StatTestResult with two-sample distance D (.statistic) and asymptotic p-value (.pvalue).
+func ks2Samp(x: NdArray, y: NdArray) -> StatTestResult {
+    cx = x.asContiguous()
+    cy = y.asContiguous()
+    n1 = cx.size; n2 = cy.size
+    if n1 == 0 || n2 == 0 { throw Error("ks2Samp requires non-empty samples") }
+    sx = ndSortCopy(cx.data)
+    sy = ndSortCopy(cy.data)
+    i = 0; j = 0
+    dMax = 0.0
+    f1 = 0.0; f2 = 0.0
+    inv1 = 1.0 / float(n1); inv2 = 1.0 / float(n2)
+    while i < n1 && j < n2 {
+        xv = sx[i]; yv = sy[j]
+        if xv < yv {
+            while i < n1 && sx[i] == xv { i += 1 }
+            f1 = float(i) * inv1
+        } else if yv < xv {
+            while j < n2 && sy[j] == yv { j += 1 }
+            f2 = float(j) * inv2
+        } else {
+            v = xv
+            while i < n1 && sx[i] == v { i += 1 }
+            while j < n2 && sy[j] == v { j += 1 }
+            f1 = float(i) * inv1
+            f2 = float(j) * inv2
+        }
+        diff = abs(f1 - f2)
+        if diff > dMax { dMax = diff }
+    }
+    en = sqrt(float(n1) * float(n2) / float(n1 + n2))
+    z = (en + 0.12 + 0.11 / en) * dMax
+    return StatTestResult(dMax, ksSurvival(z), float(n1 + n2))
+}
+
+## Compute Pearson product-moment correlation coefficient, exact Student-t p-value, and Fisher-z confidence interval.
+##
+## Matches scipy.stats.pearsonr(x, y) to < 1e-12.
+##
+## @param x First 1D sample NdArray.
+## @param y Second 1D sample NdArray of matching length (>= 3).
+## @param alpha Significance level for the (1 - alpha) confidence interval (default 0.05).
+## @return CorrCiResult with r, two-sided pValue, ciLow, and ciHigh.
+func pearsonr(x: NdArray, y: NdArray, alpha: float = 0.05) -> CorrCiResult {
+    cx = x.asContiguous()
+    cy = y.asContiguous()
+    n = cx.size
+    if n != cy.size || n < 3 { throw Error("pearsonr requires equal-length arrays with n >= 3") }
+    r = ndCorrcoef(cx, cy)
+    if r > 1.0 { r = 1.0 }
+    if r < -1.0 { r = -1.0 }
+    pVal = 0.0
+    if abs(r) >= 1.0 - 1e-15 {
+        pVal = 0.0
+    } else {
+        df = float(n - 2)
+        t2 = df * r * r / (1.0 - r * r)
+        pVal = betainc(0.5 * df, 0.5, df / (df + t2))
+    }
+    ciLow = r; ciHigh = r
+    if n > 3 && abs(r) < 1.0 - 1e-15 {
+        z = 0.5 * math.log((1.0 + r) / (1.0 - r))
+        zCrit = normPpf(1.0 - 0.5 * alpha)
+        se = 1.0 / sqrt(float(n - 3))
+        loZ = z - zCrit * se
+        hiZ = z + zCrit * se
+        eLo = math.exp(2.0 * loZ); eHi = math.exp(2.0 * hiZ)
+        ciLow = (eLo - 1.0) / (eLo + 1.0)
+        ciHigh = (eHi - 1.0) / (eHi + 1.0)
+    }
+    return CorrCiResult(r, pVal, ciLow, ciHigh)
+}
+
+## Compute Spearman rank correlation coefficient with exact Student-t p-value and Fisher-z confidence interval.
+##
+## @param x First 1D sample NdArray.
+## @param y Second 1D sample NdArray of matching length (>= 3).
+## @param alpha Significance level for the (1 - alpha) confidence interval (default 0.05).
+## @return CorrCiResult with Spearman rho, pValue, ciLow, and ciHigh.
+func spearmanrCi(x: NdArray, y: NdArray, alpha: float = 0.05) -> CorrCiResult {
+    cx = x.asContiguous()
+    cy = y.asContiguous()
+    if cx.size != cy.size || cx.size < 3 { throw Error("spearmanrCi requires equal-length arrays with n >= 3") }
+    rx = ndRankData(cx)
+    ry = ndRankData(cy)
+    return pearsonr(rx, ry, alpha)
+}
+
+## Compute Kendall tau-b rank correlation coefficient and asymptotic two-sided p-value with full tie adjustment.
+##
+## Matches scipy.stats.kendalltau(x, y, variant="b", method="asymptotic").
+##
+## @param x First sample NdArray.
+## @param y Second sample NdArray of matching length (>= 2).
+## @return StatTestResult with Kendall tau-b (.statistic) and two-sided p-value (.pValue).
+func kendalltau(x: NdArray, y: NdArray) -> StatTestResult {
+    cx = x.asContiguous()
+    cy = y.asContiguous()
+    n = cx.size
+    if n != cy.size || n < 2 { throw Error("kendalltau requires equal-length arrays with n >= 2") }
+    con = 0; dis = 0; tieX = 0; tieY = 0; tieXY = 0
+    for i in range(n - 1) {
+        xi = cx.data[i]; yi = cy.data[i]
+        for j in range(i + 1, n) {
+            dx = cx.data[j] - xi
+            dy = cy.data[j] - yi
+            if dx == 0.0 && dy == 0.0 {
+                tieXY += 1
+            } else if dx == 0.0 {
+                tieX += 1
+            } else if dy == 0.0 {
+                tieY += 1
+            } else if dx * dy > 0.0 {
+                con += 1
+            } else {
+                dis += 1
+            }
+        }
+    }
+    n0 = float(n * (n - 1)) * 0.5
+    n1 = float(tieX + tieXY)
+    n2 = float(tieY + tieXY)
+    denom = sqrt((n0 - n1) * (n0 - n2))
+    if denom <= 0.0 { return StatTestResult(0.0, 1.0, float(n)) }
+    tau = float(con - dis) / denom
+    # Exact tie-adjusted asymptotic variance of S = con - dis (Kendall 1970 / SciPy)
+    sx = ndSortCopy(cx.data); sy = ndSortCopy(cy.data)
+    vt = 0.0; vt1 = 0.0; vt2 = 0.0
+    idx = 0
+    while idx < n {
+        j = idx + 1
+        while j < n && sx[j] == sx[idx] { j += 1 }
+        t = float(j - idx)
+        if t > 1.0 {
+            vt += t * (t - 1.0) * (2.0 * t + 5.0)
+            vt1 += t * (t - 1.0)
+            vt2 += t * (t - 1.0) * (t - 2.0)
+        }
+        idx = j
+    }
+    vu = 0.0; vu1 = 0.0; vu2 = 0.0
+    idx = 0
+    while idx < n {
+        j = idx + 1
+        while j < n && sy[j] == sy[idx] { j += 1 }
+        u = float(j - idx)
+        if u > 1.0 {
+            vu += u * (u - 1.0) * (2.0 * u + 5.0)
+            vu1 += u * (u - 1.0)
+            vu2 += u * (u - 1.0) * (u - 2.0)
+        }
+        idx = j
+    }
+    nf = float(n)
+    v0 = nf * (nf - 1.0) * (2.0 * nf + 5.0)
+    varS = (v0 - vt - vu) / 18.0 + (vt1 * vu1) / (2.0 * nf * (nf - 1.0))
+    if n > 2 {
+        varS += (vt2 * vu2) / (9.0 * nf * (nf - 1.0) * (nf - 2.0))
+    }
+    if varS <= 1e-30 { return StatTestResult(tau, 1.0, nf) }
+    z = abs(float(con - dis)) / sqrt(varS)
+    pVal = 2.0 * (1.0 - normCdf(z))
+    if pVal > 1.0 { pVal = 1.0 }
+    if pVal < 0.0 { pVal = 0.0 }
+    return StatTestResult(tau, pVal, nf)
+}
+
+## Compute the exact two-sided Student-t (1 - alpha) confidence interval for a sample mean.
+##
+## @param x Sample NdArray of length >= 2.
+## @param alpha Significance level (default 0.05 for a 95% confidence interval).
+## @return CiResult containing sample mean estimate, lower bound, and upper bound.
+func meanConfidenceInterval(x: NdArray, alpha: float = 0.05) -> CiResult {
+    cx = x.asContiguous()
+    n = cx.size
+    if n < 2 { throw Error("meanConfidenceInterval requires at least 2 observations") }
+    mean = 0.0
+    for i in range(n) { mean += cx.data[i] }
+    mean /= float(n)
+    ss = 0.0
+    for i in range(n) { d = cx.data[i] - mean; ss += d * d }
+    se = sqrt(ss / float(n - 1)) / sqrt(float(n))
+    tCrit = tPpf(1.0 - 0.5 * alpha, float(n - 1))
+    margin = tCrit * se
+    return CiResult(mean, mean - margin, mean + margin)
 }

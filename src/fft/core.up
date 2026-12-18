@@ -1,0 +1,1054 @@
+# up.num: 1D Radix-2/4 FFT, Bluestein arbitrary-length O(n log n) FFT, DCT/DST, spectral windows, and Welch PSD
+
+import math
+import NdArray, ndZeros, ndShapeStr from ndarray
+
+## Mathematical constant pi in IEEE 754 float64 precision.
+const NUM_PI: float = 3.14159265358979323846
+
+## Split-array complex vector storing parallel real and imaginary float64 lanes.
+class ComplexVec {
+    re: List<float>
+    im: List<float>
+
+    ## Construct a ComplexVec from equal-length real and imaginary lists.
+    ##
+    ## @param re Real component values.
+    ## @param im Imaginary component values.
+    func init(re: List<float>, im: List<float>) {
+        this.re = re
+        this.im = im
+    }
+
+    ## Return the number of complex elements in the vector.
+    ##
+    ## @return Element count.
+    func len() -> int {
+        return len(this.re)
+    }
+
+    ## Compute elementwise complex magnitude sqrt(re^2 + im^2).
+    ##
+    ## @return 1D NdArray of magnitudes.
+    func magnitude() -> NdArray {
+        n = len(this.re)
+        out = listFill(n, 0.0)
+        for i in range(n) {
+            out[i] = sqrt(this.re[i] * this.re[i] + this.im[i] * this.im[i])
+        }
+        return NdArray([n], out)
+    }
+
+    ## Compute elementwise phase angle atan2(im, re) in radians.
+    ##
+    ## @return 1D NdArray of phase angles in [-pi, pi].
+    func phase() -> NdArray {
+        n = len(this.re)
+        out = listFill(n, 0.0)
+        for i in range(n) {
+            out[i] = math.atan2(this.im[i], this.re[i])
+        }
+        return NdArray([n], out)
+    }
+
+    ## Return a cloned 1D NdArray of the real components.
+    ##
+    ## @return 1D NdArray containing real parts.
+    func real() -> NdArray {
+        return NdArray([len(this.re)], this.re.clone())
+    }
+
+    ## Return a cloned 1D NdArray of the imaginary components.
+    ##
+    ## @return 1D NdArray containing imaginary parts.
+    func imag() -> NdArray {
+        return NdArray([len(this.im)], this.im.clone())
+    }
+}
+
+## Test whether n is a positive power of 2.
+##
+## @param n Integer length to inspect.
+## @return True when n > 0 and n is an exact power of 2.
+func fftIsPow2(n: int) -> bool {
+    return n > 0 && (n & (n - 1)) == 0
+}
+
+## Return the smallest power of 2 greater than or equal to n.
+##
+## @param n Minimum transform length.
+## @return Power-of-2 integer >= n.
+func fftNextPow2(n: int) -> int {
+    p = 1
+    while p < n { p = p << 1 }
+    return p
+}
+
+## Run in-place radix-2 DIT butterfly stages on already bit-reversed complex buffers.
+
+## Execute in-place radix-2/4/8 butterfly stages for small transform sizes (n >= 2, 4, 8).
+##
+## @param re Mutable real component buffer of length n.
+## @param im Mutable imaginary component buffer of length n.
+## @param n Power-of-2 transform length.
+## @param inverse When true, computes inverse butterfly phase signs.
+func fftRadix2SmallStages(re: List<float>, im: List<float>, n: int, inverse: bool) {
+    if n <= 1 { return }
+    if n >= 4 {
+        i = 0
+        if inverse {
+            while i < n {
+                r0 = re[i]; i0 = im[i]
+                r1 = re[i + 1]; i1 = im[i + 1]
+                r2 = re[i + 2]; i2 = im[i + 2]
+                r3 = re[i + 3]; i3 = im[i + 3]
+                t0r = r0 + r1; t0i = i0 + i1
+                t1r = r0 - r1; t1i = i0 - i1
+                t2r = r2 + r3; t2i = i2 + i3
+                t3r = r2 - r3; t3i = i2 - i3
+                re[i] = t0r + t2r; im[i] = t0i + t2i
+                re[i + 1] = t1r - t3i; im[i + 1] = t1i + t3r
+                re[i + 2] = t0r - t2r; im[i + 2] = t0i - t2i
+                re[i + 3] = t1r + t3i; im[i + 3] = t1i - t3r
+                i += 4
+            }
+        } else {
+            while i < n {
+                r0 = re[i]; i0 = im[i]
+                r1 = re[i + 1]; i1 = im[i + 1]
+                r2 = re[i + 2]; i2 = im[i + 2]
+                r3 = re[i + 3]; i3 = im[i + 3]
+                t0r = r0 + r1; t0i = i0 + i1
+                t1r = r0 - r1; t1i = i0 - i1
+                t2r = r2 + r3; t2i = i2 + i3
+                t3r = r2 - r3; t3i = i2 - i3
+                re[i] = t0r + t2r; im[i] = t0i + t2i
+                re[i + 1] = t1r + t3i; im[i + 1] = t1i - t3r
+                re[i + 2] = t0r - t2r; im[i + 2] = t0i - t2i
+                re[i + 3] = t1r - t3i; im[i + 3] = t1i + t3r
+                i += 4
+            }
+        }
+    } else {
+        r0 = re[0]; i0 = im[0]; r1 = re[1]; i1 = im[1]
+        re[0] = r0 + r1; im[0] = i0 + i1
+        re[1] = r0 - r1; im[1] = i0 - i1
+    }
+    if n >= 8 {
+        s2 = 0.70710678118654752440
+        i = 0
+        if inverse {
+            while i < n {
+                u0r = re[i]; u0i = im[i]; v0r = re[i + 4]; v0i = im[i + 4]
+                re[i] = u0r + v0r; im[i] = u0i + v0i
+                re[i + 4] = u0r - v0r; im[i + 4] = u0i - v0i
+                u1r = re[i + 1]; u1i = im[i + 1]; v1r = re[i + 5]; v1i = im[i + 5]
+                t1r = s2 * (v1r - v1i); t1i = s2 * (v1r + v1i)
+                re[i + 1] = u1r + t1r; im[i + 1] = u1i + t1i
+                re[i + 5] = u1r - t1r; im[i + 5] = u1i - t1i
+                u2r = re[i + 2]; u2i = im[i + 2]; v2r = re[i + 6]; v2i = im[i + 6]
+                re[i + 2] = u2r - v2i; im[i + 2] = u2i + v2r
+                re[i + 6] = u2r + v2i; im[i + 6] = u2i - v2r
+                u3r = re[i + 3]; u3i = im[i + 3]; v3r = re[i + 7]; v3i = im[i + 7]
+                t3r = -s2 * (v3r + v3i); t3i = s2 * (v3r - v3i)
+                re[i + 3] = u3r + t3r; im[i + 3] = u3i + t3i
+                re[i + 7] = u3r - t3r; im[i + 7] = u3i - t3i
+                i += 8
+            }
+        } else {
+            while i < n {
+                u0r = re[i]; u0i = im[i]; v0r = re[i + 4]; v0i = im[i + 4]
+                re[i] = u0r + v0r; im[i] = u0i + v0i
+                re[i + 4] = u0r - v0r; im[i + 4] = u0i - v0i
+                u1r = re[i + 1]; u1i = im[i + 1]; v1r = re[i + 5]; v1i = im[i + 5]
+                t1r = s2 * (v1r + v1i); t1i = s2 * (v1i - v1r)
+                re[i + 1] = u1r + t1r; im[i + 1] = u1i + t1i
+                re[i + 5] = u1r - t1r; im[i + 5] = u1i - t1i
+                u2r = re[i + 2]; u2i = im[i + 2]; v2r = re[i + 6]; v2i = im[i + 6]
+                re[i + 2] = u2r + v2i; im[i + 2] = u2i - v2r
+                re[i + 6] = u2r - v2i; im[i + 6] = u2i + v2r
+                u3r = re[i + 3]; u3i = im[i + 3]; v3r = re[i + 7]; v3i = im[i + 7]
+                t3r = s2 * (v3i - v3r); t3i = -s2 * (v3r + v3i)
+                re[i + 3] = u3r + t3r; im[i + 3] = u3i + t3i
+                re[i + 7] = u3r - t3r; im[i + 7] = u3i - t3i
+                i += 8
+            }
+        }
+    }
+}
+
+## Execute fused radix-4 and final radix-2 butterfly stages for stage sizes >= 16.
+##
+## @param re Mutable real component buffer of length n.
+## @param im Mutable imaginary component buffer of length n.
+## @param n Power-of-2 transform length.
+## @param inverse When true, computes inverse butterfly phase signs.
+func fftRadix2LargeStages(re: List<float>, im: List<float>, n: int, inverse: bool) {
+    if n >= 16 {
+        sgn = -2.0 * NUM_PI
+        if inverse { sgn = 2.0 * NUM_PI }
+        twRe = listFill(n >> 1, 0.0)
+        twIm = listFill(n >> 1, 0.0)
+        size = 16
+        while size <= n {
+            if size * 2 <= n {
+                q = size >> 1
+                m4 = size << 1
+                ang = sgn / float(m4)
+                wStepRe = math.cos(ang); wStepIm = math.sin(ang)
+                wRe = 1.0; wIm = 0.0
+                for k in range(q) {
+                    twRe[k] = wRe; twIm[k] = wIm
+                    nwRe = wRe * wStepRe - wIm * wStepIm
+                    wIm = wRe * wStepIm + wIm * wStepRe
+                    wRe = nwRe
+                }
+                i = 0
+                if inverse {
+                    while i < n {
+                        i1 = i + q; i2 = i1 + q; i3 = i2 + q
+                        for k in range(q) {
+                            w1r = twRe[k]; w1i = twIm[k]
+                            w2r = w1r * w1r - w1i * w1i; w2i = 2.0 * w1r * w1i
+                            x0r = re[i + k]; x0i = im[i + k]
+                            x1r = re[i1 + k]; x1i = im[i1 + k]
+                            x2r = re[i2 + k]; x2i = im[i2 + k]
+                            x3r = re[i3 + k]; x3i = im[i3 + k]
+                            p1r = w2r * x1r - w2i * x1i; p1i = w2r * x1i + w2i * x1r
+                            p3r = w2r * x3r - w2i * x3i; p3i = w2r * x3i + w2i * x3r
+                            a0r = x0r + p1r; a0i = x0i + p1i
+                            a1r = x0r - p1r; a1i = x0i - p1i
+                            a2r = x2r + p3r; a2i = x2i + p3i
+                            a3r = x2r - p3r; a3i = x2i - p3i
+                            t2r = w1r * a2r - w1i * a2i; t2i = w1r * a2i + w1i * a2r
+                            t3r = w1r * a3r - w1i * a3i; t3i = w1r * a3i + w1i * a3r
+                            re[i + k] = a0r + t2r; im[i + k] = a0i + t2i
+                            re[i2 + k] = a0r - t2r; im[i2 + k] = a0i - t2i
+                            re[i1 + k] = a1r - t3i; im[i1 + k] = a1i + t3r
+                            re[i3 + k] = a1r + t3i; im[i3 + k] = a1i - t3r
+                        }
+                        i += m4
+                    }
+                } else {
+                    while i < n {
+                        i1 = i + q; i2 = i1 + q; i3 = i2 + q
+                        for k in range(q) {
+                            w1r = twRe[k]; w1i = twIm[k]
+                            w2r = w1r * w1r - w1i * w1i; w2i = 2.0 * w1r * w1i
+                            x0r = re[i + k]; x0i = im[i + k]
+                            x1r = re[i1 + k]; x1i = im[i1 + k]
+                            x2r = re[i2 + k]; x2i = im[i2 + k]
+                            x3r = re[i3 + k]; x3i = im[i3 + k]
+                            p1r = w2r * x1r - w2i * x1i; p1i = w2r * x1i + w2i * x1r
+                            p3r = w2r * x3r - w2i * x3i; p3i = w2r * x3i + w2i * x3r
+                            a0r = x0r + p1r; a0i = x0i + p1i
+                            a1r = x0r - p1r; a1i = x0i - p1i
+                            a2r = x2r + p3r; a2i = x2i + p3i
+                            a3r = x2r - p3r; a3i = x2i - p3i
+                            t2r = w1r * a2r - w1i * a2i; t2i = w1r * a2i + w1i * a2r
+                            t3r = w1r * a3r - w1i * a3i; t3i = w1r * a3i + w1i * a3r
+                            re[i + k] = a0r + t2r; im[i + k] = a0i + t2i
+                            re[i2 + k] = a0r - t2r; im[i2 + k] = a0i - t2i
+                            re[i1 + k] = a1r + t3i; im[i1 + k] = a1i - t3r
+                            re[i3 + k] = a1r - t3i; im[i3 + k] = a1i + t3r
+                        }
+                        i += m4
+                    }
+                }
+                size = size << 2
+            } else {
+                half = size >> 1
+                ang = sgn / float(size)
+                wStepRe = math.cos(ang); wStepIm = math.sin(ang)
+                wRe = 1.0; wIm = 0.0
+                for k in range(half) {
+                    twRe[k] = wRe; twIm[k] = wIm
+                    nwRe = wRe * wStepRe - wIm * wStepIm
+                    wIm = wRe * wStepIm + wIm * wStepRe
+                    wRe = nwRe
+                }
+                i = 0
+                while i < n {
+                    iHalf = i + half
+                    for k in range(half) {
+                        wRe2 = twRe[k]; wIm2 = twIm[k]
+                        uRe = re[i + k]; uIm = im[i + k]
+                        vr = re[iHalf + k]; vi = im[iHalf + k]
+                        tRe = wRe2 * vr - wIm2 * vi
+                        tIm = wRe2 * vi + wIm2 * vr
+                        re[i + k] = uRe + tRe; im[i + k] = uIm + tIm
+                        re[iHalf + k] = uRe - tRe; im[iHalf + k] = uIm - tIm
+                    }
+                    i += size
+                }
+                size = size << 1
+            }
+        }
+    }
+}
+
+## Execute in-place radix-2/radix-4 Cooley-Tukey FFT stages on bit-reversed arrays.
+##
+## @param re Mutable real component buffer (already bit-reversed).
+## @param im Mutable imaginary component buffer (already bit-reversed).
+## @param n Power-of-2 transform length.
+## @param inverse When true, computes the inverse transform and scales by 1/n.
+func fftRadix2Stages(re: List<float>, im: List<float>, n: int, inverse: bool) {
+    fftRadix2SmallStages(re, im, n, inverse)
+    fftRadix2LargeStages(re, im, n, inverse)
+    if inverse {
+        invN = 1.0 / float(n)
+        for k in range(n) {
+            re[k] *= invN
+            im[k] *= invN
+        }
+    }
+}
+
+## Compute an in-place iterative radix-2 Cooley-Tukey FFT or inverse FFT.
+##
+## Uses single-pass bit-reversal copy, fused multiplication-free stages 2, 4, and 8,
+## and precomputed per-stage twiddle tables to enable vectorization of inner butterflies.
+##
+## @param reIn Input real components (length must be a power of 2).
+## @param imIn Input imaginary components (same length as reIn).
+## @param inverse When true, computes the inverse transform scaled by 1/n.
+## @return Transformed ComplexVec.
+func fftRadix2(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec {
+    n = len(reIn)
+    if n <= 1 { return ComplexVec(reIn.clone(), imIn.clone()) }
+    re = listFill(n, 0.0)
+    im = listFill(n, 0.0)
+    j = 0
+    re[0] = reIn[0]
+    im[0] = imIn[0]
+    for i in range(1, n) {
+        bit = n >> 1
+        while (j & bit) != 0 {
+            j = j ^ bit
+            bit = bit >> 1
+        }
+        j = j ^ bit
+        re[j] = reIn[i]
+        im[j] = imIn[i]
+    }
+    fftRadix2Stages(re, im, n, inverse)
+    return ComplexVec(re, im)
+}
+
+## Compute a power-of-2 real-input FFT via a single-pass bit-reversed N/2 point complex transform.
+##
+## Cuts butterfly count and working memory in half compared to zero-padded complex FFT.
+##
+## @param src Real input float64 list of power-of-2 length n >= 4.
+## @param fullOut When true, mirrors Hermitian conjugates to produce all n bins; when false, returns n/2 + 1 bins.
+## @return ComplexVec spectrum.
+func fftRealPacked(src: List<float>, fullOut: bool) -> ComplexVec {
+    n = len(src)
+    half = n >> 1
+    re = listFill(half, 0.0)
+    im = listFill(half, 0.0)
+    h2 = half >> 1
+    j = 0
+    re[0] = src[0]; im[0] = src[1]
+    re[h2] = src[2]; im[h2] = src[3]
+    i = 2
+    while i < half {
+        bit = h2 >> 1
+        while (j & bit) != 0 {
+            j = j ^ bit
+            bit = bit >> 1
+        }
+        j = j ^ bit
+        re[j] = src[i << 1]; im[j] = src[(i << 1) + 1]
+        j2 = j + h2
+        re[j2] = src[(i + 1) << 1]; im[j2] = src[((i + 1) << 1) + 1]
+        i += 2
+    }
+    fftRadix2Stages(re, im, half, false)
+    outLen = half + 1
+    if fullOut { outLen = n }
+    outRe = listFill(outLen, 0.0)
+    outIm = listFill(outLen, 0.0)
+    outRe[0] = re[0] + im[0]
+    outRe[half] = re[0] - im[0]
+    ang = -2.0 * NUM_PI / float(n)
+    wsr = math.cos(ang)
+    wsi = math.sin(ang)
+    wr = wsr
+    wi = wsi
+    lim = (half >> 1) + 1
+    if fullOut {
+        for k in range(1, lim) {
+            nk = half - k
+            zkr = re[k]; zki = im[k]
+            znr = re[nk]; zni = im[nk]
+            er = 0.5 * (zkr + znr)
+            ei = 0.5 * (zki - zni)
+            or2 = 0.5 * (zki + zni)
+            oi2 = 0.5 * (znr - zkr)
+            tr = wr * or2 - wi * oi2
+            ti = wr * oi2 + wi * or2
+            fkRe = er + tr; fkIm = ei + ti
+            fnkRe = er - tr; fnkIm = ti - ei
+            outRe[k] = fkRe; outIm[k] = fkIm
+            outRe[n - k] = fkRe; outIm[n - k] = -fkIm
+            outRe[nk] = fnkRe; outIm[nk] = fnkIm
+            outRe[n - nk] = fnkRe; outIm[n - nk] = -fnkIm
+            nwr = wr * wsr - wi * wsi
+            wi = wr * wsi + wi * wsr
+            wr = nwr
+        }
+    } else {
+        for k in range(1, lim) {
+            nk = half - k
+            zkr = re[k]; zki = im[k]
+            znr = re[nk]; zni = im[nk]
+            er = 0.5 * (zkr + znr)
+            ei = 0.5 * (zki - zni)
+            or2 = 0.5 * (zki + zni)
+            oi2 = 0.5 * (znr - zkr)
+            tr = wr * or2 - wi * oi2
+            ti = wr * oi2 + wi * or2
+            outRe[k] = er + tr; outIm[k] = ei + ti
+            outRe[nk] = er - tr; outIm[nk] = ti - ei
+            nwr = wr * wsr - wi * wsi
+            wi = wr * wsi + wi * wsr
+            wr = nwr
+        }
+    }
+    return ComplexVec(outRe, outIm)
+}
+
+## Compute a direct O(n^2) Discrete Fourier Transform for arbitrary non-power-of-2 lengths.
+##
+## @param reIn Input real components.
+## @param imIn Input imaginary components.
+## @param inverse When true, computes the inverse DFT scaled by 1/n.
+## @return Transformed ComplexVec.
+func dftDirect(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec {
+    n = len(reIn)
+    re = listFill(n, 0.0)
+    im = listFill(n, 0.0)
+    sgn = -2.0 * NUM_PI / float(n)
+    if inverse { sgn = 2.0 * NUM_PI / float(n) }
+    for k in range(n) {
+        sr = 0.0
+        si = 0.0
+        for t in range(n) {
+            ang = sgn * float(k * t)
+            c = math.cos(ang)
+            s = math.sin(ang)
+            sr += reIn[t] * c - imIn[t] * s
+            si += reIn[t] * s + imIn[t] * c
+        }
+        if inverse {
+            sr /= float(n)
+            si /= float(n)
+        }
+        re[k] = sr
+        im[k] = si
+    }
+    return ComplexVec(re, im)
+}
+
+## Compute an exact O(n log n) Discrete Fourier Transform for arbitrary (including prime) lengths via Bluestein chirp-z.
+##
+## Reduces an arbitrary-length DFT to a power-of-2 circular convolution of size M >= 2n - 1,
+## achieving O(n log n) time and < 1e-13 accuracy for prime sizes (17, 97, 1009, ...).
+##
+## @param reIn Input real components of length n.
+## @param imIn Input imaginary components of length n.
+## @param inverse When true, computes the inverse DFT scaled by 1/n.
+## @return Transformed ComplexVec of length n.
+func fftBluestein(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec {
+    n = len(reIn)
+    if n == 0 { return ComplexVec(List<float>(), List<float>()) }
+    if n == 1 { return ComplexVec([reIn[0]], [imIn[0]]) }
+    if fftIsPow2(n) { return fftRadix2(reIn, imIn, inverse) }
+    m = fftNextPow2(2 * n - 1)
+    sgn = -1.0
+    if inverse { sgn = 1.0 }
+    # Precompute chirp table w[k] = exp(i * sgn * pi * (k^2 mod 2n) / n)
+    wRe = listFill(n, 0.0)
+    wIm = listFill(n, 0.0)
+    twoN = 2 * n
+    piOverN = NUM_PI / float(n)
+    for k in range(n) {
+        rem = (k * k) % twoN
+        ang = sgn * piOverN * float(rem)
+        wRe[k] = math.cos(ang)
+        wIm[k] = math.sin(ang)
+    }
+    aRe = listFill(m, 0.0); aIm = listFill(m, 0.0)
+    bRe = listFill(m, 0.0); bIm = listFill(m, 0.0)
+    for k in range(n) {
+        # a[k] = x[k] * w[k]
+        aRe[k] = reIn[k] * wRe[k] - imIn[k] * wIm[k]
+        aIm[k] = reIn[k] * wIm[k] + imIn[k] * wRe[k]
+    }
+    bRe[0] = 1.0; bIm[0] = 0.0
+    for k in range(1, n) {
+        # b[k] = conj(w[k]) = w[-k]
+        bRe[k] = wRe[k]; bIm[k] = -wIm[k]
+        bRe[m - k] = wRe[k]; bIm[m - k] = -wIm[k]
+    }
+    fa = fftRadix2(aRe, aIm, false)
+    fb = fftRadix2(bRe, bIm, false)
+    cRe = listFill(m, 0.0); cIm = listFill(m, 0.0)
+    for k in range(m) {
+        cRe[k] = fa.re[k] * fb.re[k] - fa.im[k] * fb.im[k]
+        cIm[k] = fa.re[k] * fb.im[k] + fa.im[k] * fb.re[k]
+    }
+    conv = fftRadix2(cRe, cIm, true)
+    outRe = listFill(n, 0.0); outIm = listFill(n, 0.0)
+    scale = 1.0
+    if inverse { scale = 1.0 / float(n) }
+    for k in range(n) {
+        outRe[k] = (conv.re[k] * wRe[k] - conv.im[k] * wIm[k]) * scale
+        outIm[k] = (conv.re[k] * wIm[k] + conv.im[k] * wRe[k]) * scale
+    }
+    return ComplexVec(outRe, outIm)
+}
+
+## Compute the 1D Type-II Discrete Cosine Transform (DCT-II) in O(n log n) time via Makhoul FFT.
+##
+## Matches scipy.fft.dct(x, type=2, norm="ortho" if ortho else None).
+##
+## @param x Real 1D input NdArray.
+## @param ortho When true, applies orthonormal scaling so ||dct(x, true)||_2 == ||x||_2 (default false).
+## @return 1D NdArray of DCT-II coefficients.
+func dct(x: NdArray, ortho: bool = false) -> NdArray {
+    flat = x.asContiguous()
+    n = flat.size
+    if n == 0 { return NdArray([0], List<float>()) }
+    if n == 1 {
+        if ortho { return NdArray([1], [flat.data[0]]) }
+        return NdArray([1], [2.0 * flat.data[0]])
+    }
+    v = listFill(n, 0.0)
+    half = (n + 1) / 2
+    for m in range(half) { v[m] = flat.data[2 * m] }
+    for m in range(n / 2) { v[n - 1 - m] = flat.data[2 * m + 1] }
+    spec = fft(NdArray([n], v))
+    out = listFill(n, 0.0)
+    factor = NUM_PI / float(2 * n)
+    for k in range(n) {
+        ang = -factor * float(k)
+        c = math.cos(ang); s = math.sin(ang)
+        out[k] = 2.0 * (spec.re[k] * c - spec.im[k] * s)
+    }
+    if ortho {
+        out[0] *= 1.0 / sqrt(4.0 * float(n))
+        sc = 1.0 / sqrt(2.0 * float(n))
+        for k in range(1, n) { out[k] *= sc }
+    }
+    return NdArray([n], out)
+}
+
+## Compute the 1D inverse Type-II Discrete Cosine Transform (IDCT / scaled DCT-III) in O(n log n) time.
+##
+## Exact inverse of dct(x, ortho) matching scipy.fft.idct(y, type=2, norm="ortho" if ortho else None).
+##
+## @param y Real 1D DCT-II spectrum NdArray.
+## @param ortho Must match the ortho flag used in the forward dct call (default false).
+## @return Reconstructed 1D signal NdArray.
+func idct(y: NdArray, ortho: bool = false) -> NdArray {
+    flat = y.asContiguous()
+    n = flat.size
+    if n == 0 { return NdArray([0], List<float>()) }
+    if n == 1 {
+        if ortho { return NdArray([1], [flat.data[0]]) }
+        return NdArray([1], [0.5 * flat.data[0]])
+    }
+    scaled = listFill(n, 0.0)
+    if ortho {
+        scaled[0] = flat.data[0] * sqrt(4.0 * float(n))
+        sc = sqrt(2.0 * float(n))
+        for k in range(1, n) { scaled[k] = flat.data[k] * sc }
+    } else {
+        for k in range(n) { scaled[k] = flat.data[k] }
+    }
+    # Build Hermitian spectrum W[k] = 0.5 * scaled[k] * exp(+i * pi * k / (2n))
+    wRe = listFill(n, 0.0); wIm = listFill(n, 0.0)
+    wRe[0] = 0.5 * scaled[0]; wIm[0] = 0.0
+    factor = NUM_PI / float(2 * n)
+    for k in range(1, n) {
+        ang = factor * float(k)
+        c = math.cos(ang); s = math.sin(ang)
+        # Reconstruct Hermitian pair directly: V[k] = (Y[k] - i*Y[n-k]) * 0.5 * exp(i*pi*k/(2n))
+        yk = scaled[k]; ynk = scaled[n - k]
+        wRe[k] = 0.5 * (yk * c + ynk * s)
+        wIm[k] = 0.5 * (yk * s - ynk * c)
+    }
+    vSpec = ifft(ComplexVec(wRe, wIm))
+    out = listFill(n, 0.0)
+    half = (n + 1) / 2
+    for m in range(half) { out[2 * m] = vSpec.re[m] }
+    for m in range(n / 2) { out[2 * m + 1] = vSpec.re[n - 1 - m] }
+    return NdArray([n], out)
+}
+
+## Compute the 1D Type-II Discrete Sine Transform (DST-II) in O(n log n) time.
+##
+## Matches scipy.fft.dst(x, type=2, norm="ortho" if ortho else None).
+##
+## @param x Real 1D input NdArray.
+## @param ortho When true, applies orthonormal scaling (default false).
+## @return 1D NdArray of DST-II coefficients.
+func dst(x: NdArray, ortho: bool = false) -> NdArray {
+    flat = x.asContiguous()
+    n = flat.size
+    if n == 0 { return NdArray([0], List<float>()) }
+    alt = listFill(n, 0.0)
+    for i in range(n) {
+        if i % 2 == 0 { alt[i] = flat.data[i] } else { alt[i] = -flat.data[i] }
+    }
+    d = dct(NdArray([n], alt), ortho)
+    out = listFill(n, 0.0)
+    for k in range(n) { out[k] = d.data[n - 1 - k] }
+    return NdArray([n], out)
+}
+
+## Compute the 1D inverse Type-II Discrete Sine Transform (IDST / scaled DST-III) in O(n log n) time.
+##
+## Exact inverse of dst(x, ortho) matching scipy.fft.idst(y, type=2, norm="ortho" if ortho else None).
+##
+## @param y Real 1D DST-II spectrum NdArray.
+## @param ortho Must match the ortho flag used in the forward dst call (default false).
+## @return Reconstructed 1D signal NdArray.
+func idst(y: NdArray, ortho: bool = false) -> NdArray {
+    flat = y.asContiguous()
+    n = flat.size
+    if n == 0 { return NdArray([0], List<float>()) }
+    rev = listFill(n, 0.0)
+    for k in range(n) { rev[k] = flat.data[n - 1 - k] }
+    alt = idct(NdArray([n], rev), ortho)
+    out = listFill(n, 0.0)
+    for i in range(n) {
+        if i % 2 == 0 { out[i] = alt.data[i] } else { out[i] = -alt.data[i] }
+    }
+    return NdArray([n], out)
+}
+
+
+## Compute the 1D forward Discrete Fourier Transform of a real NdArray.
+##
+## Uses O(n log n) radix-2 Cooley-Tukey when the length is a power of 2 and falls back to direct DFT otherwise.
+##
+## @param x Real input NdArray (flattened if multidimensional).
+## @return Complex spectrum of length x.size.
+##
+## Example:
+##   spec = fft(ndLinspace(0.0, 1.0, 1024))
+func fft(x: NdArray) -> ComplexVec {
+    flat = x.asContiguous()
+    n = flat.size
+    if n >= 4 && fftIsPow2(n) { return fftRealPacked(flat.data, true) }
+    im = listFill(n, 0.0)
+    if fftIsPow2(n) { return fftRadix2(flat.data, im, false) }
+    return fftBluestein(flat.data, im, false)
+}
+
+## Compute the 1D inverse Discrete Fourier Transform of a ComplexVec spectrum.
+##
+## @param spec Complex frequency-domain spectrum.
+## @return Reconstructed time-domain ComplexVec.
+func ifft(spec: ComplexVec) -> ComplexVec {
+    n = spec.len()
+    if fftIsPow2(n) { return fftRadix2(spec.re, spec.im, true) }
+    return fftBluestein(spec.re, spec.im, true)
+}
+
+## Compute the one-sided real FFT returning the first n/2 + 1 non-negative frequency bins.
+##
+## Uses an N/2 point real-packed transform for power-of-2 inputs to halve FLOPs and memory.
+##
+## @param x Real input NdArray.
+## @return Half-spectrum ComplexVec of length x.size / 2 + 1.
+func rfft(x: NdArray) -> ComplexVec {
+    flat = x.asContiguous()
+    n = flat.size
+    if n == 0 { return ComplexVec(List<float>(), List<float>()) }
+    if n >= 4 && fftIsPow2(n) { return fftRealPacked(flat.data, false) }
+    full = fft(flat)
+    half = full.len() / 2 + 1
+    re = listFill(half, 0.0)
+    im = listFill(half, 0.0)
+    for i in range(half) {
+        re[i] = full.re[i]
+        im[i] = full.im[i]
+    }
+    return ComplexVec(re, im)
+}
+
+## Compute the inverse one-sided real FFT by reconstructing Hermitian symmetry.
+##
+## @param spec Half-spectrum ComplexVec returned by rfft.
+## @param n Target real output signal length.
+## @return Reconstructed 1D real NdArray of length n.
+func irfft(spec: ComplexVec, n: int) -> NdArray {
+    if n <= 0 { return ndZeros([0]) }
+    re = listFill(n, 0.0)
+    im = listFill(n, 0.0)
+    m = spec.len()
+    for i in range(m) {
+        if i < n { re[i] = spec.re[i]; im[i] = spec.im[i] }
+    }
+    for i in range(1, m) {
+        j = n - i
+        if j > 0 && j < n {
+            re[j] = spec.re[i]
+            im[j] = -spec.im[i]
+        }
+    }
+    out = ifft(ComplexVec(re, im))
+    return out.real()
+}
+
+## Return the Discrete Fourier Transform sample frequencies in cycles per unit spacing.
+##
+## @param n Window length (number of samples).
+## @param sampleSpacing Time step between consecutive samples (1 / sampleRate).
+## @return 1D NdArray of length n containing bin center frequencies.
+func fftFreq(n: int, sampleSpacing: float) -> NdArray {
+    out = listFill(n, 0.0)
+    scale = 1.0 / (float(n) * sampleSpacing)
+    mid = (n + 1) / 2
+    for i in range(mid) { out[i] = float(i) * scale }
+    for i in range(mid, n) { out[i] = float(i - n) * scale }
+    return NdArray([n], out)
+}
+
+## Shift the zero-frequency component to the center of a 1D spectrum.
+##
+## @param a Input 1D spectrum array.
+## @return Circularly shifted 1D NdArray.
+func fftShift(a: NdArray) -> NdArray {
+    c = a.flatten()
+    n = c.size
+    shift = n / 2
+    out = listFill(n, 0.0)
+    for i in range(n) {
+        out[(i + shift) % n] = c.data[i]
+    }
+    return NdArray([n], out)
+}
+
+## Compute the full discrete linear 1D convolution of 2 arrays.
+##
+## @param a First 1D input signal.
+## @param b Second 1D kernel or signal.
+## @return 1D NdArray of length a.size + b.size - 1.
+func ndConvolve1D(a: NdArray, b: NdArray) -> NdArray {
+    aa = a.flatten()
+    bb = b.flatten()
+    na = aa.size
+    nb = bb.size
+    outLen = na + nb - 1
+    if outLen <= 0 { return NdArray([0], List<float>()) }
+    out = listFill(outLen, 0.0)
+    for i in range(na) {
+        ai = aa.data[i]
+        for j in range(nb) {
+            out[i + j] += ai * bb.data[j]
+        }
+    }
+    return NdArray([outLen], out)
+}
+
+## Compute the full discrete 1D cross-correlation of 2 arrays.
+##
+## @param a First 1D input signal.
+## @param b Second 1D template signal.
+## @return 1D NdArray of length a.size + b.size - 1.
+func ndCorrelate1D(a: NdArray, b: NdArray) -> NdArray {
+    bb = b.flatten()
+    rev = listFill(bb.size, 0.0)
+    for i in range(bb.size) { rev[i] = bb.data[bb.size - 1 - i] }
+    return ndConvolve1D(a, NdArray([bb.size], rev))
+}
+
+## Generate a Hann (raised-cosine) tapering window of length n.
+##
+## @param n Window length in samples.
+## @return 1D NdArray of length n with values in [0, 1].
+##
+## Example:
+##   w = windowHann(256)
+func windowHann(n: int) -> NdArray {
+    if n <= 0 { return NdArray([0], List<float>()) }
+    if n == 1 { return NdArray([1], [1.0]) }
+    out = listFill(n, 0.0)
+    denom = float(n - 1)
+    for i in range(n) {
+        out[i] = 0.5 * (1.0 - math.cos(2.0 * NUM_PI * float(i) / denom))
+    }
+    return NdArray([n], out)
+}
+
+## Generate a Hamming window of length n for reduced first side-lobe leakage.
+##
+## @param n Window length in samples.
+## @return 1D NdArray of length n.
+##
+## Example:
+##   w = windowHamming(256)
+func windowHamming(n: int) -> NdArray {
+    if n <= 0 { return NdArray([0], List<float>()) }
+    if n == 1 { return NdArray([1], [1.0]) }
+    out = listFill(n, 0.0)
+    denom = float(n - 1)
+    for i in range(n) {
+        out[i] = 0.54 - 0.46 * math.cos(2.0 * NUM_PI * float(i) / denom)
+    }
+    return NdArray([n], out)
+}
+
+## Generate a Blackman 3 term window of length n for high side-lobe attenuation.
+##
+## @param n Window length in samples.
+## @return 1D NdArray of length n.
+##
+## Example:
+##   w = windowBlackman(256)
+func windowBlackman(n: int) -> NdArray {
+    if n <= 0 { return NdArray([0], List<float>()) }
+    if n == 1 { return NdArray([1], [1.0]) }
+    out = listFill(n, 0.0)
+    denom = float(n - 1)
+    for i in range(n) {
+        t = 2.0 * NUM_PI * float(i) / denom
+        out[i] = 0.42 - 0.5 * math.cos(t) + 0.08 * math.cos(2.0 * t)
+    }
+    return NdArray([n], out)
+}
+
+## Compute the one-sided Power Spectral Density (periodogram) |RFFT(x)|^2 / n.
+##
+## @param x Real 1D input signal NdArray.
+## @return 1D NdArray of length x.size / 2 + 1 containing spectral power per bin.
+##
+## Example:
+##   signal = ndLinspace(0.0, 1.0, 64)
+##   power = rfftPower(signal)
+func rfftPower(x: NdArray) -> NdArray {
+    flat = x.flatten()
+    n = flat.size
+    if n <= 0 { return NdArray([0], List<float>()) }
+    spec = rfft(flat)
+    m = spec.len()
+    out = listFill(m, 0.0)
+    invN = 1.0 / float(n)
+    for i in range(m) {
+        out[i] = (spec.re[i] * spec.re[i] + spec.im[i] * spec.im[i]) * invN
+    }
+    return NdArray([m], out)
+}
+
+## Split-array 2D complex matrix returned by fft2 and consumed by ifft2.
+class ComplexMat {
+    rows: int
+    cols: int
+    re: NdArray
+    im: NdArray
+
+    ## Construct a ComplexMat from matching 2D real and imaginary NdArrays.
+    ##
+    ## @param rows Matrix row count.
+    ## @param cols Matrix column count.
+    ## @param re 2D NdArray of real parts.
+    ## @param im 2D NdArray of imaginary parts.
+    func init(rows: int, cols: int, re: NdArray, im: NdArray) {
+        this.rows = rows
+        this.cols = cols
+        this.re = re
+        this.im = im
+    }
+
+    ## Compute the 2D elementwise magnitude matrix sqrt(re^2 + im^2).
+    ##
+    ## @return 2D NdArray of shape [rows, cols].
+    func magnitude() -> NdArray {
+        n = this.rows * this.cols
+        out = listFill(n, 0.0)
+        for i in range(n) {
+            out[i] = sqrt(this.re.data[i] * this.re.data[i] + this.im.data[i] * this.im.data[i])
+        }
+        return NdArray([this.rows, this.cols], out)
+    }
+}
+
+## Return the Discrete Fourier Transform sample frequencies for real-input rfft, matching NumPy fft.rfftfreq.
+##
+## @param n Window length (> 0).
+## @param d Sample spacing (default 1.0).
+## @return 1D NdArray of length n / 2 + 1 containing non-negative frequencies.
+func rfftfreq(n: int, d: float = 1.0) -> NdArray {
+    m = n / 2 + 1
+    out = listFill(m, 0.0)
+    scale = 1.0 / (float(n) * d)
+    for i in range(m) { out[i] = float(i) * scale }
+    return NdArray([m], out)
+}
+
+## Inverse of fftshift: undo zero-frequency centering, matching NumPy fft.ifftshift.
+##
+## @param x Shifted 1D NdArray.
+## @return Unshifted 1D NdArray.
+func ifftshift(x: NdArray) -> NdArray {
+    c = x.flatten()
+    n = c.size
+    if n <= 1 { return c.clone() }
+    half = n / 2
+    out = listFill(n, 0.0)
+    for i in range(n) {
+        out[i] = c.data[(i + half) % n]
+    }
+    return NdArray([n], out)
+}
+
+## Compute 1D cross-correlation of 2 sequences, matching NumPy correlate.
+##
+## @param a First 1D NdArray.
+## @param v Second 1D NdArray.
+## @param mode Output mode: "full", "same", or "valid" (default "full").
+## @return Cross-correlated 1D NdArray.
+func correlate1d(a: NdArray, v: NdArray, mode: str = "full") -> NdArray {
+    vv = v.flatten()
+    n = vv.size
+    rev = listFill(n, 0.0)
+    for i in range(n) { rev[i] = vv.data[n - 1 - i] }
+    full = ndConvolve1D(a, NdArray([n], rev))
+    if mode == "full" { return full }
+    aa = a.flatten()
+    na = aa.size
+    nv = n
+    if mode == "same" {
+        start = (nv - 1) / 2
+        out = listFill(na, 0.0)
+        for i in range(na) { out[i] = full.data[start + i] }
+        return NdArray([na], out)
+    }
+    if mode == "valid" {
+        outLen = na - nv + 1
+        if outLen < 0 { outLen = nv - na + 1 }
+        start = if na >= nv { nv - 1 } else { na - 1 }
+        out = listFill(outLen, 0.0)
+        for i in range(outLen) { out[i] = full.data[start + i] }
+        return NdArray([outLen], out)
+    }
+    throw Error("correlate1d unsupported mode: " + mode)
+}
+
+## 1D piecewise linear interpolation over monotonically increasing knots, matching NumPy interp.
+##
+## @param x Query coordinates NdArray.
+## @param xp Monotonically increasing knot x-coordinates.
+## @param fp Knot y-values matching xp.size.
+## @return 1D NdArray of interpolated values clamped at endpoints.
+func ndInterp(x: NdArray, xp: NdArray, fp: NdArray) -> NdArray {
+    qx = x.flatten()
+    kx = xp.flatten()
+    ky = fp.flatten()
+    n = kx.size
+    if n == 0 || n != ky.size { throw Error("ndInterp requires non-empty matching xp and fp") }
+    out = listFill(qx.size, 0.0)
+    for i in range(qx.size) {
+        v = qx.data[i]
+        if v <= kx.data[0] {
+            out[i] = ky.data[0]
+        } else if v >= kx.data[n - 1] {
+            out[i] = ky.data[n - 1]
+        } else {
+            lo = 0
+            hi = n - 1
+            while hi - lo > 1 {
+                mid = (lo + hi) / 2
+                if kx.data[mid] <= v { lo = mid } else { hi = mid }
+            }
+            t = (v - kx.data[lo]) / (kx.data[hi] - kx.data[lo])
+            out[i] = ky.data[lo] + t * (ky.data[hi] - ky.data[lo])
+        }
+    }
+    return NdArray([qx.size], out)
+}
+
+## Power spectral density result returned by Welch's overlapped periodogram estimator.
+class WelchResult {
+    freqs: NdArray
+    psd: NdArray
+
+    ## Construct a WelchResult holding frequency bins and averaged power spectral density.
+    ##
+    ## @param freqs 1D NdArray of non-negative frequencies in Hz.
+    ## @param psd 1D NdArray of one-sided power spectral density estimates.
+    func init(freqs: NdArray, psd: NdArray) {
+        this.freqs = freqs
+        this.psd = psd
+    }
+}
+
+## Estimate the one-sided power spectral density using Welch's overlapped Hann-windowed periodogram.
+##
+## Divides the signal into 50% overlapping segments of length nperseg, removes segment means,
+## applies a Hann taper, and averages scaled |RFFT|^2 magnitudes to reduce variance.
+##
+## @param signal 1D real input NdArray.
+## @param fs Sampling frequency in Hz (default 1.0).
+## @param nperseg Segment length (clamped to signal.size, default 256).
+## @return WelchResult containing freqs and one-sided psd arrays of length nperseg / 2 + 1.
+##
+## Example:
+##   t = ndLinspace(0.0, 1.0, 256)
+##   sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0))
+##   w = welchPsd(sig, 256.0, 64)
+func welchPsd(signal: NdArray, fs: float = 1.0, nperseg: int = 256) -> WelchResult {
+    x = signal.flatten()
+    n = x.size
+    if n < 2 { throw Error("welchPsd requires at least 2 samples") }
+    segLen = nperseg
+    if segLen > n { segLen = n }
+    if segLen < 2 { segLen = 2 }
+    step = segLen / 2
+    if step < 1 { step = 1 }
+    win = windowHann(segLen)
+    winPow = 0.0
+    for i in range(segLen) {
+        wi = win.data[i]
+        winPow += wi * wi
+    }
+    if winPow <= 0.0 { winPow = 1.0 }
+    outLen = segLen / 2 + 1
+    acc = listFill(outLen, 0.0)
+    nSegs = 0
+    start = 0
+    while start + segLen <= n {
+        meanVal = 0.0
+        for i in range(segLen) { meanVal += x.data[start + i] }
+        meanVal /= float(segLen)
+        seg = listFill(segLen, 0.0)
+        for i in range(segLen) {
+            seg[i] = (x.data[start + i] - meanVal) * win.data[i]
+        }
+        spec = rfft(NdArray([segLen], seg))
+        for k in range(outLen) {
+            re = spec.re[k]
+            im = spec.im[k]
+            acc[k] += re * re + im * im
+        }
+        nSegs += 1
+        start += step
+    }
+    scale = 1.0 / (fs * winPow * float(nSegs))
+    for k in range(outLen) {
+        mult = 2.0
+        if k == 0 || (segLen % 2 == 0 && k == outLen - 1) { mult = 1.0 }
+        acc[k] *= scale * mult
+    }
+    freqs = rfftfreq(segLen, 1.0 / fs)
+    return WelchResult(freqs, NdArray([outLen], acc))
+}
+
+## Unpack an interleaved complex half-spectrum [n/2 + 1] from raw pointer ob into full split real/imag buffers with Hermitian mirroring.
+##

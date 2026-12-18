@@ -1,0 +1,597 @@
+# up.num: 2D and N-D FFT/IFFT/RFFT2/IRFFT2 and multi-threaded batch FFT
+
+import math
+import c
+import NdArray, ndZeros, ndComputeSize, ndShapeStr from ndarray
+import NUM_PI, ComplexVec, ComplexMat, fftIsPow2, fftRadix2, fftRadix2Stages, fftBluestein from fft.core
+
+## Precompute bit-reversal permutation table for power-of-2 length n.
+##
+## @param n Power-of-2 transform length.
+## @return Bit-reversed index list of length n.
+func fftBitRevTable(n: int) -> List<int> {
+    br = listFill(n, 0)
+    j = 0
+    for i in range(1, n) {
+        bit = n >> 1
+        while (j & bit) != 0 { j = j ^ bit; bit = bit >> 1 }
+        j = j ^ bit
+        br[i] = j
+    }
+    return br
+}
+
+## Precompute packed forward twiddle cosine and sine tables for stages >= 16 of length n.
+##
+## @param n Power-of-2 transform length.
+## @return 2 element list [twRe, twIm].
+func fftForwardTwiddles(n: int) -> List<List<float>> {
+    twRe = listFill(n, 0.0)
+    twIm = listFill(n, 0.0)
+    size = 16
+    twOff = 0
+    while size <= n {
+        half = size >> 1
+        ang = -2.0 * NUM_PI / float(size)
+        wsr = math.cos(ang); wsi = math.sin(ang)
+        wr = 1.0; wi = 0.0
+        for k in range(half) {
+            twRe[twOff + k] = wr; twIm[twOff + k] = wi
+            nwr = wr * wsr - wi * wsi
+            wi = wr * wsi + wi * wsr
+            wr = nwr
+        }
+        twOff += half
+        size = size << 1
+    }
+    return [twRe, twIm]
+}
+
+## Run in-place forward radix-2 stages on bit-reversed buffers using precomputed twiddle tables.
+##
+## @param re Bit-reversed real buffer of length n.
+## @param im Bit-reversed imaginary buffer of length n.
+## @param n Power-of-2 transform length.
+## @param twRe Precomputed twiddle cosines from fftForwardTwiddles.
+## @param twIm Precomputed twiddle sines from fftForwardTwiddles.
+func fftStagesPrecomp(re: List<float>, im: List<float>, n: int, twRe: List<float>, twIm: List<float>) {
+    if n >= 4 {
+        i = 0
+        while i < n {
+            r0 = re[i]; i0 = im[i]; r1 = re[i + 1]; i1 = im[i + 1]
+            r2 = re[i + 2]; i2 = im[i + 2]; r3 = re[i + 3]; i3 = im[i + 3]
+            t0r = r0 + r1; t0i = i0 + i1; t1r = r0 - r1; t1i = i0 - i1
+            t2r = r2 + r3; t2i = i2 + i3; t3r = r2 - r3; t3i = i2 - i3
+            re[i] = t0r + t2r; im[i] = t0i + t2i
+            re[i + 1] = t1r + t3i; im[i + 1] = t1i - t3r
+            re[i + 2] = t0r - t2r; im[i + 2] = t0i - t2i
+            re[i + 3] = t1r - t3i; im[i + 3] = t1i + t3r
+            i += 4
+        }
+    } else if n == 2 {
+        r0 = re[0]; i0 = im[0]; r1 = re[1]; i1 = im[1]
+        re[0] = r0 + r1; im[0] = i0 + i1
+        re[1] = r0 - r1; im[1] = i0 - i1
+    }
+    if n >= 8 {
+        s2 = 0.70710678118654752440
+        i = 0
+        while i < n {
+            u0r = re[i]; u0i = im[i]; v0r = re[i + 4]; v0i = im[i + 4]
+            re[i] = u0r + v0r; im[i] = u0i + v0i; re[i + 4] = u0r - v0r; im[i + 4] = u0i - v0i
+            u1r = re[i + 1]; u1i = im[i + 1]; v1r = re[i + 5]; v1i = im[i + 5]
+            t1r = s2 * (v1r + v1i); t1i = s2 * (v1i - v1r)
+            re[i + 1] = u1r + t1r; im[i + 1] = u1i + t1i; re[i + 5] = u1r - t1r; im[i + 5] = u1i - t1i
+            u2r = re[i + 2]; u2i = im[i + 2]; v2r = re[i + 6]; v2i = im[i + 6]
+            re[i + 2] = u2r + v2i; im[i + 2] = u2i - v2r; re[i + 6] = u2r - v2i; im[i + 6] = u2i + v2r
+            u3r = re[i + 3]; u3i = im[i + 3]; v3r = re[i + 7]; v3i = im[i + 7]
+            t3r = s2 * (v3i - v3r); t3i = -s2 * (v3r + v3i)
+            re[i + 3] = u3r + t3r; im[i + 3] = u3i + t3i; re[i + 7] = u3r - t3r; im[i + 7] = u3i - t3i
+            i += 8
+        }
+    }
+    size = 16
+    twOff = 0
+    while size <= n {
+        if size * 2 <= n {
+            q = size >> 1
+            m4 = size << 1
+            tw4Off = twOff + q
+            i = 0
+            while i < n {
+                i1 = i + q; i2 = i1 + q; i3 = i2 + q
+                for k in range(q) {
+                    w1r = twRe[tw4Off + k]; w1i = twIm[tw4Off + k]
+                    w2r = twRe[twOff + k]; w2i = twIm[twOff + k]
+                    x0r = re[i + k]; x0i = im[i + k]
+                    x1r = re[i1 + k]; x1i = im[i1 + k]
+                    x2r = re[i2 + k]; x2i = im[i2 + k]
+                    x3r = re[i3 + k]; x3i = im[i3 + k]
+                    p1r = w2r * x1r - w2i * x1i; p1i = w2r * x1i + w2i * x1r
+                    p3r = w2r * x3r - w2i * x3i; p3i = w2r * x3i + w2i * x3r
+                    a0r = x0r + p1r; a0i = x0i + p1i
+                    a1r = x0r - p1r; a1i = x0i - p1i
+                    a2r = x2r + p3r; a2i = x2i + p3i
+                    a3r = x2r - p3r; a3i = x2i - p3i
+                    t2r = w1r * a2r - w1i * a2i; t2i = w1r * a2i + w1i * a2r
+                    t3r = w1r * a3r - w1i * a3i; t3i = w1r * a3i + w1i * a3r
+                    re[i + k] = a0r + t2r; im[i + k] = a0i + t2i
+                    re[i2 + k] = a0r - t2r; im[i2 + k] = a0i - t2i
+                    re[i1 + k] = a1r + t3i; im[i1 + k] = a1i - t3r
+                    re[i3 + k] = a1r - t3i; im[i3 + k] = a1i + t3r
+                }
+                i += m4
+            }
+            twOff += q + size
+            size = size << 2
+        } else {
+            half = size >> 1
+            i = 0
+            while i < n {
+                iHalf = i + half
+                for k in range(half) {
+                    wRe2 = twRe[twOff + k]; wIm2 = twIm[twOff + k]
+                    uRe = re[i + k]; uIm = im[i + k]
+                    vr = re[iHalf + k]; vi = im[iHalf + k]
+                    tRe = wRe2 * vr - wIm2 * vi
+                    tIm = wRe2 * vi + wIm2 * vr
+                    re[i + k] = uRe + tRe; im[i + k] = uIm + tIm
+                    re[iHalf + k] = uRe - tRe; im[iHalf + k] = uIm - tIm
+                }
+                i += size
+            }
+            twOff += half
+            size = size << 1
+        }
+    }
+}
+
+## Compute the separable 2D forward Discrete Fourier Transform of a real 2D matrix.
+##
+## Uses precomputed twiddle/bit-reversal tables, N/2 real-packed row transforms, and
+## Hermitian-conjugate column mirroring for power-of-2 shapes >= 4x4.
+##
+## @param a Input 2D real NdArray of shape [rows, cols].
+## @return ComplexMat frequency spectrum of shape [rows, cols].
+##
+## Example:
+##   spec2d = fft2(ndOnes([16, 16]))
+func fft2(a: NdArray) -> ComplexMat {
+    if a.ndim() != 2 {
+        throw Error("fft2 requires a 2D array, got shape " + ndShapeStr(a.shape))
+    }
+    src = a.asContiguous()
+    r = src.shape[0]
+    c = src.shape[1]
+    if r == 0 || c == 0 {
+        return ComplexMat(r, c, ndZeros([r, c]), ndZeros([r, c]))
+    }
+    if r >= 4 && c >= 4 && fftIsPow2(r) && fftIsPow2(c) {
+        sd = src.data
+        outRe = listFill(r * c, 0.0)
+        outIm = listFill(r * c, 0.0)
+        halfC = c >> 1
+        twC = fftForwardTwiddles(halfC)
+        twCRe = twC[0]; twCIm = twC[1]
+        brC = fftBitRevTable(halfC)
+        angC = -2.0 * NUM_PI / float(c)
+        wsrC = math.cos(angC); wsiC = math.sin(angC)
+        uTwRe = listFill(halfC, 0.0)
+        uTwIm = listFill(halfC, 0.0)
+        wr = wsrC; wi = wsiC
+        limC = (halfC >> 1) + 1
+        for k in range(1, limC) {
+            uTwRe[k] = wr; uTwIm[k] = wi
+            nwr = wr * wsrC - wi * wsiC
+            wi = wr * wsiC + wi * wsrC
+            wr = nwr
+        }
+        bRe = listFill(halfC, 0.0)
+        bIm = listFill(halfC, 0.0)
+        for i in range(r) {
+            base = i * c
+            for k in range(halfC) {
+                j = brC[k]
+                bRe[j] = sd[base + (k << 1)]
+                bIm[j] = sd[base + (k << 1) + 1]
+            }
+            fftStagesPrecomp(bRe, bIm, halfC, twCRe, twCIm)
+            outRe[base] = bRe[0] + bIm[0]
+            outRe[base + halfC] = bRe[0] - bIm[0]
+            for k in range(1, limC) {
+                nk = halfC - k
+                zkr = bRe[k]; zki = bIm[k]; znr = bRe[nk]; zni = bIm[nk]
+                er = 0.5 * (zkr + znr); ei = 0.5 * (zki - zni)
+                or2 = 0.5 * (zki + zni); oi2 = 0.5 * (znr - zkr)
+                tr = uTwRe[k] * or2 - uTwIm[k] * oi2
+                ti = uTwRe[k] * oi2 + uTwIm[k] * or2
+                outRe[base + k] = er + tr; outIm[base + k] = ei + ti
+                outRe[base + nk] = er - tr; outIm[base + nk] = ti - ei
+            }
+        }
+        twR = fftForwardTwiddles(r)
+        twRRe = twR[0]; twRIm = twR[1]
+        brR = fftBitRevTable(r)
+        cRe = listFill(r, 0.0)
+        cIm = listFill(r, 0.0)
+        for j in range(halfC + 1) {
+            for i in range(r) {
+                ri = brR[i]
+                idx = i * c + j
+                cRe[ri] = outRe[idx]; cIm[ri] = outIm[idx]
+            }
+            fftStagesPrecomp(cRe, cIm, r, twRRe, twRIm)
+            for i in range(r) {
+                outRe[i * c + j] = cRe[i]; outIm[i * c + j] = cIm[i]
+            }
+            if j > 0 && j < halfC {
+                mj = c - j
+                outRe[mj] = cRe[0]; outIm[mj] = -cIm[0]
+                for i in range(1, r) {
+                    outRe[(r - i) * c + mj] = cRe[i]
+                    outIm[(r - i) * c + mj] = -cIm[i]
+                }
+            }
+        }
+        return ComplexMat(r, c, NdArray([r, c], outRe), NdArray([r, c], outIm))
+    }
+    rowRe = listFill(r * c, 0.0)
+    rowIm = listFill(r * c, 0.0)
+    zeroCol = listFill(c, 0.0)
+    inRe = listFill(c, 0.0)
+    for i in range(r) {
+        for j in range(c) { inRe[j] = src.data[i * c + j] }
+        vec = if fftIsPow2(c) { fftRadix2(inRe, zeroCol, false) } else { fftBluestein(inRe, zeroCol, false) }
+        for j in range(c) {
+            rowRe[i * c + j] = vec.re[j]
+            rowIm[i * c + j] = vec.im[j]
+        }
+    }
+    outRe = listFill(r * c, 0.0)
+    outIm = listFill(r * c, 0.0)
+    colRe = listFill(r, 0.0)
+    colIm = listFill(r, 0.0)
+    for j in range(c) {
+        for i in range(r) {
+            colRe[i] = rowRe[i * c + j]
+            colIm[i] = rowIm[i * c + j]
+        }
+        vec = if fftIsPow2(r) { fftRadix2(colRe, colIm, false) } else { fftBluestein(colRe, colIm, false) }
+        for i in range(r) {
+            outRe[i * c + j] = vec.re[i]
+            outIm[i * c + j] = vec.im[i]
+        }
+    }
+    return ComplexMat(r, c, NdArray([r, c], outRe), NdArray([r, c], outIm))
+}
+
+## Compute the separable 2D inverse Discrete Fourier Transform of a ComplexMat spectrum.
+##
+## @param spec Input 2D ComplexMat returned by fft2.
+## @return Reconstructed 2D ComplexMat in the spatial domain.
+func ifft2(spec: ComplexMat) -> ComplexMat {
+    r = spec.rows
+    c = spec.cols
+    if r == 0 || c == 0 {
+        return ComplexMat(r, c, ndZeros([r, c]), ndZeros([r, c]))
+    }
+    colOutRe = listFill(r * c, 0.0)
+    colOutIm = listFill(r * c, 0.0)
+    colRe = listFill(r, 0.0)
+    colIm = listFill(r, 0.0)
+    for j in range(c) {
+        for i in range(r) {
+            colRe[i] = spec.re.data[i * c + j]
+            colIm[i] = spec.im.data[i * c + j]
+        }
+        vec = if fftIsPow2(r) { fftRadix2(colRe, colIm, true) } else { fftBluestein(colRe, colIm, true) }
+        for i in range(r) {
+            colOutRe[i * c + j] = vec.re[i]
+            colOutIm[i * c + j] = vec.im[i]
+        }
+    }
+    outRe = listFill(r * c, 0.0)
+    outIm = listFill(r * c, 0.0)
+    rowRe = listFill(c, 0.0)
+    rowIm = listFill(c, 0.0)
+    for i in range(r) {
+        for j in range(c) {
+            rowRe[j] = colOutRe[i * c + j]
+            rowIm[j] = colOutIm[i * c + j]
+        }
+        vec = if fftIsPow2(c) { fftRadix2(rowRe, rowIm, true) } else { fftBluestein(rowRe, rowIm, true) }
+        for j in range(c) {
+            outRe[i * c + j] = vec.re[j]
+            outIm[i * c + j] = vec.im[j]
+        }
+    }
+    return ComplexMat(r, c, NdArray([r, c], outRe), NdArray([r, c], outIm))
+}
+
+
+## Compute the 2D real-input FFT returning the non-redundant right half-spectrum [rows, cols/2 + 1], matching NumPy fft.rfft2.
+##
+## @param a Real 2D NdArray of shape [rows, cols].
+## @return ComplexMat of shape [rows, cols / 2 + 1].
+func rfft2(a: NdArray) -> ComplexMat {
+    full = fft2(a)
+    r = full.rows
+    c = full.cols
+    hc = c / 2 + 1
+    outRe = listFill(r * hc, 0.0)
+    outIm = listFill(r * hc, 0.0)
+    for i in range(r) {
+        for j in range(hc) {
+            outRe[i * hc + j] = full.re.data[i * c + j]
+            outIm[i * hc + j] = full.im.data[i * c + j]
+        }
+    }
+    return ComplexMat(r, hc, NdArray([r, hc], outRe), NdArray([r, hc], outIm))
+}
+
+## Compute the inverse 2D real FFT from a half-spectrum ComplexMat, matching NumPy fft.irfft2.
+##
+## @param spec Half-spectrum ComplexMat of shape [rows, cols/2 + 1].
+## @param origCols Original column count (defaults to 2 * (spec.cols - 1)).
+## @return Reconstructed real 2D NdArray of shape [rows, origCols].
+func irfft2(spec: ComplexMat, origCols: int = -1) -> NdArray {
+    r = spec.rows
+    hc = spec.cols
+    c = origCols
+    if c <= 0 { c = 2 * (hc - 1) }
+    fullRe = listFill(r * c, 0.0)
+    fullIm = listFill(r * c, 0.0)
+    for i in range(r) {
+        for j in range(hc) {
+            fullRe[i * c + j] = spec.re.data[i * hc + j]
+            fullIm[i * c + j] = spec.im.data[i * hc + j]
+        }
+        # Hermitian conjugate symmetry across columns and rows
+        for j in range(hc, c) {
+            mirrorRow = (r - i) % r
+            mirrorCol = c - j
+            fullRe[i * c + j] = spec.re.data[mirrorRow * hc + mirrorCol]
+            fullIm[i * c + j] = -spec.im.data[mirrorRow * hc + mirrorCol]
+        }
+    }
+    rec = ifft2(ComplexMat(r, c, NdArray([r, c], fullRe), NdArray([r, c], fullIm)))
+    return rec.re
+}
+
+## Compute a separable N-dimensional FFT over an arbitrary-rank real NdArray, matching NumPy fft.fftn.
+##
+## @param a Input real NdArray of any rank >= 1.
+## @return ComplexVec containing flat row-major complex N-D spectrum of length a.size.
+func fftn(a: NdArray) -> ComplexVec {
+    src = a.asContiguous()
+    n = src.size
+    if n == 0 { return ComplexVec(List<float>(), List<float>()) }
+    nd = src.ndim()
+    re = src.data.clone()
+    im = listFill(n, 0.0)
+    strides = src.strides
+    for ax in range(nd) {
+        dim = src.shape[ax]
+        if dim <= 1 { continue }
+        st = strides[ax]
+        outerStride = dim * st
+        blocks = n / outerStride
+        lineRe = listFill(dim, 0.0)
+        lineIm = listFill(dim, 0.0)
+        isP2 = fftIsPow2(dim)
+        for b in range(blocks) {
+            base = b * outerStride
+            for inner in range(st) {
+                for k in range(dim) {
+                    idx = base + k * st + inner
+                    lineRe[k] = re[idx]
+                    lineIm[k] = im[idx]
+                }
+                vec = if isP2 { fftRadix2(lineRe, lineIm, false) } else { fftBluestein(lineRe, lineIm, false) }
+                for k in range(dim) {
+                    idx = base + k * st + inner
+                    re[idx] = vec.re[k]
+                    im[idx] = vec.im[k]
+                }
+            }
+        }
+    }
+    return ComplexVec(re, im)
+}
+
+## Compute the inverse N-dimensional FFT from a ComplexVec and target shape, matching NumPy fft.ifftn.
+##
+## @param spec Flat N-D ComplexVec spectrum.
+## @param shape Target N-D shape whose product equals spec.len().
+## @return Reconstructed ComplexVec in row-major order.
+func ifftn(spec: ComplexVec, shape: List<int>) -> ComplexVec {
+    n = spec.len()
+    expected = ndComputeSize(shape)
+    if expected != n {
+        throw Error("ifftn shape mismatch: shape " + ndShapeStr(shape) + " requires " + str(expected) + " elements, got spectrum length " + str(n))
+    }
+    if n == 0 { return ComplexVec(List<float>(), List<float>()) }
+    nd = len(shape)
+    re = spec.re.clone()
+    im = spec.im.clone()
+    strides = listFill(nd, 1)
+    acc = 1
+    di = nd - 1
+    while di >= 0 {
+        strides[di] = acc
+        acc *= shape[di]
+        di -= 1
+    }
+    for ax in range(nd) {
+        dim = shape[ax]
+        if dim <= 1 { continue }
+        st = strides[ax]
+        outerStride = dim * st
+        blocks = n / outerStride
+        lineRe = listFill(dim, 0.0)
+        lineIm = listFill(dim, 0.0)
+        isP2 = fftIsPow2(dim)
+        for b in range(blocks) {
+            base = b * outerStride
+            for inner in range(st) {
+                for k in range(dim) {
+                    idx = base + k * st + inner
+                    lineRe[k] = re[idx]
+                    lineIm[k] = im[idx]
+                }
+                vec = if isP2 { fftRadix2(lineRe, lineIm, true) } else { fftBluestein(lineRe, lineIm, true) }
+                for k in range(dim) {
+                    idx = base + k * st + inner
+                    re[idx] = vec.re[k]
+                    im[idx] = vec.im[k]
+                }
+            }
+        }
+    }
+    return ComplexVec(re, im)
+}
+
+## Worker routine computing row-wise 1D FFTs for rows [r0, r1) directly in-place on shared CMem pointers with zero heap allocations.
+##
+## @param inPtr Raw pointer to contiguous [rows, cols] float64 input.
+## @param outRePtr Raw pointer to [rows, cols] float64 output real buffer.
+## @param outImPtr Raw pointer to [rows, cols] float64 output imag buffer.
+## @param r0 Inclusive start row.
+## @param r1 Exclusive end row.
+## @param cols Number of columns per row (power of 2 uses in-place radix-2 butterfly; non-power-of-2 uses direct DFT).
+## @return Number of rows transformed.
+func fftRowStripPtr(inPtr: Ptr, outRePtr: Ptr, outImPtr: Ptr, r0: int, r1: int, cols: int) -> int {
+    isP2 = cols > 0 && (cols & (cols - 1)) == 0
+    for r in range(r0, r1) {
+        base = r * cols
+        if isP2 {
+            # Copy input into output buffer and run zero-allocation in-place bit-reversal + radix-2 butterfly
+            for j in range(cols) {
+                outRePtr.writeF64((base + j) * 8, inPtr.readF64((base + j) * 8))
+                outImPtr.writeF64((base + j) * 8, 0.0)
+            }
+            j = 0
+            for i in range(1, cols) {
+                bit = cols >> 1
+                while (j & bit) != 0 {
+                    j = j ^ bit
+                    bit = bit >> 1
+                }
+                j = j ^ bit
+                if i < j {
+                    ri = outRePtr.readF64((base + i) * 8)
+                    rj = outRePtr.readF64((base + j) * 8)
+                    outRePtr.writeF64((base + i) * 8, rj)
+                    outRePtr.writeF64((base + j) * 8, ri)
+                }
+            }
+            length = 2
+            while length <= cols {
+                half = length >> 1
+                ang = -2.0 * NUM_PI / float(length)
+                wStepRe = math.cos(ang)
+                wStepIm = math.sin(ang)
+                start = 0
+                while start < cols {
+                    wRe = 1.0
+                    wIm = 0.0
+                    for k in range(half) {
+                        uIdx = (base + start + k) * 8
+                        vIdx = (base + start + k + half) * 8
+                        uRe = outRePtr.readF64(uIdx)
+                        uIm = outImPtr.readF64(uIdx)
+                        vRe0 = outRePtr.readF64(vIdx)
+                        vIm0 = outImPtr.readF64(vIdx)
+                        tRe = wRe * vRe0 - wIm * vIm0
+                        tIm = wRe * vIm0 + wIm * vRe0
+                        outRePtr.writeF64(uIdx, uRe + tRe)
+                        outImPtr.writeF64(uIdx, uIm + tIm)
+                        outRePtr.writeF64(vIdx, uRe - tRe)
+                        outImPtr.writeF64(vIdx, uIm - tIm)
+                        nwRe = wRe * wStepRe - wIm * wStepIm
+                        wIm = wRe * wStepIm + wIm * wStepRe
+                        wRe = nwRe
+                    }
+                    start += length
+                }
+                length = length << 1
+            }
+        } else {
+            # Zero-allocation direct DFT for non-power-of-2 widths
+            invN = -2.0 * NUM_PI / float(cols)
+            for k in range(cols) {
+                sRe = 0.0
+                sIm = 0.0
+                for j in range(cols) {
+                    x = inPtr.readF64((base + j) * 8)
+                    a = invN * float(k * j)
+                    sRe += x * math.cos(a)
+                    sIm += x * math.sin(a)
+                }
+                outRePtr.writeF64((base + k) * 8, sRe)
+                outImPtr.writeF64((base + k) * 8, sIm)
+            }
+        }
+    }
+    return r1 - r0
+}
+
+## Compute batched row-wise 1D FFTs across a 2D signal matrix in parallel via upflow workers.
+##
+## @param mat 2D NdArray of shape [batch, n].
+## @param workers Number of parallel upflow workers (default 4).
+## @return ComplexMat of shape [batch, n] holding per-row spectra.
+func fftBatchParallel(mat: NdArray, workers: int = 4) -> ComplexMat {
+    if mat.ndim() != 2 {
+        throw Error("fftBatchParallel requires a 2D [batch, n] array, got shape " + ndShapeStr(mat.shape))
+    }
+    src = mat.asContiguous()
+    rows = src.shape[0]
+    cols = src.shape[1]
+    if rows == 0 || cols == 0 {
+        return ComplexMat(rows, cols, ndZeros([rows, cols]), ndZeros([rows, cols]))
+    }
+    w = workers
+    if w > rows { w = rows }
+    if w <= 1 || rows < 4 {
+        outRe = listFill(rows * cols, 0.0)
+        outIm = listFill(rows * cols, 0.0)
+        isP2 = fftIsPow2(cols)
+        rowRe = listFill(cols, 0.0)
+        rowIm = listFill(cols, 0.0)
+        for i in range(rows) {
+            for j in range(cols) { rowRe[j] = src.data[i * cols + j]; rowIm[j] = 0.0 }
+            vec = if isP2 { fftRadix2(rowRe, rowIm, false) } else { fftBluestein(rowRe, rowIm, false) }
+            for j in range(cols) {
+                outRe[i * cols + j] = vec.re[j]
+                outIm[i * cols + j] = vec.im[j]
+            }
+        }
+        return ComplexMat(rows, cols, NdArray([rows, cols], outRe), NdArray([rows, cols], outIm))
+    }
+    memIn = c.alloc(rows * cols * 8)
+    memRe = c.alloc(rows * cols * 8)
+    memIm = c.alloc(rows * cols * 8)
+    pIn = memIn.ptr()
+    pRe = memRe.ptr()
+    pIm = memIm.ptr()
+    for i in range(rows * cols) { pIn.writeF64(i * 8, src.data[i]) }
+    flows = List<UpFlow<int>>()
+    chunk = (rows + w - 1) / w
+    r0 = 0
+    while r0 < rows {
+        r1 = r0 + chunk
+        if r1 > rows { r1 = rows }
+        flows.push(up fftRowStripPtr(pIn, pRe, pIm, r0, r1, cols))
+        r0 = r1
+    }
+    for fi in range(len(flows)) { _ = down flows[fi] }
+    outRe = listFill(rows * cols, 0.0)
+    outIm = listFill(rows * cols, 0.0)
+    for i in range(rows * cols) {
+        outRe[i] = pRe.readF64(i * 8)
+        outIm[i] = pIm.readF64(i * 8)
+    }
+    return ComplexMat(rows, cols, NdArray([rows, cols], outRe), NdArray([rows, cols], outIm))
+}
+

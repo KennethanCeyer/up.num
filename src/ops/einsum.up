@@ -1,0 +1,481 @@
+# up.num: General N-D Einstein summation contraction engine with optimal greedy path planning and GEMM lowering
+
+import NdArray, ndComputeSize, ndComputeStrides, ndBroadcastShape, ndShapeStr, ndZeros from ndarray
+import ndMatmul, ndMatvec, ndDot, ndOuter, ndBmm from linalg.blas_kernels
+
+## Parsed representation of an einsum subscript specification.
+class EinsumSpec {
+    inputs: List<str>
+    output: str
+    hasEllipsis: bool
+
+    ## Initialize an EinsumSpec container.
+    ##
+    ## @param inputs Normalized per-operand subscript strings.
+    ## @param output Normalized output subscript string.
+    ## @param hasEllipsis True when Ellipsis (...) appeared in the expression.
+    func init(inputs: List<str>, output: str, hasEllipsis: bool) {
+        this.inputs = inputs
+        this.output = output
+        this.hasEllipsis = hasEllipsis
+    }
+}
+
+## Replace Ellipsis (...) in subscript strings with synthetic broadcast index labels from unused ASCII letters.
+##
+## @param rawInputs Raw per-operand subscript strings.
+## @param rawOutput Raw output subscript string (empty if implicit).
+## @param explicitOut True when "->" was present in the expression.
+## @param operands Operand NdArrays.
+## @return Normalized EinsumSpec with concrete single-character labels per axis.
+func einsumParseSpec(rawInputs: List<str>, rawOutput: str, explicitOut: bool, operands: List<NdArray>) -> EinsumSpec {
+    if len(rawInputs) != len(operands) {
+        throw Error("einsum operand count mismatch: subscripts expect " + str(len(rawInputs)) + ", got " + str(len(operands)))
+    }
+    # Find how many broadcast dimensions ellipsis needs
+    hasEll = false
+    ellRank = 0
+    for k in range(len(rawInputs)) {
+        if rawInputs[k].contains("...") {
+            hasEll = true
+            explicitAxes = len(rawInputs[k]) - 3
+            rem = operands[k].ndim() - explicitAxes
+            if rem < 0 {
+                throw Error("einsum operand " + str(k) + " rank " + str(operands[k].ndim()) + " too small for subscript " + rawInputs[k])
+            }
+            if rem > ellRank { ellRank = rem }
+        }
+    }
+    if rawOutput.contains("...") { hasEll = true }
+    # Pick unused labels for ellipsis axes from pool A-Z then a-z
+    pool = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    used = rawOutput
+    for k in range(len(rawInputs)) { used = used + rawInputs[k] }
+    ellLabels = ""
+    if hasEll && ellRank > 0 {
+        pi = 0
+        while len(ellLabels) < ellRank && pi < len(pool) {
+            ch = pool[pi]
+            if !used.contains(ch) { ellLabels = ellLabels + ch }
+            pi += 1
+        }
+        if len(ellLabels) < ellRank { throw Error("einsum exceeded maximum distinct index labels") }
+    }
+    normInputs = List<str>()
+    for k in range(len(rawInputs)) {
+        sub = rawInputs[k]
+        if sub.contains("...") {
+            explicitAxes = len(sub) - 3
+            need = operands[k].ndim() - explicitAxes
+            rep = ""
+            if need > 0 { for ei in range(ellRank - need, ellRank) { rep = rep + ellLabels[ei] } }
+            sub = sub.replace("...", rep)
+        }
+        if len(sub) != operands[k].ndim() {
+            throw Error("einsum subscript '" + rawInputs[k] + "' length does not match operand " + str(k) + " shape " + ndShapeStr(operands[k].shape))
+        }
+        normInputs.push(sub)
+    }
+    normOut = ""
+    if explicitOut {
+        if rawOutput.contains("...") { normOut = rawOutput.replace("...", ellLabels) }
+        else { normOut = rawOutput }
+    } else {
+        # Implicit mode: ellipsis labels first, then single-occurrence labels in ASCII order
+        allChars = ""
+        for k in range(len(normInputs)) { allChars = allChars + normInputs[k] }
+        normOut = ellLabels
+        for pi in range(len(pool)) {
+            ch = pool[pi]
+            if ellLabels.contains(ch) { continue }
+            cnt = 0
+            for ci in range(len(allChars)) {
+                if allChars[ci] == ch { cnt += 1 }
+            }
+            if cnt == 1 { normOut = normOut + ch }
+        }
+    }
+    return EinsumSpec(normInputs, normOut, hasEll)
+}
+
+## Reduce repeated indices (trace/diagonal) and sum unreferenced indices on a single operand.
+##
+## @param a Input NdArray.
+## @param subIn Input subscript string matching a.ndim().
+## @param subOut Target output subscript string (unique characters subset of subIn).
+## @return Reduced/transposed NdArray matching subOut.
+func einsumUnary(a: NdArray, subIn: str, subOut: str) -> NdArray {
+    ndIn = len(subIn)
+    ndOut = len(subOut)
+    # Build unique label table and validate dimension agreement across repeated labels
+    labels = List<str>()
+    dims = List<int>()
+    inMap = listFill(ndIn, 0)
+    for i in range(ndIn) {
+        ch = subIn[i]
+        found = -1
+        for u in range(len(labels)) {
+            if labels[u] == ch { found = u; break }
+        }
+        if found < 0 {
+            found = len(labels)
+            labels.push(ch)
+            dims.push(a.shape[i])
+        } else if dims[found] != a.shape[i] {
+            throw Error("einsum repeated label '" + ch + "' dimension mismatch: " + str(dims[found]) + " vs " + str(a.shape[i]))
+        }
+        inMap[i] = found
+    }
+    outMap = listFill(ndOut, 0)
+    outShape = listFill(ndOut, 0)
+    for i in range(ndOut) {
+        ch = subOut[i]
+        found = -1
+        for u in range(len(labels)) {
+            if labels[u] == ch { found = u; break }
+        }
+        if found < 0 { throw Error("einsum output label '" + ch + "' does not appear in inputs") }
+        outMap[i] = found
+        outShape[i] = dims[found]
+    }
+    outSz = ndComputeSize(outShape)
+    outData = listFill(outSz, 0.0)
+    if outSz == 0 { return NdArray(outShape, outData) }
+    nU = len(labels)
+    totalIter = ndComputeSize(dims)
+    if totalIter == 0 { return NdArray(outShape, outData) }
+    outStrides = ndComputeStrides(outShape)
+    uCoords = listFill(nU, 0)
+    for step in range(totalIter) {
+        srcOff = a.offset
+        for d in range(ndIn) { srcOff += uCoords[inMap[d]] * a.strides[d] }
+        dstOff = 0
+        for d in range(ndOut) { dstOff += uCoords[outMap[d]] * outStrides[d] }
+        outData[dstOff] += a.data[srcOff]
+        u = nU - 1
+        while u >= 0 {
+            uCoords[u] += 1
+            if uCoords[u] < dims[u] { break }
+            uCoords[u] = 0
+            u -= 1
+        }
+    }
+    if ndOut == 0 { return NdArray([1], outData) }
+    return NdArray(outShape, outData)
+}
+
+## Extract unique characters in string order from a subscript string.
+##
+## @param s Input subscript string.
+## @return Subscript string containing each distinct character once.
+func einsumUniqueChars(s: str) -> str {
+    res = ""
+    for i in range(len(s)) {
+        ch = s[i]
+        if !res.contains(ch) { res = res + ch }
+    }
+    return res
+}
+
+## Contract two NdArrays along arbitrary subscripts by lowering to batched/dense BLIS SIMD GEMM.
+##
+## Reduces any repeated/unreferenced indices first, permutes operands into [batch, free, contract]
+## layout, multiplies via ndMatmul, and permutes into subOut order.
+##
+## @param a First NdArray.
+## @param subA Subscript string for a.
+## @param b Second NdArray.
+## @param subB Subscript string for b.
+## @param subOut Target output subscript string.
+## @return Contracted NdArray.
+func einsumBinary(a: NdArray, subA: str, b: NdArray, subB: str, subOut: str) -> NdArray {
+    # Eliminate repeated or purely internal single-operand axes first
+    keepA = ""
+    for i in range(len(subA)) {
+        ch = subA[i]
+        if (subB.contains(ch) || subOut.contains(ch)) && !keepA.contains(ch) { keepA = keepA + ch }
+    }
+    keepB = ""
+    for i in range(len(subB)) {
+        ch = subB[i]
+        if (subA.contains(ch) || subOut.contains(ch)) && !keepB.contains(ch) { keepB = keepB + ch }
+    }
+    aa = a
+    sa = subA
+    if keepA != subA {
+        aa = einsumUnary(a, subA, keepA)
+        sa = keepA
+        if len(keepA) == 0 { aa = NdArray(List<int>(), [aa.data[0]]) }
+    }
+    bb = b
+    sb = subB
+    if keepB != subB {
+        bb = einsumUnary(b, subB, keepB)
+        sb = keepB
+        if len(keepB) == 0 { bb = NdArray(List<int>(), [bb.data[0]]) }
+    }
+    # Classify labels into batch (in A, B, Out), contract (in A, B, not Out), freeA (A & Out only), freeB (B & Out only)
+    batchLabs = ""; contractLabs = ""; freeALabs = ""; freeBLabs = ""
+    for i in range(len(sa)) {
+        ch = sa[i]
+        inB = sb.contains(ch)
+        inO = subOut.contains(ch)
+        if inB && inO { batchLabs = batchLabs + ch }
+        else if inB && !inO { contractLabs = contractLabs + ch }
+        else if inO { freeALabs = freeALabs + ch }
+    }
+    for i in range(len(sb)) {
+        ch = sb[i]
+        if !sa.contains(ch) && subOut.contains(ch) { freeBLabs = freeBLabs + ch }
+    }
+    # Validate shared label dimensions
+    batchShape = List<int>(); freeAShape = List<int>(); freeBShape = List<int>()
+    batchSz = 1; mSz = 1; nSz = 1; kSz = 1
+    permA = List<int>(); permB = List<int>()
+    orderA = batchLabs + freeALabs + contractLabs
+    orderB = batchLabs + contractLabs + freeBLabs
+    for i in range(len(orderA)) {
+        ch = orderA[i]
+        pos = sa.indexOf(ch)
+        permA.push(pos)
+        dim = aa.shape[pos]
+        if i < len(batchLabs) { batchShape.push(dim); batchSz *= dim }
+        else if i < len(batchLabs) + len(freeALabs) { freeAShape.push(dim); mSz *= dim }
+        else { kSz *= dim }
+    }
+    for i in range(len(orderB)) {
+        ch = orderB[i]
+        pos = sb.indexOf(ch)
+        permB.push(pos)
+        dim = bb.shape[pos]
+        if i < len(batchLabs) {
+            if dim != batchShape[i] {
+                throw Error("einsum batch label '" + ch + "' dimension mismatch: " + str(batchShape[i]) + " vs " + str(dim))
+            }
+        } else if i < len(batchLabs) + len(contractLabs) {
+            posA = sa.indexOf(ch)
+            if dim != aa.shape[posA] {
+                throw Error("einsum contracted label '" + ch + "' dimension mismatch: " + str(aa.shape[posA]) + " vs " + str(dim))
+            }
+        } else {
+            freeBShape.push(dim)
+            nSz *= dim
+        }
+    }
+    pa = aa.viewPermute(permA).toContiguous()
+    pb = bb.viewPermute(permB).toContiguous()
+    # Execute batched GEMM across batchSz slices of [mSz, kSz] x [kSz, nSz]
+    cData = listFill(batchSz * mSz * nSz, 0.0)
+    if batchSz == 1 {
+        prod = ndMatmul(NdArray([mSz, kSz], pa.data), NdArray([kSz, nSz], pb.data))
+        cData = prod.data
+    } else {
+        aStep = mSz * kSz
+        bStep = kSz * nSz
+        cStep = mSz * nSz
+        for bi in range(batchSz) {
+            aBuf = listFill(aStep, 0.0); bBuf = listFill(bStep, 0.0)
+            for idx in range(aStep) { aBuf[idx] = pa.data[bi * aStep + idx] }
+            for idx in range(bStep) { bBuf[idx] = pb.data[bi * bStep + idx] }
+            aSlice = NdArray([mSz, kSz], aBuf)
+            bSlice = NdArray([kSz, nSz], bBuf)
+            prod = ndMatmul(aSlice, bSlice)
+            for idx in range(cStep) { cData[bi * cStep + idx] = prod.data[idx] }
+        }
+    }
+    curOrder = batchLabs + freeALabs + freeBLabs
+    curShape = List<int>()
+    for i in range(len(batchShape)) { curShape.push(batchShape[i]) }
+    for i in range(len(freeAShape)) { curShape.push(freeAShape[i]) }
+    for i in range(len(freeBShape)) { curShape.push(freeBShape[i]) }
+    if len(subOut) == 0 {
+        return NdArray([1], [cData[0]])
+    }
+    resArr = NdArray(curShape, cData)
+    if curOrder == subOut { return resArr }
+    outPerm = List<int>()
+    for i in range(len(subOut)) {
+        pos = curOrder.indexOf(subOut[i])
+        if pos < 0 { throw Error("einsum output label '" + subOut[i] + "' not produced by contraction") }
+        outPerm.push(pos)
+    }
+    return resArr.viewPermute(outPerm).toContiguous()
+}
+
+## Plan a greedy minimum-FLOP pairwise contraction sequence for multi-operand einsum expressions.
+##
+## @param subscripts Einstein summation notation string with N >= 2 comma-separated inputs.
+## @param operands List of NdArray operands matching the subscripts.
+## @return List of [i, j] index pairs describing the greedy contraction order (indexed into the active list).
+func ndEinsumPath(subscripts: str, operands: List<NdArray>) -> List<List<int>> {
+    clean = subscripts.replace(" ", "")
+    explicitOut = clean.contains("->")
+    rawInStr = clean
+    rawOut = ""
+    if explicitOut {
+        parts = clean.split("->")
+        rawInStr = parts[0]
+        rawOut = parts[1]
+    }
+    rawInputs = rawInStr.split(",")
+    spec = einsumParseSpec(rawInputs, rawOut, explicitOut, operands)
+    # Build dimension map per label
+    labelNames = List<str>()
+    labelDims = List<int>()
+    for k in range(len(spec.inputs)) {
+        sub = spec.inputs[k]
+        for d in range(len(sub)) {
+            ch = sub[d]
+            found = -1
+            for u in range(len(labelNames)) {
+                if labelNames[u] == ch { found = u; break }
+            }
+            if found < 0 {
+                labelNames.push(ch)
+                labelDims.push(operands[k].shape[d])
+            }
+        }
+    }
+    active = spec.inputs.clone()
+    path = List<List<int>>()
+    while len(active) > 1 {
+        bestI = 0; bestJ = 1
+        bestCost = 1e300
+        bestOut = ""
+        m = len(active)
+        for i in range(m - 1) {
+            for j in range(i + 1, m) {
+                # Determine labels needed after contracting active[i] and active[j]
+                rest = spec.output
+                for r in range(m) {
+                    if r != i && r != j { rest = rest + active[r] }
+                }
+                unionAB = einsumUniqueChars(active[i] + active[j])
+                outIJ = ""
+                cost = 1.0
+                for u in range(len(unionAB)) {
+                    ch = unionAB[u]
+                    dim = 1
+                    for ln in range(len(labelNames)) {
+                        if labelNames[ln] == ch { dim = labelDims[ln]; break }
+                    }
+                    cost *= float(dim)
+                    if rest.contains(ch) { outIJ = outIJ + ch }
+                }
+                if cost < bestCost {
+                    bestCost = cost
+                    bestI = i; bestJ = j
+                    bestOut = outIJ
+                }
+            }
+        }
+        path.push([bestI, bestJ])
+        # Update active list: remove bestJ then bestI, append bestOut
+        nextActive = List<str>()
+        for r in range(len(active)) {
+            if r != bestI && r != bestJ { nextActive.push(active[r]) }
+        }
+        nextActive.push(bestOut)
+        active = nextActive
+    }
+    return path
+}
+
+## Evaluate an arbitrary multi-operand Einstein summation contraction with greedy optimal path planning.
+##
+## Supports 1, 2, or N operands, arbitrary N-D tensors, explicit or implicit output notation,
+## Ellipsis (...) batch broadcasting, repeated trace/diagonal indices, and GEMM lowering.
+##
+## @param subscripts Einstein summation notation string (for example "ij,jk,kl->il" or "...ij,...jk->...ik").
+## @param operands Non-empty list of NdArray operands.
+## @return Resulting contracted NdArray.
+func ndEinsumList(subscripts: str, operands: List<NdArray>) -> NdArray {
+    if len(operands) == 0 { throw Error("ndEinsumList requires at least one operand") }
+    clean = subscripts.replace(" ", "")
+    explicitOut = clean.contains("->")
+    rawInStr = clean
+    rawOut = ""
+    if explicitOut {
+        parts = clean.split("->")
+        if len(parts) != 2 { throw Error("invalid einsum notation: " + subscripts) }
+        rawInStr = parts[0]
+        rawOut = parts[1]
+    }
+    rawInputs = rawInStr.split(",")
+    spec = einsumParseSpec(rawInputs, rawOut, explicitOut, operands)
+    if len(operands) == 1 {
+        return einsumUnary(operands[0], spec.inputs[0], spec.output)
+    }
+    if len(operands) == 2 {
+        return einsumBinary(operands[0], spec.inputs[0], operands[1], spec.inputs[1], spec.output)
+    }
+    path = ndEinsumPath(subscripts, operands)
+    activeArrs = List<NdArray>()
+    activeSubs = List<str>()
+    for k in range(len(operands)) {
+        activeArrs.push(operands[k])
+        activeSubs.push(spec.inputs[k])
+    }
+    for step in range(len(path)) {
+        pair = path[step]
+        pi = pair[0]; pj = pair[1]
+        isLast = step == len(path) - 1
+        targetSub = spec.output
+        if !isLast {
+            rest = spec.output
+            for r in range(len(activeSubs)) {
+                if r != pi && r != pj { rest = rest + activeSubs[r] }
+            }
+            uab = einsumUniqueChars(activeSubs[pi] + activeSubs[pj])
+            targetSub = ""
+            for u in range(len(uab)) {
+                if rest.contains(uab[u]) { targetSub = targetSub + uab[u] }
+            }
+        }
+        contracted = einsumBinary(activeArrs[pi], activeSubs[pi], activeArrs[pj], activeSubs[pj], targetSub)
+        if !isLast && len(targetSub) == 0 {
+            contracted = NdArray(List<int>(), [contracted.data[0]])
+        }
+        nextArrs = List<NdArray>()
+        nextSubs = List<str>()
+        for r in range(len(activeArrs)) {
+            if r != pi && r != pj {
+                nextArrs.push(activeArrs[r])
+                nextSubs.push(activeSubs[r])
+            }
+        }
+        nextArrs.push(contracted)
+        nextSubs.push(targetSub)
+        activeArrs = nextArrs
+        activeSubs = nextSubs
+    }
+    return activeArrs[0]
+}
+
+## Evaluate an Einstein summation contraction on 1 or 2 NdArrays with BLIS SIMD fast paths and general N-D fallback.
+##
+## Supports arbitrary N-D subscripts (including Ellipsis "...", repeated trace/diagonal indices,
+## implicit and explicit "->" output) while accelerating common 2D/batched patterns directly.
+##
+## @param subscripts Einstein summation notation string.
+## @param a First NdArray operand.
+## @param b Second NdArray operand (pass a for unary contractions).
+## @return Resulting contracted NdArray.
+func ndEinsum(subscripts: str, a: NdArray, b: NdArray) -> NdArray {
+    s = subscripts.replace(" ", "")
+    if s == "ij,jk->ik" { return ndMatmul(a, b) }
+    if s == "ij,kj->ik" { return ndMatmul(a, b.transpose2D()) }
+    if s == "ji,jk->ik" { return ndMatmul(a.transpose2D(), b) }
+    if s == "ij,j->i" { return ndMatvec(a, b) }
+    if s == "i,i->" { return NdArray([1], [ndDot(a, b)]) }
+    if s == "i,j->ij" { return ndOuter(a, b) }
+    if s == "bij,bjk->bik" { return ndBmm(a, b) }
+    if s == "ij,ij->" { return NdArray([1], [ndDot(a, b)]) }
+    if s == "ii->" { return NdArray([1], [a.trace()]) }
+    if s == "ii->i" { return a.diag() }
+    if s == "ij->ji" { return a.transpose2D() }
+    if s.contains(",") {
+        return ndEinsumList(s, [a, b])
+    }
+    return ndEinsumList(s, [a])
+}

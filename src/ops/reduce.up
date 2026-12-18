@@ -1,0 +1,610 @@
+# up.num: Elementwise comparisons, axis reductions, cumulative ops, differences, and NaN-safe aggregations
+
+import math
+import c
+import NdArray, ndBroadcastShape, ndShapesEqual, ndShapeStr, ndZeros from ndarray
+import ndBroadcastTo from ndarray.shape
+import ndMulScalar from ops.arith
+
+## Evaluate a broadcasted elementwise comparison returning 1.0 for true and 0.0 for false.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @param kind Comparison code: 0 eq, 1 gt, 2 ge, 3 lt, 4 le.
+## @return Mask NdArray containing 0.0 and 1.0 values.
+func ndCmp(a: NdArray, b: NdArray, kind: int) -> NdArray {
+    sh = ndBroadcastShape(a.shape, b.shape)
+    aa = ndBroadcastTo(a, sh)
+    bb = ndBroadcastTo(b, sh)
+    out = listFill(aa.size, 0.0)
+    for i in range(aa.size) {
+        x = aa.data[i]
+        y = bb.data[i]
+        ok = false
+        if kind == 0 { ok = x == y }
+        else if kind == 1 { ok = x > y }
+        else if kind == 2 { ok = x >= y }
+        else if kind == 3 { ok = x < y }
+        else { ok = x <= y }
+        if ok { out[i] = 1.0 }
+    }
+    return NdArray(sh, out)
+}
+
+## Elementwise equality comparison (a == b) returning a 0.0 / 1.0 mask.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Broadcasted mask NdArray.
+func ndEq(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 0) }
+
+## Elementwise greater-than comparison (a > b) returning a 0.0 / 1.0 mask.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Broadcasted mask NdArray.
+func ndGt(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 1) }
+
+## Elementwise greater-than-or-equal comparison (a >= b) returning a 0.0 / 1.0 mask.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Broadcasted mask NdArray.
+func ndGe(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 2) }
+
+## Elementwise less-than comparison (a < b) returning a 0.0 / 1.0 mask.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Broadcasted mask NdArray.
+func ndLt(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 3) }
+
+## Elementwise less-than-or-equal comparison (a <= b) returning a 0.0 / 1.0 mask.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Broadcasted mask NdArray.
+func ndLe(a: NdArray, b: NdArray) -> NdArray { return ndCmp(a, b, 4) }
+
+## Check whether 2 equal-shape arrays agree within |a - b| <= atol + rtol * |b|.
+##
+## @param a First NdArray.
+## @param b Reference NdArray.
+## @param atol Absolute tolerance.
+## @param rtol Relative tolerance.
+## @return True when shapes match and every element satisfies the tolerance bound.
+func ndAllClose(a: NdArray, b: NdArray, atol: float, rtol: float) -> bool {
+    if !ndShapesEqual(a.shape, b.shape) { return false }
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    for i in range(aa.size) {
+        va = aa.data[i]
+        vb = bb.data[i]
+        if va != va || vb != vb { return false }
+        if va == vb { continue }
+        if isInfVal(va) || isInfVal(vb) { return false }
+        diff = abs(va - vb)
+        tol = atol + rtol * abs(vb)
+        if diff != diff || diff > tol { return false }
+    }
+    return true
+}
+
+## Return true if at least one element of the array is nonzero.
+##
+## @param a Input NdArray.
+## @return Boolean reduction result.
+func ndAny(a: NdArray) -> bool {
+    c = a.asContiguous()
+    for i in range(c.size) { if c.data[i] != 0.0 { return true } }
+    return false
+}
+
+## Return true if every element of the array is nonzero.
+##
+## @param a Input NdArray.
+## @return Boolean reduction result.
+func ndAll(a: NdArray) -> bool {
+    c = a.asContiguous()
+    for i in range(c.size) { if c.data[i] == 0.0 { return false } }
+    return true
+}
+
+## Sum all elements of an NdArray via pure-up accel_simd 16-wide <4 x double> SIMD reduction.
+##
+## @param a Input NdArray.
+## @return Scalar sum.
+func ndSum(a: NdArray) -> float {
+    c = a.asContiguous()
+    if c.size == 0 { return 0.0 }
+    return c.data.sum()
+}
+
+## Multiply all elements of an NdArray.
+##
+## @param a Input NdArray.
+## @return Scalar product.
+func ndProd(a: NdArray) -> float {
+    c = a.asContiguous()
+    p = 1.0
+    for i in range(c.size) { p *= c.data[i] }
+    return p
+}
+
+## Compute the arithmetic mean of all elements (0.0 for empty arrays).
+##
+## @param a Input NdArray.
+## @return Scalar mean.
+func ndMean(a: NdArray) -> float {
+    if a.size == 0 { return 0.0 }
+    return ndSum(a) / float(a.size)
+}
+
+## Compute the variance of all elements with delta degrees of freedom ddof via <4 x double> SIMD.
+##
+## @param a Input NdArray.
+## @param ddof Divisor offset (0 for population variance, 1 for unbiased sample variance).
+## @return Scalar variance.
+func ndVar(a: NdArray, ddof: int) -> float {
+    n = a.size
+    if n <= ddof { return 0.0 }
+    c = a.asContiguous()
+    mu = ndMean(c)
+    ps = c.data.cPtr()
+    vMu = Simd.splat(mu)
+    va0 = Simd.splat(0.0); va1 = Simd.splat(0.0)
+    i = 0
+    while i + 7 < n {
+        d0 = Simd.loadPtr(ps, i) - vMu; va0 = d0.fma(d0, va0)
+        d1 = Simd.loadPtr(ps, i + 4) - vMu; va1 = d1.fma(d1, va1)
+        i += 8
+    }
+    acc = (va0 + va1).sum()
+    while i < n {
+        d = ps.readF64(i * 8) - mu
+        acc += d * d
+        i += 1
+    }
+    return acc / float(n - ddof)
+}
+
+## Compute the standard deviation sqrt(ndVar(a, ddof)).
+##
+## @param a Input NdArray.
+## @param ddof Delta degrees of freedom (0 population, 1 sample).
+## @return Scalar standard deviation.
+func ndStd(a: NdArray, ddof: int) -> float {
+    return sqrt(ndVar(a, ddof))
+}
+
+## Return the minimum element value in a non-empty NdArray.
+##
+## @param a Input non-empty NdArray.
+## @return Minimum scalar value.
+func ndMin(a: NdArray) -> float {
+    if a.size == 0 { throw Error("ndMin on empty array (shape " + ndShapeStr(a.shape) + ")") }
+    c = a.asContiguous()
+    m = c.data[0]
+    if m != m { return m }
+    for i in range(1, c.size) {
+        v = c.data[i]
+        if v != v { return v }
+        if v < m { m = v }
+    }
+    return m
+}
+
+## Return the maximum element value in a non-empty NdArray.
+##
+## @param a Input non-empty NdArray.
+## @return Maximum scalar value.
+func ndMax(a: NdArray) -> float {
+    if a.size == 0 { throw Error("ndMax on empty array (shape " + ndShapeStr(a.shape) + ")") }
+    c = a.asContiguous()
+    m = c.data[0]
+    if m != m { return m }
+    for i in range(1, c.size) {
+        v = c.data[i]
+        if v != v { return v }
+        if v > m { m = v }
+    }
+    return m
+}
+
+## Return the flat index of the first minimum element in a non-empty NdArray.
+##
+## @param a Input non-empty NdArray.
+## @return Zero-based flat index of the minimum value.
+func ndArgmin(a: NdArray) -> int {
+    if a.size == 0 { throw Error("ndArgmin on empty array (shape " + ndShapeStr(a.shape) + ")") }
+    c = a.asContiguous()
+    best = 0
+    mv = c.data[0]
+    for i in range(1, c.size) {
+        if c.data[i] < mv { mv = c.data[i]; best = i }
+    }
+    return best
+}
+
+## Return the flat index of the first maximum element in a non-empty NdArray.
+##
+## @param a Input non-empty NdArray.
+## @return Zero-based flat index of the maximum value.
+func ndArgmax(a: NdArray) -> int {
+    if a.size == 0 { throw Error("ndArgmax on empty array (shape " + ndShapeStr(a.shape) + ")") }
+    c = a.asContiguous()
+    best = 0
+    mv = c.data[0]
+    for i in range(1, c.size) {
+        if c.data[i] > mv { mv = c.data[i]; best = i }
+    }
+    return best
+}
+
+## Sum array elements along a single axis, removing that axis from the output shape.
+##
+## @param a Input NdArray.
+## @param axis Reduction axis (supports negative indexing).
+## @return Reduced NdArray.
+func ndSumAxis(a: NdArray, axis: int) -> NdArray {
+    c = a.asContiguous()
+    nd = len(c.shape)
+    ax = axis
+    if ax < 0 { ax += nd }
+    if ax < 0 || ax >= nd {
+        throw Error("ndSumAxis axis " + str(axis) + " out of bounds for shape " + ndShapeStr(c.shape))
+    }
+    outShape = List<int>()
+    for d in range(nd) {
+        if d != ax { outShape.push(c.shape[d]) }
+    }
+    if len(outShape) == 0 { outShape.push(1) }
+    outer = 1
+    for d in range(ax) { outer *= c.shape[d] }
+    axLen = c.shape[ax]
+    inner = 1
+    for d in range(ax + 1, nd) { inner *= c.shape[d] }
+    out = listFill(outer * inner, 0.0)
+    ps = c.data.cPtr()
+    po = out.cPtr()
+    for o in range(outer) {
+        dstBase = o * inner
+        for k in range(axLen) {
+            srcBase = (o * axLen + k) * inner
+            j = 0
+            while j + 3 < inner {
+                Simd.storePtr(po, dstBase + j, Simd.loadPtr(po, dstBase + j) + Simd.loadPtr(ps, srcBase + j))
+                j += 4
+            }
+            while j < inner {
+                po.writeF64((dstBase + j) * 8, po.readF64((dstBase + j) * 8) + ps.readF64((srcBase + j) * 8))
+                j += 1
+            }
+        }
+    }
+    return NdArray(outShape, out)
+}
+
+## Compute the arithmetic mean along a single axis.
+##
+## @param a Input NdArray.
+## @param axis Reduction axis (supports negative indexing).
+## @return Reduced NdArray of means.
+func ndMeanAxis(a: NdArray, axis: int) -> NdArray {
+    nd = len(a.shape)
+    ax = axis
+    if ax < 0 { ax += nd }
+    s = ndSumAxis(a, ax)
+    return ndMulScalar(s, 1.0 / float(a.shape[ax]))
+}
+
+## Compute the cumulative prefix sum of the flattened array.
+##
+## @param a Input NdArray.
+## @return 1D NdArray of cumulative sums.
+func ndCumsum(a: NdArray) -> NdArray {
+    c = a.flatten()
+    out = listFill(c.size, 0.0)
+    acc = 0.0
+    for i in range(c.size) {
+        acc += c.data[i]
+        out[i] = acc
+    }
+    return NdArray([c.size], out)
+}
+
+## Compute the cumulative prefix product of the flattened array.
+##
+## @param a Input NdArray.
+## @return 1D NdArray of cumulative products.
+func ndCumprod(a: NdArray) -> NdArray {
+    c = a.flatten()
+    out = listFill(c.size, 0.0)
+    acc = 1.0
+    for i in range(c.size) {
+        acc *= c.data[i]
+        out[i] = acc
+    }
+    return NdArray([c.size], out)
+}
+
+## Compute the Euclidean (L2 / Frobenius) norm sqrt(sum(x_i^2)) via accel_simd.
+##
+## @param a Input NdArray.
+## @return Scalar L2 norm.
+func ndNorm(a: NdArray) -> float {
+    c = a.asContiguous()
+    if c.size == 0 { return 0.0 }
+    return c.data.norm()
+}
+
+## Sum along an axis with optional keepdims retention.
+##
+## @param a Input NdArray.
+## @param axis Reduction axis (supports negative indexing, default -1).
+## @param keepdims When true, keep the reduced axis with size 1 (default false).
+## @return Reduced NdArray.
+func ndSumAxisKeepdims(a: NdArray, axis: int = -1, keepdims: bool = false) -> NdArray {
+    res = ndSumAxis(a, axis)
+    if !keepdims { return res }
+    nd = a.ndim()
+    ax = axis
+    if ax < 0 { ax += nd }
+    sh = a.shape.clone()
+    sh[ax] = 1
+    return res.reshape(sh)
+}
+
+## Mean along an axis with optional keepdims retention.
+##
+## @param a Input NdArray.
+## @param axis Reduction axis (supports negative indexing, default -1).
+## @param keepdims When true, keep the reduced axis with size 1 (default false).
+## @return Reduced NdArray of means.
+func ndMeanAxisKeepdims(a: NdArray, axis: int = -1, keepdims: bool = false) -> NdArray {
+    res = ndMeanAxis(a, axis)
+    if !keepdims { return res }
+    nd = a.ndim()
+    ax = axis
+    if ax < 0 { ax += nd }
+    sh = a.shape.clone()
+    sh[ax] = 1
+    return res.reshape(sh)
+}
+
+## Compute the weighted average of an NdArray, matching NumPy average.
+##
+## @param a Input NdArray.
+## @param weights Non-negative weights NdArray matching a.size.
+## @return Weighted mean scalar.
+func ndAverage(a: NdArray, weights: NdArray) -> float {
+    aa = a.asContiguous()
+    ww = weights.asContiguous()
+    if aa.size != ww.size || aa.size == 0 {
+        throw Error("ndAverage requires non-empty matching arrays (got shape " + ndShapeStr(a.shape) + " size " + str(aa.size) + " vs weights shape " + ndShapeStr(weights.shape) + " size " + str(ww.size) + ")")
+    }
+    num = 0.0
+    den = 0.0
+    for i in range(aa.size) {
+        num += aa.data[i] * ww.data[i]
+        den += ww.data[i]
+    }
+    if den == 0.0 { throw Error("ndAverage weights sum to zero") }
+    return num / den
+}
+
+
+## Compute the n-th discrete forward difference along a 1D array, matching NumPy diff(a, n).
+##
+## @param a Input NdArray (flattened).
+## @param n Order of difference (default 1).
+## @return 1D NdArray of length max(0, a.size - n).
+func ndDiffN(a: NdArray, n: int = 1) -> NdArray {
+    cur = a.flatten()
+    if n <= 0 { return cur }
+    for step in range(n) {
+        sz = cur.size
+        if sz <= 1 { return NdArray([0], List<float>()) }
+        nxt = listFill(sz - 1, 0.0)
+        for i in range(sz - 1) {
+            nxt[i] = cur.data[i + 1] - cur.data[i]
+        }
+        cur = NdArray([sz - 1], nxt)
+    }
+    return cur
+}
+
+## Compute the first differences between consecutive elements of a flattened array, matching NumPy ediff1d.
+##
+## @param a Input NdArray.
+## @return 1D NdArray of first differences.
+func ndEdiff1d(a: NdArray) -> NdArray {
+    return ndDiffN(a, 1)
+}
+
+## Test whether a single float64 value is IEEE 754 NaN.
+##
+## @param x Float64 value.
+## @return True when x is NaN.
+func isNanVal(x: float) -> bool {
+    return x != x
+}
+
+## Test whether a single float64 value is positive or negative infinity.
+##
+## @param x Float64 value.
+## @return True when |x| is infinite.
+func isInfVal(x: float) -> bool {
+    if x != x { return false }
+    return (x - x) != 0.0
+}
+
+## Test whether a single float64 value is finite (neither NaN nor infinite).
+##
+## @param x Float64 value.
+## @return True when x is finite.
+func isFiniteVal(x: float) -> bool {
+    return !isNanVal(x) && !isInfVal(x)
+}
+
+## Elementwise test for NaN returning a 0.0/1.0 mask, matching NumPy isnan.
+##
+## @param a Input NdArray.
+## @return Mask NdArray with 1.0 where entries are NaN.
+func ndIsnan(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        if isNanVal(c.data[i]) { out[i] = 1.0 }
+    }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Elementwise test for positive or negative infinity returning a 0.0/1.0 mask, matching NumPy isinf.
+##
+## @param a Input NdArray.
+## @return Mask NdArray with 1.0 where entries are infinite.
+func ndIsinf(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        if isInfVal(c.data[i]) { out[i] = 1.0 }
+    }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Elementwise test for finite numbers returning a 0.0/1.0 mask, matching NumPy isfinite.
+##
+## @param a Input NdArray.
+## @return Mask NdArray with 1.0 where entries are finite.
+func ndIsfinite(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        if isFiniteVal(c.data[i]) { out[i] = 1.0 }
+    }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Replace NaN and +/-Inf entries with finite replacement numbers, matching NumPy nan_to_num.
+##
+## @param a Input NdArray.
+## @param nan Replacement for NaN (default 0.0).
+## @param posinf Replacement for +Inf (default 1e308).
+## @param neginf Replacement for -Inf (default -1e308).
+## @return Sanitized NdArray.
+func ndNanToNum(a: NdArray, nan: float = 0.0, posinf: float = 1e308, neginf: float = -1e308) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        v = c.data[i]
+        if isNanVal(v) { out[i] = nan }
+        else if isInfVal(v) {
+            if v > 0.0 { out[i] = posinf } else { out[i] = neginf }
+        } else {
+            out[i] = v
+        }
+    }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Compute the sum of all non-NaN elements, matching NumPy nansum.
+##
+## @param a Input NdArray.
+## @return Sum ignoring NaN values (0.0 if all NaN).
+func ndNansum(a: NdArray) -> float {
+    c = a.flatten()
+    acc = 0.0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) { acc += v }
+    }
+    return acc
+}
+
+## Compute the arithmetic mean of all non-NaN elements, matching NumPy nanmean.
+##
+## @param a Input NdArray.
+## @return Mean ignoring NaN values.
+func ndNanmean(a: NdArray) -> float {
+    c = a.flatten()
+    acc = 0.0
+    cnt = 0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) { acc += v; cnt += 1 }
+    }
+    if cnt == 0 { return 0.0 / 0.0 }
+    return acc / float(cnt)
+}
+
+## Compute the variance of all non-NaN elements, matching NumPy nanvar.
+##
+## @param a Input NdArray.
+## @param ddof Delta degrees of freedom (default 0).
+## @return Variance ignoring NaN values.
+func ndNanvar(a: NdArray, ddof: int = 0) -> float {
+    c = a.flatten()
+    cnt = 0
+    acc = 0.0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) { acc += v; cnt += 1 }
+    }
+    if cnt - ddof <= 0 { return 0.0 / 0.0 }
+    m = acc / float(cnt)
+    ss = 0.0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) {
+            d = v - m
+            ss += d * d
+        }
+    }
+    return ss / float(cnt - ddof)
+}
+
+## Compute the standard deviation of all non-NaN elements, matching NumPy nanstd.
+##
+## @param a Input NdArray.
+## @param ddof Delta degrees of freedom (default 0).
+## @return Standard deviation ignoring NaN values.
+func ndNanstd(a: NdArray, ddof: int = 0) -> float {
+    return sqrt(ndNanvar(a, ddof))
+}
+
+## Compute the minimum of all non-NaN elements, matching NumPy nanmin.
+##
+## @param a Input NdArray.
+## @return Minimum non-NaN value.
+func ndNanmin(a: NdArray) -> float {
+    c = a.flatten()
+    found = false
+    best = 0.0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) {
+            if !found || v < best { best = v; found = true }
+        }
+    }
+    if !found { return 0.0 / 0.0 }
+    return best
+}
+
+## Compute the maximum of all non-NaN elements, matching NumPy nanmax.
+##
+## @param a Input NdArray.
+## @return Maximum non-NaN value.
+func ndNanmax(a: NdArray) -> float {
+    c = a.flatten()
+    found = false
+    best = 0.0
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) {
+            if !found || v > best { best = v; found = true }
+        }
+    }
+    if !found { return 0.0 / 0.0 }
+    return best
+}

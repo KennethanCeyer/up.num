@@ -1,0 +1,544 @@
+# up.num: L-BFGS, Levenberg-Marquardt nonlinear least squares, RK4/RK45, and stiff Implicit Euler/BDF ODE solvers
+
+import math
+import NdArray from ndarray
+import linalgSolve from linalg.solve
+import OptResult, ndGradVec from calculus
+
+## Solve a coupled d-dimensional ODE system dy/dt = f(t, y) via classical 4th order Runge-Kutta (RK4).
+##
+## @param f Vector derivative callback f(t, y) returning a List<float> of length d.
+## @param y0 Initial state vector of length d at t0.
+## @param t0 Start time.
+## @param t1 End time.
+## @param steps Number of uniform integration steps.
+## @return 2D NdArray of shape [steps + 1, d] where row i holds y(t_i).
+##
+## Example:
+##   traj = odeRk4System((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0], 0.0, 1.0, 50)
+func odeRk4System(f: (float, List<float>) -> List<float>, y0: List<float>, t0: float, t1: float, steps: int) -> NdArray {
+    d = len(y0)
+    h = (t1 - t0) / float(steps)
+    out = listFill((steps + 1) * d, 0.0)
+    y = y0.clone()
+    t = t0
+    for j in range(d) { out[j] = y[j] }
+    ytmp = listFill(d, 0.0)
+    for step in range(steps) {
+        k1 = f(t, y)
+        for j in range(d) { ytmp[j] = y[j] + 0.5 * h * k1[j] }
+        k2 = f(t + 0.5 * h, ytmp)
+        for j in range(d) { ytmp[j] = y[j] + 0.5 * h * k2[j] }
+        k3 = f(t + 0.5 * h, ytmp)
+        for j in range(d) { ytmp[j] = y[j] + h * k3[j] }
+        k4 = f(t + h, ytmp)
+        base = (step + 1) * d
+        for j in range(d) {
+            y[j] += (h / 6.0) * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j])
+            out[base + j] = y[j]
+        }
+        t += h
+    }
+    return NdArray([steps + 1, d], out)
+}
+
+## Adaptive ODE integration result returned by Dormand-Prince RK4(5).
+class OdeResult {
+    t: NdArray
+    y: NdArray
+    steps: int
+    nfev: int
+
+    ## Construct an OdeResult holding accepted time points, state matrix, and step statistics.
+    ##
+    ## @param t 1D NdArray of accepted time coordinates of length steps + 1.
+    ## @param y 2D NdArray of state vectors of shape [steps + 1, d].
+    ## @param steps Number of accepted integration steps.
+    ## @param nfev Total derivative evaluations performed.
+    func init(t: NdArray, y: NdArray, steps: int, nfev: int) {
+        this.t = t
+        this.y = y
+        this.steps = steps
+        this.nfev = nfev
+    }
+}
+
+## Solve a coupled ODE system dy/dt = f(t, y) using adaptive Dormand-Prince RK4(5) step-size control.
+##
+## Computes embedded 5th and 4th order Runge-Kutta estimates sharing 7 stages (FSAL) and adjusts step
+## size h automatically to satisfy |err_i| <= atol + rtol * max(|y_i|, |y_next_i|).
+##
+## @param f Vector derivative callback f(t, y).
+## @param y0 Initial state vector of length d at t0.
+## @param t0 Start time.
+## @param t1 End time (t1 > t0).
+## @param rtol Relative error tolerance (default 1e-6).
+## @param atol Absolute error tolerance (default 1e-9).
+## @param maxSteps Maximum accepted steps (default 2000).
+## @return OdeResult containing accepted time grid t, state history y, step count, and nfev.
+##
+## Example:
+##   sol = odeRk45((t: float, y: List<float>) -> List<float> => [-0.5 * y[0]], [1.0], 0.0, 2.0)
+func odeRk45(f: (float, List<float>) -> List<float>, y0: List<float>, t0: float, t1: float, rtol: float = 1e-6, atol: float = 1e-9, maxSteps: int = 2000) -> OdeResult {
+    d = len(y0)
+    tHist = List<float>()
+    yHist = List<float>()
+    t = t0
+    y = y0.clone()
+    tHist.push(t)
+    for j in range(d) { yHist.push(y[j]) }
+    h = (t1 - t0) / 20.0
+    if h <= 0.0 { return OdeResult(NdArray([1], tHist), NdArray([1, d], yHist), 0, 0) }
+    k1 = f(t, y)
+    nfev = 1
+    accepted = 0
+    yt = listFill(d, 0.0)
+    yNew = listFill(d, 0.0)
+    while t < t1 && accepted < maxSteps {
+        if t + h > t1 { h = t1 - t }
+        for j in range(d) { yt[j] = y[j] + h * (0.2 * k1[j]) }
+        k2 = f(t + 0.2 * h, yt)
+        for j in range(d) { yt[j] = y[j] + h * (0.075 * k1[j] + 0.225 * k2[j]) }
+        k3 = f(t + 0.3 * h, yt)
+        for j in range(d) {
+            yt[j] = y[j] + h * ((44.0 / 45.0) * k1[j] - (56.0 / 15.0) * k2[j] + (32.0 / 9.0) * k3[j])
+        }
+        k4 = f(t + 0.8 * h, yt)
+        for j in range(d) {
+            yt[j] = y[j] + h * ((19372.0 / 6561.0) * k1[j] - (25360.0 / 2187.0) * k2[j] + (64448.0 / 6561.0) * k3[j] - (212.0 / 729.0) * k4[j])
+        }
+        k5 = f(t + (8.0 / 9.0) * h, yt)
+        for j in range(d) {
+            yt[j] = y[j] + h * ((9017.0 / 3168.0) * k1[j] - (355.0 / 33.0) * k2[j] + (46732.0 / 5247.0) * k3[j] + (49.0 / 176.0) * k4[j] - (5103.0 / 18656.0) * k5[j])
+        }
+        k6 = f(t + h, yt)
+        for j in range(d) {
+            yNew[j] = y[j] + h * ((35.0 / 384.0) * k1[j] + (500.0 / 1113.0) * k3[j] + (125.0 / 192.0) * k4[j] - (2187.0 / 6784.0) * k5[j] + (11.0 / 84.0) * k6[j])
+        }
+        k7 = f(t + h, yNew)
+        nfev += 6
+        errSq = 0.0
+        for j in range(d) {
+            ej = h * ((71.0 / 57600.0) * k1[j] - (71.0 / 16695.0) * k3[j] + (71.0 / 1920.0) * k4[j] - (17253.0 / 339200.0) * k5[j] + (22.0 / 525.0) * k6[j] - (1.0 / 40.0) * k7[j])
+            ay = abs(y[j])
+            an = abs(yNew[j])
+            sc = atol + rtol * (if ay > an { ay } else { an })
+            ratio = ej / sc
+            errSq += ratio * ratio
+        }
+        err = sqrt(errSq / float(d))
+        if err <= 1.0 || h <= 1e-12 {
+            t += h
+            y = yNew.clone()
+            k1 = k7
+            accepted += 1
+            tHist.push(t)
+            for j in range(d) { yHist.push(y[j]) }
+        }
+        factor = if err < 1e-12 { 5.0 } else { 0.9 * pow(err, -0.2) }
+        if factor < 0.2 { factor = 0.2 }
+        if factor > 5.0 { factor = 5.0 }
+        h *= factor
+    }
+    return OdeResult(NdArray([accepted + 1], tHist), NdArray([accepted + 1, d], yHist), accepted, nfev)
+}
+
+
+## Result container for Levenberg-Marquardt nonlinear least squares optimization.
+class LmResult {
+    x: List<float>
+    residuals: List<float>
+    cost: float
+    nit: int
+    converged: bool
+
+    ## Construct an LmResult holding fitted parameters, residual vector, half-sum-of-squares cost, and convergence flag.
+    ##
+    ## @param x Optimal parameter vector.
+    ## @param residuals Final residual vector r(x).
+    ## @param cost Final objective 0.5 * sum(r_i^2).
+    ## @param nit Number of iterations executed.
+    ## @param converged True when step or gradient norm fell below tolerance.
+    func init(x: List<float>, residuals: List<float>, cost: float, nit: int, converged: bool) {
+        this.x = x
+        this.residuals = residuals
+        this.cost = cost
+        this.nit = nit
+        this.converged = converged
+    }
+}
+
+## Minimize a smooth scalar multivariate objective f(x) via Limited-Memory BFGS (L-BFGS) two-loop recursion.
+##
+## Uses O(m * n) memory instead of dense O(n^2) inverse Hessian matrices, matching scipy.optimize.minimize(method="L-BFGS-B").
+##
+## @param f Scalar objective callback f(x).
+## @param x0 Initial parameter vector.
+## @param tol Gradient L2 norm stopping tolerance (default 1e-7).
+## @param maxIter Maximum iterations (default 500).
+## @param mHistory Number of recent (s, y) curvature pairs retained (default 10).
+## @return OptResult with optimal x, objective value, iteration count, and convergence flag.
+func minimizeLbfgs(f: (List<float>) -> float, x0: List<float>, tol: float = 1e-7, maxIter: int = 500, mHistory: int = 10) -> OptResult {
+    n = len(x0)
+    x = x0.clone()
+    fx = f(x)
+    g = ndGradVec(f, x)
+    sHist = List<List<float>>()
+    yHist = List<List<float>>()
+    rhoHist = List<float>()
+    mMax = mHistory
+    if mMax < 1 { mMax = 1 }
+    for iter in range(maxIter) {
+        gNorm = 0.0
+        for i in range(n) { gNorm += g[i] * g[i] }
+        if sqrt(gNorm) <= tol { return OptResult(x, fx, iter, true) }
+        # Two-loop recursion computing search direction p = -H_k * g_k
+        q = g.clone()
+        kHist = len(sHist)
+        alphas = listFill(kHist, 0.0)
+        i = kHist - 1
+        while i >= 0 {
+            si = sHist[i]; yi = yHist[i]
+            dot = 0.0
+            for j in range(n) { dot += si[j] * q[j] }
+            ai = rhoHist[i] * dot
+            alphas[i] = ai
+            for j in range(n) { q[j] -= ai * yi[j] }
+            i -= 1
+        }
+        gamma = 1.0
+        if kHist > 0 {
+            sLast = sHist[kHist - 1]; yLast = yHist[kHist - 1]
+            sy = 0.0; yy = 0.0
+            for j in range(n) { sy += sLast[j] * yLast[j]; yy += yLast[j] * yLast[j] }
+            if yy > 1e-30 { gamma = sy / yy }
+        }
+        r = listFill(n, 0.0)
+        for j in range(n) { r[j] = gamma * q[j] }
+        for idx in range(kHist) {
+            si = sHist[idx]; yi = yHist[idx]
+            dot = 0.0
+            for j in range(n) { dot += yi[j] * r[j] }
+            bi = rhoHist[idx] * dot
+            diff = alphas[idx] - bi
+            for j in range(n) { r[j] += si[j] * diff }
+        }
+        p = listFill(n, 0.0)
+        pg = 0.0
+        for j in range(n) { p[j] = -r[j]; pg += p[j] * g[j] }
+        if pg >= 0.0 {
+            pg = 0.0
+            for j in range(n) { p[j] = -g[j]; pg -= g[j] * g[j] }
+        }
+        # Backtracking Armijo line search (scale initial step on first steepest-descent iteration)
+        step = 1.0
+        if kHist == 0 && gNorm > 1.0 { step = 1.0 / sqrt(gNorm) }
+        xNext = listFill(n, 0.0)
+        fNext = fx
+        accepted = false
+        for ls in range(40) {
+            for j in range(n) { xNext[j] = x[j] + step * p[j] }
+            fNext = f(xNext)
+            if fNext <= fx + 1e-4 * step * pg {
+                accepted = true
+                break
+            }
+            # Safeguarded quadratic interpolation backtracking
+            denom = 2.0 * (fNext - fx - step * pg)
+            nextStep = 0.5 * step
+            if denom > 1e-20 {
+                qStep = -(pg * step * step) / denom
+                if qStep > 0.1 * step && qStep < 0.8 * step { nextStep = qStep }
+            }
+            step = nextStep
+        }
+        if !accepted {
+            # Reset L-BFGS history and fall back to steepest descent once before exiting
+            if len(sHist) > 0 {
+                sHist = List<List<float>>(); yHist = List<List<float>>(); rhoHist = List<float>()
+                continue
+            }
+            return OptResult(x, fx, iter + 1, false)
+        }
+        gNext = ndGradVec(f, xNext)
+        sVec = listFill(n, 0.0); yVec = listFill(n, 0.0)
+        sy = 0.0; ss = 0.0; yy = 0.0
+        for j in range(n) {
+            sv = xNext[j] - x[j]
+            yv = gNext[j] - g[j]
+            sVec[j] = sv; yVec[j] = yv
+            sy += sv * yv; ss += sv * sv; yy += yv * yv
+        }
+        if sy > 1e-12 * sqrt(ss * yy) && sy > 1e-20 {
+            if len(sHist) == mMax {
+                sNew = List<List<float>>(); yNew = List<List<float>>(); rNew = List<float>()
+                for idx in range(1, mMax) {
+                    sNew.push(sHist[idx]); yNew.push(yHist[idx]); rNew.push(rhoHist[idx])
+                }
+                sHist = sNew; yHist = yNew; rhoHist = rNew
+            }
+            sHist.push(sVec); yHist.push(yVec); rhoHist.push(1.0 / sy)
+        }
+        x = xNext; fx = fNext; g = gNext
+    }
+    return OptResult(x, fx, maxIter, false)
+}
+
+## Solve a nonlinear least squares problem min 0.5 * ||r(x)||_2^2 via Levenberg-Marquardt damping.
+##
+## Uses central finite-difference Jacobians, Marquardt diagonal damping, and Nielsen gain-ratio updates.
+##
+## @param resFn Residual vector callback r(x) returning List<float> of length m.
+## @param x0 Initial parameter vector of length n.
+## @param tol Gradient/step stopping tolerance (default 1e-10).
+## @param maxIter Maximum Levenberg-Marquardt iterations (default 200).
+## @return LmResult containing optimal parameters, residuals, cost, iteration count, and convergence status.
+func leastSquaresLm(resFn: (List<float>) -> List<float>, x0: List<float>, tol: float = 1e-10, maxIter: int = 200) -> LmResult {
+    n = len(x0)
+    x = x0.clone()
+    r = resFn(x)
+    m = len(r)
+    cost = 0.0
+    for i in range(m) { cost += 0.5 * r[i] * r[i] }
+    lam = 1e-3
+    nu = 2.0
+    for iter in range(maxIter) {
+        # Central finite-difference Jacobian J [m, n]
+        jac = listFill(m * n, 0.0)
+        for j in range(n) {
+            h = 1e-6 * (1.0 + abs(x[j]))
+            xp = x.clone(); xm = x.clone()
+            xp[j] += h; xm[j] -= h
+            rp = resFn(xp); rm = resFn(xm)
+            inv2h = 0.5 / h
+            for i in range(m) { jac[i * n + j] = (rp[i] - rm[i]) * inv2h }
+        }
+        # Normal equations A = J^T J, g = J^T r
+        jtj = listFill(n * n, 0.0)
+        jtr = listFill(n, 0.0)
+        for j in range(n) {
+            sg = 0.0
+            for i in range(m) { sg += jac[i * n + j] * r[i] }
+            jtr[j] = sg
+            for k in range(j, n) {
+                sa = 0.0
+                for i in range(m) { sa += jac[i * n + j] * jac[i * n + k] }
+                jtj[j * n + k] = sa
+                jtj[k * n + j] = sa
+            }
+        }
+        gMax = 0.0
+        for j in range(n) {
+            if abs(jtr[j]) > gMax { gMax = abs(jtr[j]) }
+        }
+        if gMax <= tol { return LmResult(x, r, cost, iter, true) }
+        # Solve damped normal equations (J^T J + lam * diag) delta = -J^T r
+        aMat = jtj.clone()
+        rhs = listFill(n, 0.0)
+        diagScale = listFill(n, 1.0)
+        for j in range(n) {
+            dj = jtj[j * n + j]
+            if dj < 1e-6 { dj = 1.0 }
+            diagScale[j] = dj
+            aMat[j * n + j] += lam * dj
+            rhs[j] = -jtr[j]
+        }
+        delta = linalgSolve(NdArray([n, n], aMat), NdArray([n], rhs)).data
+        dNorm = 0.0; xNorm = 0.0
+        for j in range(n) { dNorm += delta[j] * delta[j]; xNorm += x[j] * x[j] }
+        if sqrt(dNorm) <= tol * (sqrt(xNorm) + tol) { return LmResult(x, r, cost, iter + 1, true) }
+        xTry = listFill(n, 0.0)
+        for j in range(n) { xTry[j] = x[j] + delta[j] }
+        rTry = resFn(xTry)
+        costTry = 0.0
+        for i in range(m) { costTry += 0.5 * rTry[i] * rTry[i] }
+        # Predicted reduction: 0.5 * delta^T (lam * D * delta - J^T r)
+        pred = 0.0
+        for j in range(n) { pred += 0.5 * delta[j] * (lam * diagScale[j] * delta[j] - jtr[j]) }
+        rho = 0.0
+        if pred > 0.0 { rho = (cost - costTry) / pred }
+        if rho > 0.0 {
+            x = xTry; r = rTry; cost = costTry
+            f1 = 2.0 * rho - 1.0
+            fac = 1.0 - f1 * f1 * f1
+            if fac < 0.3333333333333333 { fac = 0.3333333333333333 }
+            lam *= fac
+            nu = 2.0
+        } else {
+            lam *= nu
+            nu *= 2.0
+        }
+    }
+    return LmResult(x, r, cost, maxIter, false)
+}
+
+## Solve a nonlinear implicit ODE stage G(y) = y - rhs - coeff * f(tNext, y) = 0 via Newton-Raphson.
+##
+## @param f Vector derivative callback f(t, y).
+## @param tNext Target time point.
+## @param rhs Known explicit right-hand side vector.
+## @param coeff Implicit step coefficient (h for Backward Euler, 2h/3 for BDF-2).
+## @param yGuess Initial Newton guess.
+## @param tol Newton convergence tolerance.
+## @return Converged stage state vector y.
+func odeNewtonStage(f: (float, List<float>) -> List<float>, tNext: float, rhs: List<float>, coeff: float, yGuess: List<float>, tol: float) -> List<float> {
+    d = len(yGuess)
+    y = yGuess.clone()
+    for it in range(12) {
+        fy = f(tNext, y)
+        res = listFill(d, 0.0)
+        rNorm = 0.0
+        for i in range(d) {
+            gi = y[i] - rhs[i] - coeff * fy[i]
+            res[i] = -gi
+            rNorm += gi * gi
+        }
+        if sqrt(rNorm) <= tol { break }
+        # Finite-difference Jacobian M = I - coeff * df/dy
+        mMat = listFill(d * d, 0.0)
+        for j in range(d) {
+            eps = 1e-7 * (1.0 + abs(y[j]))
+            yp = y.clone(); yp[j] += eps
+            fyp = f(tNext, yp)
+            invEps = 1.0 / eps
+            for i in range(d) {
+                dfij = (fyp[i] - fy[i]) * invEps
+                if i == j { mMat[i * d + j] = 1.0 - coeff * dfij }
+                else { mMat[i * d + j] = -coeff * dfij }
+            }
+        }
+        delta = linalgSolve(NdArray([d, d], mMat), NdArray([d], res)).data
+        dNorm = 0.0
+        for i in range(d) {
+            y[i] += delta[i]
+            dNorm += delta[i] * delta[i]
+        }
+        if sqrt(dNorm) <= tol { break }
+    }
+    return y
+}
+
+## Solve a stiff ODE system dy/dt = f(t, y) via A-stable Implicit (Backward) Euler with Newton-Raphson.
+##
+## Solves y_{n+1} = y_n + h * f(t_{n+1}, y_{n+1}) at every step, remaining unconditionally stable on stiff systems.
+##
+## @param f Vector derivative callback f(t, y).
+## @param y0 Initial state vector at t0.
+## @param t0 Start time.
+## @param t1 End time (t1 > t0).
+## @param steps Number of uniform implicit steps (default 200).
+## @param newtonTol Newton solver tolerance (default 1e-11).
+## @return OdeResult containing time grid t, state history y [steps+1, d], step count, and nfev.
+func odeImplicitEuler(f: (float, List<float>) -> List<float>, y0: List<float>, t0: float, t1: float, steps: int = 200, newtonTol: float = 1e-11) -> OdeResult {
+    d = len(y0)
+    h = (t1 - t0) / float(steps)
+    tArr = listFill(steps + 1, 0.0)
+    yArr = listFill((steps + 1) * d, 0.0)
+    y = y0.clone()
+    t = t0
+    tArr[0] = t
+    for j in range(d) { yArr[j] = y[j] }
+    for step in range(steps) {
+        tNext = t + h
+        yNext = odeNewtonStage(f, tNext, y, h, y, newtonTol)
+        y = yNext
+        t = tNext
+        tArr[step + 1] = t
+        base = (step + 1) * d
+        for j in range(d) { yArr[base + j] = y[j] }
+    }
+    return OdeResult(NdArray([steps + 1], tArr), NdArray([steps + 1, d], yArr), steps, steps * (d + 2))
+}
+
+## Solve a stiff ODE system dy/dt = f(t, y) via adaptive variable-step A-stable BDF-2 (Backward Differentiation Formula).
+##
+## Uses BDF-1 (Implicit Euler) for the startup step and variable-step 2nd-order BDF-2 with Newton-Raphson
+## Jacobian solves and local truncation error control, matching scipy.integrate.solve_ivp(method="BDF").
+##
+## @param f Vector derivative callback f(t, y).
+## @param y0 Initial state vector at t0.
+## @param t0 Start time.
+## @param t1 End time (t1 > t0).
+## @param rtol Relative error tolerance (default 1e-5).
+## @param atol Absolute error tolerance (default 1e-8).
+## @param maxSteps Maximum accepted steps (default 5000).
+## @return OdeResult containing accepted times t, state matrix y, step count, and estimated nfev.
+func odeBdf(f: (float, List<float>) -> List<float>, y0: List<float>, t0: float, t1: float, rtol: float = 1e-5, atol: float = 1e-8, maxSteps: int = 5000) -> OdeResult {
+    d = len(y0)
+    tHist = List<float>()
+    yHist = List<float>()
+    t = t0
+    y = y0.clone()
+    tHist.push(t)
+    for j in range(d) { yHist.push(y[j]) }
+    h = (t1 - t0) / 100.0
+    if h > 0.05 { h = 0.05 }
+    if h <= 0.0 { return OdeResult(NdArray([1], tHist), NdArray([1, d], yHist), 0, 0) }
+    nfev = 0
+    steps = 0
+    hasPrev = false
+    yPrev = y.clone()
+    hPrev = h
+    newtonTol = atol * 0.01
+    if newtonTol > 1e-11 { newtonTol = 1e-11 }
+    while t < t1 - 1e-14 && steps < maxSteps {
+        if t + h > t1 { h = t1 - t }
+        tNext = t + h
+        # Compute candidate step via variable-step BDF-2 (or BDF-1 on step 0)
+        yCand = listFill(d, 0.0)
+        yEst = listFill(d, 0.0)
+        if !hasPrev {
+            # Richardson half-step error estimate on BDF-1 startup
+            yFull = odeNewtonStage(f, tNext, y, h, y, newtonTol)
+            yHalf = odeNewtonStage(f, t + 0.5 * h, y, 0.5 * h, y, newtonTol)
+            yCand = odeNewtonStage(f, tNext, yHalf, 0.5 * h, yHalf, newtonTol)
+            yEst = yFull
+            nfev += 3 * (d + 2)
+        } else {
+            # Variable-step BDF-2 with ratio r = h / hPrev:
+            # (1 + 2r)/(1 + r) y_{n+1} - (1 + r) y_n + r^2/(1 + r) y_{n-1} = h f(t_{n+1}, y_{n+1})
+            r = h / hPrev
+            a0 = (1.0 + 2.0 * r) / (1.0 + r)
+            coeff = h / a0
+            rhs = listFill(d, 0.0)
+            yGuess = listFill(d, 0.0)
+            for j in range(d) {
+                rhs[j] = ((1.0 + r) * y[j] - (r * r / (1.0 + r)) * yPrev[j]) / a0
+                yGuess[j] = y[j] + r * (y[j] - yPrev[j])
+            }
+            yCand = odeNewtonStage(f, tNext, rhs, coeff, yGuess, newtonTol)
+            # Compare with linear predictor / BDF-1 reference for local truncation error estimate
+            yEst = odeNewtonStage(f, tNext, y, h, yCand, newtonTol)
+            nfev += 2 * (d + 2)
+        }
+        errMax = 0.0
+        for j in range(d) {
+            sc = atol + rtol * abs(yCand[j])
+            if abs(y[j]) > abs(yCand[j]) { sc = atol + rtol * abs(y[j]) }
+            e = abs(yCand[j] - yEst[j]) / sc
+            if e > errMax { errMax = e }
+        }
+        if errMax <= 1.0 || h <= 1e-12 {
+            yPrev = y
+            hPrev = h
+            hasPrev = true
+            y = yCand
+            t = tNext
+            steps += 1
+            tHist.push(t)
+            for j in range(d) { yHist.push(y[j]) }
+            fac = 2.0
+            if errMax > 1e-12 { fac = 0.9 * pow(errMax, -0.5) }
+            if fac < 0.25 { fac = 0.25 }
+            if fac > 2.5 { fac = 2.5 }
+            h *= fac
+        } else {
+            fac = 0.8 * pow(errMax, -0.5)
+            if fac < 0.2 { fac = 0.2 }
+            if fac > 0.7 { fac = 0.7 }
+            h *= fac
+        }
+    }
+    nPts = len(tHist)
+    return OdeResult(NdArray([nPts], tHist), NdArray([nPts, d], yHist), steps, nfev)
+}

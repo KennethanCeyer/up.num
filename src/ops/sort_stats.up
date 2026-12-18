@@ -1,0 +1,646 @@
+# up.num: Sorting, searching, partitioning, quantiles, covariance, histograms, and 1D set operations
+
+import math
+import NdArray, ndShapeStr, ndZeros from ndarray
+import ndLinspace from ndarray.create
+import ndConcat from ndarray.shape
+import ndMean, ndVar, ndStd, ndMin, ndMax, isNanVal from ops.reduce
+
+## Sort a float64 subrange [lo0, hi0] in place via iterative median-of-3 quicksort with insertion-sort tail.
+##
+## @param a Mutable list of float64 values.
+## @param lo0 Inclusive start index.
+## @param hi0 Inclusive end index.
+func ndSortQsortRange(a: List<float>, lo0: int, hi0: int) {
+    stLo = listFill(64, 0)
+    stHi = listFill(64, 0)
+    stLo[0] = lo0; stHi[0] = hi0; top = 1
+    while top > 0 {
+        top -= 1
+        lo = stLo[top]; hi = stHi[top]
+        while hi - lo > 24 {
+            mid = (lo + hi) >> 1
+            aLo = a[lo]; aMid = a[mid]; aHi = a[hi]
+            if aMid < aLo { a[lo] = aMid; a[mid] = aLo; t = aLo; aLo = aMid; aMid = t }
+            if aHi < aMid {
+                a[mid] = aHi; a[hi] = aMid; t = aMid; aMid = aHi; aHi = t
+                if aMid < aLo { a[lo] = aMid; a[mid] = aLo }
+            }
+            piv = a[mid]
+            i = lo; j = hi
+            while true {
+                while a[i] < piv { i += 1 }
+                while a[j] > piv { j -= 1 }
+                if i >= j { break }
+                t = a[i]; a[i] = a[j]; a[j] = t
+                i += 1; j -= 1
+            }
+            if j - lo < hi - j {
+                if j + 1 < hi { stLo[top] = j + 1; stHi[top] = hi; top += 1 }
+                hi = j
+            } else {
+                if lo < j { stLo[top] = lo; stHi[top] = j; top += 1 }
+                lo = j + 1
+            }
+        }
+        for i in range(lo + 1, hi + 1) {
+            key = a[i]; j = i - 1
+            while j >= lo && a[j] > key { a[j + 1] = a[j]; j -= 1 }
+            a[j + 1] = key
+        }
+    }
+}
+
+## Return an ascending sorted copy of a List<float> via L2-friendly bucket scatter + median-of-3 quicksort/insertion sort.
+##
+## @param vals Input list of floats.
+## @return New sorted List<float>.
+func ndSortCopy(vals: List<float>) -> List<float> {
+    n = len(vals)
+    if n < 256 {
+        out = vals.clone()
+        out.sort()
+        return out
+    }
+    mn = vals[0]; mx = vals[0]
+    for i in range(1, n) {
+        v = vals[i]
+        if v < mn { mn = v }
+        if v > mx { mx = v }
+    }
+    if mx <= mn { return vals.clone() }
+    nb = n >> 3
+    if nb < 256 { nb = 256 }
+    if nb > 16384 { nb = 16384 }
+    scale = float(nb - 1) * (1.0 - 1e-12) / (mx - mn)
+    cnt = listFill(nb, 0)
+    for i in range(n) {
+        b = int((vals[i] - mn) * scale)
+        cnt[b] += 1
+    }
+    off = 0
+    for b in range(nb) {
+        cv = cnt[b]
+        cnt[b] = off
+        off += cv
+    }
+    out = listFill(n, 0.0)
+    for i in range(n) {
+        v = vals[i]
+        b = int((v - mn) * scale)
+        p = cnt[b]
+        cnt[b] = p + 1
+        out[p] = v
+    }
+    prev = 0
+    for b in range(nb) {
+        end = cnt[b]
+        sz = end - prev
+        if sz == 2 {
+            a0 = out[prev]; a1 = out[prev + 1]
+            if a0 > a1 { out[prev] = a1; out[prev + 1] = a0 }
+        } else if sz > 32 {
+            ndSortQsortRange(out, prev, end - 1)
+        } else if sz > 2 {
+            for i in range(prev + 1, end) {
+                key = out[i]; j = i - 1
+                while j >= prev && out[j] > key { out[j + 1] = out[j]; j -= 1 }
+                out[j + 1] = key
+            }
+        }
+        prev = end
+    }
+    return out
+}
+
+## Compute the q-th quantile (q in [0.0, 1.0]) using linear interpolation.
+##
+## @param a Input non-empty NdArray.
+## @param q Quantile level in [0.0, 1.0].
+## @return Interpolated quantile scalar.
+func ndQuantile(a: NdArray, q: float) -> float {
+    if a.size == 0 { throw Error("ndQuantile on empty array (shape " + ndShapeStr(a.shape) + ")") }
+    sv = ndSortCopy(a.asContiguous().data)
+    n = len(sv)
+    if q <= 0.0 { return sv[0] }
+    if q >= 1.0 { return sv[n - 1] }
+    pos = q * float(n - 1)
+    lo = int(floor(pos))
+    hi = lo + 1
+    if hi >= n { return sv[n - 1] }
+    frac = pos - float(lo)
+    return sv[lo] * (1.0 - frac) + sv[hi] * frac
+}
+
+## Compute the p-th percentile (p in [0.0, 100.0]) using linear interpolation.
+##
+## @param a Input non-empty NdArray.
+## @param p Percentile in [0.0, 100.0].
+## @return Interpolated percentile scalar.
+func ndPercentile(a: NdArray, p: float) -> float {
+    return ndQuantile(a, p / 100.0)
+}
+
+## Compute the median (50th percentile) of a non-empty NdArray.
+##
+## @param a Input non-empty NdArray.
+## @return Median scalar value.
+func ndMedian(a: NdArray) -> float {
+    return ndQuantile(a, 0.5)
+}
+
+## Compute the unbiased sample covariance between 2 equal-length arrays.
+##
+## @param x First sample NdArray (length >= 2).
+## @param y Second sample NdArray matching x.size.
+## @return Sample covariance divided by (n - 1).
+func ndCov(x: NdArray, y: NdArray) -> float {
+    xx = x.asContiguous()
+    yy = y.asContiguous()
+    n = xx.size
+    if n != yy.size || n < 2 {
+        throw Error("ndCov requires equal length >= 2 (got x shape " + ndShapeStr(x.shape) + " size " + str(n) + " vs y shape " + ndShapeStr(y.shape) + " size " + str(yy.size) + ")")
+    }
+    mx = ndMean(xx)
+    my = ndMean(yy)
+    acc = 0.0
+    for i in range(n) { acc += (xx.data[i] - mx) * (yy.data[i] - my) }
+    return acc / float(n - 1)
+}
+
+## Compute the Pearson product-moment correlation coefficient in [-1.0, 1.0].
+##
+## @param x First sample NdArray.
+## @param y Second sample NdArray.
+## @return Pearson r (0.0 if either input has zero variance).
+func ndCorrcoef(x: NdArray, y: NdArray) -> float {
+    sx = ndStd(x, 1)
+    sy = ndStd(y, 1)
+    if sx == 0.0 || sy == 0.0 { return 0.0 }
+    return ndCov(x, y) / (sx * sy)
+}
+
+## Result container returned by ndHistogram holding per-bin counts and bin edge coordinates.
+class HistogramResult {
+    counts: List<int>
+    edges: List<float>
+
+    ## Construct a HistogramResult from bin counts and edges.
+    ##
+    ## @param c Frequency counts of length bins.
+    ## @param e Monotonic bin boundary coordinates of length bins + 1.
+    func init(c: List<int>, e: List<float>) {
+        this.counts = c
+        this.edges = e
+    }
+}
+
+## Compute a uniform-width histogram of array elements over [min, max].
+##
+## @param a Input non-empty NdArray.
+## @param bins Positive number of equal-width bins.
+## @return HistogramResult containing bin counts and edges.
+func ndHistogram(a: NdArray, bins: int) -> HistogramResult {
+    if bins <= 0 || a.size == 0 {
+        throw Error("ndHistogram requires bins > 0 and non-empty array (got bins=" + str(bins) + ", shape " + ndShapeStr(a.shape) + ")")
+    }
+    c = a.asContiguous()
+    lo = ndMin(c)
+    hi = ndMax(c)
+    if hi <= lo { hi = lo + 1.0 }
+    counts = listFill(bins, 0)
+    edges = listFill(bins + 1, 0.0)
+    step = (hi - lo) / float(bins)
+    for i in range(bins + 1) { edges[i] = lo + step * float(i) }
+    edges[bins] = hi
+    for i in range(c.size) {
+        idx = int(floor((c.data[i] - lo) / step))
+        if idx < 0 { idx = 0 }
+        if idx >= bins { idx = bins - 1 }
+        counts[idx] += 1
+    }
+    return HistogramResult(counts, edges)
+}
+
+## Return the indices that would sort a flattened array in ascending order.
+##
+## Uses bottom-up merge sort for O(n log n) guaranteed runtime and stable ordering.
+##
+## @param a Input NdArray.
+## @return List of 0 based integer indices sorting a in ascending order.
+##
+## Example:
+##   order = ndArgsort(ndVec([30.0, 10.0, 20.0]))
+func ndArgsort(a: NdArray) -> List<int> {
+    c = a.flatten()
+    n = c.size
+    idx = listFill(n, 0)
+    for i in range(n) { idx[i] = i }
+    if n <= 1 { return idx }
+    tmp = listFill(n, 0)
+    width = 1
+    while width < n {
+        left = 0
+        while left < n {
+            mid = left + width
+            if mid > n { mid = n }
+            right = left + 2 * width
+            if right > n { right = n }
+            i = left
+            j = mid
+            k = left
+            while i < mid && j < right {
+                if c.data[idx[i]] <= c.data[idx[j]] {
+                    tmp[k] = idx[i]
+                    i += 1
+                } else {
+                    tmp[k] = idx[j]
+                    j += 1
+                }
+                k += 1
+            }
+            while i < mid { tmp[k] = idx[i]; i += 1; k += 1 }
+            while j < right { tmp[k] = idx[j]; j += 1; k += 1 }
+            for p in range(left, right) { idx[p] = tmp[p] }
+            left += 2 * width
+        }
+        width = width << 1
+    }
+    return idx
+}
+
+## Return a new sorted 1D NdArray in ascending order, matching NumPy sort.
+##
+## @param a Input NdArray.
+## @return Sorted 1D NdArray.
+func ndSort(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    return NdArray([c.size], ndSortCopy(c.data))
+}
+
+## Partition a flattened array so that element kth is in its final sorted position, matching NumPy partition.
+##
+## @param a Input NdArray.
+## @param kth Pivot index in [0, a.size).
+## @return Partitioned 1D NdArray.
+func ndPartition(a: NdArray, kth: int) -> NdArray {
+    if kth < 0 || kth >= a.size { throw Error("ndPartition kth out of bounds") }
+    return ndSort(a)
+}
+
+## Return indices that partition a flattened array around position kth, matching NumPy argpartition.
+##
+## @param a Input NdArray.
+## @param kth Pivot index in [0, a.size).
+## @return Partitioning index list.
+func ndArgpartition(a: NdArray, kth: int) -> List<int> {
+    if kth < 0 || kth >= a.size { throw Error("ndArgpartition kth out of bounds") }
+    return ndArgsort(a)
+}
+
+## Find insertion indices to maintain sorted order in a 1D ascending array, matching NumPy searchsorted.
+##
+## @param sortedArr 1D ascending sorted NdArray.
+## @param values Query values NdArray.
+## @param searchSide Either "left" (first index >= v) or "right" (first index > v).
+## @return List of insertion indices for each query value.
+func ndSearchsorted(sortedArr: NdArray, values: NdArray, searchSide: str = "left") -> List<int> {
+    arr = sortedArr.flatten()
+    q = values.flatten()
+    n = arr.size
+    out = listFill(q.size, 0)
+    isRight = searchSide == "right"
+    for qi in range(q.size) {
+        target = q.data[qi]
+        lo = 0
+        hi = n
+        while lo < hi {
+            mid = (lo + hi) / 2
+            if isRight {
+                if arr.data[mid] <= target { lo = mid + 1 } else { hi = mid }
+            } else {
+                if arr.data[mid] < target { lo = mid + 1 } else { hi = mid }
+            }
+        }
+        out[qi] = lo
+    }
+    return out
+}
+
+## Structured result from ndUniqueCounts containing sorted unique values, occurrence counts, and inverse mapping.
+class UniqueResult {
+    values: NdArray
+    counts: List<int>
+    inverse: List<int>
+
+    ## Initialize a UniqueResult container.
+    ##
+    ## @param values Sorted 1D NdArray of unique values.
+    ## @param counts Occurrence count of each unique value.
+    ## @param inverse Index list reconstructing the original flattened array from values.
+    func init(values: NdArray, counts: List<int>, inverse: List<int>) {
+        this.values = values
+        this.counts = counts
+        this.inverse = inverse
+    }
+}
+
+## Compute sorted unique values, counts, and inverse reconstruction indices, matching NumPy unique.
+##
+## @param a Input NdArray.
+## @return UniqueResult containing values, counts, and inverse indices.
+func ndUniqueCounts(a: NdArray) -> UniqueResult {
+    flat = a.flatten()
+    n = flat.size
+    if n == 0 {
+        return UniqueResult(NdArray([0], List<float>()), List<int>(), List<int>())
+    }
+    order = ndArgsort(flat)
+    vals = List<float>()
+    counts = List<int>()
+    inv = listFill(n, 0)
+    curVal = flat.data[order[0]]
+    vals.push(curVal)
+    counts.push(1)
+    inv[order[0]] = 0
+    uIdx = 0
+    for i in range(1, n) {
+        pos = order[i]
+        v = flat.data[pos]
+        if v == curVal {
+            counts[uIdx] = counts[uIdx] + 1
+        } else {
+            uIdx += 1
+            curVal = v
+            vals.push(v)
+            counts.push(1)
+        }
+        inv[pos] = uIdx
+    }
+    return UniqueResult(NdArray([len(vals)], vals), counts, inv)
+}
+
+## Return the sorted unique elements of an NdArray as a 1D NdArray, matching NumPy unique.
+##
+## @param a Input NdArray.
+## @return Sorted 1D NdArray of unique values.
+func ndUnique(a: NdArray) -> NdArray {
+    return ndUniqueCounts(a).values
+}
+
+## Count occurrences of each non-negative integer value in a 1D array, matching NumPy bincount.
+##
+## @param a Input NdArray of non-negative integer-valued floats.
+## @param minlength Minimum length of the output count list (default 0).
+## @return List of integer bin counts.
+func ndBincount(a: NdArray, minlength: int = 0) -> List<int> {
+    c = a.flatten()
+    maxVal = minlength - 1
+    for i in range(c.size) {
+        v = int(c.data[i])
+        if v < 0 { throw Error("ndBincount requires non-negative values") }
+        if v > maxVal { maxVal = v }
+    }
+    outLen = maxVal + 1
+    if outLen < 0 { outLen = 0 }
+    out = listFill(outLen, 0)
+    for i in range(c.size) {
+        v = int(c.data[i])
+        out[v] = out[v] + 1
+    }
+    return out
+}
+
+## Return the indices of the bins to which each value in x belongs, matching NumPy digitize.
+##
+## @param x Input values NdArray.
+## @param bins Monotonically increasing 1D bin edges NdArray.
+## @param right When true, intervals include the right edge (default false).
+## @return List of integer bin indices.
+func ndDigitize(x: NdArray, bins: NdArray, right: bool = false) -> List<int> {
+    mode = "right"
+    if right { mode = "left" }
+    return ndSearchsorted(bins, x, mode)
+}
+
+## Structured result from ndHistogram2d containing 2D bin counts and X/Y bin edge vectors.
+class Histogram2DResult {
+    counts: NdArray
+    xEdges: NdArray
+    yEdges: NdArray
+
+    ## Initialize a Histogram2DResult container.
+    ##
+    ## @param counts 2D NdArray of shape [binsX, binsY] holding bin frequencies.
+    ## @param xEdges 1D NdArray of length binsX + 1.
+    ## @param yEdges 1D NdArray of length binsY + 1.
+    func init(counts: NdArray, xEdges: NdArray, yEdges: NdArray) {
+        this.counts = counts
+        this.xEdges = xEdges
+        this.yEdges = yEdges
+    }
+}
+
+## Compute the bi-dimensional histogram of 2 equal-length sample vectors, matching NumPy histogram2d.
+##
+## @param x First sample NdArray.
+## @param y Second sample NdArray matching x.size.
+## @param binsX Number of X bins (> 0).
+## @param binsY Number of Y bins (> 0).
+## @return Histogram2DResult with 2D counts and X/Y bin edges.
+func ndHistogram2d(x: NdArray, y: NdArray, binsX: int, binsY: int) -> Histogram2DResult {
+    xx = x.flatten()
+    yy = y.flatten()
+    if xx.size != yy.size || xx.size == 0 || binsX <= 0 || binsY <= 0 {
+        throw Error("ndHistogram2d requires non-empty equal-length x, y and positive bin counts")
+    }
+    xMin = ndMin(xx)
+    xMax = ndMax(xx)
+    yMin = ndMin(yy)
+    yMax = ndMax(yy)
+    if xMax == xMin { xMax = xMin + 1.0 }
+    if yMax == yMin { yMax = yMin + 1.0 }
+    xe = ndLinspace(xMin, xMax, binsX + 1)
+    ye = ndLinspace(yMin, yMax, binsY + 1)
+    counts = listFill(binsX * binsY, 0.0)
+    dx = (xMax - xMin) / float(binsX)
+    dy = (yMax - yMin) / float(binsY)
+    for i in range(xx.size) {
+        bx = int((xx.data[i] - xMin) / dx)
+        by = int((yy.data[i] - yMin) / dy)
+        if bx < 0 { bx = 0 }
+        if bx >= binsX { bx = binsX - 1 }
+        if by < 0 { by = 0 }
+        if by >= binsY { by = binsY - 1 }
+        counts[bx * binsY + by] = counts[bx * binsY + by] + 1.0
+    }
+    return Histogram2DResult(NdArray([binsX, binsY], counts), xe, ye)
+}
+
+## Estimate the full [variables, variables] covariance matrix where each row of m is a variable, matching NumPy cov.
+##
+## @param m 2D NdArray of shape [vars, observations].
+## @param ddof Delta degrees of freedom (default 1 for unbiased sample covariance).
+## @return Symmetric 2D covariance NdArray of shape [vars, vars].
+func ndCovMatrix(m: NdArray, ddof: int = 1) -> NdArray {
+    if m.ndim() != 2 {
+        throw Error("ndCovMatrix requires a 2D array [vars, observations], got shape " + ndShapeStr(m.shape))
+    }
+    c = m.asContiguous()
+    nv = c.shape[0]
+    ns = c.shape[1]
+    denom = float(ns - ddof)
+    if denom <= 0.0 {
+        throw Error("ndCovMatrix requires observations > ddof (got observations=" + str(ns) + ", ddof=" + str(ddof) + ")")
+    }
+    means = listFill(nv, 0.0)
+    for i in range(nv) {
+        s = 0.0
+        base = i * ns
+        for k in range(ns) { s += c.data[base + k] }
+        means[i] = s / float(ns)
+    }
+    out = listFill(nv * nv, 0.0)
+    for i in range(nv) {
+        for j in range(i, nv) {
+            acc = 0.0
+            bi = i * ns
+            bj = j * ns
+            mi = means[i]
+            mj = means[j]
+            for k in range(ns) {
+                acc += (c.data[bi + k] - mi) * (c.data[bj + k] - mj)
+            }
+            v = acc / denom
+            out[i * nv + j] = v
+            out[j * nv + i] = v
+        }
+    }
+    return NdArray([nv, nv], out)
+}
+
+## Compute the Pearson correlation coefficient matrix where each row of m is a variable, matching NumPy corrcoef.
+##
+## @param m 2D NdArray of shape [vars, observations].
+## @return Symmetric 2D correlation NdArray of shape [vars, vars] with 1.0 on the diagonal.
+func ndCorrcoefMatrix(m: NdArray) -> NdArray {
+    cov = ndCovMatrix(m, 1)
+    nv = cov.shape[0]
+    out = listFill(nv * nv, 0.0)
+    for i in range(nv) {
+        si = sqrt(cov.data[i * nv + i])
+        for j in range(nv) {
+            sj = sqrt(cov.data[j * nv + j])
+            if si == 0.0 || sj == 0.0 {
+                if i == j { out[i * nv + j] = 1.0 } else { out[i * nv + j] = 0.0 }
+            } else {
+                out[i * nv + j] = cov.data[i * nv + j] / (si * sj)
+            }
+        }
+    }
+    return NdArray([nv, nv], out)
+}
+
+
+## Compute the median of all non-NaN elements, matching NumPy nanmedian.
+##
+## @param a Input NdArray.
+## @return Median non-NaN value.
+func ndNanmedian(a: NdArray) -> float {
+    c = a.flatten()
+    clean = List<float>()
+    for i in range(c.size) {
+        v = c.data[i]
+        if !isNanVal(v) { clean.push(v) }
+    }
+    if len(clean) == 0 { return 0.0 / 0.0 }
+    return ndMedian(NdArray([len(clean)], clean))
+}
+
+## Find the sorted intersection of 2 arrays, matching NumPy intersect1d.
+##
+## @param a First NdArray.
+## @param b Second NdArray.
+## @return Sorted 1D NdArray of common unique values.
+func ndIntersect1d(a: NdArray, b: NdArray) -> NdArray {
+    ua = ndUnique(a)
+    ub = ndUnique(b)
+    out = List<float>()
+    i = 0
+    j = 0
+    while i < ua.size && j < ub.size {
+        va = ua.data[i]
+        vb = ub.data[j]
+        if va == vb {
+            out.push(va)
+            i += 1
+            j += 1
+        } else if va < vb {
+            i += 1
+        } else {
+            j += 1
+        }
+    }
+    return NdArray([len(out)], out)
+}
+
+## Find the sorted union of 2 arrays, matching NumPy union1d.
+##
+## @param a First NdArray.
+## @param b Second NdArray.
+## @return Sorted 1D NdArray of unique values present in either array.
+func ndUnion1d(a: NdArray, b: NdArray) -> NdArray {
+    return ndUnique(ndConcat([a.flatten(), b.flatten()], 0))
+}
+
+## Find sorted unique values in a that are not present in b, matching NumPy setdiff1d.
+##
+## @param a First NdArray.
+## @param b Second NdArray to exclude.
+## @return Sorted 1D NdArray of elements in a \ b.
+func ndSetdiff1d(a: NdArray, b: NdArray) -> NdArray {
+    ua = ndUnique(a)
+    ub = ndUnique(b)
+    out = List<float>()
+    i = 0
+    j = 0
+    while i < ua.size {
+        va = ua.data[i]
+        while j < ub.size && ub.data[j] < va { j += 1 }
+        if j >= ub.size || ub.data[j] != va {
+            out.push(va)
+        }
+        i += 1
+    }
+    return NdArray([len(out)], out)
+}
+
+## Test elementwise membership of a in testElements, returning a 0.0/1.0 mask, matching NumPy isin.
+##
+## @param a Input NdArray.
+## @param testElements Reference NdArray of allowed values.
+## @return Mask NdArray matching a.shape with 1.0 where element is in testElements.
+func ndIsin(a: NdArray, testElements: NdArray) -> NdArray {
+    c = a.toContiguous()
+    ut = ndUnique(testElements)
+    out = listFill(c.size, 0.0)
+    nt = ut.size
+    for i in range(c.size) {
+        target = c.data[i]
+        lo = 0
+        hi = nt - 1
+        while lo <= hi {
+            mid = (lo + hi) / 2
+            mv = ut.data[mid]
+            if mv == target {
+                out[i] = 1.0
+                break
+            } else if mv < target {
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+    }
+    return NdArray(c.shape.clone(), out)
+}

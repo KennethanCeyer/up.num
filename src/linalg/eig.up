@@ -1,0 +1,514 @@
+# up.num: Real Schur decomposition (Hessenberg + Francis double-shift QR) and general non-symmetric eigensolver
+
+import math
+import NdArray, ndZeros, ndEye, ndShapeStr from ndarray
+import ndMatmul from linalg.blas_kernels
+import EighResult, eigh from linalg.svd
+
+## Real Schur decomposition A = Q * T * Q^T with orthogonal Q and quasi-upper-triangular T.
+class SchurResult {
+    t: NdArray
+    q: NdArray
+
+    ## Initialize a SchurResult container.
+    ##
+    ## @param t Quasi-upper-triangular real Schur factor [n, n].
+    ## @param q Orthogonal similarity factor [n, n].
+    func init(t: NdArray, q: NdArray) {
+        this.t = t
+        this.q = q
+    }
+}
+
+## General complex eigendecomposition A * V = V * diag(lambda) storing real and imaginary parts separately.
+class ComplexEigResult {
+    re: NdArray
+    im: NdArray
+    vecRe: NdArray
+    vecIm: NdArray
+
+    ## Initialize a ComplexEigResult container.
+    ##
+    ## @param re Real parts of eigenvalues [n].
+    ## @param im Imaginary parts of eigenvalues [n].
+    ## @param vecRe Real parts of column eigenvectors [n, n].
+    ## @param vecIm Imaginary parts of column eigenvectors [n, n].
+    func init(re: NdArray, im: NdArray, vecRe: NdArray, vecIm: NdArray) {
+        this.re = re
+        this.im = im
+        this.vecRe = vecRe
+        this.vecIm = vecIm
+    }
+}
+
+## Reduce a square real matrix to upper Hessenberg form A = Q * H * Q^T using Householder reflectors.
+##
+## @param a Square 2D matrix [n, n].
+## @return SchurResult where t is upper Hessenberg H and q is orthogonal Q.
+func linalgHessenberg(a: NdArray) -> SchurResult {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgHessenberg requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    if n == 0 { return SchurResult(ndZeros([0, 0]), ndZeros([0, 0])) }
+    h = a.toContiguous().data
+    q = ndEye(n).data
+    if n <= 2 { return SchurResult(NdArray([n, n], h), NdArray([n, n], q)) }
+    for k in range(n - 2) {
+        # Compute Householder vector for column k below diagonal (rows k+1..n-1)
+        scale = 0.0
+        for i in range(k + 1, n) {
+            av = abs(h[i * n + k])
+            if av > scale { scale = av }
+        }
+        if scale == 0.0 { continue }
+        m = n - k - 1
+        v = listFill(m, 0.0)
+        sigma = 0.0
+        for i in range(m) {
+            vi = h[(k + 1 + i) * n + k] / scale
+            v[i] = vi
+            sigma += vi * vi
+        }
+        nrm = sqrt(sigma)
+        if v[0] >= 0.0 { v[0] = v[0] + nrm } else { v[0] = v[0] - nrm }
+        vNorm2 = 0.0
+        for i in range(m) { vNorm2 += v[i] * v[i] }
+        if vNorm2 == 0.0 { continue }
+        beta = 2.0 / vNorm2
+        # Left update: H[k+1:, k:] = (I - beta v v^T) H[k+1:, k:]
+        for j in range(k, n) {
+            dot = 0.0
+            for i in range(m) { dot += v[i] * h[(k + 1 + i) * n + j] }
+            s = beta * dot
+            for i in range(m) { h[(k + 1 + i) * n + j] -= s * v[i] }
+        }
+        # Zero sub-Hessenberg entries cleanly
+        for i in range(k + 2, n) { h[i * n + k] = 0.0 }
+        # Right update: H[:, k+1:] = H[:, k+1:] (I - beta v v^T)
+        for i in range(n) {
+            dot = 0.0
+            for j in range(m) { dot += h[i * n + (k + 1 + j)] * v[j] }
+            s = beta * dot
+            for j in range(m) { h[i * n + (k + 1 + j)] -= s * v[j] }
+        }
+        # Accumulate Q[:, k+1:] = Q[:, k+1:] (I - beta v v^T)
+        for i in range(n) {
+            dot = 0.0
+            for j in range(m) { dot += q[i * n + (k + 1 + j)] * v[j] }
+            s = beta * dot
+            for j in range(m) { q[i * n + (k + 1 + j)] -= s * v[j] }
+        }
+    }
+    return SchurResult(NdArray([n, n], h), NdArray([n, n], q))
+}
+
+## Apply a 2x2 or 3x3 Householder similarity reflection during Francis QR bulge chasing.
+##
+## @param h Row-major Hessenberg matrix buffer [n * n].
+## @param q Row-major orthogonal matrix buffer [n * n].
+## @param n Matrix order.
+## @param r Row index of top of reflector.
+## @param kLeft Leftmost column affected in left update.
+## @param p Rightmost active index.
+## @param x First reflector vector component.
+## @param y Second reflector vector component.
+## @param z Third reflector vector component (unused when len3 is false).
+## @param len3 True for 3-element reflector, false for 2-element reflector.
+func schurApplyReflector(h: List<float>, q: List<float>, n: int, r: int, kLeft: int, p: int, x: float, y: float, z: float, len3: bool) {
+    s = abs(x) + abs(y)
+    if len3 { s += abs(z) }
+    if s == 0.0 { return }
+    v0 = x / s; v1 = y / s; v2 = 0.0
+    if len3 { v2 = z / s }
+    nrm = sqrt(v0 * v0 + v1 * v1 + v2 * v2)
+    if v0 >= 0.0 { v0 += nrm } else { v0 -= nrm }
+    vn2 = v0 * v0 + v1 * v1 + v2 * v2
+    if vn2 == 0.0 { return }
+    beta = 2.0 / vn2
+    # Left update on rows r..r+1(or r+2), cols kLeft..n-1
+    for j in range(kLeft, n) {
+        dot = v0 * h[r * n + j] + v1 * h[(r + 1) * n + j]
+        if len3 { dot += v2 * h[(r + 2) * n + j] }
+        t = beta * dot
+        h[r * n + j] -= t * v0
+        h[(r + 1) * n + j] -= t * v1
+        if len3 { h[(r + 2) * n + j] -= t * v2 }
+    }
+    # Right update on rows 0..rMax, cols r..r+1(or r+2)
+    rMax = r + 3
+    if !len3 { rMax = r + 2 }
+    if rMax > p { rMax = p }
+    for i in range(rMax + 1) {
+        dot = h[i * n + r] * v0 + h[i * n + (r + 1)] * v1
+        if len3 { dot += h[i * n + (r + 2)] * v2 }
+        t = beta * dot
+        h[i * n + r] -= t * v0
+        h[i * n + (r + 1)] -= t * v1
+        if len3 { h[i * n + (r + 2)] -= t * v2 }
+    }
+    # Accumulate orthogonal Q[:, r..r+1(or r+2)]
+    for i in range(n) {
+        dot = q[i * n + r] * v0 + q[i * n + (r + 1)] * v1
+        if len3 { dot += q[i * n + (r + 2)] * v2 }
+        t = beta * dot
+        q[i * n + r] -= t * v0
+        q[i * n + (r + 1)] -= t * v1
+        if len3 { q[i * n + (r + 2)] -= t * v2 }
+    }
+}
+
+## Standardize a 2x2 diagonal block (k, k+1) in real Schur form via a single Givens rotation.
+##
+## Diagonalizes the 2x2 block when its eigenvalues are real, or equalizes its diagonals when complex.
+##
+## @param h Row-major quasi-triangular matrix buffer [n * n].
+## @param q Row-major orthogonal matrix buffer [n * n].
+## @param n Matrix order.
+## @param k Top-left index of the 2x2 block.
+func schurStandardize2x2(h: List<float>, q: List<float>, n: int, k: int) {
+    a = h[k * n + k]; b = h[k * n + (k + 1)]
+    c = h[(k + 1) * n + k]; d = h[(k + 1) * n + (k + 1)]
+    if c == 0.0 { return }
+    # Givens rotation G = [[cs, sn], [-sn, cs]] applied as G^T * H * G
+    cs = 1.0; sn = 0.0
+    if b == 0.0 {
+        cs = 0.0; sn = 1.0
+    } else {
+        diff = a - d
+        disc = diff * diff + 4.0 * b * c
+        if disc >= 0.0 {
+            # Real eigenvalues: zero out subdiagonal entry c
+            rt = sqrt(disc)
+            tau = 0.0
+            if diff >= 0.0 { tau = (diff + rt) * 0.5 } else { tau = (diff - rt) * 0.5 }
+            # Eigenvector of 2x2 block for (a - tau) or (d + tau): [b, tau - diff] or [tau, c]
+            x = tau
+            y = c
+            nrm = sqrt(x * x + y * y)
+            if nrm > 0.0 { cs = x / nrm; sn = y / nrm }
+        } else {
+            # Complex conjugate pair: make diagonals equal (a' == d')
+            if abs(diff) <= 1e-15 * (abs(a) + abs(d)) { return }
+            tau = (b + c) / diff
+            t = 0.0
+            if tau >= 0.0 { t = 1.0 / (tau + sqrt(1.0 + tau * tau)) }
+            else { t = -1.0 / (-tau + sqrt(1.0 + tau * tau)) }
+            cs = 1.0 / sqrt(1.0 + t * t)
+            sn = cs * t
+        }
+    }
+    # Left update: rows k, k+1 for cols k..n-1
+    for j in range(k, n) {
+        h0 = h[k * n + j]; h1 = h[(k + 1) * n + j]
+        h[k * n + j] = cs * h0 + sn * h1
+        h[(k + 1) * n + j] = -sn * h0 + cs * h1
+    }
+    # Right update: cols k, k+1 for rows 0..k+1
+    for i in range(k + 2) {
+        h0 = h[i * n + k]; h1 = h[i * n + (k + 1)]
+        h[i * n + k] = cs * h0 + sn * h1
+        h[i * n + (k + 1)] = -sn * h0 + cs * h1
+    }
+    # Accumulate Q[:, k..k+1]
+    for i in range(n) {
+        q0 = q[i * n + k]; q1 = q[i * n + (k + 1)]
+        q[i * n + k] = cs * q0 + sn * q1
+        q[i * n + (k + 1)] = -sn * q0 + cs * q1
+    }
+    if abs(h[(k + 1) * n + k]) <= 1e-13 * (abs(h[k * n + k]) + abs(h[(k + 1) * n + (k + 1)]) + 1e-15) {
+        h[(k + 1) * n + k] = 0.0
+    }
+}
+
+## Compute the real Schur decomposition A = Q * T * Q^T via Hessenberg reduction and Francis double-shift QR.
+##
+## Orthogonal Q satisfies Q^T * Q = I and quasi-upper-triangular T has 1x1 real eigenvalue blocks
+## and 2x2 real Schur blocks for complex conjugate eigenvalue pairs.
+##
+## @param a Square 2D matrix [n, n].
+## @return SchurResult with T (.t) and orthogonal Q (.q).
+func linalgSchur(a: NdArray) -> SchurResult {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgSchur requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    if n == 0 { return SchurResult(ndZeros([0, 0]), ndZeros([0, 0])) }
+    hess = linalgHessenberg(a)
+    h = hess.t.data
+    q = hess.q.data
+    eps = 1e-14
+    p = n - 1
+    iter = 0
+    totalIter = 0
+    maxTotal = 60 * n + 60
+    while p >= 1 && totalIter < maxTotal {
+        # Find active unreduced submatrix [l..p]
+        l = p
+        while l > 0 {
+            s = abs(h[(l - 1) * n + (l - 1)]) + abs(h[l * n + l])
+            if s == 0.0 { s = 1.0 }
+            if abs(h[l * n + (l - 1)]) <= eps * s {
+                h[l * n + (l - 1)] = 0.0
+                break
+            }
+            l -= 1
+        }
+        if l == p {
+            p -= 1
+            iter = 0
+            continue
+        }
+        if l == p - 1 {
+            schurStandardize2x2(h, q, n, p - 1)
+            p -= 2
+            iter = 0
+            continue
+        }
+        iter += 1
+        totalIter += 1
+        # Francis implicit double shift (with exceptional shifts every 10 iters to break symmetry cycles)
+        h00 = h[(p - 1) * n + (p - 1)]; h01 = h[(p - 1) * n + p]
+        h10 = h[p * n + (p - 1)]; h11 = h[p * n + p]
+        tr = h00 + h11
+        dt = h00 * h11 - h01 * h10
+        if iter % 10 == 0 {
+            w = abs(h[p * n + (p - 1)]) + abs(h[(p - 1) * n + (p - 2)])
+            tr = 1.5 * w
+            dt = w * w
+        }
+        # First column of (H - l1 I)(H - l2 I)
+        a00 = h[l * n + l]; a01 = h[l * n + (l + 1)]
+        a10 = h[(l + 1) * n + l]; a11 = h[(l + 1) * n + (l + 1)]
+        a21 = h[(l + 2) * n + (l + 1)]
+        x = a00 * a00 + a01 * a10 - tr * a00 + dt
+        y = a10 * (a00 + a11 - tr)
+        z = a10 * a21
+        for k in range(l, p - 1) {
+            kLeft = k - 1
+            if kLeft < l { kLeft = l }
+            schurApplyReflector(h, q, n, k, kLeft, p, x, y, z, true)
+            x = h[(k + 1) * n + k]
+            y = h[(k + 2) * n + k]
+            if k + 3 <= p { z = h[(k + 3) * n + k] } else { z = 0.0 }
+        }
+        schurApplyReflector(h, q, n, p - 1, p - 2, p, x, y, 0.0, false)
+        # Clean strict lower sub-Hessenberg zeros
+        for i in range(l + 2, p + 1) {
+            for j in range(l, i - 1) { h[i * n + j] = 0.0 }
+        }
+    }
+    # Standardize any remaining 2x2 blocks
+    idx = 0
+    while idx < n - 1 {
+        if abs(h[(idx + 1) * n + idx]) > 0.0 {
+            schurStandardize2x2(h, q, n, idx)
+            idx += 2
+        } else {
+            idx += 1
+        }
+    }
+    return SchurResult(NdArray([n, n], h), NdArray([n, n], q))
+}
+
+## Solve upper quasi-triangular (T - (wr + i*wi) I) y = 0 by complex back-substitution from column k.
+##
+## @param t Row-major real Schur matrix buffer [n * n].
+## @param n Matrix order.
+## @param k Starting block index (1x1 when wi == 0, or lower index k+1 of 2x2 block when wi != 0).
+## @param wr Real part of eigenvalue.
+## @param wi Imaginary part of eigenvalue.
+## @param yr Output real eigenvector components in Schur basis [n].
+## @param yi Output imaginary eigenvector components in Schur basis [n].
+func schurBackSubEigvec(t: List<float>, n: int, k: int, wr: float, wi: float, yr: List<float>, yi: List<float>) {
+    for i in range(n) { yr[i] = 0.0; yi[i] = 0.0 }
+    scaleTol = 1e-14
+    topIdx = k
+    if abs(wi) == 0.0 {
+        yr[k] = 1.0
+        topIdx = k - 1
+    } else {
+        # 2x2 block at (k, k+1) with eigenvalue wr + i*wi
+        t00 = t[k * n + k]; t01 = t[k * n + (k + 1)]
+        if abs(t01) >= abs(t[(k + 1) * n + k]) {
+            yr[k] = t01; yi[k] = 0.0
+            yr[k + 1] = wr - t00; yi[k + 1] = wi
+        } else {
+            yr[k] = wr - t[(k + 1) * n + (k + 1)]; yi[k] = wi
+            yr[k + 1] = t[(k + 1) * n + k]; yi[k + 1] = 0.0
+        }
+        topIdx = k - 1
+    }
+    # Back-substitute upward handling both 1x1 and 2x2 blocks
+    row = topIdx
+    while row >= 0 {
+        is2x2 = row > 0 && abs(t[row * n + (row - 1)]) > 0.0
+        if !is2x2 {
+            rhsR = 0.0; rhsI = 0.0
+            for j in range(row + 1, n) {
+                tij = t[row * n + j]
+                rhsR -= tij * yr[j]
+                rhsI -= tij * yi[j]
+            }
+            dr = t[row * n + row] - wr
+            di = -wi
+            denom = dr * dr + di * di
+            if denom < scaleTol * scaleTol { dr = scaleTol; denom = scaleTol * scaleTol }
+            yr[row] = (rhsR * dr + rhsI * di) / denom
+            yi[row] = (rhsI * dr - rhsR * di) / denom
+            row -= 1
+        } else {
+            r0 = row - 1; r1 = row
+            b0r = 0.0; b0i = 0.0; b1r = 0.0; b1i = 0.0
+            for j in range(r1 + 1, n) {
+                t0j = t[r0 * n + j]; t1j = t[r1 * n + j]
+                b0r -= t0j * yr[j]; b0i -= t0j * yi[j]
+                b1r -= t1j * yr[j]; b1i -= t1j * yi[j]
+            }
+            # Solve 2x2 complex linear system: [[a00-w, a01], [a10, a11-w]] [x0, x1]^T = [b0, b1]^T
+            a00r = t[r0 * n + r0] - wr; a00i = -wi
+            a01r = t[r0 * n + r1]
+            a10r = t[r1 * n + r0]
+            a11r = t[r1 * n + r1] - wr; a11i = -wi
+            # det = (a00)(a11) - a01*a10
+            detR = (a00r * a11r - a00i * a11i) - a01r * a10r
+            detI = a00r * a11i + a00i * a11r
+            d2 = detR * detR + detI * detI
+            if d2 < scaleTol * scaleTol { detR = scaleTol; detI = 0.0; d2 = scaleTol * scaleTol }
+            n0r = (a11r * b0r - a11i * b0i) - a01r * b1r
+            n0i = (a11r * b0i + a11i * b0r) - a01r * b1i
+            n1r = (a00r * b1r - a00i * b1i) - a10r * b0r
+            n1i = (a00r * b1i + a00i * b1r) - a10r * b0i
+            yr[r0] = (n0r * detR + n0i * detI) / d2
+            yi[r0] = (n0i * detR - n0r * detI) / d2
+            yr[r1] = (n1r * detR + n1i * detI) / d2
+            yi[r1] = (n1i * detR - n1r * detI) / d2
+            row -= 2
+        }
+    }
+}
+
+## Compute all complex eigenvalues and column eigenvectors of a general real square matrix via Real Schur form.
+##
+## Satisfies A * (vecRe[:, k] + i*vecIm[:, k]) = (re[k] + i*im[k]) * (vecRe[:, k] + i*vecIm[:, k]).
+##
+## @param a Square 2D matrix [n, n].
+## @return ComplexEigResult containing real/imaginary eigenvalues and column eigenvectors.
+func linalgEigComplex(a: NdArray) -> ComplexEigResult {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgEigComplex requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    if n == 0 {
+        return ComplexEigResult(ndZeros([0]), ndZeros([0]), ndZeros([0, 0]), ndZeros([0, 0]))
+    }
+    sch = linalgSchur(a)
+    t = sch.t.data
+    q = sch.q.data
+    re = listFill(n, 0.0); im = listFill(n, 0.0)
+    vRe = listFill(n * n, 0.0); vIm = listFill(n * n, 0.0)
+    yr = listFill(n, 0.0); yi = listFill(n, 0.0)
+    k = 0
+    while k < n {
+        if k + 1 < n && abs(t[(k + 1) * n + k]) > 0.0 {
+            a00 = t[k * n + k]; a01 = t[k * n + (k + 1)]
+            a10 = t[(k + 1) * n + k]; a11 = t[(k + 1) * n + (k + 1)]
+            wr = 0.5 * (a00 + a11)
+            disc = 0.25 * (a00 - a11) * (a00 - a11) + a01 * a10
+            if disc < 0.0 {
+                wi = sqrt(-disc)
+                re[k] = wr; im[k] = wi
+                re[k + 1] = wr; im[k + 1] = -wi
+                schurBackSubEigvec(t, n, k, wr, wi, yr, yi)
+                nrm2 = 0.0
+                for r in range(n) {
+                    sr = 0.0; si = 0.0
+                    for c in range(n) {
+                        qrc = q[r * n + c]
+                        sr += qrc * yr[c]
+                        si += qrc * yi[c]
+                    }
+                    vRe[r * n + k] = sr; vIm[r * n + k] = si
+                    nrm2 += sr * sr + si * si
+                }
+                invN = 1.0
+                if nrm2 > 0.0 { invN = 1.0 / sqrt(nrm2) }
+                for r in range(n) {
+                    sr = vRe[r * n + k] * invN; si = vIm[r * n + k] * invN
+                    vRe[r * n + k] = sr; vIm[r * n + k] = si
+                    vRe[r * n + (k + 1)] = sr; vIm[r * n + (k + 1)] = -si
+                }
+                k += 2
+                continue
+            }
+        }
+        wr = t[k * n + k]
+        re[k] = wr; im[k] = 0.0
+        schurBackSubEigvec(t, n, k, wr, 0.0, yr, yi)
+        nrm2 = 0.0
+        for r in range(n) {
+            sr = 0.0
+            for c in range(n) { sr += q[r * n + c] * yr[c] }
+            vRe[r * n + k] = sr
+            nrm2 += sr * sr
+        }
+        invN = 1.0
+        if nrm2 > 0.0 { invN = 1.0 / sqrt(nrm2) }
+        for r in range(n) { vRe[r * n + k] *= invN }
+        k += 1
+    }
+    return ComplexEigResult(NdArray([n], re), NdArray([n], im), NdArray([n, n], vRe), NdArray([n, n], vIm))
+}
+
+## Compute the eigenvalues (real parts for general matrices, exact ascending for symmetric) via Real Schur decomposition.
+##
+## @param a Square 2D matrix [n, n].
+## @return 1D NdArray of eigenvalues.
+func linalgEigvals(a: NdArray) -> NdArray {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgEigvals requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    if n == 0 { return ndZeros([0]) }
+    c = a.asContiguous()
+    isSym = true
+    for i in range(n) {
+        for j in range(i + 1, n) {
+            if abs(c.data[i * n + j] - c.data[j * n + i]) > 1e-12 {
+                isSym = false
+                break
+            }
+        }
+        if !isSym { break }
+    }
+    if isSym { return eigh(c).values }
+    return linalgEigComplex(c).re
+}
+
+## Compute eigenvalues and column eigenvectors of a square matrix, matching NumPy linalg.eig.
+##
+## Uses SIMD TRED2 + Wilkinson QL for symmetric matrices and Real Schur decomposition + back-substitution for general matrices.
+##
+## @param a Square 2D matrix [n, n].
+## @return EighResult containing eigenvalues (.values) and column eigenvectors (.vectors).
+func linalgEig(a: NdArray) -> EighResult {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgEig requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    if n == 0 { return EighResult(ndZeros([0]), ndZeros([0, 0])) }
+    c = a.asContiguous()
+    isSym = true
+    for i in range(n) {
+        for j in range(i + 1, n) {
+            if abs(c.data[i * n + j] - c.data[j * n + i]) > 1e-12 {
+                isSym = false
+                break
+            }
+        }
+        if !isSym { break }
+    }
+    if isSym { return eigh(c) }
+    ce = linalgEigComplex(c)
+    return EighResult(ce.re, ce.vecRe)
+}

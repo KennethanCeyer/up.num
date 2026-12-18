@@ -5,9 +5,10 @@ import os
 import json
 import reflect
 import NdArray, ndZeros, ndShapesEqual, ndShapeStr from ndarray
-import ndAbs, ndAdd, ndClip, ndSub, ndMul, ndRelu, ndSum from ops
+import ndAbs, ndAdd, ndClip, ndSub, ndMul, ndRelu from ops.arith
+import ndSum from ops.reduce
 import blasIsAvailable, blasBackend, blasMatmul from blas
-import ndMatmul, ndGemmStripPtr, ndDot from linalg
+import ndMatmul, ndGemmStripPtr, ndDot from linalg.blas_kernels
 
 ## External macOS Metal default GPU device constructor (MTLCreateSystemDefaultDevice).
 @c.extern(lib = "up_num_metal", sym = "MTLCreateSystemDefaultDevice")

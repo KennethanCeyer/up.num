@@ -1,0 +1,603 @@
+# up.num: LinalgWorkspace, BLIS 4x8 SIMD GEMM kernels, batched matmul, dot/outer/kron, and tensor products
+
+import math
+import c
+import NdArray, ndZeros, ndEye, ndShapeStr from ndarray
+import blasIsAvailable, blasHasDot, blasMatmul, blasMatmulInto, blasMatvec, blasDot, blasZeroF64 from blas
+
+## Reusable scratch workspace eliminating repeated heap allocations across linear algebra solves and decompositions.
+class LinalgWorkspace {
+    workA: List<float>
+    workB: List<float>
+    workLapack: List<float>
+    tau: List<float>
+    vec1: List<float>
+    vec2: List<float>
+    ipiv: List<int>
+    iwork: List<int>
+    meta: List<int>
+
+    ## Create a lightweight LinalgWorkspace whose internal scratch buffers grow lazily per operation.
+    ##
+    ## @param maxDim Hint dimension (unused for eager large allocations to keep Peak RSS minimal; default 64).
+    func init(maxDim: int = 64) {
+        _ = maxDim
+        this.workA = List<float>()
+        this.workB = List<float>()
+        this.workLapack = List<float>()
+        this.tau = List<float>()
+        this.vec1 = List<float>()
+        this.vec2 = List<float>()
+        this.ipiv = List<int>()
+        this.iwork = List<int>()
+        this.meta = listFill(8, 0)
+    }
+
+    ## Ensure scratch buffers for an n x n linear solve.
+    ##
+    ## @param n Square system dimension.
+    func ensureSolve(n: int) {
+        need = n * n
+        if len(this.workA) < need { this.workA = listFill(need, 0.0) }
+        if len(this.ipiv) < n { this.ipiv = listFill(n, 0) }
+        if len(this.vec1) < n { this.vec1 = listFill(n, 0.0) }
+    }
+
+    ## Ensure scratch buffers for an m x n QR decomposition.
+    ##
+    ## @param m Row count.
+    ## @param n Column count.
+    ## @param useLapack When true, also sizes the blocked/LAPACK work arrays.
+    func ensureQr(m: int, n: int, useLapack: bool) {
+        mx = m; if n > mx { mx = n }
+        mn = m; if n < mn { mn = n }
+        needA = m * mx
+        if len(this.workA) < needA { this.workA = listFill(needA, 0.0) }
+        needB = 32 * (mn + 32)
+        if len(this.workB) < needB { this.workB = listFill(needB, 0.0) }
+        needW = 32 * mx
+        if useLapack && mx * 64 > needW { needW = mx * 64 }
+        if len(this.workLapack) < needW { this.workLapack = listFill(needW, 0.0) }
+        if len(this.tau) < mn { this.tau = listFill(mn, 0.0) }
+        if len(this.vec1) < mx { this.vec1 = listFill(mx, 0.0) }
+        if len(this.vec2) < mx { this.vec2 = listFill(mx, 0.0) }
+    }
+
+    ## Ensure scratch buffers for an n x n symmetric eigendecomposition.
+    ##
+    ## @param n Square matrix dimension.
+    ## @param useLapack When true, sizes LAPACK dsyevd_ work arrays; otherwise sizes pure-up SIMD work arrays.
+    func ensureEigh(n: int, useLapack: bool) {
+        if len(this.workA) < n * n { this.workA = listFill(n * n, 0.0) }
+        if len(this.ipiv) < n { this.ipiv = listFill(n, 0) }
+        if useLapack {
+            needL = 1 + 6 * n + 2 * n * n + 64 * n
+            if len(this.workLapack) < needL { this.workLapack = listFill(needL, 0.0) }
+            needIw = 3 + 5 * n
+            if len(this.iwork) < needIw { this.iwork = listFill(needIw, 0) }
+        } else {
+            if len(this.workB) < n * n { this.workB = listFill(n * n, 0.0) }
+            if len(this.vec1) < n { this.vec1 = listFill(n, 0.0) }
+        }
+    }
+
+    ## Ensure scratch buffers for an m x n thin SVD.
+    ##
+    ## @param m Row count.
+    ## @param n Column count.
+    ## @param useLapack When true, sizes LAPACK dgesdd_ work arrays.
+    func ensureSvd(m: int, n: int, useLapack: bool) {
+        mn = m; if n < mn { mn = n }
+        if useLapack {
+            if len(this.workA) < m * n { this.workA = listFill(m * n, 0.0) }
+            needL = 4 * mn * mn + 64 * (m + n) + 16
+            if len(this.workLapack) < needL { this.workLapack = listFill(needL, 0.0) }
+            needIw = 8 * mn + 8
+            if len(this.iwork) < needIw { this.iwork = listFill(needIw, 0) }
+        } else {
+            if len(this.workA) < mn * mn { this.workA = listFill(mn * mn, 0.0) }
+            if len(this.workB) < mn * mn { this.workB = listFill(mn * mn, 0.0) }
+            if len(this.tau) < mn * mn { this.tau = listFill(mn * mn, 0.0) }
+            if len(this.vec1) < mn { this.vec1 = listFill(mn, 0.0) }
+            if len(this.vec2) < mn { this.vec2 = listFill(mn, 0.0) }
+            if len(this.ipiv) < mn { this.ipiv = listFill(mn, 0) }
+        }
+    }
+}
+
+## Right-looking 4-row <4 x double> SIMD upper Cholesky factorization on a contiguous L1-resident tile [n, n], recording reciprocal diagonals into invD.
+##
+## @param pU Pointer to contiguous square tile buffer [n * n] holding upper-triangle input (overwritten with U where U^T * U = A).
+## @param n Order of the tile (<= 32).
+## @param invD Output pointer [n] receiving 1.0 / U[k, k] for division-free triangular solves.
+
+## Multiply 2D matrices A [m, k] and B [k, n] directly into pre-allocated contiguous out [m, n] with zero allocations.
+##
+## Uses zero-copy CBLAS dgemm when available, or pure-up cache-blocked FMA accumulation otherwise.
+##
+## @param a Left 2D matrix [m, k].
+## @param b Right 2D matrix [k, n].
+## @param out Pre-allocated contiguous 2D matrix [m, n] overwritten with A * B.
+func ndMatmulInto(a: NdArray, b: NdArray, out: NdArray) {
+    if len(a.shape) != 2 || len(b.shape) != 2 || len(out.shape) != 2 {
+        throw Error("ndMatmulInto requires 2D matrices, got a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape) + ", out=" + ndShapeStr(out.shape))
+    }
+    m = a.shape[0]; k = a.shape[1]; n = b.shape[1]
+    if b.shape[0] != k || out.shape[0] != m || out.shape[1] != n {
+        throw Error("ndMatmulInto dimension mismatch: a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape) + " requires out=[" + str(m) + ", " + str(n) + "] and b.shape[0]==" + str(k) + ", got out=" + ndShapeStr(out.shape))
+    }
+    if m == 0 || k == 0 || n == 0 { return }
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    if m * k * n >= 32768 && blasIsAvailable() {
+        blasMatmulInto(aa, bb, out)
+        return
+    }
+    _ = ndGemmStripPtr(aa.data.cPtr(), bb.data.cPtr(), out.data.cPtr(), 0, m, k, n)
+}
+
+## Compute the inner (dot) product of 2 equal-length arrays via zero-copy CBLAS ddot or pure-up accel_simd 16-wide <4 x double> FMA kernel.
+##
+## @param a First input NdArray (flattened).
+## @param b Second input NdArray (flattened, matching a.size).
+## @return Scalar inner product sum(a_i * b_i).
+func ndDot(a: NdArray, b: NdArray) -> float {
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    if aa.size != bb.size {
+        throw Error("ndDot length mismatch: a shape " + ndShapeStr(a.shape) + " (size " + str(aa.size) + ") vs b shape " + ndShapeStr(b.shape) + " (size " + str(bb.size) + ")")
+    }
+    n = aa.size
+    if n == 0 { return 0.0 }
+    if n >= 2097152 && blasHasDot() { return blasDot(aa, bb) }
+    return aa.data.dot(bb.data)
+}
+
+## Compute the outer product a * b^T of 2 vectors.
+##
+## @param a First vector of length m.
+## @param b Second vector of length n.
+## @return 2D NdArray of shape [m, n].
+func ndOuter(a: NdArray, b: NdArray) -> NdArray {
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    m = aa.size
+    n = bb.size
+    out = listFill(m * n, 0.0)
+    for i in range(m) {
+        ai = aa.data[i]
+        base = i * n
+        for j in range(n) {
+            out[base + j] = ai * bb.data[j]
+        }
+    }
+    return NdArray([m, n], out)
+}
+
+## Multiply a 2D matrix A [m, k] by a vector x [k] via zero-copy CBLAS dgemv or pure-up 4-row bounds-elided FMA loop.
+##
+## @param a 2D matrix NdArray of shape [m, k].
+## @param x Input vector NdArray of length k.
+## @return Result vector NdArray of shape [m].
+func ndMatvec(a: NdArray, x: NdArray) -> NdArray {
+    if len(a.shape) != 2 {
+        throw Error("ndMatvec requires 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    aa = a.asContiguous()
+    xx = x.asContiguous()
+    m = aa.shape[0]
+    k = aa.shape[1]
+    if xx.size != k {
+        throw Error("ndMatvec dimension mismatch: matrix shape " + ndShapeStr(a.shape) + " expects vector of length " + str(k) + ", got shape " + ndShapeStr(x.shape) + " (size " + str(xx.size) + ")")
+    }
+    if m == 0 || k == 0 { return NdArray([m], listFill(m, 0.0)) }
+    if m * k >= 16384 && blasIsAvailable() {
+        bres = blasMatvec(aa, xx)
+        if bres.size == m { return bres }
+    }
+    out = listFill(m, 0.0)
+    pa = aa.data.cPtr()
+    px = xx.data.cPtr()
+    po = out.cPtr()
+    i = 0
+    while i + 3 < m {
+        b0 = i * k; b1 = b0 + k; b2 = b1 + k; b3 = b2 + k
+        vs0 = Simd.splat(0.0); vs1 = Simd.splat(0.0); vs2 = Simd.splat(0.0); vs3 = Simd.splat(0.0)
+        p = 0
+        while p + 3 < k {
+            vx = Simd.loadPtr(px, p)
+            vs0 = Simd.loadPtr(pa, b0 + p).fma(vx, vs0)
+            vs1 = Simd.loadPtr(pa, b1 + p).fma(vx, vs1)
+            vs2 = Simd.loadPtr(pa, b2 + p).fma(vx, vs2)
+            vs3 = Simd.loadPtr(pa, b3 + p).fma(vx, vs3)
+            p += 4
+        }
+        s0 = vs0.sum(); s1 = vs1.sum(); s2 = vs2.sum(); s3 = vs3.sum()
+        while p < k {
+            xv = px.readF64(p * 8)
+            s0 += pa.readF64((b0 + p) * 8) * xv
+            s1 += pa.readF64((b1 + p) * 8) * xv
+            s2 += pa.readF64((b2 + p) * 8) * xv
+            s3 += pa.readF64((b3 + p) * 8) * xv
+            p += 1
+        }
+        po.writeF64(i * 8, s0); po.writeF64((i + 1) * 8, s1)
+        po.writeF64((i + 2) * 8, s2); po.writeF64((i + 3) * 8, s3)
+        i += 4
+    }
+    while i < m {
+        base = i * k
+        vs0 = Simd.splat(0.0)
+        p = 0
+        while p + 3 < k {
+            vs0 = Simd.loadPtr(pa, base + p).fma(Simd.loadPtr(px, p), vs0)
+            p += 4
+        }
+        acc = vs0.sum()
+        while p < k { acc += pa.readF64((base + p) * 8) * px.readF64(p * 8); p += 1 }
+        po.writeF64(i * 8, acc)
+        i += 1
+    }
+    return NdArray([m], out)
+}
+
+## Compute a row strip [r0, r1) of C = A * B directly on shared raw CMem pointers via L1-blocked 4x8 <4 x double> SIMD FMA microkernels.
+##
+## @param pa Raw pointer to contiguous float64 matrix A [m, k].
+## @param pb Raw pointer to contiguous float64 matrix B [k, n].
+## @param pc Raw pointer to output matrix C [m, n] (rows [r0, r1) overwritten).
+## @param r0 Inclusive start row index.
+## @param r1 Exclusive end row index.
+## @param k Shared inner dimension.
+## @param n Column count of B and C.
+## @return Number of rows processed (r1 - r0).
+func ndGemmStripPtr(pa: Ptr, pb: Ptr, pc: Ptr, r0: int, r1: int, k: int, n: int) -> int {
+    rows = r1 - r0
+    if rows <= 0 || k <= 0 || n <= 0 { return 0 }
+    blasZeroF64(pc.offset(r0 * n * 8), rows * n)
+    kcMax = 64
+    ncMax = 64
+    mcMax = 64
+    bPanel = listFill(kcMax * ncMax, 0.0)
+    pBp = bPanel.cPtr()
+    p0 = 0
+    while p0 < k {
+        kb = k - p0
+        if kb > kcMax { kb = kcMax }
+        j0 = 0
+        while j0 < n {
+            nb = n - j0
+            if nb > ncMax { nb = ncMax }
+            nb8 = (nb >> 3) << 3
+            # Pack kb x nb8 into contiguous (kb x 8) micro-panels (<= 32 KB L1/L2 resident)
+            jj = 0
+            while jj < nb8 {
+                panelBase = jj * kb
+                for p in range(kb) {
+                    bOff = (p0 + p) * n + j0 + jj
+                    Simd.storePtr(pBp, panelBase + p * 8, Simd.loadPtr(pb, bOff))
+                    Simd.storePtr(pBp, panelBase + p * 8 + 4, Simd.loadPtr(pb, bOff + 4))
+                }
+                jj += 8
+            }
+            i0 = r0
+            while i0 < r1 {
+                iEnd = i0 + mcMax
+                if iEnd > r1 { iEnd = r1 }
+                jj = 0
+                while jj < nb8 {
+                    panelBase = jj * kb
+                    j = j0 + jj
+                    i = i0
+                    while i + 3 < iEnd {
+                        a0 = i * k + p0; a1 = a0 + k; a2 = a1 + k; a3 = a2 + k
+                        c0 = i * n + j; c1 = c0 + n; c2 = c1 + n; c3 = c2 + n
+                        c00 = Simd.loadPtr(pc, c0); c01 = Simd.loadPtr(pc, c0 + 4)
+                        c10 = Simd.loadPtr(pc, c1); c11 = Simd.loadPtr(pc, c1 + 4)
+                        c20 = Simd.loadPtr(pc, c2); c21 = Simd.loadPtr(pc, c2 + 4)
+                        c30 = Simd.loadPtr(pc, c3); c31 = Simd.loadPtr(pc, c3 + 4)
+                        for p in range(kb) {
+                            bp = panelBase + p * 8
+                            vb0 = Simd.loadPtr(pBp, bp)
+                            vb1 = Simd.loadPtr(pBp, bp + 4)
+                            va0 = Simd.splat(pa.readF64((a0 + p) * 8))
+                            va1 = Simd.splat(pa.readF64((a1 + p) * 8))
+                            va2 = Simd.splat(pa.readF64((a2 + p) * 8))
+                            va3 = Simd.splat(pa.readF64((a3 + p) * 8))
+                            c00 = vb0.fma(va0, c00); c01 = vb1.fma(va0, c01)
+                            c10 = vb0.fma(va1, c10); c11 = vb1.fma(va1, c11)
+                            c20 = vb0.fma(va2, c20); c21 = vb1.fma(va2, c21)
+                            c30 = vb0.fma(va3, c30); c31 = vb1.fma(va3, c31)
+                        }
+                        Simd.storePtr(pc, c0, c00); Simd.storePtr(pc, c0 + 4, c01)
+                        Simd.storePtr(pc, c1, c10); Simd.storePtr(pc, c1 + 4, c11)
+                        Simd.storePtr(pc, c2, c20); Simd.storePtr(pc, c2 + 4, c21)
+                        Simd.storePtr(pc, c3, c30); Simd.storePtr(pc, c3 + 4, c31)
+                        i += 4
+                    }
+                    while i < iEnd {
+                        a0 = i * k + p0; c0 = i * n + j
+                        c00 = Simd.loadPtr(pc, c0); c01 = Simd.loadPtr(pc, c0 + 4)
+                        for p in range(kb) {
+                            bp = panelBase + p * 8
+                            va0 = Simd.splat(pa.readF64((a0 + p) * 8))
+                            c00 = Simd.loadPtr(pBp, bp).fma(va0, c00)
+                            c01 = Simd.loadPtr(pBp, bp + 4).fma(va0, c01)
+                        }
+                        Simd.storePtr(pc, c0, c00); Simd.storePtr(pc, c0 + 4, c01)
+                        i += 1
+                    }
+                    jj += 8
+                }
+                j = j0 + nb8
+                while j + 3 < j0 + nb {
+                    for i in range(i0, iEnd) {
+                        a0 = i * k + p0; c0 = i * n + j
+                        c00 = Simd.loadPtr(pc, c0)
+                        for p in range(kb) {
+                            c00 = Simd.loadPtr(pb, (p0 + p) * n + j).fma(Simd.splat(pa.readF64((a0 + p) * 8)), c00)
+                        }
+                        Simd.storePtr(pc, c0, c00)
+                    }
+                    j += 4
+                }
+                while j < j0 + nb {
+                    for i in range(i0, iEnd) {
+                        a0 = i * k + p0; co = (i * n + j) * 8
+                        acc = pc.readF64(co)
+                        for p in range(kb) {
+                            acc += pa.readF64((a0 + p) * 8) * pb.readF64(((p0 + p) * n + j) * 8)
+                        }
+                        pc.writeF64(co, acc)
+                    }
+                    j += 1
+                }
+                i0 = iEnd
+            }
+            j0 += nb
+        }
+        p0 += kb
+    }
+    return rows
+}
+
+## Multiply 1D/2D arrays via zero-copy CBLAS dgemm or pure-up L1-blocked 4x8 <4 x double> SIMD FMA GEMM.
+##
+## @param a Left operand (1D vector or 2D matrix [m, k]).
+## @param b Right operand (1D vector or 2D matrix [k, n]).
+## @return Matrix product NdArray.
+##
+## Example:
+##   c = ndMatmul(ndEye(64), ndOnes([64, 64]))
+func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
+    if len(a.shape) == 1 && len(b.shape) == 1 {
+        return NdArray([1], [ndDot(a, b)])
+    }
+    if len(a.shape) == 2 && len(b.shape) == 1 {
+        return ndMatvec(a, b)
+    }
+    if len(a.shape) != 2 || len(b.shape) != 2 {
+        throw Error("ndMatmul requires 1D or 2D arrays, got a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape))
+    }
+    m = a.shape[0]
+    k = a.shape[1]
+    if b.shape[0] != k {
+        throw Error("ndMatmul inner dimension mismatch: a=" + ndShapeStr(a.shape) + " (cols=" + str(k) + ") vs b=" + ndShapeStr(b.shape) + " (rows=" + str(b.shape[0]) + ")")
+    }
+    n = b.shape[1]
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    if m == 0 || k == 0 || n == 0 { return NdArray([m, n], listFill(m * n, 0.0)) }
+    if m * k * n >= 32768 && blasIsAvailable() {
+        return blasMatmul(aa, bb)
+    }
+    out = listFill(m * n, 0.0)
+    _ = ndGemmStripPtr(aa.data.cPtr(), bb.data.cPtr(), out.cPtr(), 0, m, k, n)
+    return NdArray([m, n], out)
+}
+
+## Multiply a pair of 2D matrices across multiple OS threads via up/down flows on shared CMem buffers.
+##
+## @param a Left 2D matrix [m, k].
+## @param b Right 2D matrix [k, n].
+## @param workers Number of parallel worker tasks (falls back to ndMatmul when <= 1 or m < 16).
+## @return Matrix product NdArray of shape [m, n].
+func ndMatmulPar(a: NdArray, b: NdArray, workers: int) -> NdArray {
+    if len(a.shape) != 2 || len(b.shape) != 2 {
+        return ndMatmul(a, b)
+    }
+    m = a.shape[0]
+    k = a.shape[1]
+    if b.shape[0] != k {
+        throw Error("ndMatmulPar inner dimension mismatch: a=" + ndShapeStr(a.shape) + " (cols=" + str(k) + ") vs b=" + ndShapeStr(b.shape) + " (rows=" + str(b.shape[0]) + ")")
+    }
+    n = b.shape[1]
+    w = workers
+    if w <= 1 || m < 16 { return ndMatmul(a, b) }
+    if w > m { w = m }
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    out = listFill(m * n, 0.0)
+    pa = aa.data.cPtr()
+    pb = bb.data.cPtr()
+    pc = out.cPtr()
+    flows = List<UpFlow<int>>()
+    chunk = (m + w - 1) / w
+    r0 = 0
+    while r0 < m {
+        r1 = r0 + chunk
+        if r1 > m { r1 = m }
+        flows.push(up ndGemmStripPtr(pa, pb, pc, r0, r1, k, n))
+        r0 = r1
+    }
+    for fi in range(len(flows)) {
+        _ = down flows[fi]
+    }
+    return NdArray([m, n], out)
+}
+
+## Perform batched matrix multiplication on 3D tensors [B, M, K] and [B, K, N].
+##
+## @param a Left 3D tensor of shape [B, M, K].
+## @param b Right 3D tensor of shape [B, K, N].
+## @return Batched product tensor of shape [B, M, N].
+func ndBmm(a: NdArray, b: NdArray) -> NdArray {
+    if len(a.shape) != 3 || len(b.shape) != 3 {
+        throw Error("ndBmm requires 3D tensors [B, M, K] and [B, K, N], got a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape))
+    }
+    batch = a.shape[0]
+    m = a.shape[1]
+    k = a.shape[2]
+    if b.shape[0] != batch || b.shape[1] != k {
+        throw Error("ndBmm shape mismatch: a=" + ndShapeStr(a.shape) + " expects b=[" + str(batch) + ", " + str(k) + ", N], got b=" + ndShapeStr(b.shape))
+    }
+    n = b.shape[2]
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    out = listFill(batch * m * n, 0.0)
+    for bi in range(batch) {
+        aOff = bi * m * k
+        bOff = bi * k * n
+        cOff = bi * m * n
+        for i in range(m) {
+            for p in range(k) {
+                aip = aa.data[aOff + i * k + p]
+                for j in range(n) {
+                    out[cOff + i * n + j] += aip * bb.data[bOff + p * n + j]
+                }
+            }
+        }
+    }
+    return NdArray([batch, m, n], out)
+}
+
+## Compute the Kronecker product of a pair of 2D matrices.
+##
+## @param a First 2D matrix [m1, n1].
+## @param b Second 2D matrix [m2, n2].
+## @return 2D block matrix of shape [m1 * m2, n1 * n2].
+func ndKron(a: NdArray, b: NdArray) -> NdArray {
+    if len(a.shape) != 2 || len(b.shape) != 2 {
+        throw Error("ndKron requires 2D arrays, got a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape))
+    }
+    m1 = a.shape[0]; n1 = a.shape[1]
+    m2 = b.shape[0]; n2 = b.shape[1]
+    out = listFill(m1 * m2 * n1 * n2, 0.0)
+    cols = n1 * n2
+    for i1 in range(m1) {
+        for j1 in range(n1) {
+            av = a.get2(i1, j1)
+            for i2 in range(m2) {
+                r = i1 * m2 + i2
+                for j2 in range(n2) {
+                    out[r * cols + j1 * n2 + j2] = av * b.get2(i2, j2)
+                }
+            }
+        }
+    }
+    return NdArray([m1 * m2, n1 * n2], out)
+}
+
+
+## Compute the inner product of 2 arrays (1D dot product, or sum-product over last axes for 2D), matching NumPy inner.
+##
+## @param a First NdArray.
+## @param b Second NdArray with matching trailing dimension.
+## @return Scalar 1 element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inputs [m, k] and [n, k].
+func ndInner(a: NdArray, b: NdArray) -> NdArray {
+    if a.ndim() == 1 && b.ndim() == 1 {
+        return NdArray([1], [ndDot(a, b)])
+    }
+    if a.ndim() == 2 && b.ndim() == 2 {
+        return ndMatmul(a, b.transpose2D())
+    }
+    throw Error("ndInner supports 1D or 2D arrays, got a=" + ndShapeStr(a.shape) + ", b=" + ndShapeStr(b.shape))
+}
+
+## Compute the flattened vector dot product of 2 arrays, matching NumPy vdot for real arrays.
+##
+## @param a First NdArray.
+## @param b Second NdArray.
+## @return Scalar dot product.
+func ndVdot(a: NdArray, b: NdArray) -> float {
+    return ndDot(a.asContiguous(), b.asContiguous())
+}
+
+## Compute the 3D vector cross product a x b, matching NumPy cross.
+##
+## @param a 3 element 1D NdArray.
+## @param b 3 element 1D NdArray.
+## @return 3 element 1D NdArray equal to a x b.
+func ndCross(a: NdArray, b: NdArray) -> NdArray {
+    aa = a.flatten()
+    bb = b.flatten()
+    if aa.size != 3 || bb.size != 3 { throw Error("ndCross requires 3-element vectors") }
+    x = aa.data[1] * bb.data[2] - aa.data[2] * bb.data[1]
+    y = aa.data[2] * bb.data[0] - aa.data[0] * bb.data[2]
+    z = aa.data[0] * bb.data[1] - aa.data[1] * bb.data[0]
+    return NdArray([3], [x, y, z])
+}
+
+## Compute tensor contraction along the last axes of a and first axes of b, matching NumPy tensordot(a, b, axes).
+##
+## @param a First NdArray.
+## @param b Second NdArray.
+## @param axes Number of trailing axes of a to contract with leading axes of b (default 1).
+## @return Contracted NdArray.
+func ndTensordot(a: NdArray, b: NdArray, axes: int = 1) -> NdArray {
+    if axes == 0 {
+        aa = a.flatten()
+        bb = b.flatten()
+        outShape = List<int>()
+        for d in range(a.ndim()) { outShape.push(a.shape[d]) }
+        for d in range(b.ndim()) { outShape.push(b.shape[d]) }
+        out = listFill(aa.size * bb.size, 0.0)
+        for i in range(aa.size) {
+            ai = aa.data[i]
+            base = i * bb.size
+            for j in range(bb.size) { out[base + j] = ai * bb.data[j] }
+        }
+        return NdArray(outShape, out)
+    }
+    if axes < 0 || axes > a.ndim() || axes > b.ndim() {
+        throw Error("ndTensordot axes out of range")
+    }
+    mRows = 1
+    outShape = List<int>()
+    for i in range(a.ndim() - axes) {
+        mRows *= a.shape[i]
+        outShape.push(a.shape[i])
+    }
+    k = 1
+    for i in range(axes) {
+        da = a.shape[a.ndim() - axes + i]
+        db = b.shape[i]
+        if da != db { throw Error("ndTensordot contracted dimension mismatch") }
+        k *= da
+    }
+    nCols = 1
+    for i in range(axes, b.ndim()) {
+        nCols *= b.shape[i]
+        outShape.push(b.shape[i])
+    }
+    matA = a.reshape([mRows, k])
+    matB = b.reshape([k, nCols])
+    prod = ndMatmul(matA, matB)
+    if len(outShape) == 0 { return NdArray([1], prod.data) }
+    return prod.reshape(outShape)
+}
+
+
+## Multiply a chain of 2D matrices left-to-right, matching NumPy linalg.multi_dot.
+##
+## @param mats Non-empty list of compatible 2D NdArrays.
+## @return Matrix product NdArray.
+func ndMultiDot(mats: List<NdArray>) -> NdArray {
+    k = len(mats)
+    if k == 0 { throw Error("ndMultiDot requires non-empty matrix list") }
+    cur = mats[0]
+    for i in range(1, k) {
+        cur = ndMatmul(cur, mats[i])
+    }
+    return cur
+}

@@ -1,0 +1,560 @@
+# up.num: Symmetric eigendecomposition (TRED2 + Wilkinson QL) and high-precision SVD (Gram + One-Sided Jacobi + LAPACK)
+
+import math
+import c
+import NdArray, ndZeros, ndShapeStr from ndarray
+import blasIsAvailable, blasHasSvd, blasHasEigh, blasGramAtAInto, blasMatmulABtInto, blasSvdInto, blasEighInto, blasZeroF64 from blas
+import LinalgWorkspace, ndMatmul from linalg.blas_kernels
+
+## Phase 1 of symmetric eigensolver: SIMD Householder tridiagonalization (TRED2) reducing A into tridiagonal (d, e) and orthogonal Q.
+##
+## @param pz Pointer to working copy of symmetric matrix [n, n].
+## @param pq Pointer to output orthogonal matrix Q [n, n] (stored row-major by eigenvector).
+## @param pd Pointer to output diagonal vector d [n].
+## @param pe Pointer to output subdiagonal vector e [n].
+## @param n Matrix dimension.
+func eighTridiagReduceSimd(pz: Ptr, pq: Ptr, pd: Ptr, pe: Ptr, n: int) {
+    i = n - 1
+    while i > 0 {
+        l = i - 1
+        h = 0.0
+        scale = 0.0
+        ziBase = i * n
+        if l > 0 {
+            for k in range(l + 1) { scale += abs(pz.readF64((ziBase + k) * 8)) }
+            if scale == 0.0 {
+                pe.writeF64(i * 8, pz.readF64((ziBase + l) * 8))
+            } else {
+                invS = 1.0 / scale
+                for k in range(l + 1) {
+                    vk = pz.readF64((ziBase + k) * 8) * invS
+                    pz.writeF64((ziBase + k) * 8, vk)
+                    h += vk * vk
+                }
+                f = pz.readF64((ziBase + l) * 8)
+                g = sqrt(h)
+                if f >= 0.0 { g = -g }
+                pe.writeF64(i * 8, scale * g)
+                h = h - f * g
+                pz.writeF64((ziBase + l) * 8, f - g)
+                for k in range(l + 1) { pe.writeF64(k * 8, 0.0) }
+                for j in range(l + 1) {
+                    zjBase = j * n
+                    fj = pz.readF64((ziBase + j) * 8)
+                    vfj = Simd.splat(fj)
+                    vgAcc = Simd.splat(0.0)
+                    k = 0
+                    while k + 3 < j {
+                        vzk = Simd.loadPtr(pz, zjBase + k)
+                        vgAcc = vzk.fma(Simd.loadPtr(pz, ziBase + k), vgAcc)
+                        Simd.storePtr(pe, k, vzk.fma(vfj, Simd.loadPtr(pe, k)))
+                        k += 4
+                    }
+                    gSum = vgAcc.sum()
+                    while k < j {
+                        zk = pz.readF64((zjBase + k) * 8)
+                        gSum += zk * pz.readF64((ziBase + k) * 8)
+                        pe.writeF64(k * 8, pe.readF64(k * 8) + zk * fj)
+                        k += 1
+                    }
+                    pe.writeF64(j * 8, pe.readF64(j * 8) + gSum + pz.readF64((zjBase + j) * 8) * fj)
+                }
+                invH = 1.0 / h
+                fAcc = 0.0
+                for j in range(l + 1) {
+                    ej = pe.readF64(j * 8) * invH
+                    pe.writeF64(j * 8, ej)
+                    fAcc += ej * pz.readF64((ziBase + j) * 8)
+                }
+                hh = fAcc / (h + h)
+                for j in range(l + 1) {
+                    fj = pz.readF64((ziBase + j) * 8)
+                    gj = pe.readF64(j * 8) - hh * fj
+                    pe.writeF64(j * 8, gj)
+                    vfj = Simd.splat(-fj); vgj = Simd.splat(-gj)
+                    zjBase = j * n
+                    lim = j + 1
+                    k = 0
+                    while k + 3 < lim {
+                        vz = Simd.loadPtr(pz, zjBase + k)
+                        vz = Simd.loadPtr(pe, k).fma(vfj, vz)
+                        vz = Simd.loadPtr(pz, ziBase + k).fma(vgj, vz)
+                        Simd.storePtr(pz, zjBase + k, vz)
+                        k += 4
+                    }
+                    while k < lim {
+                        pz.writeF64((zjBase + k) * 8, pz.readF64((zjBase + k) * 8) - fj * pe.readF64(k * 8) - gj * pz.readF64((ziBase + k) * 8))
+                        k += 1
+                    }
+                }
+            }
+        } else {
+            pe.writeF64(i * 8, pz.readF64((ziBase + l) * 8))
+        }
+        pd.writeF64(i * 8, h)
+        i -= 1
+    }
+    pd.writeF64(0, 0.0)
+    pe.writeF64(0, 0.0)
+    blasZeroF64(pq, n * n)
+    for i2 in range(n) { pq.writeF64((i2 * n + i2) * 8, 1.0) }
+    for i2 in range(n) {
+        ziBase = i2 * n
+        di = pd.readF64(i2 * 8)
+        if di != 0.0 {
+            invH = 1.0 / di
+            for j in range(i2) {
+                qjBase = j * n
+                vg = Simd.splat(0.0)
+                k = 0
+                while k + 3 < i2 {
+                    vg = Simd.loadPtr(pz, ziBase + k).fma(Simd.loadPtr(pq, qjBase + k), vg)
+                    k += 4
+                }
+                g = vg.sum()
+                while k < i2 { g += pz.readF64((ziBase + k) * 8) * pq.readF64((qjBase + k) * 8); k += 1 }
+                ngs = -g * invH
+                vngs = Simd.splat(ngs)
+                k = 0
+                while k + 3 < i2 {
+                    Simd.storePtr(pq, qjBase + k, Simd.loadPtr(pz, ziBase + k).fma(vngs, Simd.loadPtr(pq, qjBase + k)))
+                    k += 4
+                }
+                while k < i2 { pq.writeF64((qjBase + k) * 8, pq.readF64((qjBase + k) * 8) + ngs * pz.readF64((ziBase + k) * 8)); k += 1 }
+            }
+        }
+        pd.writeF64(i2 * 8, pz.readF64((ziBase + i2) * 8))
+    }
+    for i2 in range(1, n) { pe.writeF64((i2 - 1) * 8, pe.readF64(i2 * 8)) }
+    pe.writeF64((n - 1) * 8, 0.0)
+}
+
+## Phase 2 of symmetric eigensolver: implicit Wilkinson-shift QL iteration on tridiagonal (d, e) and ascending eigenvalue sort.
+##
+## @param pd Pointer to diagonal vector d [n], overwritten with sorted eigenvalues.
+## @param pe Pointer to subdiagonal vector e [n].
+## @param pq Pointer to orthogonal matrix Q [n, n], updated with Givens rotations.
+## @param po Pointer to integer permutation indices [n] tracking eigenvector order.
+## @param n Matrix dimension.
+func eighWilkinsonQl(pd: Ptr, pe: Ptr, pq: Ptr, po: Ptr, n: int) {
+    for l in range(n) {
+        iter = 0
+        while true {
+            m = l
+            while m < n - 1 {
+                if abs(pe.readF64(m * 8)) <= 1e-15 * (abs(pd.readF64(m * 8)) + abs(pd.readF64((m + 1) * 8))) { break }
+                m += 1
+            }
+            if m == l { break }
+            iter += 1
+            if iter > 60 { break }
+            g = (pd.readF64((l + 1) * 8) - pd.readF64(l * 8)) / (2.0 * pe.readF64(l * 8))
+            r = sqrt(g * g + 1.0)
+            if g < 0.0 { g = pd.readF64(m * 8) - pd.readF64(l * 8) + pe.readF64(l * 8) / (g - r) }
+            else { g = pd.readF64(m * 8) - pd.readF64(l * 8) + pe.readF64(l * 8) / (g + r) }
+            s = 1.0; cs = 1.0; p = 0.0
+            i2 = m - 1
+            while i2 >= l {
+                ei = pe.readF64(i2 * 8)
+                f = s * ei
+                b = cs * ei
+                r = sqrt(f * f + g * g)
+                pe.writeF64((i2 + 1) * 8, r)
+                if r == 0.0 {
+                    pd.writeF64((i2 + 1) * 8, pd.readF64((i2 + 1) * 8) - p)
+                    pe.writeF64(m * 8, 0.0)
+                    break
+                }
+                s = f / r
+                cs = g / r
+                g = pd.readF64((i2 + 1) * 8) - p
+                r2 = (pd.readF64(i2 * 8) - g) * s + 2.0 * cs * b
+                p = s * r2
+                pd.writeF64((i2 + 1) * 8, g + p)
+                g = cs * r2 - b
+                r0 = i2 * n; r1 = r0 + n
+                vs = Simd.splat(s); vc = Simd.splat(cs); vns = Simd.splat(-s)
+                k = 0
+                while k + 7 < n {
+                    vk0 = Simd.loadPtr(pq, r0 + k); vk10 = Simd.loadPtr(pq, r1 + k)
+                    Simd.storePtr(pq, r1 + k, vk0.fma(vs, vk10 * vc))
+                    Simd.storePtr(pq, r0 + k, vk10.fma(vns, vk0 * vc))
+                    vk1 = Simd.loadPtr(pq, r0 + k + 4); vk11 = Simd.loadPtr(pq, r1 + k + 4)
+                    Simd.storePtr(pq, r1 + k + 4, vk1.fma(vs, vk11 * vc))
+                    Simd.storePtr(pq, r0 + k + 4, vk11.fma(vns, vk1 * vc))
+                    k += 8
+                }
+                while k < n {
+                    vk = pq.readF64((r0 + k) * 8); vk1 = pq.readF64((r1 + k) * 8)
+                    pq.writeF64((r1 + k) * 8, s * vk + cs * vk1)
+                    pq.writeF64((r0 + k) * 8, cs * vk - s * vk1)
+                    k += 1
+                }
+                i2 -= 1
+            }
+            if r == 0.0 && i2 >= l { continue }
+            pd.writeF64(l * 8, pd.readF64(l * 8) - p)
+            pe.writeF64(l * 8, g)
+            pe.writeF64(m * 8, 0.0)
+        }
+    }
+    for i2 in range(n) { po.writeI64(i2 * 8, i2) }
+    for i2 in range(n) {
+        best = i2
+        for j in range(i2 + 1, n) {
+            if pd.readF64(j * 8) < pd.readF64(best * 8) { best = j }
+        }
+        if best != i2 {
+            tv = pd.readF64(i2 * 8); pd.writeF64(i2 * 8, pd.readF64(best * 8)); pd.writeF64(best * 8, tv)
+            to = po.readI64(i2 * 8); po.writeI64(i2 * 8, po.readI64(best * 8)); po.writeI64(best * 8, to)
+        }
+    }
+}
+
+## Compute symmetric eigendecomposition via two-phase SIMD Householder TRED2 and Wilkinson QL iteration.
+##
+## @param aData Contiguous symmetric matrix data [n * n].
+## @param n Matrix dimension.
+## @param valsOut Output ascending eigenvalues [n].
+## @param vecsOut Output column eigenvectors [n * n] when writeCols is true.
+## @param zFlat Scratch matrix buffer [n * n].
+## @param qFlat Scratch eigenvector row buffer [n * n].
+## @param eBuf Scratch subdiagonal buffer [n].
+## @param orderBuf Scratch integer order buffer [n].
+## @param writeCols When true, transposes sorted eigenvectors into column-major vecsOut.
+func eighSimdCore(aData: List<float>, n: int, valsOut: List<float>, vecsOut: List<float>, zFlat: List<float>, qFlat: List<float>, eBuf: List<float>, orderBuf: List<int>, writeCols: bool) {
+    if n == 0 { return }
+    if n == 1 {
+        valsOut[0] = aData[0]
+        orderBuf[0] = 0
+        qFlat[0] = 1.0
+        if writeCols { vecsOut[0] = 1.0 }
+        return
+    }
+    pz = zFlat.cPtr(); pq = qFlat.cPtr(); pd = valsOut.cPtr(); pe = eBuf.cPtr(); po = orderBuf.cPtr()
+    pz.copyFrom(aData.cPtr(), n * n * 8)
+    eighTridiagReduceSimd(pz, pq, pd, pe, n)
+    eighWilkinsonQl(pd, pe, pq, po, n)
+    if writeCols {
+        pv = vecsOut.cPtr()
+        for j in range(n) {
+            srcBase = po.readI64(j * 8) * n
+            for i2 in range(n) { pv.writeF64((i2 * n + j) * 8, pq.readF64((srcBase + i2) * 8)) }
+        }
+    }
+}
+
+## Result container for symmetric eigendecomposition A = V * diag(values) * V^T.
+class EighResult {
+    values: NdArray
+    vectors: NdArray
+
+    ## Construct an EighResult from ascending eigenvalues and orthonormal eigenvector columns.
+    ##
+    ## @param vals 1D NdArray of sorted eigenvalues.
+    ## @param vecs 2D NdArray whose columns are corresponding unit eigenvectors.
+    func init(vals: NdArray, vecs: NdArray) {
+        this.values = vals
+        this.vectors = vecs
+    }
+}
+
+## Compute all eigenvalues and eigenvectors of a real symmetric matrix via SIMD Householder TRED2 + Wilkinson QL or zero-copy LAPACK dsyevd_.
+##
+## @param a Square symmetric 2D matrix [n, n].
+## @return EighResult with eigenvalues sorted ascending and matching eigenvector columns.
+func eigh(a: NdArray) -> EighResult {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("eigh requires a square symmetric matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    if n == 0 { return EighResult(NdArray([0], List<float>()), NdArray([0, 0], List<float>())) }
+    if n == 1 { return EighResult(NdArray([1], [a.get2(0, 0)]), NdArray([1, 1], [1.0])) }
+    valsOut = NdArray([n], listFill(n, 0.0))
+    vecsOut = NdArray([n, n], listFill(n * n, 0.0))
+    ws = LinalgWorkspace(n)
+    eighInto(a, valsOut, vecsOut, ws)
+    return EighResult(valsOut, vecsOut)
+}
+
+## Result container for thin Singular Value Decomposition A = U * diag(s) * V^T.
+class SvdResult {
+    u: NdArray
+    s: NdArray
+    vt: NdArray
+
+    ## Construct an SvdResult from left singular vectors, singular values, and transposed right vectors.
+    ##
+    ## @param u Left singular vectors [m, k].
+    ## @param s Descending singular values [k].
+    ## @param vt Transposed right singular vectors [k, n].
+    func init(u: NdArray, s: NdArray, vt: NdArray) {
+        this.u = u
+        this.s = s
+        this.vt = vt
+    }
+}
+
+## Compute the thin Singular Value Decomposition A = U * diag(s) * V^T via zero-transpose Gram+SIMD eigh or LAPACK dgesdd_.
+##
+## @param a Input 2D matrix of shape [m, n].
+## @return SvdResult with singular values sorted descending.
+func svd(a: NdArray) -> SvdResult {
+    if len(a.shape) != 2 {
+        throw Error("svd requires 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    m = a.shape[0]
+    n = a.shape[1]
+    k = m; if n < k { k = n }
+    uOut = NdArray([m, k], listFill(m * k, 0.0))
+    sOut = NdArray([k], listFill(k, 0.0))
+    vtOut = NdArray([k, n], listFill(k * n, 0.0))
+    ws = LinalgWorkspace(k)
+    svdInto(a, uOut, sOut, vtOut, ws)
+    return SvdResult(uOut, sOut, vtOut)
+}
+
+
+## Complete missing orthonormal columns of U [m, n] via Modified Gram-Schmidt for zero singular values.
+##
+## @param uData Row-major output matrix U [m, n].
+## @param m Row count.
+## @param n Column count (m >= n).
+## @param col Target column index to fill with a unit vector orthogonal to columns 0..col-1.
+func svdCompleteOrthoCol(uData: List<float>, m: int, n: int, col: int) {
+    for cand in range(m) {
+        w = listFill(m, 0.0)
+        w[cand] = 1.0
+        for passIdx in range(2) {
+            for prev in range(col) {
+                dot = 0.0
+                for r in range(m) { dot += w[r] * uData[r * n + prev] }
+                for r in range(m) { w[r] = w[r] - dot * uData[r * n + prev] }
+            }
+        }
+        nrm = 0.0
+        for r in range(m) { nrm += w[r] * w[r] }
+        nrm = sqrt(nrm)
+        if nrm > 1e-6 {
+            invN = 1.0 / nrm
+            for r in range(m) { uData[r * n + col] = w[r] * invN }
+            return
+        }
+    }
+}
+
+## Compute high-precision thin SVD of an m x n (m >= n) matrix via one-sided Jacobi orthogonalization.
+##
+## Avoids forming A^T A, preserving full float64 precision on ill-conditioned, Hilbert, and rank-deficient matrices.
+##
+## @param aa Contiguous input matrix [m, n] with m >= n.
+## @param uOut Pre-allocated output matrix U [m, n].
+## @param sOut Pre-allocated output singular value vector S [n].
+## @param vtOut Pre-allocated output matrix V^T [n, n].
+func svdJacobiInto(aa: NdArray, uOut: NdArray, sOut: NdArray, vtOut: NdArray) {
+    m = aa.shape[0]; n = aa.shape[1]
+    bCols = listFill(n * m, 0.0)
+    for r in range(m) {
+        for c in range(n) { bCols[c * m + r] = aa.data[r * n + c] }
+    }
+    vCols = listFill(n * n, 0.0)
+    for c in range(n) { vCols[c * n + c] = 1.0 }
+    pb = bCols.cPtr(); pv = vCols.cPtr()
+    maxSweeps = 40
+    for sweep in range(maxSweeps) {
+        rotated = false
+        for p in range(n - 1) {
+            pBase = p * m; vpBase = p * n
+            for q in range(p + 1, n) {
+                qBase = q * m; vqBase = q * n
+                alpha = 0.0; beta = 0.0; gamma = 0.0
+                for r in range(m) {
+                    bp = pb.readF64((pBase + r) * 8)
+                    bq = pb.readF64((qBase + r) * 8)
+                    alpha += bp * bp
+                    beta += bq * bq
+                    gamma += bp * bq
+                }
+                scale = sqrt(alpha * beta)
+                if scale > 0.0 && abs(gamma) > 1e-15 * scale {
+                    rotated = true
+                    zeta = (beta - alpha) / (2.0 * gamma)
+                    t = 0.0
+                    if zeta >= 0.0 { t = 1.0 / (zeta + sqrt(1.0 + zeta * zeta)) }
+                    else { t = -1.0 / (-zeta + sqrt(1.0 + zeta * zeta)) }
+                    cs = 1.0 / sqrt(1.0 + t * t)
+                    sn = cs * t
+                    for r in range(m) {
+                        bp = pb.readF64((pBase + r) * 8)
+                        bq = pb.readF64((qBase + r) * 8)
+                        pb.writeF64((pBase + r) * 8, cs * bp - sn * bq)
+                        pb.writeF64((qBase + r) * 8, sn * bp + cs * bq)
+                    }
+                    for r in range(n) {
+                        vp = pv.readF64((vpBase + r) * 8)
+                        vq = pv.readF64((vqBase + r) * 8)
+                        pv.writeF64((vpBase + r) * 8, cs * vp - sn * vq)
+                        pv.writeF64((vqBase + r) * 8, sn * vp + cs * vq)
+                    }
+                }
+            }
+        }
+        if !rotated { break }
+    }
+    norms = listFill(n, 0.0)
+    ord = listFill(n, 0)
+    for j in range(n) {
+        s2 = 0.0; jBase = j * m
+        for r in range(m) { v = bCols[jBase + r]; s2 += v * v }
+        norms[j] = sqrt(s2)
+        ord[j] = j
+    }
+    for i in range(1, n) {
+        keyIdx = ord[i]; keyVal = norms[keyIdx]; j = i - 1
+        while j >= 0 && norms[ord[j]] < keyVal {
+            ord[j + 1] = ord[j]
+            j -= 1
+        }
+        ord[j + 1] = keyIdx
+    }
+    sMax = norms[ord[0]]
+    tol = sMax * 1e-14
+    for k in range(n) {
+        src = ord[k]
+        sv = norms[src]
+        sOut.data[k] = sv
+        vBase = src * n
+        for r in range(n) { vtOut.data[k * n + r] = vCols[vBase + r] }
+        if sv > tol && sv > 0.0 {
+            invS = 1.0 / sv; bBase = src * m
+            for r in range(m) { uOut.data[r * n + k] = bCols[bBase + r] * invS }
+        } else {
+            svdCompleteOrthoCol(uOut.data, m, n, k)
+        }
+    }
+}
+
+## Compute thin SVD A = U * diag(s) * Vt into pre-allocated output arrays reusing a LinalgWorkspace.
+##
+## Uses zero-transpose Gram + SIMD eigendecomposition for well-conditioned matrices up to 128x128,
+## automatically falling back to zero-transpose LAPACK dgesdd_ for ill-conditioned or larger matrices.
+##
+## @param a Input 2D matrix [m, n].
+## @param uOut Pre-allocated contiguous 2D matrix [m, min(m, n)].
+## @param sOut Pre-allocated contiguous 1D vector [min(m, n)].
+## @param vtOut Pre-allocated contiguous 2D matrix [min(m, n), n].
+## @param ws Reusable LinalgWorkspace instance.
+func svdInto(a: NdArray, uOut: NdArray, sOut: NdArray, vtOut: NdArray, ws: LinalgWorkspace) {
+    if len(a.shape) != 2 {
+        throw Error("svdInto requires 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    m = a.shape[0]; n = a.shape[1]
+    k = m; if n < k { k = n }
+    if uOut.size != m * k || sOut.size != k || vtOut.size != k * n {
+        throw Error("svdInto output dimension mismatch: a=" + ndShapeStr(a.shape) + " expects uOut=[" + str(m) + ", " + str(k) + "], sOut=[" + str(k) + "], vtOut=[" + str(k) + ", " + str(n) + "], got uOut=" + ndShapeStr(uOut.shape) + ", sOut=" + ndShapeStr(sOut.shape) + ", vtOut=" + ndShapeStr(vtOut.shape))
+    }
+    aa = a.asContiguous()
+    if m == 0 || n == 0 { return }
+    if (m > 128 || n > 128) && blasHasSvd() {
+        ws.ensureSvd(m, n, true)
+        if blasSvdInto(aa, uOut.data, sOut.data, vtOut.data, ws.workA, ws.workLapack, ws.iwork, ws.meta) { return }
+    }
+    if m >= n {
+        ws.ensureSvd(m, n, false)
+        if n == 1 {
+            s0 = sqrt(aa.data.dot(aa.data))
+            sOut.data[0] = s0
+            vtOut.data[0] = 1.0
+            if s0 > 1e-12 {
+                inv0 = 1.0 / s0
+                for r in range(m) { uOut.data[r] = aa.data[r] * inv0 }
+            } else {
+                blasZeroF64(uOut.data.cPtr(), m)
+            }
+            return
+        }
+        if blasIsAvailable() {
+            blasGramAtAInto(aa, ws.tau)
+        } else {
+            ata = ndMatmul(aa.transpose2D(), aa)
+            ws.tau.cPtr().copyFrom(ata.data.cPtr(), n * n * 8)
+        }
+        eighSimdCore(ws.tau, n, ws.vec2, ws.workB, ws.workA, ws.workB, ws.vec1, ws.ipiv, false)
+        pEig = ws.vec2.cPtr(); pOrd = ws.ipiv.cPtr(); pQ = ws.workB.cPtr()
+        pS = sOut.data.cPtr(); pVt = vtOut.data.cPtr(); pInv = ws.vec1.cPtr()
+        for j in range(n) {
+            srcIdx = n - 1 - j
+            ev = pEig.readF64(srcIdx * 8)
+            sv = 0.0
+            if ev > 0.0 { sv = sqrt(ev) }
+            pS.writeF64(j * 8, sv)
+            if sv > 1e-12 { pInv.writeF64(j * 8, 1.0 / sv) } else { pInv.writeF64(j * 8, 0.0) }
+            qRow = pOrd.readI64(srcIdx * 8)
+            pVt.offset(j * n * 8).copyFrom(pQ.offset(qRow * n * 8), n * 8)
+        }
+        sMax = pS.readF64(0)
+        sMin = pS.readF64((n - 1) * 8)
+        if sMax == 0.0 || sMin < sMax * 1e-6 {
+            if blasHasSvd() {
+                ws.ensureSvd(m, n, true)
+                if blasSvdInto(aa, uOut.data, sOut.data, vtOut.data, ws.workA, ws.workLapack, ws.iwork, ws.meta) { return }
+            }
+            svdJacobiInto(aa, uOut, sOut, vtOut)
+            return
+        }
+        if blasIsAvailable() {
+            blasMatmulABtInto(aa, vtOut, uOut.data)
+        } else {
+            av = ndMatmul(aa, vtOut.transpose2D())
+            uOut.data.cPtr().copyFrom(av.data.cPtr(), m * n * 8)
+        }
+        pU = uOut.data.cPtr()
+        for r in range(m) {
+            rb = r * n
+            cIdx = 0
+            while cIdx + 3 < n {
+                Simd.storePtr(pU, rb + cIdx, Simd.loadPtr(pU, rb + cIdx) * Simd.loadPtr(pInv, cIdx))
+                cIdx += 4
+            }
+            while cIdx < n {
+                pU.writeF64((rb + cIdx) * 8, pU.readF64((rb + cIdx) * 8) * pInv.readF64(cIdx * 8))
+                cIdx += 1
+            }
+        }
+        return
+    }
+    at = aa.transpose2D()
+    uT = NdArray([n, m], listFill(n * m, 0.0))
+    vtT = NdArray([m, m], listFill(m * m, 0.0))
+    svdInto(at, uT, sOut, vtT, ws)
+    uOut.data.cPtr().copyFrom(vtT.transpose2D().data.cPtr(), m * m * 8)
+    vtOut.data.cPtr().copyFrom(uT.transpose2D().data.cPtr(), m * n * 8)
+}
+
+## Compute symmetric eigendecomposition A = V * diag(w) * V^T into pre-allocated output arrays reusing a LinalgWorkspace.
+##
+## Uses flat-buffer <4 x double> SIMD Householder TRED2 + Wilkinson QL for n <= 128 and zero-copy LAPACK dsyevd_ for larger matrices.
+##
+## @param a Square symmetric 2D matrix [n, n].
+## @param valsOut Pre-allocated contiguous 1D vector [n] overwritten with ascending eigenvalues.
+## @param vecsOut Pre-allocated contiguous 2D matrix [n, n] overwritten with column eigenvectors.
+## @param ws Reusable LinalgWorkspace instance.
+func eighInto(a: NdArray, valsOut: NdArray, vecsOut: NdArray, ws: LinalgWorkspace) {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("eighInto requires a square symmetric matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    if valsOut.size != n || vecsOut.size != n * n {
+        throw Error("eighInto output dimension mismatch: a=" + ndShapeStr(a.shape) + " expects valsOut=[" + str(n) + "] and vecsOut=[" + str(n) + ", " + str(n) + "], got valsOut=" + ndShapeStr(valsOut.shape) + ", vecsOut=" + ndShapeStr(vecsOut.shape))
+    }
+    if n == 0 { return }
+    if n == 0 { return }
+    if n == 1 { valsOut.data[0] = a.get2(0, 0); vecsOut.data[0] = 1.0; return }
+    aa = a.asContiguous()
+    if n > 128 && blasHasEigh() {
+        ws.ensureEigh(n, true)
+        if blasEighInto(aa, valsOut.data, vecsOut.data, ws.workA, ws.workLapack, ws.iwork, ws.meta) { return }
+    }
+    ws.ensureEigh(n, false)
+    eighSimdCore(aa.data, n, valsOut.data, vecsOut.data, ws.workA, ws.workB, ws.vec1, ws.ipiv, true)
+}

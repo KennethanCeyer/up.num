@@ -1,0 +1,826 @@
+# up.num: Linear solvers, matrix inverse, determinant, least-squares, pseudoinverse, condition number, norms, and matrix exponential
+
+import math
+import c
+import NdArray, ndZeros, ndEye, ndShapeStr from ndarray
+import blasIsAvailable, blasHasLevel3, blasDgemmRaw, blasDtrsmRaw, blasSolveInto, blasDet, blasInv, blasZeroF64 from blas
+import LinalgWorkspace, ndMatmul, ndMatvec, ndDot from linalg.blas_kernels
+import luColRecPanel, luColApplyPivots, luColTrsmSimd, luColGemm4x8Simd, luDecomp, qrDecomp, cholesky from linalg.decompositions
+import svd from linalg.svd
+
+## Blocked+recursive column-major LU solver A * x = b using zero-transpose B = A^T = P * L * U, pure-up SIMD panels, outer Level-3 CBLAS, and 8-wide SIMD triangular solves.
+##
+## Uses 48-wide panels factored via pure-up Toledo 4x8 SIMD recursion and dispatches very large trailing updates (rem >= 320) to CBLAS dtrsm/dgemm.
+##
+## @param aData Contiguous square matrix data [n * n].
+## @param bData Contiguous RHS vector data [n].
+## @param n Square system order.
+## @param xOut Pre-allocated solution float64 buffer [n].
+## @param aWork Pre-allocated float64 scratch buffer of length >= n * n.
+## @param ipiv Pre-allocated int64 row pivot buffer [n].
+## @param useBlas When true, dispatches large trailing updates (rem >= 320) to CBLAS Level-3 kernels.
+func luSolveBlockedInto(aData: List<float>, bData: List<float>, n: int, xOut: List<float>, aWork: List<float>, ipiv: List<int>, useBlas: bool) {
+    pb = aWork.cPtr(); px = xOut.cPtr(); pp = ipiv.cPtr()
+    pb.copyFrom(aData.cPtr(), n * n * 8)
+    k = 0
+    while k < n {
+        jb = n - k; if jb > 48 { jb = 48 }
+        luColRecPanel(pb, n, n, k, k, jb, pp)
+        if k > 0 { luColApplyPivots(pb, n, k, jb, 0, k, pp) }
+        rem = n - (k + jb)
+        if rem > 0 {
+            luColApplyPivots(pb, n, k, jb, k + jb, n, pp)
+            pL11 = pb.offset((k * n + k) * 8); pB12 = pb.offset(((k + jb) * n + k) * 8)
+            if useBlas && rem >= 320 {
+                blasDtrsmRaw(142, 121, 111, 132, rem, jb, 1.0, pL11, n, pB12, n)
+                blasDgemmRaw(111, 111, rem, rem, jb, -1.0, pB12, n, pb.offset((k * n + k + jb) * 8), n, 1.0, pb.offset(((k + jb) * n + k + jb) * 8), n)
+            } else {
+                luColTrsmSimd(rem, jb, pL11, pB12, n)
+                luColGemm4x8Simd(rem, rem, jb, pB12, pb.offset((k * n + k + jb) * 8), pb.offset(((k + jb) * n + k + jb) * 8), n)
+            }
+        }
+        k += jb
+    }
+    px.copyFrom(bData.cPtr(), n * 8)
+    for i in range(n) {
+        cBase = i * n; v0 = Simd.splat(0.0); v1 = Simd.splat(0.0); j = 0
+        while j + 7 < i {
+            v0 = Simd.loadPtr(pb, cBase + j).fma(Simd.loadPtr(px, j), v0)
+            v1 = Simd.loadPtr(pb, cBase + j + 4).fma(Simd.loadPtr(px, j + 4), v1)
+            j += 8
+        }
+        while j + 3 < i { v0 = Simd.loadPtr(pb, cBase + j).fma(Simd.loadPtr(px, j), v0); j += 4 }
+        s = (v0 + v1).sum()
+        while j < i { s += pb.readF64((cBase + j) * 8) * px.readF64(j * 8); j += 1 }
+        px.writeF64(i * 8, (px.readF64(i * 8) - s) / pb.readF64((cBase + i) * 8))
+    }
+    i = n - 2
+    while i >= 0 {
+        cBase = i * n; v0 = Simd.splat(0.0); v1 = Simd.splat(0.0); j = i + 1
+        while j + 7 < n {
+            v0 = Simd.loadPtr(pb, cBase + j).fma(Simd.loadPtr(px, j), v0)
+            v1 = Simd.loadPtr(pb, cBase + j + 4).fma(Simd.loadPtr(px, j + 4), v1)
+            j += 8
+        }
+        while j + 3 < n { v0 = Simd.loadPtr(pb, cBase + j).fma(Simd.loadPtr(px, j), v0); j += 4 }
+        s = (v0 + v1).sum()
+        while j < n { s += pb.readF64((cBase + j) * 8) * px.readF64(j * 8); j += 1 }
+        px.writeF64(i * 8, px.readF64(i * 8) - s)
+        i -= 1
+    }
+    i = n - 1
+    while i >= 0 {
+        pRow = pp.readI64(i * 8)
+        if pRow != i {
+            tv = px.readF64(i * 8); px.writeF64(i * 8, px.readF64(pRow * 8)); px.writeF64(pRow * 8, tv)
+        }
+        i -= 1
+    }
+}
+
+
+## Compute the determinant of a square matrix using LU factorization (returns 0.0 if singular).
+##
+## @param a Square 2D NdArray.
+## @return Scalar determinant.
+func linalgDet(a: NdArray) -> float {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgDet requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    if a.shape[0] >= 64 && blasIsAvailable() && c.getGlobal(241).addr() != 0 {
+        return blasDet(a.asContiguous())
+    }
+    try {
+        res = luDecomp(a)
+        n = a.shape[0]
+        d = res.sign
+        for i in range(n) { d *= res.lu.data[i * n + i] }
+        return d
+    } catch e {
+        return 0.0
+    }
+}
+
+## Solve a nonsingular dense linear system A * x = b using LU factorization with partial pivoting.
+##
+## @param a Square 2D coefficient matrix [n, n].
+## @param b Right-hand side vector of length n.
+## @return Solution vector x of shape [n].
+##
+## Example:
+##   a = ndMat(2, 2, [4.0, 1.0, 1.0, 3.0])
+##   b = ndVec([5.0, 4.0])
+##   x = linalgSolve(a, b)
+func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgSolve requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    bb = b.asContiguous()
+    if bb.size != n {
+        throw Error("linalgSolve RHS dimension mismatch: matrix shape " + ndShapeStr(a.shape) + " expects RHS of length " + str(n) + ", got shape " + ndShapeStr(b.shape) + " (size " + str(bb.size) + ")")
+    }
+    if n >= 32 {
+        xOut = NdArray([n], listFill(n, 0.0))
+        ws = LinalgWorkspace(n)
+        linalgSolveInto(a, bb, xOut, ws)
+        return xOut
+    }
+    res = luDecomp(a)
+    lu = res.lu.data
+    piv = res.piv
+    y = listFill(n, 0.0)
+    for i in range(n) {
+        s = bb.data[piv[i]]
+        for j in range(i) { s -= lu[i * n + j] * y[j] }
+        y[i] = s
+    }
+    x = listFill(n, 0.0)
+    i = n - 1
+    while i >= 0 {
+        s = y[i]
+        for j in range(i + 1, n) { s -= lu[i * n + j] * x[j] }
+        x[i] = s / lu[i * n + i]
+        i -= 1
+    }
+    return NdArray([n], x)
+}
+
+## Compute the exact matrix inverse A^-1 by solving A * X = I via SIMD row-major simultaneous triangular solves.
+##
+## @param a Nonsingular square 2D matrix [n, n].
+## @return Inverse matrix of shape [n, n].
+func linalgInv(a: NdArray) -> NdArray {
+    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 64 && blasIsAvailable() {
+        bres = blasInv(a.asContiguous())
+        if bres.size == a.shape[0] * a.shape[0] { return bres }
+    }
+    res = luDecomp(a)
+    n = a.shape[0]
+    pLu = res.lu.data.cPtr()
+    piv = res.piv
+    x = listFill(n * n, 0.0)
+    px = x.cPtr()
+    for i in range(n) { px.writeF64((i * n + piv[i]) * 8, 1.0) }
+    # Forward substitution L * Y = P across all n RHS columns via 4-row SIMD FMA
+    for k in range(n) {
+        kBase = k * n
+        i = k + 1
+        while i + 3 < n {
+            r0 = i * n; r1 = r0 + n; r2 = r1 + n; r3 = r2 + n
+            vl0 = Simd.splat(-pLu.readF64((r0 + k) * 8))
+            vl1 = Simd.splat(-pLu.readF64((r1 + k) * 8))
+            vl2 = Simd.splat(-pLu.readF64((r2 + k) * 8))
+            vl3 = Simd.splat(-pLu.readF64((r3 + k) * 8))
+            j = 0
+            while j + 3 < n {
+                vx = Simd.loadPtr(px, kBase + j)
+                Simd.storePtr(px, r0 + j, vx.fma(vl0, Simd.loadPtr(px, r0 + j)))
+                Simd.storePtr(px, r1 + j, vx.fma(vl1, Simd.loadPtr(px, r1 + j)))
+                Simd.storePtr(px, r2 + j, vx.fma(vl2, Simd.loadPtr(px, r2 + j)))
+                Simd.storePtr(px, r3 + j, vx.fma(vl3, Simd.loadPtr(px, r3 + j)))
+                j += 4
+            }
+            while j < n {
+                xk = px.readF64((kBase + j) * 8)
+                px.writeF64((r0 + j) * 8, px.readF64((r0 + j) * 8) - pLu.readF64((r0 + k) * 8) * xk)
+                px.writeF64((r1 + j) * 8, px.readF64((r1 + j) * 8) - pLu.readF64((r1 + k) * 8) * xk)
+                px.writeF64((r2 + j) * 8, px.readF64((r2 + j) * 8) - pLu.readF64((r2 + k) * 8) * xk)
+                px.writeF64((r3 + j) * 8, px.readF64((r3 + j) * 8) - pLu.readF64((r3 + k) * 8) * xk)
+                j += 1
+            }
+            i += 4
+        }
+        while i < n {
+            r0 = i * n; l0 = pLu.readF64((r0 + k) * 8); vl0 = Simd.splat(-l0)
+            j = 0
+            while j + 3 < n {
+                Simd.storePtr(px, r0 + j, Simd.loadPtr(px, kBase + j).fma(vl0, Simd.loadPtr(px, r0 + j)))
+                j += 4
+            }
+            while j < n { px.writeF64((r0 + j) * 8, px.readF64((r0 + j) * 8) - l0 * px.readF64((kBase + j) * 8)); j += 1 }
+            i += 1
+        }
+    }
+    # Backward substitution U * X = Y across all n RHS columns via 4-row SIMD FMA
+    k = n - 1
+    while k >= 0 {
+        kBase = k * n
+        invD = 1.0 / pLu.readF64((kBase + k) * 8)
+        vInv = Simd.splat(invD)
+        j = 0
+        while j + 3 < n { Simd.storePtr(px, kBase + j, Simd.loadPtr(px, kBase + j) * vInv); j += 4 }
+        while j < n { px.writeF64((kBase + j) * 8, px.readF64((kBase + j) * 8) * invD); j += 1 }
+        i = 0
+        while i + 3 < k {
+            r0 = i * n; r1 = r0 + n; r2 = r1 + n; r3 = r2 + n
+            vu0 = Simd.splat(-pLu.readF64((r0 + k) * 8))
+            vu1 = Simd.splat(-pLu.readF64((r1 + k) * 8))
+            vu2 = Simd.splat(-pLu.readF64((r2 + k) * 8))
+            vu3 = Simd.splat(-pLu.readF64((r3 + k) * 8))
+            j = 0
+            while j + 3 < n {
+                vx = Simd.loadPtr(px, kBase + j)
+                Simd.storePtr(px, r0 + j, vx.fma(vu0, Simd.loadPtr(px, r0 + j)))
+                Simd.storePtr(px, r1 + j, vx.fma(vu1, Simd.loadPtr(px, r1 + j)))
+                Simd.storePtr(px, r2 + j, vx.fma(vu2, Simd.loadPtr(px, r2 + j)))
+                Simd.storePtr(px, r3 + j, vx.fma(vu3, Simd.loadPtr(px, r3 + j)))
+                j += 4
+            }
+            while j < n {
+                xk = px.readF64((kBase + j) * 8)
+                px.writeF64((r0 + j) * 8, px.readF64((r0 + j) * 8) - pLu.readF64((r0 + k) * 8) * xk)
+                px.writeF64((r1 + j) * 8, px.readF64((r1 + j) * 8) - pLu.readF64((r1 + k) * 8) * xk)
+                px.writeF64((r2 + j) * 8, px.readF64((r2 + j) * 8) - pLu.readF64((r2 + k) * 8) * xk)
+                px.writeF64((r3 + j) * 8, px.readF64((r3 + j) * 8) - pLu.readF64((r3 + k) * 8) * xk)
+                j += 1
+            }
+            i += 4
+        }
+        while i < k {
+            r0 = i * n; u0 = pLu.readF64((r0 + k) * 8); vu0 = Simd.splat(-u0)
+            j = 0
+            while j + 3 < n {
+                Simd.storePtr(px, r0 + j, Simd.loadPtr(px, kBase + j).fma(vu0, Simd.loadPtr(px, r0 + j)))
+                j += 4
+            }
+            while j < n { px.writeF64((r0 + j) * 8, px.readF64((r0 + j) * 8) - u0 * px.readF64((kBase + j) * 8)); j += 1 }
+            i += 1
+        }
+        k -= 1
+    }
+    return NdArray([n, n], x)
+}
+
+
+## Solve a linear least-squares problem min ||A * x - b||_2 via QR factorization with SVD minimum-norm fallback.
+##
+## Handles overdetermined (m >= n), underdetermined (m < n), and rank-deficient matrices matching NumPy linalg.lstsq.
+##
+## @param a Design matrix of shape [m, n].
+## @param b Observation vector of length m.
+## @return Minimum-norm least-squares solution vector x of shape [n].
+func linalgLstsq(a: NdArray, b: NdArray) -> NdArray {
+    if len(a.shape) != 2 {
+        throw Error("linalgLstsq requires 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    m = a.shape[0]; n = a.shape[1]
+    bb = b.asContiguous()
+    if bb.size != m {
+        throw Error("linalgLstsq RHS mismatch: matrix shape " + ndShapeStr(a.shape) + " expects length " + str(m) + ", got " + str(bb.size))
+    }
+    if m == 0 || n == 0 { return ndZeros([n]) }
+    if m < n {
+        return ndMatvec(linalgPinv(a, 1e-12), bb)
+    }
+    qr = qrDecomp(a)
+    maxDiag = 0.0
+    for i in range(n) {
+        d = abs(qr.r.data[i * n + i])
+        if d > maxDiag { maxDiag = d }
+    }
+    if maxDiag == 0.0 { return ndZeros([n]) }
+    for i in range(n) {
+        if abs(qr.r.data[i * n + i]) <= maxDiag * 1e-12 {
+            return ndMatvec(linalgPinv(a, 1e-12), bb)
+        }
+    }
+    qt = qr.q.transpose2D()
+    qtb = ndMatvec(qt, bb)
+    x = listFill(n, 0.0)
+    i = n - 1
+    while i >= 0 {
+        s = qtb.data[i]
+        for j in range(i + 1, n) { s -= qr.r.data[i * n + j] * x[j] }
+        x[i] = s / qr.r.data[i * n + i]
+        i -= 1
+    }
+    return NdArray([n], x)
+}
+
+## Compute the Moore-Penrose pseudoinverse A^+ via SVD, zeroing singular values below rcond * max(s).
+##
+## @param a Input 2D matrix [m, n].
+## @param rcond Relative cutoff ratio for small singular values.
+## @return Pseudoinverse matrix of shape [n, m].
+func linalgPinv(a: NdArray, rcond: float) -> NdArray {
+    res = svd(a)
+    k = res.s.size
+    maxS = 0.0
+    for i in range(k) {
+        if res.s.data[i] > maxS { maxS = res.s.data[i] }
+    }
+    cut = maxS * rcond
+    sInv = listFill(k * k, 0.0)
+    for i in range(k) {
+        if res.s.data[i] > cut { sInv[i * k + i] = 1.0 / res.s.data[i] }
+    }
+    v = res.vt.transpose2D()
+    ut = res.u.transpose2D()
+    return ndMatmul(ndMatmul(v, NdArray([k, k], sInv)), ut)
+}
+
+## Estimate the numerical rank of a 2D matrix by counting singular values strictly greater than tol.
+##
+## @param a Input 2D matrix.
+## @param tol Absolute singular value threshold.
+## @return Integer matrix rank.
+func linalgMatrixRank(a: NdArray, tol: float) -> int {
+    res = svd(a)
+    r = 0
+    for i in range(res.s.size) {
+        if res.s.data[i] > tol { r += 1 }
+    }
+    return r
+}
+
+## Compute the L2 norm condition number sigma_max / sigma_min of a 2D matrix (clamped at 1e15 when singular).
+##
+## @param a Input 2D matrix.
+## @return Scalar condition number.
+func linalgCond(a: NdArray) -> float {
+    res = svd(a)
+    k = res.s.size
+    if k == 0 { return 0.0 }
+    mn = res.s.data[k - 1]
+    if mn <= 1e-15 { return 1e15 }
+    return res.s.data[0] / mn
+}
+
+## Compute the Frobenius norm sqrt(sum(A_ij^2)) of an array.
+##
+## @param a Input NdArray.
+## @return Scalar Frobenius norm.
+func linalgNormFrob(a: NdArray) -> float {
+    c = a.toContiguous()
+    acc = 0.0
+    for i in range(c.size) { acc += c.data[i] * c.data[i] }
+    return sqrt(acc)
+}
+
+
+## Compute the trace (sum of main diagonal entries) of a 2D matrix.
+##
+## @param a Input 2D matrix.
+## @return Scalar sum of diagonal elements a[i, i].
+##
+## Example:
+##   tr = linalgTrace(ndEye(4))
+func linalgTrace(a: NdArray) -> float {
+    return a.trace()
+}
+
+## Compute a vector or matrix norm selected by order string ("l1", "l2", "inf", or "fro").
+##
+## @param a Input NdArray.
+## @param ord Norm selector: "l1" (sum of |x|), "l2" (Euclidean), "inf" (max |x|), or "fro" (Frobenius).
+## @return Non-negative scalar norm value.
+##
+## Example:
+##   nInf = linalgNorm(ndVec([-3.0, 1.0, 2.0]), "inf")
+func linalgNorm(a: NdArray, ord: str) -> float {
+    c = a.toContiguous()
+    if ord == "l1" {
+        acc = 0.0
+        for i in range(c.size) { acc += abs(c.data[i]) }
+        return acc
+    }
+    if ord == "inf" {
+        mx = 0.0
+        for i in range(c.size) {
+            v = abs(c.data[i])
+            if v > mx { mx = v }
+        }
+        return mx
+    }
+    if ord == "l2" || ord == "fro" {
+        acc = 0.0
+        for i in range(c.size) { acc += c.data[i] * c.data[i] }
+        return sqrt(acc)
+    }
+    throw Error("linalgNorm: unsupported norm order (expected l1, l2, inf, or fro)")
+}
+
+## Dominant eigenpair returned by powerIteration.
+class PowerIterResult {
+    eigenvalue: float
+    eigenvector: NdArray
+    iterations: int
+
+    ## Construct a PowerIterResult holding the dominant eigenvalue, unit eigenvector, and iteration count.
+    ##
+    ## @param eigenvalue Estimated dominant eigenvalue via Rayleigh quotient.
+    ## @param eigenvector Normalized 1D eigenvector.
+    ## @param iterations Number of power iterations performed.
+    func init(eigenvalue: float, eigenvector: NdArray, iterations: int) {
+        this.eigenvalue = eigenvalue
+        this.eigenvector = eigenvector
+        this.iterations = iterations
+    }
+}
+
+## Estimate the dominant eigenvalue and unit eigenvector of a square matrix via power iteration.
+##
+## @param a Input square 2D matrix of shape [n, n].
+## @param tol Convergence tolerance on successive eigenvalue change.
+## @param maxIter Maximum number of power iterations.
+## @return PowerIterResult with dominant eigenvalue, unit eigenvector, and iteration count.
+##
+## Example:
+##   dom = powerIteration(ndMat(2, 2, [4.0, 1.0, 1.0, 3.0]), 1e-10, 100)
+func powerIteration(a: NdArray, tol: float, maxIter: int) -> PowerIterResult {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("powerIteration requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    if n == 0 { return PowerIterResult(0.0, ndZeros([0]), 0) }
+    v = listFill(n, 0.0)
+    for i in range(n) { v[i] = 1.0 / sqrt(float(n)) }
+    vec = NdArray([n], v)
+    prevLam = 0.0
+    lam = 0.0
+    iters = 0
+    for k in range(maxIter) {
+        iters = k + 1
+        w = ndMatvec(a, vec)
+        nrm = linalgNormFrob(w)
+        if nrm <= 1e-15 || nrm != nrm { break }
+        invN = 1.0 / nrm
+        for i in range(n) { vec.data[i] = w.data[i] * invN }
+        av = ndMatvec(a, vec)
+        lam = ndDot(vec, av)
+        if k > 0 && abs(lam - prevLam) <= tol { break }
+        prevLam = lam
+    }
+    return PowerIterResult(lam, vec, iters)
+}
+
+
+
+## Raise a square 2D matrix to an integer power n (including n == 0 and negative n via inverse), matching NumPy linalg.matrix_power.
+##
+## @param a Square 2D matrix [m, m].
+## @param n Integer exponent (negative uses matrix inverse).
+## @return Matrix raised to power n.
+func ndMatrixPower(a: NdArray, n: int) -> NdArray {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("ndMatrixPower requires a square 2D matrix")
+    }
+    m = a.shape[0]
+    if n == 0 { return ndEye(m) }
+    base = a
+    exp = n
+    if exp < 0 {
+        base = linalgInv(a)
+        exp = -exp
+    }
+    res = ndEye(m)
+    while exp > 0 {
+        if (exp & 1) == 1 { res = ndMatmul(res, base) }
+        exp = exp >> 1
+        if exp > 0 { base = ndMatmul(base, base) }
+    }
+    return res
+}
+
+## Sign and natural logarithm of the absolute determinant returned by linalgSlogdet.
+class SlogdetResult {
+    sign: float
+    logabsdet: float
+
+    ## Initialize a SlogdetResult container.
+    ##
+    ## @param sign Sign of determinant (-1.0, 0.0, or 1.0).
+    ## @param logabsdet Natural log of |det(A)|.
+    func init(sign: float, logabsdet: float) {
+        this.sign = sign
+        this.logabsdet = logabsdet
+    }
+}
+
+## Compute sign and log(|det(A)|) via LU decomposition without overflow, matching NumPy linalg.slogdet.
+##
+## @param a Square 2D matrix [n, n].
+## @return SlogdetResult containing sign and logabsdet.
+func linalgSlogdet(a: NdArray) -> SlogdetResult {
+    luRes = luDecomp(a)
+    n = a.shape[0]
+    sign = float(luRes.sign)
+    logSum = 0.0
+    for i in range(n) {
+        diag = luRes.lu.data[i * n + i]
+        if diag == 0.0 {
+            return SlogdetResult(0.0, -1e308)
+        }
+        if diag < 0.0 {
+            sign = -sign
+            logSum += math.log(-diag)
+        } else {
+            logSum += math.log(diag)
+        }
+    }
+    return SlogdetResult(sign, logSum)
+}
+
+
+## Compute vector or matrix norm by order string ("fro", "2", "1", "inf", "-inf", "nuc"), matching NumPy linalg.norm.
+##
+## @param a Input NdArray.
+## @param ord Norm order string (default "fro").
+## @return Non-negative scalar norm.
+func linalgNormOrder(a: NdArray, ord: str = "fro") -> float {
+    if ord == "fro" || ord == "2" {
+        if ord == "2" && a.ndim() == 2 {
+            s = svd(a).s
+            if s.size == 0 { return 0.0 }
+            return s.data[0]
+        }
+        return linalgNormFrob(a)
+    }
+    if ord == "1" || ord == "l1" { return linalgNorm(a, "l1") }
+    if ord == "inf" { return linalgNorm(a, "inf") }
+    if ord == "-inf" {
+        c = a.flatten()
+        if c.size == 0 { return 0.0 }
+        best = abs(c.data[0])
+        for i in range(1, c.size) {
+            v = abs(c.data[i])
+            if v < best { best = v }
+        }
+        return best
+    }
+    if ord == "nuc" {
+        if a.ndim() != 2 { throw Error("nuclear norm requires 2D matrix") }
+        s = svd(a).s
+        acc = 0.0
+        for i in range(s.size) { acc += s.data[i] }
+        return acc
+    }
+    throw Error("unsupported norm order: " + ord)
+}
+
+
+## Solve a triangular linear system A * x = b in O(n^2) time via forward or backward substitution.
+##
+## @param a Square triangular 2D NdArray of shape [n, n].
+## @param b Right-hand side 1D vector NdArray of length n.
+## @param lower When true, treat a as lower triangular; when false, treat a as upper triangular (default true).
+## @return Solution vector NdArray of shape [n].
+##
+## Example:
+##   l = ndMat(2, 2, [2.0, 0.0, 1.0, 3.0])
+##   x = solveTriangular(l, ndVec([4.0, 5.0]), true)
+func solveTriangular(a: NdArray, b: NdArray, lower: bool = true) -> NdArray {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("solveTriangular requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    if bb.size != n {
+        throw Error("solveTriangular dimension mismatch: matrix shape " + ndShapeStr(a.shape) + " expects RHS of length " + str(n) + ", got shape " + ndShapeStr(b.shape) + " (size " + str(bb.size) + ")")
+    }
+    ad = aa.data
+    bd = bb.data
+    x = listFill(n, 0.0)
+    if lower {
+        for i in range(n) {
+            s = bd[i]
+            row = i * n
+            for j in range(i) {
+                s -= ad[row + j] * x[j]
+            }
+            diag = ad[row + i]
+            if abs(diag) < 1e-15 {
+                throw Error("solveTriangular singular diagonal at index " + str(i) + " (shape " + ndShapeStr(a.shape) + ")")
+            }
+            x[i] = s / diag
+        }
+    } else {
+        i = n - 1
+        while i >= 0 {
+            s = bd[i]
+            row = i * n
+            for j in range(i + 1, n) {
+                s -= ad[row + j] * x[j]
+            }
+            diag = ad[row + i]
+            if abs(diag) < 1e-15 {
+                throw Error("solveTriangular singular diagonal at index " + str(i) + " (shape " + ndShapeStr(a.shape) + ")")
+            }
+            x[i] = s / diag
+            i -= 1
+        }
+    }
+    return NdArray([n], x)
+}
+
+## Solve a symmetric positive definite linear system L * L^T * x = b using a precomputed lower Cholesky factor L.
+##
+## Runs forward substitution L * y = b followed by backward substitution L^T * x = y in O(n^2) time.
+##
+## @param l Lower triangular Cholesky factor of shape [n, n] produced by cholesky(a).
+## @param b Right-hand side 1D vector NdArray of length n.
+## @return Solution vector NdArray of shape [n].
+##
+## Example:
+##   a = ndMat(2, 2, [4.0, 2.0, 2.0, 3.0])
+##   l = cholesky(a)
+##   x = choleskySolve(l, ndVec([6.0, 5.0]))
+func choleskySolve(l: NdArray, b: NdArray) -> NdArray {
+    if len(l.shape) != 2 || l.shape[0] != l.shape[1] {
+        throw Error("choleskySolve requires a square 2D lower triangular factor, got shape " + ndShapeStr(l.shape))
+    }
+    n = l.shape[0]
+    ll = l.asContiguous()
+    bb = b.asContiguous()
+    if bb.size != n {
+        throw Error("choleskySolve dimension mismatch: factor shape " + ndShapeStr(l.shape) + " expects RHS of length " + str(n) + ", got shape " + ndShapeStr(b.shape) + " (size " + str(bb.size) + ")")
+    }
+    ld = ll.data
+    bd = bb.data
+    y = listFill(n, 0.0)
+    for i in range(n) {
+        s = bd[i]
+        row = i * n
+        for j in range(i) { s -= ld[row + j] * y[j] }
+        diag = ld[row + i]
+        if abs(diag) < 1e-15 {
+            throw Error("choleskySolve singular factor at diagonal index " + str(i) + " (shape " + ndShapeStr(l.shape) + ")")
+        }
+        y[i] = s / diag
+    }
+    x = listFill(n, 0.0)
+    i = n - 1
+    while i >= 0 {
+        s = y[i]
+        for j in range(i + 1, n) { s -= ld[j * n + i] * x[j] }
+        x[i] = s / ld[i * n + i]
+        i -= 1
+    }
+    return NdArray([n], x)
+}
+
+
+## Solve A * x = b into pre-allocated vector out [n] reusing a LinalgWorkspace with zero heap allocations.
+##
+## Uses blocked right-looking row-major LU with <4 x double> SIMD panels and Level-3 CBLAS dtrsm/dgemm
+## (falling back automatically to pure-up SIMD trailing updates when BLAS is unavailable).
+##
+## @param a Square 2D coefficient matrix [n, n].
+## @param b Right-hand side 1D vector [n].
+## @param out Pre-allocated contiguous 1D solution vector [n].
+## @param ws Reusable LinalgWorkspace instance.
+func linalgSolveInto(a: NdArray, b: NdArray, out: NdArray, ws: LinalgWorkspace) {
+    if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgSolveInto requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    aa = a.asContiguous()
+    bb = b.asContiguous()
+    if bb.size != n || out.size != n {
+        throw Error("linalgSolveInto dimension mismatch: a=" + ndShapeStr(a.shape) + " expects b and out of length " + str(n) + ", got b=" + ndShapeStr(b.shape) + ", out=" + ndShapeStr(out.shape))
+    }
+    if n == 0 { return }
+    if n >= 32 {
+        ws.ensureSolve(n)
+        if blasHasLevel3() {
+            luSolveBlockedInto(aa.data, bb.data, n, out.data, ws.workA, ws.ipiv, true)
+            return
+        }
+        if blasIsAvailable() && blasSolveInto(aa, bb, out.data, ws.workA, ws.ipiv, ws.meta) { return }
+        luSolveBlockedInto(aa.data, bb.data, n, out.data, ws.workA, ws.ipiv, false)
+        return
+    }
+    res = linalgSolve(aa, bb)
+    out.data.cPtr().copyFrom(res.data.cPtr(), n * 8)
+}
+
+
+## Solve a matrix system A * X = B for multiple right-hand sides via a single LU factorization.
+##
+## @param a Square nonsingular 2D matrix [n, n].
+## @param b Right-hand side 2D matrix [n, k].
+## @return Solution matrix X of shape [n, k].
+func linalgSolveMat(a: NdArray, b: NdArray) -> NdArray {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgSolveMat requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    if b.ndim() != 2 || b.shape[0] != a.shape[0] {
+        throw Error("linalgSolveMat RHS shape mismatch: A=" + ndShapeStr(a.shape) + ", B=" + ndShapeStr(b.shape))
+    }
+    n = a.shape[0]; k = b.shape[1]
+    if n == 0 || k == 0 { return ndZeros([n, k]) }
+    bb = b.asContiguous()
+    res = luDecomp(a)
+    lu = res.lu.data
+    piv = res.piv
+    x = listFill(n * k, 0.0)
+    y = listFill(n, 0.0)
+    colX = listFill(n, 0.0)
+    for col in range(k) {
+        for i in range(n) {
+            s = bb.data[piv[i] * k + col]
+            for j in range(i) { s -= lu[i * n + j] * y[j] }
+            y[i] = s
+        }
+        i = n - 1
+        while i >= 0 {
+            s = y[i]
+            for j in range(i + 1, n) { s -= lu[i * n + j] * colX[j] }
+            colX[i] = s / lu[i * n + i]
+            i -= 1
+        }
+        for i in range(n) { x[i * k + col] = colX[i] }
+    }
+    return NdArray([n, k], x)
+}
+
+## Compute the matrix exponential exp(A) via Higham (2005) scaling-and-squaring Pade [13/13] approximant.
+##
+## Matches scipy.linalg.expm to near machine precision (< 1e-13) for general real square matrices.
+##
+## @param a Square 2D matrix [n, n].
+## @return Matrix exponential exp(A) of shape [n, n].
+func linalgExpm(a: NdArray) -> NdArray {
+    if a.ndim() != 2 || a.shape[0] != a.shape[1] {
+        throw Error("linalgExpm requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
+    }
+    n = a.shape[0]
+    if n == 0 { return ndZeros([0, 0]) }
+    c = a.asContiguous()
+    if n == 1 { return NdArray([1, 1], [math.exp(c.data[0])]) }
+    # Compute matrix 1-norm (max absolute column sum)
+    norm1 = 0.0
+    for j in range(n) {
+        s = 0.0
+        for i in range(n) { s += abs(c.data[i * n + j]) }
+        if s > norm1 { norm1 = s }
+    }
+    theta13 = 5.371920351148152
+    sPow = 0
+    if norm1 > theta13 {
+        ratio = norm1 / theta13
+        pw = 1.0
+        while pw < ratio {
+            pw *= 2.0
+            sPow += 1
+        }
+    }
+    invScale = 1.0
+    for k in range(sPow) { invScale *= 0.5 }
+    nn = n * n
+    bData = listFill(nn, 0.0)
+    for i in range(nn) { bData[i] = c.data[i] * invScale }
+    bMat = NdArray([n, n], bData)
+    b2 = ndMatmul(bMat, bMat)
+    b4 = ndMatmul(b2, b2)
+    b6 = ndMatmul(b2, b4)
+    # Exact Higham [13/13] Pade coefficients
+    c0 = 64764752532480000.0
+    c1 = 32382376266240000.0
+    c2 = 7771770303897600.0
+    c3 = 1187353796428800.0
+    c4 = 129060195264000.0
+    c5 = 10559470521600.0
+    c6 = 670442572800.0
+    c7 = 33522128640.0
+    c8 = 1323241920.0
+    c9 = 40840800.0
+    c10 = 960960.0
+    c11 = 16380.0
+    c12 = 182.0
+    c13 = 1.0
+    # Compute U = B * (B6 * (c13*B6 + c11*B4 + c9*B2) + c7*B6 + c5*B4 + c3*B2 + c1*I)
+    # Compute V = B6 * (c12*B6 + c10*B4 + c8*B2) + c6*B6 + c4*B4 + c2*B2 + c0*I
+    uHi = listFill(nn, 0.0)
+    vHi = listFill(nn, 0.0)
+    for i in range(nn) {
+        uHi[i] = c13 * b6.data[i] + c11 * b4.data[i] + c9 * b2.data[i]
+        vHi[i] = c12 * b6.data[i] + c10 * b4.data[i] + c8 * b2.data[i]
+    }
+    uProd = ndMatmul(b6, NdArray([n, n], uHi))
+    vProd = ndMatmul(b6, NdArray([n, n], vHi))
+    uInner = listFill(nn, 0.0)
+    vData = listFill(nn, 0.0)
+    for i in range(nn) {
+        uInner[i] = uProd.data[i] + c7 * b6.data[i] + c5 * b4.data[i] + c3 * b2.data[i]
+        vData[i] = vProd.data[i] + c6 * b6.data[i] + c4 * b4.data[i] + c2 * b2.data[i]
+    }
+    for i in range(n) {
+        uInner[i * n + i] += c1
+        vData[i * n + i] += c0
+    }
+    uMat = ndMatmul(bMat, NdArray([n, n], uInner))
+    lhsData = listFill(nn, 0.0)
+    rhsData = listFill(nn, 0.0)
+    for i in range(nn) {
+        lhsData[i] = vData[i] - uMat.data[i]
+        rhsData[i] = vData[i] + uMat.data[i]
+    }
+    rMat = linalgSolveMat(NdArray([n, n], lhsData), NdArray([n, n], rhsData))
+    for k in range(sPow) {
+        rMat = ndMatmul(rMat, rMat)
+    }
+    return rMat
+}

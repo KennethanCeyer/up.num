@@ -1,8 +1,7 @@
-# up.num: Compressed Sparse Row (CSR) matrices and Conjugate Gradient sparse solver
+# up.num: Sparse matrix containers (CSR, CSC, COO), mutual conversions, and Gustavson SpGEMM
 
 import c
 import NdArray from ndarray
-import ndDot from linalg
 
 ## Reusable Conjugate Gradient scratch workspace holding residual, search direction, and SpMV vectors.
 class CgWorkspace {
@@ -242,148 +241,6 @@ func csrFromDense(a: NdArray, tol: float) -> CsrMatrix {
     return CsrMatrix(r, c, vals, cidx, rptr)
 }
 
-## Solve a symmetric positive definite sparse linear system A * x = b into pre-allocated out [n] reusing a CgWorkspace.
-##
-## Validates CSR indices once upfront, runs 2-row unrolled SpMV with fused p^T A p accumulation,
-## and executes 8-wide <4 x double> SIMD FMA AXPY/dot updates with zero allocations per iteration.
-##
-## @param a Symmetric positive definite CsrMatrix of shape [n, n].
-## @param b Right-hand side vector NdArray of length n.
-## @param out Pre-allocated contiguous 1D solution vector NdArray of length n.
-## @param tol Residual L2 norm stopping tolerance.
-## @param maxIter Maximum number of Conjugate Gradient iterations.
-## @param ws Reusable CgWorkspace instance.
-func csrCgSolveInto(a: CsrMatrix, b: NdArray, out: NdArray, tol: float, maxIter: int, ws: CgWorkspace) {
-    n = a.rows
-    if a.cols != n { throw Error("csrCgSolveInto requires square CSR matrix") }
-    bb = b.asContiguous()
-    if bb.size != n || out.size != n { throw Error("csrCgSolveInto dimension mismatch") }
-    a.validateIndices()
-    ws.ensure(n)
-    px = out.data.cPtr()
-    pr = ws.r.cPtr()
-    pp = ws.p.cPtr()
-    pap = ws.ap.cPtr()
-    pb = bb.data.cPtr()
-    pv = a.values.cPtr()
-    pc = a.colIdx.cPtr()
-    prp = a.rowPtr.cPtr()
-    sparseZeroF64(px, n)
-    pr.copyFrom(pb, n * 8)
-    pp.copyFrom(pb, n * 8)
-    rsOld = bb.data.dot(bb.data)
-    tolSq = tol * tol
-    if rsOld <= tolSq { return }
-    for iter in range(maxIter) {
-        pAp0 = 0.0; pAp1 = 0.0
-        row = 0
-        st0 = prp.readI64(0)
-        while row + 1 < n {
-            en0 = prp.readI64((row + 1) * 8)
-            en1 = prp.readI64((row + 2) * 8)
-            acc0 = 0.0
-            k = st0
-            while k < en0 {
-                acc0 += pv.readF64(k * 8) * pp.readF64(pc.readI64(k * 8) * 8)
-                k += 1
-            }
-            acc1 = 0.0
-            k = en0
-            while k < en1 {
-                acc1 += pv.readF64(k * 8) * pp.readF64(pc.readI64(k * 8) * 8)
-                k += 1
-            }
-            st0 = en1
-            pap.writeF64(row * 8, acc0)
-            pap.writeF64((row + 1) * 8, acc1)
-            pAp0 += pp.readF64(row * 8) * acc0
-            pAp1 += pp.readF64((row + 1) * 8) * acc1
-            row += 2
-        }
-        while row < n {
-            en0 = prp.readI64((row + 1) * 8)
-            acc0 = 0.0
-            k = st0
-            while k < en0 {
-                acc0 += pv.readF64(k * 8) * pp.readF64(pc.readI64(k * 8) * 8)
-                k += 1
-            }
-            st0 = en0
-            pap.writeF64(row * 8, acc0)
-            pAp0 += pp.readF64(row * 8) * acc0
-            row += 1
-        }
-        pAp = pAp0 + pAp1
-        if abs(pAp) < 1e-30 { break }
-        alpha = rsOld / pAp
-        vAlpha = Simd.splat(alpha)
-        vNegAlpha = Simd.splat(-alpha)
-        vRs0 = Simd.splat(0.0); vRs1 = Simd.splat(0.0)
-        i = 0
-        while i + 7 < n {
-            vx0 = Simd.loadPtr(px, i); vp0 = Simd.loadPtr(pp, i)
-            vr0 = Simd.loadPtr(pr, i); vap0 = Simd.loadPtr(pap, i)
-            Simd.storePtr(px, i, vp0.fma(vAlpha, vx0))
-            nr0 = vap0.fma(vNegAlpha, vr0)
-            Simd.storePtr(pr, i, nr0)
-            vRs0 = nr0.fma(nr0, vRs0)
-
-            vx1 = Simd.loadPtr(px, i + 4); vp1 = Simd.loadPtr(pp, i + 4)
-            vr1 = Simd.loadPtr(pr, i + 4); vap1 = Simd.loadPtr(pap, i + 4)
-            Simd.storePtr(px, i + 4, vp1.fma(vAlpha, vx1))
-            nr1 = vap1.fma(vNegAlpha, vr1)
-            Simd.storePtr(pr, i + 4, nr1)
-            vRs1 = nr1.fma(nr1, vRs1)
-            i += 8
-        }
-        rsNew = (vRs0 + vRs1).sum()
-        while i < n {
-            off = i * 8
-            px.writeF64(off, px.readF64(off) + alpha * pp.readF64(off))
-            ri = pr.readF64(off) - alpha * pap.readF64(off)
-            pr.writeF64(off, ri)
-            rsNew += ri * ri
-            i += 1
-        }
-        if rsNew <= tolSq { break }
-        beta = rsNew / rsOld
-        vBeta = Simd.splat(beta)
-        i = 0
-        while i + 7 < n {
-            vr0 = Simd.loadPtr(pr, i); vp0 = Simd.loadPtr(pp, i)
-            Simd.storePtr(pp, i, vp0.fma(vBeta, vr0))
-            vr1 = Simd.loadPtr(pr, i + 4); vp1 = Simd.loadPtr(pp, i + 4)
-            Simd.storePtr(pp, i + 4, vp1.fma(vBeta, vr1))
-            i += 8
-        }
-        while i < n {
-            off = i * 8
-            pp.writeF64(off, pr.readF64(off) + beta * pp.readF64(off))
-            i += 1
-        }
-        rsOld = rsNew
-    }
-}
-
-## Solve a symmetric positive definite sparse linear system A * x = b via Conjugate Gradient.
-##
-## @param a Symmetric positive definite CsrMatrix of shape [n, n].
-## @param b Right-hand side vector NdArray of length n.
-## @param tol Residual L2 norm stopping tolerance.
-## @param maxIter Maximum number of Conjugate Gradient iterations.
-## @return Approximate solution vector x of shape [n].
-##
-## Example:
-##   spMat = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)
-##   rhs = ndOnes([4])
-##   x = csrCgSolve(spMat, rhs, 1e-10, 500)
-func csrCgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray {
-    n = a.rows
-    out = NdArray([n], listFill(n, 0.0))
-    ws = CgWorkspace(n)
-    csrCgSolveInto(a, b, out, tol, maxIter, ws)
-    return out
-}
 
 ## Convert this dense 2D NdArray into a Compressed Sparse Row matrix, dropping entries with |v| <= tol.
 ##
@@ -397,13 +254,6 @@ func NdArray.toCsr(tol: float = 1e-12) -> CsrMatrix => csrFromDense(this, tol)
 ## @return Product vector NdArray.
 func CsrMatrix.matvec(x: NdArray) -> NdArray => this.spmv(x)
 
-## Fluent Conjugate Gradient solver calling csrCgSolve(this, b, tol, maxIter).
-##
-## @param b Right-hand side vector NdArray.
-## @param tol Residual tolerance (default 1e-10).
-## @param maxIter Maximum CG iterations (default 500).
-## @return Solution vector NdArray.
-func CsrMatrix.solveCg(b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray => csrCgSolve(this, b, tol, maxIter)
 
 ## Coordinate list (COO) sparse matrix storing (row, col, value) triplets for fast incremental assembly.
 class CooMatrix {
@@ -602,101 +452,220 @@ func CsrMatrix.toCoo() -> CooMatrix {
     return CooMatrix(this.rows, this.cols, ridx, this.colIdx.clone(), this.values.clone())
 }
 
-## Solve a symmetric positive definite sparse system A * x = b via Jacobi-Preconditioned Conjugate Gradient.
-##
-## Uses the diagonal preconditioner M = diag(A) to reduce the effective condition number on
-## heterogeneous or anisotropic SPD systems while keeping O(nnz) cost per iteration.
-##
-## @param a Symmetric positive definite CsrMatrix of shape [n, n].
-## @param b Right-hand side vector NdArray of length n.
-## @param tol Residual L2 norm stopping tolerance.
-## @param maxIter Maximum number of PCG iterations.
-## @return Approximate solution vector x of shape [n].
-##
-## Example:
-##   sp = csrFromDense(ndDiag([10.0, 20.0, 30.0, 40.0]), 1e-12)
-##   x = csrPcgSolve(sp, ndOnes([4]), 1e-10, 200)
-func csrPcgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray {
-    n = a.rows
-    bb = b.asContiguous()
-    bd = bb.data
-    vals = a.values
-    cols = a.colIdx
-    rptr = a.rowPtr
-    # Build inverse diagonal preconditioner M^-1
-    invDiag = listFill(n, 1.0)
-    for row in range(n) {
-        for k in range(rptr[row], rptr[row + 1]) {
-            if cols[k] == row && abs(vals[k]) > 1e-15 {
-                invDiag[row] = 1.0 / vals[k]
-                break
-            }
-        }
-    }
-    x = listFill(n, 0.0)
-    r = listFill(n, 0.0)
-    z = listFill(n, 0.0)
-    p = listFill(n, 0.0)
-    ap = listFill(n, 0.0)
-    rNormSq = 0.0
-    rzOld = 0.0
-    for i in range(n) {
-        ri = bd[i]
-        zi = invDiag[i] * ri
-        r[i] = ri
-        z[i] = zi
-        p[i] = zi
-        rNormSq += ri * ri
-        rzOld += ri * zi
-    }
-    tolSq = tol * tol
-    if rNormSq <= tolSq { return NdArray([n], x) }
-    for iter in range(maxIter) {
-        pAp = 0.0
-        for row in range(n) {
-            st = rptr[row]
-            en = rptr[row + 1]
-            acc = 0.0
-            for k in range(st, en) {
-                acc += vals[k] * p[cols[k]]
-            }
-            ap[row] = acc
-            pAp += p[row] * acc
-        }
-        if abs(pAp) < 1e-30 { break }
-        alpha = rzOld / pAp
-        rNormSq = 0.0
-        rzNew = 0.0
-        for i in range(n) {
-            x[i] += alpha * p[i]
-            ri = r[i] - alpha * ap[i]
-            zi = invDiag[i] * ri
-            r[i] = ri
-            z[i] = zi
-            rNormSq += ri * ri
-            rzNew += ri * zi
-        }
-        if rNormSq <= tolSq { break }
-        if abs(rzOld) < 1e-30 { break }
-        beta = rzNew / rzOld
-        for i in range(n) {
-            p[i] = z[i] + beta * p[i]
-        }
-        rzOld = rzNew
-    }
-    return NdArray([n], x)
-}
-
-## Fluent Jacobi-Preconditioned Conjugate Gradient solver calling csrPcgSolve(this, b, tol, maxIter).
-##
-## @param b Right-hand side vector NdArray.
-## @param tol Residual tolerance (default 1e-10).
-## @param maxIter Maximum PCG iterations (default 500).
-## @return Solution vector NdArray.
-func CsrMatrix.solvePcg(b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray => csrPcgSolve(this, b, tol, maxIter)
 
 ## Convert this dense 2D NdArray into a Coordinate list (COO) sparse matrix, dropping entries with |v| <= tol.
 ##
 ## @param tol Zero-drop threshold (default 1e-12).
 ## @return CooMatrix representation.
 func NdArray.toCoo(tol: float = 1e-12) -> CooMatrix => cooFromDense(this, tol)
+
+
+## Compressed Sparse Column (CSC) matrix storing column pointers, row indices, and nonzero values.
+class CscMatrix {
+    rows: int
+    cols: int
+    values: List<float>
+    rowIdx: List<int>
+    colPtr: List<int>
+
+    ## Construct a CSC sparse matrix from explicit dimensions and raw index arrays.
+    ##
+    ## @param rows Number of matrix rows.
+    ## @param cols Number of matrix columns.
+    ## @param values Nonzero entry values in column-major order.
+    ## @param rowIdx Row index for each stored entry.
+    ## @param colPtr Column offset pointers of length cols + 1.
+    func init(rows: int, cols: int, values: List<float>, rowIdx: List<int>, colPtr: List<int>) {
+        if len(colPtr) != cols + 1 { throw Error("invalid CSC colPtr length") }
+        if len(values) != len(rowIdx) { throw Error("CSC values/rowIdx length mismatch") }
+        this.rows = rows
+        this.cols = cols
+        this.values = values
+        this.rowIdx = rowIdx
+        this.colPtr = colPtr
+    }
+
+    ## Return the number of stored nonzero entries.
+    ##
+    ## @return Stored nonzero count.
+    func nnz() -> int {
+        return len(this.values)
+    }
+
+    ## Compute the sparse matrix-vector product y = A * x in O(nnz) time.
+    ##
+    ## @param x Input 1D vector NdArray of length cols.
+    ## @return Product 1D NdArray of length rows.
+    func spmv(x: NdArray) -> NdArray {
+        xv = x.asContiguous()
+        if xv.size != this.cols { throw Error("CSC spmv dimension mismatch") }
+        out = listFill(this.rows, 0.0)
+        for c in range(this.cols) {
+            xc = xv.data[c]
+            if xc == 0.0 { continue }
+            for k in range(this.colPtr[c], this.colPtr[c + 1]) {
+                out[this.rowIdx[k]] += this.values[k] * xc
+            }
+        }
+        return NdArray([this.rows], out)
+    }
+
+    ## Materialize this CSC matrix as a dense 2D NdArray.
+    ##
+    ## @return Dense NdArray of shape [rows, cols].
+    func toDense() -> NdArray {
+        out = listFill(this.rows * this.cols, 0.0)
+        for c in range(this.cols) {
+            for k in range(this.colPtr[c], this.colPtr[c + 1]) {
+                out[this.rowIdx[k] * this.cols + c] += this.values[k]
+            }
+        }
+        return NdArray([this.rows, this.cols], out)
+    }
+
+    ## Convert this CSC matrix into CSR format in O(nnz + rows + cols) time.
+    ##
+    ## @return Equivalent CsrMatrix with sorted column indices per row.
+    func toCsr() -> CsrMatrix {
+        n = len(this.values)
+        rptr = listFill(this.rows + 1, 0)
+        for k in range(n) { rptr[this.rowIdx[k] + 1] += 1 }
+        for r in range(this.rows) { rptr[r + 1] += rptr[r] }
+        cidx = listFill(n, 0)
+        vals = listFill(n, 0.0)
+        cursor = rptr.clone()
+        for c in range(this.cols) {
+            for k in range(this.colPtr[c], this.colPtr[c + 1]) {
+                r = this.rowIdx[k]
+                pos = cursor[r]
+                cidx[pos] = c
+                vals[pos] = this.values[k]
+                cursor[r] = pos + 1
+            }
+        }
+        return CsrMatrix(this.rows, this.cols, vals, cidx, rptr)
+    }
+
+    ## Convert this CSC matrix into coordinate list (COO) format.
+    ##
+    ## @return Equivalent CooMatrix.
+    func toCoo() -> CooMatrix {
+        n = len(this.values)
+        cidx = listFill(n, 0)
+        for c in range(this.cols) {
+            for k in range(this.colPtr[c], this.colPtr[c + 1]) { cidx[k] = c }
+        }
+        return CooMatrix(this.rows, this.cols, this.rowIdx.clone(), cidx, this.values.clone())
+    }
+}
+
+## Convert this CsrMatrix into Compressed Sparse Column (CSC) format in O(nnz + rows + cols) time.
+##
+## @return Equivalent CscMatrix with sorted row indices per column.
+func CsrMatrix.toCsc() -> CscMatrix {
+    n = len(this.values)
+    cptr = listFill(this.cols + 1, 0)
+    for k in range(n) { cptr[this.colIdx[k] + 1] += 1 }
+    for c in range(this.cols) { cptr[c + 1] += cptr[c] }
+    ridx = listFill(n, 0)
+    vals = listFill(n, 0.0)
+    cursor = cptr.clone()
+    for r in range(this.rows) {
+        for k in range(this.rowPtr[r], this.rowPtr[r + 1]) {
+            c = this.colIdx[k]
+            pos = cursor[c]
+            ridx[pos] = r
+            vals[pos] = this.values[k]
+            cursor[c] = pos + 1
+        }
+    }
+    return CscMatrix(this.rows, this.cols, vals, ridx, cptr)
+}
+
+## Convert this CooMatrix into Compressed Sparse Column (CSC) format (summing duplicate entries).
+##
+## @return Equivalent CscMatrix.
+func CooMatrix.toCsc() -> CscMatrix {
+    return this.toCsr().toCsc()
+}
+
+## Convert a dense 2D NdArray into a Compressed Sparse Column (CSC) matrix, dropping entries with |v| <= tol.
+##
+## @param a Dense 2D NdArray.
+## @param tol Zero-drop threshold (default 1e-12).
+## @return CscMatrix representation.
+func cscFromDense(a: NdArray, tol: float = 1e-12) -> CscMatrix {
+    return csrFromDense(a, tol).toCsc()
+}
+
+## Convert this dense 2D NdArray into a Compressed Sparse Column (CSC) matrix.
+##
+## @param tol Zero-drop threshold (default 1e-12).
+## @return CscMatrix representation.
+func NdArray.toCsc(tol: float = 1e-12) -> CscMatrix => cscFromDense(this, tol)
+
+## Multiply two CSR sparse matrices C = A * B via Gustavson sparse-sparse accumulator (SpGEMM).
+##
+## Runs in O(flops + nnz(C) log deg) time without materializing dense intermediate arrays and drops entries with |v| <= tol.
+##
+## @param a Left CsrMatrix of shape [m, k].
+## @param b Right CsrMatrix of shape [k, n].
+## @param tol Optional drop tolerance for near-zero cancellation results (default 1e-15).
+## @return Product CsrMatrix of shape [m, n] with sorted column indices per row.
+func csrMatmul(a: CsrMatrix, b: CsrMatrix, tol: float = 1e-15) -> CsrMatrix {
+    if a.cols != b.rows {
+        throw Error("csrMatmul dimension mismatch: A=[" + str(a.rows) + ", " + str(a.cols) + "] vs B=[" + str(b.rows) + ", " + str(b.cols) + "]")
+    }
+    m = a.rows; n = b.cols
+    marker = listFill(n, -1)
+    acc = listFill(n, 0.0)
+    rowCols = List<int>()
+    cRowPtr = listFill(m + 1, 0)
+    cCols = List<int>()
+    cVals = List<float>()
+    for i in range(m) {
+        rowCols = List<int>()
+        for ka in range(a.rowPtr[i], a.rowPtr[i + 1]) {
+            j = a.colIdx[ka]
+            aij = a.values[ka]
+            if aij == 0.0 { continue }
+            for kb in range(b.rowPtr[j], b.rowPtr[j + 1]) {
+                col = b.colIdx[kb]
+                if marker[col] != i {
+                    marker[col] = i
+                    acc[col] = aij * b.values[kb]
+                    rowCols.push(col)
+                } else {
+                    acc[col] += aij * b.values[kb]
+                }
+            }
+        }
+        # Insertion-sort active column indices for canonical sorted CSR row
+        rcLen = len(rowCols)
+        for p in range(1, rcLen) {
+            key = rowCols[p]
+            q = p - 1
+            while q >= 0 && rowCols[q] > key {
+                rowCols[q + 1] = rowCols[q]
+                q -= 1
+            }
+            rowCols[q + 1] = key
+        }
+        for p in range(rcLen) {
+            col = rowCols[p]
+            v = acc[col]
+            if abs(v) > tol {
+                cCols.push(col)
+                cVals.push(v)
+            }
+        }
+        cRowPtr[i + 1] = len(cCols)
+    }
+    return CsrMatrix(m, n, cVals, cCols, cRowPtr)
+}
+
+## Fluent sparse-sparse matrix multiplication calling csrMatmul(this, other).
+##
+## @param other Right CsrMatrix operand.
+## @return Product CsrMatrix.
+func CsrMatrix.matmul(other: CsrMatrix) -> CsrMatrix => csrMatmul(this, other)

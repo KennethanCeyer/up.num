@@ -1,21 +1,21 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 836 exported symbols across 14 modules.
+Complete API reference for `up.num` covering 943 exported symbols across 14 modules.
 
 ## Modules
 
 | Module | Source | Symbols | Description |
 | --- | --- | ---: | --- |
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
-| [NdArray and Shape Ops](#ndarray) | `src/ndarray.up` | 101 | Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking. |
-| [Elementwise Ops and Statistics](#ops) | `src/ops.up` | 166 | Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms. |
+| [NdArray, Zero-Copy Views, and Shape Ops](#ndarray) | `src/ndarray.up` | 117 | Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and shape manipulation. |
+| [Elementwise Ops, Reductions, and Einsum](#ops) | `src/ops.up` | 176 | General N-D strided broadcasting arithmetic, transcendental ufuncs, comparisons, axis reductions, sorting/sets/histograms, and N-D einsum contraction engine with greedy path planning. |
 | [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 61 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
-| [Linear Algebra](#linalg) | `src/linalg.up` | 101 | Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers. |
-| [FFT and Spectral Analysis](#fft) | `src/fft.up` | 81 | Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution. |
+| [Linear Algebra](#linalg) | `src/linalg.up` | 121 | BLIS 4x8 SIMD GEMM, LU, Cholesky, Householder QR, symmetric Eigh, Gram/One-Sided Jacobi SVD, Real Schur & Complex Eig, pinv, lstsq, and Pade [13/13] matrix exponential. |
+| [FFT, Bluestein, DCT/DST, and Spectral Analysis](#fft) | `src/fft.up` | 90 | Radix-2/4 Cooley-Tukey FFT, Bluestein O(n log n) arbitrary/prime-length FFT, 2D/N-D FFT, DCT/DST Type-II/III, FFTW3 plans, Welch PSD, and 1D convolution. |
 | [Random Number Generation](#random) | `src/random.up` | 43 | Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
-| [Probability Distributions and Statistical Tests](#stats) | `src/stats.up` | 24 | Special functions (lgamma, gammainc, betainc), Normal/Exponential/Student-t/Chi-squared PDF/CDF/PPF, moments, and hypothesis tests (t-tests, chi-squared, Spearman). |
-| [Calculus, Optimization, and ODE Solvers](#calculus) | `src/calculus.up` | 35 | Polynomial fitting, discrete gradients, Jacobian, adaptive Simpson quadrature, coupled RK4 and adaptive Dormand-Prince RK4(5) ODE solvers, root finding, and Brent/BFGS/CG/Nelder-Mead optimization. |
-| [Sparse Matrices](#sparse) | `src/sparse.up` | 33 | Coordinate (COO) and Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, Conjugate Gradient, and Jacobi-Preconditioned CG solvers. |
+| [Probability Distributions and Statistical Tests](#stats) | `src/stats.up` | 42 | Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and confidence intervals. |
+| [Calculus, Optimization, and ODE Solvers](#calculus) | `src/calculus.up` | 42 | Polynomials, gradients, Jacobian, adaptive Simpson quadrature, cubic splines, root finding, Nelder-Mead/Brent/BFGS/CG/L-BFGS/Levenberg-Marquardt optimization, RK4/RK45, and stiff Implicit Euler/BDF ODE solvers. |
+| [Sparse Matrices and Krylov Solvers](#sparse) | `src/sparse.up` | 60 | CSR, CSC, and COO formats with lossless conversions, Gustavson SpGEMM, CG/Jacobi-PCG/IC(0)-PCG, and non-symmetric BiCGSTAB/GMRES with ILU(0) preconditioning. |
 | [NumPy and CSV I/O](#io) | `src/io.up` | 23 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
 | [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 59 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
 | [Reactive Numeric Streams](#stream) | `src/stream.up` | 37 | Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts. |
@@ -41,9 +41,9 @@ ver = upNumVersion()
 ```
 
 <a id="ndarray"></a>
-## NdArray and Shape Ops
+## NdArray, Zero-Copy Views, and Shape Ops
 
-Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking.
+Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and shape manipulation.
 
 ### `ndComputeStrides`
 
@@ -451,6 +451,96 @@ Alias for toString() returning the pretty-printed NdArray summary.
 
 Returns: Formatted string representation.
 
+### `NdArray.item`
+
+```up
+func NdArray.item() -> float
+```
+
+Return the scalar float64 value from a 0D or single-element NdArray.
+
+Returns: Scalar float64 element.
+
+### `NdArray.sharesMemory`
+
+```up
+func NdArray.sharesMemory(other: NdArray) -> bool
+```
+
+Return true when this array shares the same backing data buffer pointer as other.
+
+Parameters:
+- `other`: Another NdArray to compare memory backing against.
+
+Returns: True if both arrays reference the same underlying data buffer.
+
+### `NdArray.viewSliceAxis`
+
+```up
+func NdArray.viewSliceAxis(axis: int, start: int, stop: int, step: int = 1) -> NdArray
+```
+
+Return a zero-copy strided view slicing a single axis with start, stop, and nonzero step (supports negative steps).
+
+Parameters:
+- `axis`: Target axis (supports negative indexing).
+- `start`: Inclusive start index (use -2147483648 for default start).
+- `stop`: Exclusive stop index (use -2147483648 for default stop).
+- `step`: Nonzero stride step (default 1; negative reverses the axis without copying).
+
+Returns: Zero-copy strided NdArray view sharing backing memory.
+
+### `NdArray.viewSliceND`
+
+```up
+func NdArray.viewSliceND(starts: List<int>, stops: List<int>, steps: List<int>) -> NdArray
+```
+
+Return a zero-copy strided view slicing all dimensions simultaneously.
+
+Parameters:
+- `starts`: Per-axis inclusive start indices.
+- `stops`: Per-axis exclusive stop indices.
+- `steps`: Per-axis nonzero stride steps.
+
+Returns: Zero-copy strided NdArray view.
+
+### `NdArray.viewPermute`
+
+```up
+func NdArray.viewPermute(axes: List<int>) -> NdArray
+```
+
+Return a zero-copy strided view with axes reordered according to axes permutation.
+
+Parameters:
+- `axes`: Axis permutation of length ndim().
+
+Returns: Zero-copy permuted NdArray view sharing backing memory.
+
+### `NdArray.viewTranspose`
+
+```up
+func NdArray.viewTranspose() -> NdArray
+```
+
+Return a zero-copy strided view with all axes reversed (2D transpose without copying).
+
+Returns: Zero-copy transposed NdArray view.
+
+### `NdArray.viewBroadcastTo`
+
+```up
+func NdArray.viewBroadcastTo(targetShape: List<int>) -> NdArray
+```
+
+Return a zero-copy O(1) broadcast view to targetShape using stride-0 along expanded axes.
+
+Parameters:
+- `targetShape`: Destination shape compatible with this.shape under NumPy rules.
+
+Returns: Zero-copy broadcast NdArray view sharing backing memory.
+
 ### `ndZeros`
 
 ```up
@@ -467,6 +557,32 @@ Returns: Zero-initialized NdArray.
 ```up
 z = ndZeros([3, 4])
 ```
+
+### `ndEye`
+
+```up
+func ndEye(n: int) -> NdArray
+```
+
+Create an n x n identity matrix with 1.0 on the main diagonal and 0.0 elsewhere.
+
+Parameters:
+- `n`: Matrix dimension.
+
+Returns: 2D identity NdArray of shape [n, n].
+
+### `ndScalar`
+
+```up
+func ndScalar(val: float) -> NdArray
+```
+
+Create a 0-dimensional scalar NdArray containing a single float64 value.
+
+Parameters:
+- `val`: Scalar float64 value.
+
+Returns: 0D NdArray with shape [] and size 1.
 
 ### `ndOnes`
 
@@ -545,19 +661,6 @@ Parameters:
 
 Returns: 1D NdArray of length n.
 
-### `ndEye`
-
-```up
-func ndEye(n: int) -> NdArray
-```
-
-Create an n x n identity matrix with 1.0 on the main diagonal and 0.0 elsewhere.
-
-Parameters:
-- `n`: Matrix dimension.
-
-Returns: 2D identity NdArray of shape [n, n].
-
 ### `ndDiag`
 
 ```up
@@ -611,175 +714,6 @@ Parameters:
 - `rows`: Nested list where every inner list has identical length.
 
 Returns: 2D NdArray of shape [len(rows), len(rows[0])].
-
-### `ndBroadcastTo`
-
-```up
-func ndBroadcastTo(a: NdArray, targetShape: List<int>) -> NdArray
-```
-
-Broadcast an NdArray to targetShape following NumPy trailing-dimension rules.
-
-Parameters:
-- `a`: Source NdArray.
-- `targetShape`: Destination shape compatible with a.shape.
-
-Returns: Contiguous NdArray of shape targetShape.
-
-### `ndConcat`
-
-```up
-func ndConcat(arrays: List<NdArray>, axis: int) -> NdArray
-```
-
-Concatenate a list of NdArrays along an existing axis.
-
-Parameters:
-- `arrays`: Non-empty list of NdArrays matching in all dimensions except axis.
-- `axis`: Concatenation axis (supports negative indexing).
-
-Returns: Concatenated NdArray.
-
-### `ndStack`
-
-```up
-func ndStack(arrays: List<NdArray>) -> NdArray
-```
-
-Stack a list of equal-shape NdArrays along a new leading axis 0.
-
-Parameters:
-- `arrays`: Non-empty list of equal-shape NdArrays.
-
-Returns: Stacked NdArray with rank + 1.
-
-### `ndVstack`
-
-```up
-func ndVstack(a: NdArray, b: NdArray) -> NdArray
-```
-
-Vertically stack 2 arrays along axis 0.
-
-Parameters:
-- `a`: Top array.
-- `b`: Bottom array.
-
-Returns: Concatenated NdArray along axis 0.
-
-### `ndHstack`
-
-```up
-func ndHstack(a: NdArray, b: NdArray) -> NdArray
-```
-
-Horizontally stack 2 arrays (axis 0 for 1D vectors, axis 1 for 2D+ arrays).
-
-Parameters:
-- `a`: Left array.
-- `b`: Right array.
-
-Returns: Horizontally concatenated NdArray.
-
-### `ndTake`
-
-```up
-func ndTake(a: NdArray, indices: List<int>) -> NdArray
-```
-
-Gather elements from a flattened array by integer index list (supporting negative indices).
-
-Parameters:
-- `a`: Source NdArray.
-- `indices`: Flat element positions to gather.
-
-Returns: 1D NdArray of gathered values.
-
-### `ndTile`
-
-```up
-func ndTile(a: NdArray, reps: int) -> NdArray
-```
-
-Repeat an array reps times along axis 0.
-
-Parameters:
-- `a`: Source NdArray.
-- `reps`: Number of repetitions.
-
-Returns: Tiled NdArray with shape[0] multiplied by reps.
-
-### `ndPad1D`
-
-```up
-func ndPad1D(a: NdArray, padBefore: int, padAfter: int, val: float) -> NdArray
-```
-
-Pad a 1D flattened array with a constant value before and after its elements.
-
-Parameters:
-- `a`: Input NdArray (flattened).
-- `padBefore`: Number of leading pad elements.
-- `padAfter`: Number of trailing pad elements.
-- `val`: Constant padding value.
-
-Returns: Padded 1D NdArray.
-
-### `ndWhere`
-
-```up
-func ndWhere(cond: NdArray, a: NdArray, b: NdArray) -> NdArray
-```
-
-Elementwise conditional selection returning a where cond != 0.0 and b otherwise, with broadcasting.
-
-Parameters:
-- `cond`: Condition mask NdArray (nonzero is true).
-- `a`: Values selected where cond != 0.0.
-- `b`: Values selected where cond == 0.0.
-
-Returns: Broadcasted NdArray containing selected values.
-
-### `ndPad2D`
-
-```up
-func ndPad2D(a: NdArray, padTop: int, padBottom: int, padLeft: int, padRight: int, val: float) -> NdArray
-```
-
-Pad a 2D matrix with a constant value along top, bottom, left, and right borders.
-
-Parameters:
-- `a`: Input 2D NdArray of shape [rows, cols].
-- `padTop`: Number of rows added above.
-- `padBottom`: Number of rows added below.
-- `padLeft`: Number of columns added on the left.
-- `padRight`: Number of columns added on the right.
-- `val`: Constant fill value for padded cells.
-
-Returns: Padded 2D NdArray of shape [rows + padTop + padBottom, cols + padLeft + padRight].
-
-```up
-padded = ndPad2D(ndOnes([2, 2]), 1, 1, 1, 1, 0.0)
-```
-
-### `ndMaskSelect`
-
-```up
-func ndMaskSelect(a: NdArray, mask: NdArray) -> NdArray
-```
-
-Extract elements from a where the corresponding mask entry is nonzero, returning a 1D NdArray.
-
-Parameters:
-- `a`: Source NdArray.
-- `mask`: Boolean mask NdArray (same total size as a; nonzero selects the element).
-
-Returns: 1D NdArray containing the selected elements in row-major order.
-
-```up
-x = ndVec([-2.0, 4.5, 0.0, 9.1])
-positives = ndMaskSelect(x, ndGt(x, ndFull(x.shape, 0.0)))
-```
 
 ### `[float].toNdArray`
 
@@ -1021,6 +955,175 @@ Parameters:
 
 Returns: Upper-triangular 2D NdArray.
 
+### `ndBroadcastTo`
+
+```up
+func ndBroadcastTo(a: NdArray, targetShape: List<int>) -> NdArray
+```
+
+Broadcast an NdArray to targetShape following NumPy trailing-dimension rules.
+
+Parameters:
+- `a`: Source NdArray.
+- `targetShape`: Destination shape compatible with a.shape.
+
+Returns: Contiguous NdArray of shape targetShape.
+
+### `ndConcat`
+
+```up
+func ndConcat(arrays: List<NdArray>, axis: int) -> NdArray
+```
+
+Concatenate a list of NdArrays along an existing axis.
+
+Parameters:
+- `arrays`: Non-empty list of NdArrays matching in all dimensions except axis.
+- `axis`: Concatenation axis (supports negative indexing).
+
+Returns: Concatenated NdArray.
+
+### `ndStack`
+
+```up
+func ndStack(arrays: List<NdArray>) -> NdArray
+```
+
+Stack a list of equal-shape NdArrays along a new leading axis 0.
+
+Parameters:
+- `arrays`: Non-empty list of equal-shape NdArrays.
+
+Returns: Stacked NdArray with rank + 1.
+
+### `ndVstack`
+
+```up
+func ndVstack(a: NdArray, b: NdArray) -> NdArray
+```
+
+Vertically stack 2 arrays along axis 0.
+
+Parameters:
+- `a`: Top array.
+- `b`: Bottom array.
+
+Returns: Concatenated NdArray along axis 0.
+
+### `ndHstack`
+
+```up
+func ndHstack(a: NdArray, b: NdArray) -> NdArray
+```
+
+Horizontally stack 2 arrays (axis 0 for 1D vectors, axis 1 for 2D+ arrays).
+
+Parameters:
+- `a`: Left array.
+- `b`: Right array.
+
+Returns: Horizontally concatenated NdArray.
+
+### `ndTake`
+
+```up
+func ndTake(a: NdArray, indices: List<int>) -> NdArray
+```
+
+Gather elements from a flattened array by integer index list (supporting negative indices).
+
+Parameters:
+- `a`: Source NdArray.
+- `indices`: Flat element positions to gather.
+
+Returns: 1D NdArray of gathered values.
+
+### `ndTile`
+
+```up
+func ndTile(a: NdArray, reps: int) -> NdArray
+```
+
+Repeat an array reps times along axis 0.
+
+Parameters:
+- `a`: Source NdArray.
+- `reps`: Number of repetitions.
+
+Returns: Tiled NdArray with shape[0] multiplied by reps.
+
+### `ndPad1D`
+
+```up
+func ndPad1D(a: NdArray, padBefore: int, padAfter: int, val: float) -> NdArray
+```
+
+Pad a 1D flattened array with a constant value before and after its elements.
+
+Parameters:
+- `a`: Input NdArray (flattened).
+- `padBefore`: Number of leading pad elements.
+- `padAfter`: Number of trailing pad elements.
+- `val`: Constant padding value.
+
+Returns: Padded 1D NdArray.
+
+### `ndWhere`
+
+```up
+func ndWhere(cond: NdArray, a: NdArray, b: NdArray) -> NdArray
+```
+
+Elementwise conditional selection returning a where cond != 0.0 and b otherwise, with broadcasting.
+
+Parameters:
+- `cond`: Condition mask NdArray (nonzero is true).
+- `a`: Values selected where cond != 0.0.
+- `b`: Values selected where cond == 0.0.
+
+Returns: Broadcasted NdArray containing selected values.
+
+### `ndPad2D`
+
+```up
+func ndPad2D(a: NdArray, padTop: int, padBottom: int, padLeft: int, padRight: int, val: float) -> NdArray
+```
+
+Pad a 2D matrix with a constant value along top, bottom, left, and right borders.
+
+Parameters:
+- `a`: Input 2D NdArray of shape [rows, cols].
+- `padTop`: Number of rows added above.
+- `padBottom`: Number of rows added below.
+- `padLeft`: Number of columns added on the left.
+- `padRight`: Number of columns added on the right.
+- `val`: Constant fill value for padded cells.
+
+Returns: Padded 2D NdArray of shape [rows + padTop + padBottom, cols + padLeft + padRight].
+
+```up
+padded = ndPad2D(ndOnes([2, 2]), 1, 1, 1, 1, 0.0)
+```
+
+### `ndMaskSelect`
+
+```up
+func ndMaskSelect(a: NdArray, mask: NdArray) -> NdArray
+```
+
+Extract elements from a where the corresponding mask entry is nonzero, returning a 1D NdArray.
+
+Parameters:
+- `a`: Source NdArray.
+- `mask`: Boolean mask NdArray (same total size as a; nonzero selects the element).
+
+Returns: 1D NdArray containing the selected elements in row-major order.
+
+```up
+x = ndVec([-2.0, 4.5, 0.0, 9.1])
+positives = ndMaskSelect(x, ndGt(x, ndFull(x.shape, 0.0)))
+```
+
 ### `NdArray.sliceAxis`
 
 ```up
@@ -1082,14 +1185,14 @@ Returns: Permuted NdArray.
 ### `NdArray.moveaxis`
 
 ```up
-func NdArray.moveaxis(src: int, dst: int) -> NdArray
+func NdArray.moveaxis(srcAxis: int, dstAxis: int) -> NdArray
 ```
 
 Move an axis of an NdArray to a new position while keeping other axes in order.
 
 Parameters:
-- `src`: Source axis index.
-- `dst`: Destination axis index.
+- `srcAxis`: Source axis index.
+- `dstAxis`: Destination axis index.
 
 Returns: Permuted NdArray.
 
@@ -1405,10 +1508,125 @@ Parameters:
 
 Returns: NdArray of selected values.
 
-<a id="ops"></a>
-## Elementwise Ops and Statistics
+### `ndParseSliceInt`
 
-Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms.
+```up
+func ndParseSliceInt(s: str, fullSpec: str) -> int
+```
+
+Parse a single integer token from a slice expression component.
+
+Parameters:
+- `s`: Trimmed numeric token string.
+- `fullSpec`: Full slice specification string for diagnostics.
+
+Returns: Parsed integer value.
+
+### `ndBroadcastView`
+
+```up
+func ndBroadcastView(a: NdArray, targetShape: List<int>) -> NdArray
+```
+
+Return a zero-copy O(1) broadcast view of an NdArray to targetShape via stride-0 expansion.
+
+Parameters:
+- `a`: Source NdArray.
+- `targetShape`: Destination shape compatible with a.shape.
+
+Returns: Zero-copy broadcast NdArray view.
+
+### `NdArray.sliceSpec`
+
+```up
+func NdArray.sliceSpec(spec: str) -> NdArray
+```
+
+Slice an NdArray using a NumPy-style string specification returning a zero-copy strided view. Supports full axes (":"), start:stop:step ranges, negative steps ("::-1"), single integer indices (dropping that axis), Ellipsis ("..."), and "newaxis"/"None" (inserting a length-1 axis).
+
+Parameters:
+- `spec`: Comma-separated slice expression (for example "..., ::-1, 1:4:2").
+
+Returns: Zero-copy strided NdArray view sharing backing memory.
+
+```up
+v = ndArange(0.0, 12.0, 1.0).reshape([3, 4]).sliceSpec("::-1, 1:3")
+```
+
+### `NdArray.fancyIndex`
+
+```up
+func NdArray.fancyIndex(axis: int, indices: List<int>) -> NdArray
+```
+
+Gather elements along a specified axis using an integer index list (NumPy fancy indexing).
+
+Parameters:
+- `axis`: Target axis (supports negative indexing).
+- `indices`: List of integer indices along axis (supports negative indices).
+
+Returns: Contiguous NdArray with axis replaced by len(indices).
+
+### `ndFancyIndex2D`
+
+```up
+func ndFancyIndex2D(a: NdArray, rows: List<int>, cols: List<int>) -> NdArray
+```
+
+Extract elements from a 2D NdArray at paired (rows[k], cols[k]) coordinates (NumPy A[rows, cols]).
+
+Parameters:
+- `a`: Source 2D NdArray.
+- `rows`: Row index list.
+- `cols`: Column index list of the same length as rows.
+
+Returns: 1D NdArray of gathered values.
+
+### `NdArray.maskGet`
+
+```up
+func NdArray.maskGet(mask: NdArray) -> NdArray
+```
+
+Return a 1D NdArray of elements selected where boolean mask is nonzero (strict N-D shape match).
+
+Parameters:
+- `mask`: NdArray with identical shape to this array (nonzero entries select elements).
+
+Returns: 1D NdArray containing the selected elements in row-major order.
+
+### `NdArray.maskSet`
+
+```up
+func NdArray.maskSet(mask: NdArray, values: NdArray) -> NdArray
+```
+
+Return a copy of this array with masked positions replaced by values from a 1D replacement array.
+
+Parameters:
+- `mask`: Boolean mask NdArray with the same shape as this array.
+- `values`: Replacement values (length must equal number of nonzero entries in mask, or 1).
+
+Returns: Updated contiguous NdArray.
+
+### `NdArray.maskFill`
+
+```up
+func NdArray.maskFill(mask: NdArray, value: float) -> NdArray
+```
+
+Return a copy of this array with masked positions filled with a scalar constant.
+
+Parameters:
+- `mask`: Boolean mask NdArray with the same shape as this array.
+- `value`: Scalar replacement value.
+
+Returns: Updated contiguous NdArray.
+
+<a id="ops"></a>
+## Elementwise Ops, Reductions, and Einsum
+
+General N-D strided broadcasting arithmetic, transcendental ufuncs, comparisons, axis reductions, sorting/sets/histograms, and N-D einsum contraction engine with greedy path planning.
 
 ### `ndRowBroadcastPair`
 
@@ -1426,13 +1644,28 @@ Parameters:
 
 Returns: Result NdArray of shape [m, n].
 
+### `ndStridedBroadcastPair`
+
+```up
+func ndStridedBroadcastPair(a: NdArray, b: NdArray, op: int) -> NdArray
+```
+
+Evaluate a binary arithmetic operation over arbitrary N-D broadcasted strided views without materializing intermediate copies. Uses zero-copy stride-0 broadcast views and tight inner-axis loops for 0D, 1D, 2D, 3D, and higher-rank tensors.
+
+Parameters:
+- `a`: Left operand NdArray.
+- `b`: Right operand NdArray.
+- `op`: Operation code: 0 add, 1 sub, 2 mul, 3 div, 4 pow.
+
+Returns: Result NdArray with broadcasted shape.
+
 ### `ndFastPair`
 
 ```up
 func ndFastPair(a: NdArray, b: NdArray, op: int) -> NdArray
 ```
 
-Dispatch a binary arithmetic operation across matching contiguous or broadcasted NdArrays.
+Dispatch a binary elementwise arithmetic op using contiguous SIMD, 2D row broadcast, or zero-copy N-D strided broadcast.
 
 Parameters:
 - `a`: Left operand NdArray.
@@ -2223,6 +2456,251 @@ Parameters:
 
 Returns: Scalar L2 norm.
 
+### `ndSumAxisKeepdims`
+
+```up
+func ndSumAxisKeepdims(a: NdArray, axis: int = -1, keepdims: bool = false) -> NdArray
+```
+
+Sum along an axis with optional keepdims retention.
+
+Parameters:
+- `a`: Input NdArray.
+- `axis`: Reduction axis (supports negative indexing, default -1).
+- `keepdims`: When true, keep the reduced axis with size 1 (default false).
+
+Returns: Reduced NdArray.
+
+### `ndMeanAxisKeepdims`
+
+```up
+func ndMeanAxisKeepdims(a: NdArray, axis: int = -1, keepdims: bool = false) -> NdArray
+```
+
+Mean along an axis with optional keepdims retention.
+
+Parameters:
+- `a`: Input NdArray.
+- `axis`: Reduction axis (supports negative indexing, default -1).
+- `keepdims`: When true, keep the reduced axis with size 1 (default false).
+
+Returns: Reduced NdArray of means.
+
+### `ndAverage`
+
+```up
+func ndAverage(a: NdArray, weights: NdArray) -> float
+```
+
+Compute the weighted average of an NdArray, matching NumPy average.
+
+Parameters:
+- `a`: Input NdArray.
+- `weights`: Non-negative weights NdArray matching a.size.
+
+Returns: Weighted mean scalar.
+
+### `ndDiffN`
+
+```up
+func ndDiffN(a: NdArray, n: int = 1) -> NdArray
+```
+
+Compute the n-th discrete forward difference along a 1D array, matching NumPy diff(a, n).
+
+Parameters:
+- `a`: Input NdArray (flattened).
+- `n`: Order of difference (default 1).
+
+Returns: 1D NdArray of length max(0, a.size - n).
+
+### `ndEdiff1d`
+
+```up
+func ndEdiff1d(a: NdArray) -> NdArray
+```
+
+Compute the first differences between consecutive elements of a flattened array, matching NumPy ediff1d.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: 1D NdArray of first differences.
+
+### `isNanVal`
+
+```up
+func isNanVal(x: float) -> bool
+```
+
+Test whether a single float64 value is IEEE 754 NaN.
+
+Parameters:
+- `x`: Float64 value.
+
+Returns: True when x is NaN.
+
+### `isInfVal`
+
+```up
+func isInfVal(x: float) -> bool
+```
+
+Test whether a single float64 value is positive or negative infinity.
+
+Parameters:
+- `x`: Float64 value.
+
+Returns: True when |x| is infinite.
+
+### `isFiniteVal`
+
+```up
+func isFiniteVal(x: float) -> bool
+```
+
+Test whether a single float64 value is finite (neither NaN nor infinite).
+
+Parameters:
+- `x`: Float64 value.
+
+Returns: True when x is finite.
+
+### `ndIsnan`
+
+```up
+func ndIsnan(a: NdArray) -> NdArray
+```
+
+Elementwise test for NaN returning a 0.0/1.0 mask, matching NumPy isnan.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Mask NdArray with 1.0 where entries are NaN.
+
+### `ndIsinf`
+
+```up
+func ndIsinf(a: NdArray) -> NdArray
+```
+
+Elementwise test for positive or negative infinity returning a 0.0/1.0 mask, matching NumPy isinf.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Mask NdArray with 1.0 where entries are infinite.
+
+### `ndIsfinite`
+
+```up
+func ndIsfinite(a: NdArray) -> NdArray
+```
+
+Elementwise test for finite numbers returning a 0.0/1.0 mask, matching NumPy isfinite.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Mask NdArray with 1.0 where entries are finite.
+
+### `ndNanToNum`
+
+```up
+func ndNanToNum(a: NdArray, nan: float = 0.0, posinf: float = 1e308, neginf: float = -1e308) -> NdArray
+```
+
+Replace NaN and +/-Inf entries with finite replacement numbers, matching NumPy nan_to_num.
+
+Parameters:
+- `a`: Input NdArray.
+- `nan`: Replacement for NaN (default 0.0).
+- `posinf`: Replacement for +Inf (default 1e308).
+- `neginf`: Replacement for -Inf (default -1e308).
+
+Returns: Sanitized NdArray.
+
+### `ndNansum`
+
+```up
+func ndNansum(a: NdArray) -> float
+```
+
+Compute the sum of all non-NaN elements, matching NumPy nansum.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Sum ignoring NaN values (0.0 if all NaN).
+
+### `ndNanmean`
+
+```up
+func ndNanmean(a: NdArray) -> float
+```
+
+Compute the arithmetic mean of all non-NaN elements, matching NumPy nanmean.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Mean ignoring NaN values.
+
+### `ndNanvar`
+
+```up
+func ndNanvar(a: NdArray, ddof: int = 0) -> float
+```
+
+Compute the variance of all non-NaN elements, matching NumPy nanvar.
+
+Parameters:
+- `a`: Input NdArray.
+- `ddof`: Delta degrees of freedom (default 0).
+
+Returns: Variance ignoring NaN values.
+
+### `ndNanstd`
+
+```up
+func ndNanstd(a: NdArray, ddof: int = 0) -> float
+```
+
+Compute the standard deviation of all non-NaN elements, matching NumPy nanstd.
+
+Parameters:
+- `a`: Input NdArray.
+- `ddof`: Delta degrees of freedom (default 0).
+
+Returns: Standard deviation ignoring NaN values.
+
+### `ndNanmin`
+
+```up
+func ndNanmin(a: NdArray) -> float
+```
+
+Compute the minimum of all non-NaN elements, matching NumPy nanmin.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Minimum non-NaN value.
+
+### `ndNanmax`
+
+```up
+func ndNanmax(a: NdArray) -> float
+```
+
+Compute the maximum of all non-NaN elements, matching NumPy nanmax.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Maximum non-NaN value.
+
 ### `ndSortQsortRange`
 
 ```up
@@ -2355,6 +2833,428 @@ Parameters:
 - `bins`: Positive number of equal-width bins.
 
 Returns: HistogramResult containing bin counts and edges.
+
+### `ndArgsort`
+
+```up
+func ndArgsort(a: NdArray) -> List<int>
+```
+
+Return the indices that would sort a flattened array in ascending order. Uses bottom-up merge sort for O(n log n) guaranteed runtime and stable ordering.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: List of 0 based integer indices sorting a in ascending order.
+
+```up
+order = ndArgsort(ndVec([30.0, 10.0, 20.0]))
+```
+
+### `ndSort`
+
+```up
+func ndSort(a: NdArray) -> NdArray
+```
+
+Return a new sorted 1D NdArray in ascending order, matching NumPy sort.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Sorted 1D NdArray.
+
+### `ndPartition`
+
+```up
+func ndPartition(a: NdArray, kth: int) -> NdArray
+```
+
+Partition a flattened array so that element kth is in its final sorted position, matching NumPy partition.
+
+Parameters:
+- `a`: Input NdArray.
+- `kth`: Pivot index in [0, a.size).
+
+Returns: Partitioned 1D NdArray.
+
+### `ndArgpartition`
+
+```up
+func ndArgpartition(a: NdArray, kth: int) -> List<int>
+```
+
+Return indices that partition a flattened array around position kth, matching NumPy argpartition.
+
+Parameters:
+- `a`: Input NdArray.
+- `kth`: Pivot index in [0, a.size).
+
+Returns: Partitioning index list.
+
+### `ndSearchsorted`
+
+```up
+func ndSearchsorted(sortedArr: NdArray, values: NdArray, searchSide: str = "left") -> List<int>
+```
+
+Find insertion indices to maintain sorted order in a 1D ascending array, matching NumPy searchsorted.
+
+Parameters:
+- `sortedArr`: 1D ascending sorted NdArray.
+- `values`: Query values NdArray.
+- `searchSide`: Either "left" (first index >= v) or "right" (first index > v).
+
+Returns: List of insertion indices for each query value.
+
+### `UniqueResult`
+
+```up
+class UniqueResult
+```
+
+Structured result from ndUniqueCounts containing sorted unique values, occurrence counts, and inverse mapping.
+
+Fields:
+- `values: NdArray`
+- `counts: List<int>`
+- `inverse: List<int>`
+
+### `UniqueResult.init`
+
+```up
+func UniqueResult.init(values: NdArray, counts: List<int>, inverse: List<int>) -> UniqueResult
+```
+
+Initialize a UniqueResult container.
+
+Parameters:
+- `values`: Sorted 1D NdArray of unique values.
+- `counts`: Occurrence count of each unique value.
+- `inverse`: Index list reconstructing the original flattened array from values.
+
+### `ndUniqueCounts`
+
+```up
+func ndUniqueCounts(a: NdArray) -> UniqueResult
+```
+
+Compute sorted unique values, counts, and inverse reconstruction indices, matching NumPy unique.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: UniqueResult containing values, counts, and inverse indices.
+
+### `ndUnique`
+
+```up
+func ndUnique(a: NdArray) -> NdArray
+```
+
+Return the sorted unique elements of an NdArray as a 1D NdArray, matching NumPy unique.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Sorted 1D NdArray of unique values.
+
+### `ndBincount`
+
+```up
+func ndBincount(a: NdArray, minlength: int = 0) -> List<int>
+```
+
+Count occurrences of each non-negative integer value in a 1D array, matching NumPy bincount.
+
+Parameters:
+- `a`: Input NdArray of non-negative integer-valued floats.
+- `minlength`: Minimum length of the output count list (default 0).
+
+Returns: List of integer bin counts.
+
+### `ndDigitize`
+
+```up
+func ndDigitize(x: NdArray, bins: NdArray, right: bool = false) -> List<int>
+```
+
+Return the indices of the bins to which each value in x belongs, matching NumPy digitize.
+
+Parameters:
+- `x`: Input values NdArray.
+- `bins`: Monotonically increasing 1D bin edges NdArray.
+- `right`: When true, intervals include the right edge (default false).
+
+Returns: List of integer bin indices.
+
+### `Histogram2DResult`
+
+```up
+class Histogram2DResult
+```
+
+Structured result from ndHistogram2d containing 2D bin counts and X/Y bin edge vectors.
+
+Fields:
+- `counts: NdArray`
+- `xEdges: NdArray`
+- `yEdges: NdArray`
+
+### `Histogram2DResult.init`
+
+```up
+func Histogram2DResult.init(counts: NdArray, xEdges: NdArray, yEdges: NdArray) -> Histogram2DResult
+```
+
+Initialize a Histogram2DResult container.
+
+Parameters:
+- `counts`: 2D NdArray of shape [binsX, binsY] holding bin frequencies.
+- `xEdges`: 1D NdArray of length binsX + 1.
+- `yEdges`: 1D NdArray of length binsY + 1.
+
+### `ndHistogram2d`
+
+```up
+func ndHistogram2d(x: NdArray, y: NdArray, binsX: int, binsY: int) -> Histogram2DResult
+```
+
+Compute the bi-dimensional histogram of 2 equal-length sample vectors, matching NumPy histogram2d.
+
+Parameters:
+- `x`: First sample NdArray.
+- `y`: Second sample NdArray matching x.size.
+- `binsX`: Number of X bins (> 0).
+- `binsY`: Number of Y bins (> 0).
+
+Returns: Histogram2DResult with 2D counts and X/Y bin edges.
+
+### `ndCovMatrix`
+
+```up
+func ndCovMatrix(m: NdArray, ddof: int = 1) -> NdArray
+```
+
+Estimate the full [variables, variables] covariance matrix where each row of m is a variable, matching NumPy cov.
+
+Parameters:
+- `m`: 2D NdArray of shape [vars, observations].
+- `ddof`: Delta degrees of freedom (default 1 for unbiased sample covariance).
+
+Returns: Symmetric 2D covariance NdArray of shape [vars, vars].
+
+### `ndCorrcoefMatrix`
+
+```up
+func ndCorrcoefMatrix(m: NdArray) -> NdArray
+```
+
+Compute the Pearson correlation coefficient matrix where each row of m is a variable, matching NumPy corrcoef.
+
+Parameters:
+- `m`: 2D NdArray of shape [vars, observations].
+
+Returns: Symmetric 2D correlation NdArray of shape [vars, vars] with 1.0 on the diagonal.
+
+### `ndNanmedian`
+
+```up
+func ndNanmedian(a: NdArray) -> float
+```
+
+Compute the median of all non-NaN elements, matching NumPy nanmedian.
+
+Parameters:
+- `a`: Input NdArray.
+
+Returns: Median non-NaN value.
+
+### `ndIntersect1d`
+
+```up
+func ndIntersect1d(a: NdArray, b: NdArray) -> NdArray
+```
+
+Find the sorted intersection of 2 arrays, matching NumPy intersect1d.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray.
+
+Returns: Sorted 1D NdArray of common unique values.
+
+### `ndUnion1d`
+
+```up
+func ndUnion1d(a: NdArray, b: NdArray) -> NdArray
+```
+
+Find the sorted union of 2 arrays, matching NumPy union1d.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray.
+
+Returns: Sorted 1D NdArray of unique values present in either array.
+
+### `ndSetdiff1d`
+
+```up
+func ndSetdiff1d(a: NdArray, b: NdArray) -> NdArray
+```
+
+Find sorted unique values in a that are not present in b, matching NumPy setdiff1d.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray to exclude.
+
+Returns: Sorted 1D NdArray of elements in a \ b.
+
+### `ndIsin`
+
+```up
+func ndIsin(a: NdArray, testElements: NdArray) -> NdArray
+```
+
+Test elementwise membership of a in testElements, returning a 0.0/1.0 mask, matching NumPy isin.
+
+Parameters:
+- `a`: Input NdArray.
+- `testElements`: Reference NdArray of allowed values.
+
+Returns: Mask NdArray matching a.shape with 1.0 where element is in testElements.
+
+### `EinsumSpec`
+
+```up
+class EinsumSpec
+```
+
+Parsed representation of an einsum subscript specification.
+
+Fields:
+- `inputs: List<str>`
+- `output: str`
+- `hasEllipsis: bool`
+
+### `EinsumSpec.init`
+
+```up
+func EinsumSpec.init(inputs: List<str>, output: str, hasEllipsis: bool) -> EinsumSpec
+```
+
+Initialize an EinsumSpec container.
+
+Parameters:
+- `inputs`: Normalized per-operand subscript strings.
+- `output`: Normalized output subscript string.
+- `hasEllipsis`: True when Ellipsis (...) appeared in the expression.
+
+### `einsumParseSpec`
+
+```up
+func einsumParseSpec(rawInputs: List<str>, rawOutput: str, explicitOut: bool, operands: List<NdArray>) -> EinsumSpec
+```
+
+Replace Ellipsis (...) in subscript strings with synthetic broadcast index labels from unused ASCII letters.
+
+Parameters:
+- `rawInputs`: Raw per-operand subscript strings.
+- `rawOutput`: Raw output subscript string (empty if implicit).
+- `explicitOut`: True when "->" was present in the expression.
+- `operands`: Operand NdArrays.
+
+Returns: Normalized EinsumSpec with concrete single-character labels per axis.
+
+### `einsumUnary`
+
+```up
+func einsumUnary(a: NdArray, subIn: str, subOut: str) -> NdArray
+```
+
+Reduce repeated indices (trace/diagonal) and sum unreferenced indices on a single operand.
+
+Parameters:
+- `a`: Input NdArray.
+- `subIn`: Input subscript string matching a.ndim().
+- `subOut`: Target output subscript string (unique characters subset of subIn).
+
+Returns: Reduced/transposed NdArray matching subOut.
+
+### `einsumUniqueChars`
+
+```up
+func einsumUniqueChars(s: str) -> str
+```
+
+Extract unique characters in string order from a subscript string.
+
+Parameters:
+- `s`: Input subscript string.
+
+Returns: Subscript string containing each distinct character once.
+
+### `einsumBinary`
+
+```up
+func einsumBinary(a: NdArray, subA: str, b: NdArray, subB: str, subOut: str) -> NdArray
+```
+
+Contract two NdArrays along arbitrary subscripts by lowering to batched/dense BLIS SIMD GEMM. Reduces any repeated/unreferenced indices first, permutes operands into [batch, free, contract] layout, multiplies via ndMatmul, and permutes into subOut order.
+
+Parameters:
+- `a`: First NdArray.
+- `subA`: Subscript string for a.
+- `b`: Second NdArray.
+- `subB`: Subscript string for b.
+- `subOut`: Target output subscript string.
+
+Returns: Contracted NdArray.
+
+### `ndEinsumPath`
+
+```up
+func ndEinsumPath(subscripts: str, operands: List<NdArray>) -> List<List<int>>
+```
+
+Plan a greedy minimum-FLOP pairwise contraction sequence for multi-operand einsum expressions.
+
+Parameters:
+- `subscripts`: Einstein summation notation string with N >= 2 comma-separated inputs.
+- `operands`: List of NdArray operands matching the subscripts.
+
+Returns: List of [i, j] index pairs describing the greedy contraction order (indexed into the active list).
+
+### `ndEinsumList`
+
+```up
+func ndEinsumList(subscripts: str, operands: List<NdArray>) -> NdArray
+```
+
+Evaluate an arbitrary multi-operand Einstein summation contraction with greedy optimal path planning. Supports 1, 2, or N operands, arbitrary N-D tensors, explicit or implicit output notation, Ellipsis (...) batch broadcasting, repeated trace/diagonal indices, and GEMM lowering.
+
+Parameters:
+- `subscripts`: Einstein summation notation string (for example "ij,jk,kl->il" or "...ij,...jk->...ik").
+- `operands`: Non-empty list of NdArray operands.
+
+Returns: Resulting contracted NdArray.
+
+### `ndEinsum`
+
+```up
+func ndEinsum(subscripts: str, a: NdArray, b: NdArray) -> NdArray
+```
+
+Evaluate an Einstein summation contraction on 1 or 2 NdArrays with BLIS SIMD fast paths and general N-D fallback. Supports arbitrary N-D subscripts (including Ellipsis "...", repeated trace/diagonal indices, implicit and explicit "->" output) while accelerating common 2D/batched patterns directly.
+
+Parameters:
+- `subscripts`: Einstein summation notation string.
+- `a`: First NdArray operand.
+- `b`: Second NdArray operand (pass a for unary contractions).
+
+Returns: Resulting contracted NdArray.
 
 ### `NdArray.add`
 
@@ -2493,23 +3393,6 @@ func NdArray.softmax() -> NdArray
 Fluent trailing-axis softmax wrapper calling ndSoftmax(this).
 
 Returns: Normalized probability NdArray.
-
-### `ndArgsort`
-
-```up
-func ndArgsort(a: NdArray) -> List<int>
-```
-
-Return the indices that would sort a flattened array in ascending order. Uses bottom-up merge sort for O(n log n) guaranteed runtime and stable ordering.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: List of 0 based integer indices sorting a in ascending order.
-
-```up
-order = ndArgsort(ndVec([30.0, 10.0, 20.0]))
-```
 
 ### `NdArray.pow`
 
@@ -2858,36 +3741,6 @@ Parameters:
 
 Returns: Final reduced float64 scalar.
 
-### `ndSumAxisKeepdims`
-
-```up
-func ndSumAxisKeepdims(a: NdArray, axis: int = -1, keepdims: bool = false) -> NdArray
-```
-
-Sum along an axis with optional keepdims retention.
-
-Parameters:
-- `a`: Input NdArray.
-- `axis`: Reduction axis (supports negative indexing, default -1).
-- `keepdims`: When true, keep the reduced axis with size 1 (default false).
-
-Returns: Reduced NdArray.
-
-### `ndMeanAxisKeepdims`
-
-```up
-func ndMeanAxisKeepdims(a: NdArray, axis: int = -1, keepdims: bool = false) -> NdArray
-```
-
-Mean along an axis with optional keepdims retention.
-
-Parameters:
-- `a`: Input NdArray.
-- `axis`: Reduction axis (supports negative indexing, default -1).
-- `keepdims`: When true, keep the reduced axis with size 1 (default false).
-
-Returns: Reduced NdArray of means.
-
 ### `NdArray.sumAxis`
 
 ```up
@@ -3034,19 +3887,6 @@ Fluent cumulative product wrapper calling ndCumprod(this).
 
 Returns: 1D NdArray of cumulative products.
 
-### `ndSort`
-
-```up
-func ndSort(a: NdArray) -> NdArray
-```
-
-Return a new sorted 1D NdArray in ascending order, matching NumPy sort.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: Sorted 1D NdArray.
-
 ### `NdArray.sort`
 
 ```up
@@ -3066,483 +3906,6 @@ func NdArray.argsort() -> List<int>
 Fluent ascending argsort wrapper calling ndArgsort(this).
 
 Returns: List of 0 based sorting indices.
-
-### `ndPartition`
-
-```up
-func ndPartition(a: NdArray, kth: int) -> NdArray
-```
-
-Partition a flattened array so that element kth is in its final sorted position, matching NumPy partition.
-
-Parameters:
-- `a`: Input NdArray.
-- `kth`: Pivot index in [0, a.size).
-
-Returns: Partitioned 1D NdArray.
-
-### `ndArgpartition`
-
-```up
-func ndArgpartition(a: NdArray, kth: int) -> List<int>
-```
-
-Return indices that partition a flattened array around position kth, matching NumPy argpartition.
-
-Parameters:
-- `a`: Input NdArray.
-- `kth`: Pivot index in [0, a.size).
-
-Returns: Partitioning index list.
-
-### `ndSearchsorted`
-
-```up
-func ndSearchsorted(sortedArr: NdArray, values: NdArray, searchSide: str = "left") -> List<int>
-```
-
-Find insertion indices to maintain sorted order in a 1D ascending array, matching NumPy searchsorted.
-
-Parameters:
-- `sortedArr`: 1D ascending sorted NdArray.
-- `values`: Query values NdArray.
-- `searchSide`: Either "left" (first index >= v) or "right" (first index > v).
-
-Returns: List of insertion indices for each query value.
-
-### `UniqueResult`
-
-```up
-class UniqueResult
-```
-
-Structured result from ndUniqueCounts containing sorted unique values, occurrence counts, and inverse mapping.
-
-Fields:
-- `values: NdArray`
-- `counts: List<int>`
-- `inverse: List<int>`
-
-### `UniqueResult.init`
-
-```up
-func UniqueResult.init(values: NdArray, counts: List<int>, inverse: List<int>) -> UniqueResult
-```
-
-Initialize a UniqueResult container.
-
-Parameters:
-- `values`: Sorted 1D NdArray of unique values.
-- `counts`: Occurrence count of each unique value.
-- `inverse`: Index list reconstructing the original flattened array from values.
-
-### `ndUniqueCounts`
-
-```up
-func ndUniqueCounts(a: NdArray) -> UniqueResult
-```
-
-Compute sorted unique values, counts, and inverse reconstruction indices, matching NumPy unique.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: UniqueResult containing values, counts, and inverse indices.
-
-### `ndUnique`
-
-```up
-func ndUnique(a: NdArray) -> NdArray
-```
-
-Return the sorted unique elements of an NdArray as a 1D NdArray, matching NumPy unique.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: Sorted 1D NdArray of unique values.
-
-### `ndBincount`
-
-```up
-func ndBincount(a: NdArray, minlength: int = 0) -> List<int>
-```
-
-Count occurrences of each non-negative integer value in a 1D array, matching NumPy bincount.
-
-Parameters:
-- `a`: Input NdArray of non-negative integer-valued floats.
-- `minlength`: Minimum length of the output count list (default 0).
-
-Returns: List of integer bin counts.
-
-### `ndDigitize`
-
-```up
-func ndDigitize(x: NdArray, bins: NdArray, right: bool = false) -> List<int>
-```
-
-Return the indices of the bins to which each value in x belongs, matching NumPy digitize.
-
-Parameters:
-- `x`: Input values NdArray.
-- `bins`: Monotonically increasing 1D bin edges NdArray.
-- `right`: When true, intervals include the right edge (default false).
-
-Returns: List of integer bin indices.
-
-### `Histogram2DResult`
-
-```up
-class Histogram2DResult
-```
-
-Structured result from ndHistogram2d containing 2D bin counts and X/Y bin edge vectors.
-
-Fields:
-- `counts: NdArray`
-- `xEdges: NdArray`
-- `yEdges: NdArray`
-
-### `Histogram2DResult.init`
-
-```up
-func Histogram2DResult.init(counts: NdArray, xEdges: NdArray, yEdges: NdArray) -> Histogram2DResult
-```
-
-Initialize a Histogram2DResult container.
-
-Parameters:
-- `counts`: 2D NdArray of shape [binsX, binsY] holding bin frequencies.
-- `xEdges`: 1D NdArray of length binsX + 1.
-- `yEdges`: 1D NdArray of length binsY + 1.
-
-### `ndHistogram2d`
-
-```up
-func ndHistogram2d(x: NdArray, y: NdArray, binsX: int, binsY: int) -> Histogram2DResult
-```
-
-Compute the bi-dimensional histogram of 2 equal-length sample vectors, matching NumPy histogram2d.
-
-Parameters:
-- `x`: First sample NdArray.
-- `y`: Second sample NdArray matching x.size.
-- `binsX`: Number of X bins (> 0).
-- `binsY`: Number of Y bins (> 0).
-
-Returns: Histogram2DResult with 2D counts and X/Y bin edges.
-
-### `ndAverage`
-
-```up
-func ndAverage(a: NdArray, weights: NdArray) -> float
-```
-
-Compute the weighted average of an NdArray, matching NumPy average.
-
-Parameters:
-- `a`: Input NdArray.
-- `weights`: Non-negative weights NdArray matching a.size.
-
-Returns: Weighted mean scalar.
-
-### `ndCovMatrix`
-
-```up
-func ndCovMatrix(m: NdArray, ddof: int = 1) -> NdArray
-```
-
-Estimate the full [variables, variables] covariance matrix where each row of m is a variable, matching NumPy cov.
-
-Parameters:
-- `m`: 2D NdArray of shape [vars, observations].
-- `ddof`: Delta degrees of freedom (default 1 for unbiased sample covariance).
-
-Returns: Symmetric 2D covariance NdArray of shape [vars, vars].
-
-### `ndCorrcoefMatrix`
-
-```up
-func ndCorrcoefMatrix(m: NdArray) -> NdArray
-```
-
-Compute the Pearson correlation coefficient matrix where each row of m is a variable, matching NumPy corrcoef.
-
-Parameters:
-- `m`: 2D NdArray of shape [vars, observations].
-
-Returns: Symmetric 2D correlation NdArray of shape [vars, vars] with 1.0 on the diagonal.
-
-### `ndDiffN`
-
-```up
-func ndDiffN(a: NdArray, n: int = 1) -> NdArray
-```
-
-Compute the n-th discrete forward difference along a 1D array, matching NumPy diff(a, n).
-
-Parameters:
-- `a`: Input NdArray (flattened).
-- `n`: Order of difference (default 1).
-
-Returns: 1D NdArray of length max(0, a.size - n).
-
-### `ndEdiff1d`
-
-```up
-func ndEdiff1d(a: NdArray) -> NdArray
-```
-
-Compute the first differences between consecutive elements of a flattened array, matching NumPy ediff1d.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: 1D NdArray of first differences.
-
-### `isNanVal`
-
-```up
-func isNanVal(x: float) -> bool
-```
-
-Test whether a single float64 value is IEEE 754 NaN.
-
-Parameters:
-- `x`: Float64 value.
-
-Returns: True when x is NaN.
-
-### `isInfVal`
-
-```up
-func isInfVal(x: float) -> bool
-```
-
-Test whether a single float64 value is positive or negative infinity.
-
-Parameters:
-- `x`: Float64 value.
-
-Returns: True when |x| is infinite.
-
-### `isFiniteVal`
-
-```up
-func isFiniteVal(x: float) -> bool
-```
-
-Test whether a single float64 value is finite (neither NaN nor infinite).
-
-Parameters:
-- `x`: Float64 value.
-
-Returns: True when x is finite.
-
-### `ndIsnan`
-
-```up
-func ndIsnan(a: NdArray) -> NdArray
-```
-
-Elementwise test for NaN returning a 0.0/1.0 mask, matching NumPy isnan.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: Mask NdArray with 1.0 where entries are NaN.
-
-### `ndIsinf`
-
-```up
-func ndIsinf(a: NdArray) -> NdArray
-```
-
-Elementwise test for positive or negative infinity returning a 0.0/1.0 mask, matching NumPy isinf.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: Mask NdArray with 1.0 where entries are infinite.
-
-### `ndIsfinite`
-
-```up
-func ndIsfinite(a: NdArray) -> NdArray
-```
-
-Elementwise test for finite numbers returning a 0.0/1.0 mask, matching NumPy isfinite.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: Mask NdArray with 1.0 where entries are finite.
-
-### `ndNanToNum`
-
-```up
-func ndNanToNum(a: NdArray, nan: float = 0.0, posinf: float = 1e308, neginf: float = -1e308) -> NdArray
-```
-
-Replace NaN and +/-Inf entries with finite replacement numbers, matching NumPy nan_to_num.
-
-Parameters:
-- `a`: Input NdArray.
-- `nan`: Replacement for NaN (default 0.0).
-- `posinf`: Replacement for +Inf (default 1e308).
-- `neginf`: Replacement for -Inf (default -1e308).
-
-Returns: Sanitized NdArray.
-
-### `ndNansum`
-
-```up
-func ndNansum(a: NdArray) -> float
-```
-
-Compute the sum of all non-NaN elements, matching NumPy nansum.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: Sum ignoring NaN values (0.0 if all NaN).
-
-### `ndNanmean`
-
-```up
-func ndNanmean(a: NdArray) -> float
-```
-
-Compute the arithmetic mean of all non-NaN elements, matching NumPy nanmean.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: Mean ignoring NaN values.
-
-### `ndNanvar`
-
-```up
-func ndNanvar(a: NdArray, ddof: int = 0) -> float
-```
-
-Compute the variance of all non-NaN elements, matching NumPy nanvar.
-
-Parameters:
-- `a`: Input NdArray.
-- `ddof`: Delta degrees of freedom (default 0).
-
-Returns: Variance ignoring NaN values.
-
-### `ndNanstd`
-
-```up
-func ndNanstd(a: NdArray, ddof: int = 0) -> float
-```
-
-Compute the standard deviation of all non-NaN elements, matching NumPy nanstd.
-
-Parameters:
-- `a`: Input NdArray.
-- `ddof`: Delta degrees of freedom (default 0).
-
-Returns: Standard deviation ignoring NaN values.
-
-### `ndNanmin`
-
-```up
-func ndNanmin(a: NdArray) -> float
-```
-
-Compute the minimum of all non-NaN elements, matching NumPy nanmin.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: Minimum non-NaN value.
-
-### `ndNanmax`
-
-```up
-func ndNanmax(a: NdArray) -> float
-```
-
-Compute the maximum of all non-NaN elements, matching NumPy nanmax.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: Maximum non-NaN value.
-
-### `ndNanmedian`
-
-```up
-func ndNanmedian(a: NdArray) -> float
-```
-
-Compute the median of all non-NaN elements, matching NumPy nanmedian.
-
-Parameters:
-- `a`: Input NdArray.
-
-Returns: Median non-NaN value.
-
-### `ndIntersect1d`
-
-```up
-func ndIntersect1d(a: NdArray, b: NdArray) -> NdArray
-```
-
-Find the sorted intersection of 2 arrays, matching NumPy intersect1d.
-
-Parameters:
-- `a`: First NdArray.
-- `b`: Second NdArray.
-
-Returns: Sorted 1D NdArray of common unique values.
-
-### `ndUnion1d`
-
-```up
-func ndUnion1d(a: NdArray, b: NdArray) -> NdArray
-```
-
-Find the sorted union of 2 arrays, matching NumPy union1d.
-
-Parameters:
-- `a`: First NdArray.
-- `b`: Second NdArray.
-
-Returns: Sorted 1D NdArray of unique values present in either array.
-
-### `ndSetdiff1d`
-
-```up
-func ndSetdiff1d(a: NdArray, b: NdArray) -> NdArray
-```
-
-Find sorted unique values in a that are not present in b, matching NumPy setdiff1d.
-
-Parameters:
-- `a`: First NdArray.
-- `b`: Second NdArray to exclude.
-
-Returns: Sorted 1D NdArray of elements in a \ b.
-
-### `ndIsin`
-
-```up
-func ndIsin(a: NdArray, testElements: NdArray) -> NdArray
-```
-
-Test elementwise membership of a in testElements, returning a 0.0/1.0 mask, matching NumPy isin.
-
-Parameters:
-- `a`: Input NdArray.
-- `testElements`: Reference NdArray of allowed values.
-
-Returns: Mask NdArray matching a.shape with 1.0 where element is in testElements.
 
 <a id="blas"></a>
 ## Runtime BLAS/LAPACK Acceleration
@@ -4228,7 +4591,7 @@ Returns: True on success, false if LAPACK dsyevd_ is unavailable.
 <a id="linalg"></a>
 ## Linear Algebra
 
-Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers.
+BLIS 4x8 SIMD GEMM, LU, Cholesky, Householder QR, symmetric Eigh, Gram/One-Sided Jacobi SVD, Real Schur & Complex Eig, pinv, lstsq, and Pade [13/13] matrix exponential.
 
 ### `LinalgWorkspace`
 
@@ -4308,229 +4671,6 @@ Parameters:
 - `m`: Row count.
 - `n`: Column count.
 - `useLapack`: When true, sizes LAPACK dgesdd_ work arrays.
-
-### `choleskyTileUpperSimd`
-
-```up
-func choleskyTileUpperSimd(pU: Ptr, n: int, invD: Ptr) -> nil
-```
-
-Right-looking 4-row <4 x double> SIMD upper Cholesky factorization on a contiguous L1-resident tile [n, n], recording reciprocal diagonals into invD.
-
-Parameters:
-- `pU`: Pointer to contiguous square tile buffer [n * n] holding upper-triangle input (overwritten with U where U^T * U = A).
-- `n`: Order of the tile (<= 32).
-- `invD`: Output pointer [n] receiving 1.0 / U[k, k] for division-free triangular solves.
-
-### `choleskyTrsmLeftUpperSimd`
-
-```up
-func choleskyTrsmLeftUpperSimd(jb: int, rem: int, pU11: Ptr, invD: Ptr, pX: Ptr, ldx: int) -> nil
-```
-
-Division-free 4-row 8-wide <4 x double> SIMD left-triangular solve U11^T * X = X for upper-triangular Cholesky panels. Operates unit-stride across columns of X [jb, rem] using L1-resident U11 [jb, jb] and precomputed reciprocal diagonals invD.
-
-Parameters:
-- `jb`: Panel row count (order of upper-triangular U11).
-- `rem`: Panel column count.
-- `pU11`: Pointer to contiguous upper-triangular U11 [jb * jb].
-- `invD`: Pointer to precomputed reciprocal diagonals [jb].
-- `pX`: Pointer to upper-right panel X [jb, rem] (updated in place).
-- `ldx`: Leading dimension of X.
-
-### `choleskySyrkUpper4x8Simd`
-
-```up
-func choleskySyrkUpper4x8Simd(rem: int, jb: int, pU: Ptr, ldu: int, pC: Ptr, ldc: int) -> nil
-```
-
-Pure-up 4x8 register-blocked <4 x double> FMA upper-triangular symmetric rank-k update C -= U^T * U. Achieves 4.0 FMAs per vector load with zero horizontal reductions and zero panel transposes on unit-stride rows.
-
-Parameters:
-- `rem`: Order of upper-triangular trailing block C.
-- `jb`: Inner rank dimension (row count of U [jb, rem]).
-- `pU`: Pointer to upper-right panel U [jb, rem].
-- `ldu`: Leading dimension of U.
-- `pC`: Pointer to upper-triangular C [rem, rem] (updated in place).
-- `ldc`: Leading dimension of C.
-
-### `choleskyBlockedInto`
-
-```up
-func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, tileWork: List<float>, useBlas: bool) -> nil
-```
-
-In-place blocked Cholesky factorization L * L^T = A using upper-triangular 4x8 SIMD SYRK/TRSM, L1-tiled 32x32 leaves, and optional CBLAS dsyrk for large n. Factors U^T * U = A in place with 100% unit-stride 4x8 register-blocked FMA kernels for L2-resident blocks (rem < 320), dispatches large trailing updates (rem >= 320) to CBLAS dsyrk when available, and finishes with an 8x8 cache-tiled in-place U -> L transpose.
-
-Parameters:
-- `aData`: Contiguous symmetric positive definite matrix data [n * n].
-- `n`: Square matrix order.
-- `outData`: Pre-allocated output float64 buffer [n * n] overwritten with lower factor L.
-- `tileWork`: Pre-allocated float64 scratch buffer of length >= 1056 (holds 32x32 tile + 32 reciprocal diagonals).
-- `useBlas`: When true, dispatches large trailing symmetric rank-k updates (rem >= 320) to CBLAS dsyrk.
-
-### `luColApplyPivots`
-
-```up
-func luColApplyPivots(pb: Ptr, ld: int, r0: int, k: int, c0: int, c1: int, pp: Ptr) -> nil
-```
-
-Apply delayed row pivot swaps stored in pp[r0..r0+k) to column-major matrix B = A^T across columns [c0, c1) in 16-column L1-resident tiles.
-
-Parameters:
-- `pb`: Base float64 pointer to column-major matrix B (where column c is stored contiguously at row c * ld).
-- `ld`: Leading dimension of each stored column of B.
-- `r0`: Starting pivot row index.
-- `k`: Number of sequential pivots to apply.
-- `c0`: Inclusive start column index.
-- `c1`: Exclusive end column index.
-- `pp`: Pointer to int64 pivot row indices.
-
-### `luColTrsmSimd`
-
-```up
-func luColTrsmSimd(w2: int, w1: int, pL11: Ptr, pB12: Ptr, ld: int) -> nil
-```
-
-Pure-up 4-column 8-wide <4 x double> SIMD unit-lower triangular solve L11 * X = B12 on column-major panels.
-
-Parameters:
-- `w2`: Number of RHS columns in B12.
-- `w1`: Order of unit-lower triangular L11.
-- `pL11`: Pointer to unit-lower triangular L11.
-- `pB12`: Pointer to RHS panel B12 (updated in place).
-- `ld`: Leading dimension between columns.
-
-### `luColGemm4x8Simd`
-
-```up
-func luColGemm4x8Simd(w2: int, mRem: int, w1: int, pU: Ptr, pL: Ptr, pC: Ptr, ld: int) -> nil
-```
-
-Pure-up 4x8 register-blocked <4 x double> FMA Schur complement update C -= L * U on column-major panels.
-
-Parameters:
-- `w2`: Number of columns in U and C.
-- `mRem`: Number of rows in L and C.
-- `w1`: Inner contraction width.
-- `pU`: Pointer to upper factor block U [w2, w1].
-- `pL`: Pointer to lower factor block L [w1, mRem].
-- `pC`: Pointer to trailing block C [w2, mRem] (updated in place).
-- `ld`: Leading dimension between columns.
-
-### `luColRecPanel`
-
-```up
-func luColRecPanel(pb: Ptr, ld: int, n: int, r0: int, c0: int, w: int, pp: Ptr) -> nil
-```
-
-Unit-stride column-major Toledo recursive LU panel factorization on B = A^T (B = P * L * U) using 100% pure-up 4x8 SIMD internally. Eliminates all small recursive BLAS dispatch overhead inside each panel while retaining cache-oblivious register reuse.
-
-Parameters:
-- `pb`: Base float64 pointer to column-major matrix B (row-major A viewed as transposed without copying).
-- `ld`: Stride between columns of B.
-- `n`: Total matrix order.
-- `r0`: Starting row offset.
-- `c0`: Starting column offset.
-- `w`: Panel column width.
-- `pp`: Pointer to int64 pivot row indices.
-
-### `luSolveBlockedInto`
-
-```up
-func luSolveBlockedInto(aData: List<float>, bData: List<float>, n: int, xOut: List<float>, aWork: List<float>, ipiv: List<int>, useBlas: bool) -> nil
-```
-
-Blocked+recursive column-major LU solver A * x = b using zero-transpose B = A^T = P * L * U, pure-up SIMD panels, outer Level-3 CBLAS, and 8-wide SIMD triangular solves. Uses 48-wide panels factored via pure-up Toledo 4x8 SIMD recursion and dispatches very large trailing updates (rem >= 320) to CBLAS dtrsm/dgemm.
-
-Parameters:
-- `aData`: Contiguous square matrix data [n * n].
-- `bData`: Contiguous RHS vector data [n].
-- `n`: Square system order.
-- `xOut`: Pre-allocated solution float64 buffer [n].
-- `aWork`: Pre-allocated float64 scratch buffer of length >= n * n.
-- `ipiv`: Pre-allocated int64 row pivot buffer [n].
-- `useBlas`: When true, dispatches large trailing updates (rem >= 320) to CBLAS Level-3 kernels.
-
-### `qrApplyBlock`
-
-```up
-func qrApplyBlock(useBlas: bool, transT: int, mRem: int, nRem: int, jb: int, pY: Ptr, ldY: int, pT: Ptr, nb: int, pM: Ptr, ldM: int, pW: Ptr) -> nil
-```
-
-Apply a Compact WY block Householder reflector (I - Y * op(T) * Y^T) to matrix M [mRem, nRem] via Level-3 CBLAS or pure-up SIMD.
-
-Parameters:
-- `useBlas`: When true, dispatches to CBLAS dgemm/dtrmm; otherwise executes pure-up <4 x double> SIMD updates.
-- `transT`: CBLAS transpose code for upper-triangular T (111=NoTrans for Q, 112=Trans for R).
-- `mRem`: Row count of Y and M.
-- `nRem`: Column count of M.
-- `jb`: Block width (columns of Y, order of T).
-- `pY`: Pointer to Y [mRem, jb] with leading dimension ldY.
-- `ldY`: Leading dimension of Y.
-- `pT`: Pointer to upper-triangular T [jb, jb] with leading dimension nb.
-- `nb`: Leading dimension of T.
-- `pM`: Pointer to M [mRem, nRem] with leading dimension ldM (updated in place).
-- `ldM`: Leading dimension of M.
-- `pW`: Scratch buffer pointer of size >= jb * nRem.
-
-### `qrBlockedInto`
-
-```up
-func qrBlockedInto(aData: List<float>, m: int, n: int, qOut: List<float>, rOut: List<float>, yFlat: List<float>, tFlat: List<float>, wFlat: List<float>, zBuf: List<float>, useBlas: bool) -> nil
-```
-
-Blocked Compact WY Householder QR decomposition A = Q * R using <4 x double> SIMD panels and Level-3 CBLAS dgemm/dtrmm.
-
-Parameters:
-- `aData`: Contiguous row-major input matrix data [m * n].
-- `m`: Row count.
-- `n`: Column count.
-- `qOut`: Pre-allocated orthogonal Q buffer [m * m].
-- `rOut`: Pre-allocated upper-triangular R buffer [m * n].
-- `yFlat`: Pre-allocated scratch buffer [m * min(m, n)] for unit-lower reflector blocks Y.
-- `tFlat`: Pre-allocated scratch buffer [32 * (min(m, n) + 32)] for triangular T blocks.
-- `wFlat`: Pre-allocated scratch buffer [32 * max(m, n)] for block GEMM workspace W.
-- `zBuf`: Pre-allocated scratch vector [max(m, n)] for panel updates.
-- `useBlas`: When true, applies Compact WY blocks via Level-3 CBLAS dgemm/dtrmm.
-
-### `qrSimdInto`
-
-```up
-func qrSimdInto(aData: List<float>, m: int, n: int, qOut: List<float>, rOut: List<float>, vsFlat: List<float>, betas: List<float>, vBuf: List<float>, wBuf: List<float>) -> nil
-```
-
-Pure-up 4-row <4 x double> SIMD Householder QR factorization A = Q * R writing directly into qOut and rOut.
-
-Parameters:
-- `aData`: Contiguous row-major input matrix data [m * n].
-- `m`: Row count.
-- `n`: Column count.
-- `qOut`: Pre-allocated row-major float64 buffer [m * m].
-- `rOut`: Pre-allocated row-major float64 buffer [m * n].
-- `vsFlat`: Scratch buffer of length >= m * min(m, n) for Householder reflector vectors.
-- `betas`: Scratch buffer of length >= min(m, n) for Householder scalars.
-- `vBuf`: Scratch vector of length >= m.
-- `wBuf`: Scratch vector of length >= max(m, n).
-
-### `eighSimdCore`
-
-```up
-func eighSimdCore(aData: List<float>, n: int, valsOut: List<float>, vecsOut: List<float>, zFlat: List<float>, qFlat: List<float>, eBuf: List<float>, orderBuf: List<int>, writeCols: bool) -> nil
-```
-
-Pure-up flat-buffer <4 x double> SIMD Householder TRED2 + Wilkinson QL symmetric eigensolver. Leaves sorted eigenvalues (ascending) in valsOut and row-oriented eigenvectors in qFlat ordered by orderBuf. When writeCols is true, also transposes eigenvectors as columns into vecsOut.
-
-Parameters:
-- `aData`: Contiguous symmetric matrix data [n * n].
-- `n`: Matrix dimension (>= 2).
-- `valsOut`: Pre-allocated eigenvalues output buffer [n].
-- `vecsOut`: Pre-allocated column-eigenvector output buffer [n * n] (used when writeCols is true).
-- `zFlat`: Pre-allocated scratch buffer [n * n].
-- `qFlat`: Pre-allocated scratch buffer [n * n] holding unsorted eigenvector rows.
-- `eBuf`: Pre-allocated off-diagonal scratch buffer [n].
-- `orderBuf`: Pre-allocated int64 permutation buffer [n].
-- `writeCols`: When true, writes column-major-transposed eigenvectors into vecsOut.
 
 ### `ndMatmulInto`
 
@@ -4667,6 +4807,297 @@ Parameters:
 
 Returns: 2D block matrix of shape [m1 * m2, n1 * n2].
 
+### `ndInner`
+
+```up
+func ndInner(a: NdArray, b: NdArray) -> NdArray
+```
+
+Compute the inner product of 2 arrays (1D dot product, or sum-product over last axes for 2D), matching NumPy inner.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray with matching trailing dimension.
+
+Returns: Scalar 1 element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inputs [m, k] and [n, k].
+
+### `ndVdot`
+
+```up
+func ndVdot(a: NdArray, b: NdArray) -> float
+```
+
+Compute the flattened vector dot product of 2 arrays, matching NumPy vdot for real arrays.
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray.
+
+Returns: Scalar dot product.
+
+### `ndCross`
+
+```up
+func ndCross(a: NdArray, b: NdArray) -> NdArray
+```
+
+Compute the 3D vector cross product a x b, matching NumPy cross.
+
+Parameters:
+- `a`: 3 element 1D NdArray.
+- `b`: 3 element 1D NdArray.
+
+Returns: 3 element 1D NdArray equal to a x b.
+
+### `ndTensordot`
+
+```up
+func ndTensordot(a: NdArray, b: NdArray, axes: int = 1) -> NdArray
+```
+
+Compute tensor contraction along the last axes of a and first axes of b, matching NumPy tensordot(a, b, axes).
+
+Parameters:
+- `a`: First NdArray.
+- `b`: Second NdArray.
+- `axes`: Number of trailing axes of a to contract with leading axes of b (default 1).
+
+Returns: Contracted NdArray.
+
+### `ndMultiDot`
+
+```up
+func ndMultiDot(mats: List<NdArray>) -> NdArray
+```
+
+Multiply a chain of 2D matrices left-to-right, matching NumPy linalg.multi_dot.
+
+Parameters:
+- `mats`: Non-empty list of compatible 2D NdArrays.
+
+Returns: Matrix product NdArray.
+
+### `choleskyTileUpperSimd`
+
+```up
+func choleskyTileUpperSimd(pU: Ptr, n: int, invD: Ptr) -> nil
+```
+
+Factorize an upper-triangular diagonal tile of A in place via SIMD Cholesky.
+
+Parameters:
+- `pU`: Pointer to upper-triangular tile [n, n].
+- `n`: Tile dimension.
+- `invD`: Output pointer storing reciprocal diagonal entries [n].
+
+### `choleskyTrsmLeftUpperSimd`
+
+```up
+func choleskyTrsmLeftUpperSimd(jb: int, rem: int, pU11: Ptr, invD: Ptr, pX: Ptr, ldx: int) -> nil
+```
+
+Division-free 4-row 8-wide <4 x double> SIMD left-triangular solve U11^T * X = X for upper-triangular Cholesky panels. Operates unit-stride across columns of X [jb, rem] using L1-resident U11 [jb, jb] and precomputed reciprocal diagonals invD.
+
+Parameters:
+- `jb`: Panel row count (order of upper-triangular U11).
+- `rem`: Panel column count.
+- `pU11`: Pointer to contiguous upper-triangular U11 [jb * jb].
+- `invD`: Pointer to precomputed reciprocal diagonals [jb].
+- `pX`: Pointer to upper-right panel X [jb, rem] (updated in place).
+- `ldx`: Leading dimension of X.
+
+### `choleskySyrkUpper4x8Simd`
+
+```up
+func choleskySyrkUpper4x8Simd(rem: int, jb: int, pU: Ptr, ldu: int, pC: Ptr, ldc: int) -> nil
+```
+
+Pure-up 4x8 register-blocked <4 x double> FMA upper-triangular symmetric rank-k update C -= U^T * U. Achieves 4.0 FMAs per vector load with zero horizontal reductions and zero panel transposes on unit-stride rows.
+
+Parameters:
+- `rem`: Order of upper-triangular trailing block C.
+- `jb`: Inner rank dimension (row count of U [jb, rem]).
+- `pU`: Pointer to upper-right panel U [jb, rem].
+- `ldu`: Leading dimension of U.
+- `pC`: Pointer to upper-triangular C [rem, rem] (updated in place).
+- `ldc`: Leading dimension of C.
+
+### `choleskyBlockedInto`
+
+```up
+func choleskyBlockedInto(aData: List<float>, n: int, outData: List<float>, tileWork: List<float>, useBlas: bool) -> nil
+```
+
+In-place blocked Cholesky factorization L * L^T = A using upper-triangular 4x8 SIMD SYRK/TRSM, L1-tiled 32x32 leaves, and optional CBLAS dsyrk for large n. Factors U^T * U = A in place with 100% unit-stride 4x8 register-blocked FMA kernels for L2-resident blocks (rem < 320), dispatches large trailing updates (rem >= 320) to CBLAS dsyrk when available, and finishes with an 8x8 cache-tiled in-place U -> L transpose.
+
+Parameters:
+- `aData`: Contiguous symmetric positive definite matrix data [n * n].
+- `n`: Square matrix order.
+- `outData`: Pre-allocated output float64 buffer [n * n] overwritten with lower factor L.
+- `tileWork`: Pre-allocated float64 scratch buffer of length >= 1056 (holds 32x32 tile + 32 reciprocal diagonals).
+- `useBlas`: When true, dispatches large trailing symmetric rank-k updates (rem >= 320) to CBLAS dsyrk.
+
+### `luColApplyPivots`
+
+```up
+func luColApplyPivots(pb: Ptr, ld: int, r0: int, k: int, c0: int, c1: int, pp: Ptr) -> nil
+```
+
+Apply delayed row pivot swaps stored in pp[r0..r0+k) to column-major matrix B = A^T across columns [c0, c1) in 16-column L1-resident tiles.
+
+Parameters:
+- `pb`: Base float64 pointer to column-major matrix B (where column c is stored contiguously at row c * ld).
+- `ld`: Leading dimension of each stored column of B.
+- `r0`: Starting pivot row index.
+- `k`: Number of sequential pivots to apply.
+- `c0`: Inclusive start column index.
+- `c1`: Exclusive end column index.
+- `pp`: Pointer to int64 pivot row indices.
+
+### `luColTrsmSimd`
+
+```up
+func luColTrsmSimd(w2: int, w1: int, pL11: Ptr, pB12: Ptr, ld: int) -> nil
+```
+
+Pure-up 4-column 8-wide <4 x double> SIMD unit-lower triangular solve L11 * X = B12 on column-major panels.
+
+Parameters:
+- `w2`: Number of RHS columns in B12.
+- `w1`: Order of unit-lower triangular L11.
+- `pL11`: Pointer to unit-lower triangular L11.
+- `pB12`: Pointer to RHS panel B12 (updated in place).
+- `ld`: Leading dimension between columns.
+
+### `luColGemm4x8Simd`
+
+```up
+func luColGemm4x8Simd(w2: int, mRem: int, w1: int, pU: Ptr, pL: Ptr, pC: Ptr, ld: int) -> nil
+```
+
+Pure-up 4x8 register-blocked <4 x double> FMA Schur complement update C -= L * U on column-major panels.
+
+Parameters:
+- `w2`: Number of columns in U and C.
+- `mRem`: Number of rows in L and C.
+- `w1`: Inner contraction width.
+- `pU`: Pointer to upper factor block U [w2, w1].
+- `pL`: Pointer to lower factor block L [w1, mRem].
+- `pC`: Pointer to trailing block C [w2, mRem] (updated in place).
+- `ld`: Leading dimension between columns.
+
+### `luColRecPanel`
+
+```up
+func luColRecPanel(pb: Ptr, ld: int, n: int, r0: int, c0: int, w: int, pp: Ptr) -> nil
+```
+
+Unit-stride column-major Toledo recursive LU panel factorization on B = A^T (B = P * L * U) using 100% pure-up 4x8 SIMD internally. Eliminates all small recursive BLAS dispatch overhead inside each panel while retaining cache-oblivious register reuse.
+
+Parameters:
+- `pb`: Base float64 pointer to column-major matrix B (row-major A viewed as transposed without copying).
+- `ld`: Stride between columns of B.
+- `n`: Total matrix order.
+- `r0`: Starting row offset.
+- `c0`: Starting column offset.
+- `w`: Panel column width.
+- `pp`: Pointer to int64 pivot row indices.
+
+### `qrApplyBlock`
+
+```up
+func qrApplyBlock(useBlas: bool, transT: int, mRem: int, nRem: int, jb: int, pY: Ptr, ldY: int, pT: Ptr, nb: int, pM: Ptr, ldM: int, pW: Ptr) -> nil
+```
+
+Apply a Compact WY block Householder reflector (I - Y * op(T) * Y^T) to matrix M [mRem, nRem] via Level-3 CBLAS or pure-up SIMD.
+
+Parameters:
+- `useBlas`: When true, dispatches to CBLAS dgemm/dtrmm; otherwise executes pure-up <4 x double> SIMD updates.
+- `transT`: CBLAS transpose code for upper-triangular T (111=NoTrans for Q, 112=Trans for R).
+- `mRem`: Row count of Y and M.
+- `nRem`: Column count of M.
+- `jb`: Block width (columns of Y, order of T).
+- `pY`: Pointer to Y [mRem, jb] with leading dimension ldY.
+- `ldY`: Leading dimension of Y.
+- `pT`: Pointer to upper-triangular T [jb, jb] with leading dimension nb.
+- `nb`: Leading dimension of T.
+- `pM`: Pointer to M [mRem, nRem] with leading dimension ldM (updated in place).
+- `ldM`: Leading dimension of M.
+- `pW`: Scratch buffer pointer of size >= jb * nRem.
+
+### `qrBlockedInto`
+
+```up
+func qrBlockedInto(aData: List<float>, m: int, n: int, qOut: List<float>, rOut: List<float>, yFlat: List<float>, tFlat: List<float>, wFlat: List<float>, zBuf: List<float>, useBlas: bool) -> nil
+```
+
+Blocked Compact WY Householder QR decomposition A = Q * R using <4 x double> SIMD panels and Level-3 CBLAS dgemm/dtrmm.
+
+Parameters:
+- `aData`: Contiguous row-major input matrix data [m * n].
+- `m`: Row count.
+- `n`: Column count.
+- `qOut`: Pre-allocated orthogonal Q buffer [m * m].
+- `rOut`: Pre-allocated upper-triangular R buffer [m * n].
+- `yFlat`: Pre-allocated scratch buffer [m * min(m, n)] for unit-lower reflector blocks Y.
+- `tFlat`: Pre-allocated scratch buffer [32 * (min(m, n) + 32)] for triangular T blocks.
+- `wFlat`: Pre-allocated scratch buffer [32 * max(m, n)] for block GEMM workspace W.
+- `zBuf`: Pre-allocated scratch vector [max(m, n)] for panel updates.
+- `useBlas`: When true, applies Compact WY blocks via Level-3 CBLAS dgemm/dtrmm.
+
+### `qrSimdFactor`
+
+```up
+func qrSimdFactor(rOut: List<float>, m: int, n: int, lim: int, vsFlat: List<float>, betas: List<float>, vBuf: List<float>, wBuf: List<float>) -> nil
+```
+
+Phase 1 of SIMD Householder QR: reduce R in place and store Householder vectors and betas.
+
+Parameters:
+- `rOut`: Contiguous output buffer initialized with A [m, n], overwritten with upper-triangular R.
+- `m`: Row count.
+- `n`: Column count.
+- `lim`: Number of Householder reflectors min(m, n).
+- `vsFlat`: Scratch buffer of length m * lim storing Householder vectors.
+- `betas`: Scratch buffer of length lim storing Householder beta factors.
+- `vBuf`: Scratch vector of length m.
+- `wBuf`: Scratch vector of length max(m, n).
+
+### `qrSimdAccumQ`
+
+```up
+func qrSimdAccumQ(qOut: List<float>, m: int, lim: int, vsFlat: List<float>, betas: List<float>, wBuf: List<float>) -> nil
+```
+
+Phase 2 of SIMD Householder QR: accumulate the orthogonal factor Q [m, m] in reverse reflector order.
+
+Parameters:
+- `qOut`: Contiguous output buffer [m, m] overwritten with orthogonal Q.
+- `m`: Matrix row dimension.
+- `lim`: Number of Householder reflectors min(m, n).
+- `vsFlat`: Stored Householder vectors of length m * lim.
+- `betas`: Stored Householder beta scalars of length lim.
+- `wBuf`: Scratch vector of length m.
+
+### `qrSimdInto`
+
+```up
+func qrSimdInto(aData: List<float>, m: int, n: int, qOut: List<float>, rOut: List<float>, vsFlat: List<float>, betas: List<float>, vBuf: List<float>, wBuf: List<float>) -> nil
+```
+
+Compute full Householder QR decomposition A = Q * R using unrolled 4-row <4 x double> SIMD FMA.
+
+Parameters:
+- `aData`: Input contiguous matrix data [m * n].
+- `m`: Matrix row count.
+- `n`: Matrix column count.
+- `qOut`: Pre-allocated output buffer [m * m] for orthogonal factor Q.
+- `rOut`: Pre-allocated output buffer [m * n] for upper-triangular factor R.
+- `vsFlat`: Reusable scratch buffer of length >= m * min(m, n).
+- `betas`: Reusable scratch buffer of length >= min(m, n).
+- `vBuf`: Reusable scratch buffer of length >= m.
+- `wBuf`: Reusable scratch buffer of length >= max(m, n).
+
 ### `LuResult`
 
 ```up
@@ -4705,52 +5136,6 @@ Parameters:
 - `a`: Square 2D NdArray of shape [n, n].
 
 Returns: LuResult containing packed LU matrix, pivot indices, and permutation sign.
-
-### `linalgDet`
-
-```up
-func linalgDet(a: NdArray) -> float
-```
-
-Compute the determinant of a square matrix using LU factorization (returns 0.0 if singular).
-
-Parameters:
-- `a`: Square 2D NdArray.
-
-Returns: Scalar determinant.
-
-### `linalgSolve`
-
-```up
-func linalgSolve(a: NdArray, b: NdArray) -> NdArray
-```
-
-Solve a nonsingular dense linear system A * x = b using LU factorization with partial pivoting.
-
-Parameters:
-- `a`: Square 2D coefficient matrix [n, n].
-- `b`: Right-hand side vector of length n.
-
-Returns: Solution vector x of shape [n].
-
-```up
-a = ndMat(2, 2, [4.0, 1.0, 1.0, 3.0])
-b = ndVec([5.0, 4.0])
-x = linalgSolve(a, b)
-```
-
-### `linalgInv`
-
-```up
-func linalgInv(a: NdArray) -> NdArray
-```
-
-Compute the exact matrix inverse A^-1 by solving A * X = I via SIMD row-major simultaneous triangular solves.
-
-Parameters:
-- `a`: Nonsingular square 2D matrix [n, n].
-
-Returns: Inverse matrix of shape [n, n].
 
 ### `cholesky`
 
@@ -4802,19 +5187,81 @@ Parameters:
 
 Returns: QrResult containing orthogonal Q [m, m] and upper-triangular R [m, n].
 
-### `linalgLstsq`
+### `choleskyInto`
 
 ```up
-func linalgLstsq(a: NdArray, b: NdArray) -> NdArray
+func choleskyInto(a: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil
 ```
 
-Solve a linear least-squares problem min ||A * x - b||_2 via QR factorization.
+Compute lower-triangular Cholesky factor L (A = L * L^T) into pre-allocated matrix out [n, n] reusing a LinalgWorkspace. Uses blocked right-looking row-major Cholesky with <4 x double> SIMD diagonal blocks and Level-3 CBLAS dtrsm/dsyrk.
 
 Parameters:
-- `a`: Design matrix of shape [m, n] with m >= n.
-- `b`: Observation vector of length m.
+- `a`: Square symmetric positive definite 2D matrix [n, n].
+- `out`: Pre-allocated contiguous 2D matrix [n, n] overwritten with lower factor L.
+- `ws`: Reusable LinalgWorkspace instance.
 
-Returns: Least-squares parameter vector x of shape [n].
+### `qrDecompInto`
+
+```up
+func qrDecompInto(a: NdArray, qOut: NdArray, rOut: NdArray, ws: LinalgWorkspace) -> nil
+```
+
+Compute Householder QR decomposition A = Q * R into pre-allocated qOut [m, m] and rOut [m, n] reusing a LinalgWorkspace. Uses Blocked Compact WY Householder QR with <4 x double> SIMD panels and Level-3 CBLAS dgemm/dtrmm for m, n >= 32, and unblocked 4-row SIMD Householder QR for smaller matrices.
+
+Parameters:
+- `a`: Input 2D matrix [m, n].
+- `qOut`: Pre-allocated contiguous 2D matrix [m, m] overwritten with orthogonal Q.
+- `rOut`: Pre-allocated contiguous 2D matrix [m, n] overwritten with upper-triangular R.
+- `ws`: Reusable LinalgWorkspace instance.
+
+### `eighTridiagReduceSimd`
+
+```up
+func eighTridiagReduceSimd(pz: Ptr, pq: Ptr, pd: Ptr, pe: Ptr, n: int) -> nil
+```
+
+Phase 1 of symmetric eigensolver: SIMD Householder tridiagonalization (TRED2) reducing A into tridiagonal (d, e) and orthogonal Q.
+
+Parameters:
+- `pz`: Pointer to working copy of symmetric matrix [n, n].
+- `pq`: Pointer to output orthogonal matrix Q [n, n] (stored row-major by eigenvector).
+- `pd`: Pointer to output diagonal vector d [n].
+- `pe`: Pointer to output subdiagonal vector e [n].
+- `n`: Matrix dimension.
+
+### `eighWilkinsonQl`
+
+```up
+func eighWilkinsonQl(pd: Ptr, pe: Ptr, pq: Ptr, po: Ptr, n: int) -> nil
+```
+
+Phase 2 of symmetric eigensolver: implicit Wilkinson-shift QL iteration on tridiagonal (d, e) and ascending eigenvalue sort.
+
+Parameters:
+- `pd`: Pointer to diagonal vector d [n], overwritten with sorted eigenvalues.
+- `pe`: Pointer to subdiagonal vector e [n].
+- `pq`: Pointer to orthogonal matrix Q [n, n], updated with Givens rotations.
+- `po`: Pointer to integer permutation indices [n] tracking eigenvector order.
+- `n`: Matrix dimension.
+
+### `eighSimdCore`
+
+```up
+func eighSimdCore(aData: List<float>, n: int, valsOut: List<float>, vecsOut: List<float>, zFlat: List<float>, qFlat: List<float>, eBuf: List<float>, orderBuf: List<int>, writeCols: bool) -> nil
+```
+
+Compute symmetric eigendecomposition via two-phase SIMD Householder TRED2 and Wilkinson QL iteration.
+
+Parameters:
+- `aData`: Contiguous symmetric matrix data [n * n].
+- `n`: Matrix dimension.
+- `valsOut`: Output ascending eigenvalues [n].
+- `vecsOut`: Output column eigenvectors [n * n] when writeCols is true.
+- `zFlat`: Scratch matrix buffer [n * n].
+- `qFlat`: Scratch eigenvector row buffer [n * n].
+- `eBuf`: Scratch subdiagonal buffer [n].
+- `orderBuf`: Scratch integer order buffer [n].
+- `writeCols`: When true, transposes sorted eigenvectors into column-major vecsOut.
 
 ### `EighResult`
 
@@ -4892,6 +5339,308 @@ Parameters:
 
 Returns: SvdResult with singular values sorted descending.
 
+### `svdCompleteOrthoCol`
+
+```up
+func svdCompleteOrthoCol(uData: List<float>, m: int, n: int, col: int) -> nil
+```
+
+Complete missing orthonormal columns of U [m, n] via Modified Gram-Schmidt for zero singular values.
+
+Parameters:
+- `uData`: Row-major output matrix U [m, n].
+- `m`: Row count.
+- `n`: Column count (m >= n).
+- `col`: Target column index to fill with a unit vector orthogonal to columns 0..col-1.
+
+### `svdJacobiInto`
+
+```up
+func svdJacobiInto(aa: NdArray, uOut: NdArray, sOut: NdArray, vtOut: NdArray) -> nil
+```
+
+Compute high-precision thin SVD of an m x n (m >= n) matrix via one-sided Jacobi orthogonalization. Avoids forming A^T A, preserving full float64 precision on ill-conditioned, Hilbert, and rank-deficient matrices.
+
+Parameters:
+- `aa`: Contiguous input matrix [m, n] with m >= n.
+- `uOut`: Pre-allocated output matrix U [m, n].
+- `sOut`: Pre-allocated output singular value vector S [n].
+- `vtOut`: Pre-allocated output matrix V^T [n, n].
+
+### `svdInto`
+
+```up
+func svdInto(a: NdArray, uOut: NdArray, sOut: NdArray, vtOut: NdArray, ws: LinalgWorkspace) -> nil
+```
+
+Compute thin SVD A = U * diag(s) * Vt into pre-allocated output arrays reusing a LinalgWorkspace. Uses zero-transpose Gram + SIMD eigendecomposition for well-conditioned matrices up to 128x128, automatically falling back to zero-transpose LAPACK dgesdd_ for ill-conditioned or larger matrices.
+
+Parameters:
+- `a`: Input 2D matrix [m, n].
+- `uOut`: Pre-allocated contiguous 2D matrix [m, min(m, n)].
+- `sOut`: Pre-allocated contiguous 1D vector [min(m, n)].
+- `vtOut`: Pre-allocated contiguous 2D matrix [min(m, n), n].
+- `ws`: Reusable LinalgWorkspace instance.
+
+### `eighInto`
+
+```up
+func eighInto(a: NdArray, valsOut: NdArray, vecsOut: NdArray, ws: LinalgWorkspace) -> nil
+```
+
+Compute symmetric eigendecomposition A = V * diag(w) * V^T into pre-allocated output arrays reusing a LinalgWorkspace. Uses flat-buffer <4 x double> SIMD Householder TRED2 + Wilkinson QL for n <= 128 and zero-copy LAPACK dsyevd_ for larger matrices.
+
+Parameters:
+- `a`: Square symmetric 2D matrix [n, n].
+- `valsOut`: Pre-allocated contiguous 1D vector [n] overwritten with ascending eigenvalues.
+- `vecsOut`: Pre-allocated contiguous 2D matrix [n, n] overwritten with column eigenvectors.
+- `ws`: Reusable LinalgWorkspace instance.
+
+### `SchurResult`
+
+```up
+class SchurResult
+```
+
+Real Schur decomposition A = Q * T * Q^T with orthogonal Q and quasi-upper-triangular T.
+
+Fields:
+- `t: NdArray`
+- `q: NdArray`
+
+### `SchurResult.init`
+
+```up
+func SchurResult.init(t: NdArray, q: NdArray) -> SchurResult
+```
+
+Initialize a SchurResult container.
+
+Parameters:
+- `t`: Quasi-upper-triangular real Schur factor [n, n].
+- `q`: Orthogonal similarity factor [n, n].
+
+### `ComplexEigResult`
+
+```up
+class ComplexEigResult
+```
+
+General complex eigendecomposition A * V = V * diag(lambda) storing real and imaginary parts separately.
+
+Fields:
+- `re: NdArray`
+- `im: NdArray`
+- `vecRe: NdArray`
+- `vecIm: NdArray`
+
+### `ComplexEigResult.init`
+
+```up
+func ComplexEigResult.init(re: NdArray, im: NdArray, vecRe: NdArray, vecIm: NdArray) -> ComplexEigResult
+```
+
+Initialize a ComplexEigResult container.
+
+Parameters:
+- `re`: Real parts of eigenvalues [n].
+- `im`: Imaginary parts of eigenvalues [n].
+- `vecRe`: Real parts of column eigenvectors [n, n].
+- `vecIm`: Imaginary parts of column eigenvectors [n, n].
+
+### `linalgHessenberg`
+
+```up
+func linalgHessenberg(a: NdArray) -> SchurResult
+```
+
+Reduce a square real matrix to upper Hessenberg form A = Q * H * Q^T using Householder reflectors.
+
+Parameters:
+- `a`: Square 2D matrix [n, n].
+
+Returns: SchurResult where t is upper Hessenberg H and q is orthogonal Q.
+
+### `schurApplyReflector`
+
+```up
+func schurApplyReflector(h: List<float>, q: List<float>, n: int, r: int, kLeft: int, p: int, x: float, y: float, z: float, len3: bool) -> nil
+```
+
+Apply a 2x2 or 3x3 Householder similarity reflection during Francis QR bulge chasing.
+
+Parameters:
+- `h`: Row-major Hessenberg matrix buffer [n * n].
+- `q`: Row-major orthogonal matrix buffer [n * n].
+- `n`: Matrix order.
+- `r`: Row index of top of reflector.
+- `kLeft`: Leftmost column affected in left update.
+- `p`: Rightmost active index.
+- `x`: First reflector vector component.
+- `y`: Second reflector vector component.
+- `z`: Third reflector vector component (unused when len3 is false).
+- `len3`: True for 3-element reflector, false for 2-element reflector.
+
+### `schurStandardize2x2`
+
+```up
+func schurStandardize2x2(h: List<float>, q: List<float>, n: int, k: int) -> nil
+```
+
+Standardize a 2x2 diagonal block (k, k+1) in real Schur form via a single Givens rotation. Diagonalizes the 2x2 block when its eigenvalues are real, or equalizes its diagonals when complex.
+
+Parameters:
+- `h`: Row-major quasi-triangular matrix buffer [n * n].
+- `q`: Row-major orthogonal matrix buffer [n * n].
+- `n`: Matrix order.
+- `k`: Top-left index of the 2x2 block.
+
+### `linalgSchur`
+
+```up
+func linalgSchur(a: NdArray) -> SchurResult
+```
+
+Compute the real Schur decomposition A = Q * T * Q^T via Hessenberg reduction and Francis double-shift QR. Orthogonal Q satisfies Q^T * Q = I and quasi-upper-triangular T has 1x1 real eigenvalue blocks and 2x2 real Schur blocks for complex conjugate eigenvalue pairs.
+
+Parameters:
+- `a`: Square 2D matrix [n, n].
+
+Returns: SchurResult with T (.t) and orthogonal Q (.q).
+
+### `schurBackSubEigvec`
+
+```up
+func schurBackSubEigvec(t: List<float>, n: int, k: int, wr: float, wi: float, yr: List<float>, yi: List<float>) -> nil
+```
+
+Solve upper quasi-triangular (T - (wr + i*wi) I) y = 0 by complex back-substitution from column k.
+
+Parameters:
+- `t`: Row-major real Schur matrix buffer [n * n].
+- `n`: Matrix order.
+- `k`: Starting block index (1x1 when wi == 0, or lower index k+1 of 2x2 block when wi != 0).
+- `wr`: Real part of eigenvalue.
+- `wi`: Imaginary part of eigenvalue.
+- `yr`: Output real eigenvector components in Schur basis [n].
+- `yi`: Output imaginary eigenvector components in Schur basis [n].
+
+### `linalgEigComplex`
+
+```up
+func linalgEigComplex(a: NdArray) -> ComplexEigResult
+```
+
+Compute all complex eigenvalues and column eigenvectors of a general real square matrix via Real Schur form. Satisfies A * (vecRe[:, k] + i*vecIm[:, k]) = (re[k] + i*im[k]) * (vecRe[:, k] + i*vecIm[:, k]).
+
+Parameters:
+- `a`: Square 2D matrix [n, n].
+
+Returns: ComplexEigResult containing real/imaginary eigenvalues and column eigenvectors.
+
+### `linalgEigvals`
+
+```up
+func linalgEigvals(a: NdArray) -> NdArray
+```
+
+Compute the eigenvalues (real parts for general matrices, exact ascending for symmetric) via Real Schur decomposition.
+
+Parameters:
+- `a`: Square 2D matrix [n, n].
+
+Returns: 1D NdArray of eigenvalues.
+
+### `linalgEig`
+
+```up
+func linalgEig(a: NdArray) -> EighResult
+```
+
+Compute eigenvalues and column eigenvectors of a square matrix, matching NumPy linalg.eig. Uses SIMD TRED2 + Wilkinson QL for symmetric matrices and Real Schur decomposition + back-substitution for general matrices.
+
+Parameters:
+- `a`: Square 2D matrix [n, n].
+
+Returns: EighResult containing eigenvalues (.values) and column eigenvectors (.vectors).
+
+### `luSolveBlockedInto`
+
+```up
+func luSolveBlockedInto(aData: List<float>, bData: List<float>, n: int, xOut: List<float>, aWork: List<float>, ipiv: List<int>, useBlas: bool) -> nil
+```
+
+Blocked+recursive column-major LU solver A * x = b using zero-transpose B = A^T = P * L * U, pure-up SIMD panels, outer Level-3 CBLAS, and 8-wide SIMD triangular solves. Uses 48-wide panels factored via pure-up Toledo 4x8 SIMD recursion and dispatches very large trailing updates (rem >= 320) to CBLAS dtrsm/dgemm.
+
+Parameters:
+- `aData`: Contiguous square matrix data [n * n].
+- `bData`: Contiguous RHS vector data [n].
+- `n`: Square system order.
+- `xOut`: Pre-allocated solution float64 buffer [n].
+- `aWork`: Pre-allocated float64 scratch buffer of length >= n * n.
+- `ipiv`: Pre-allocated int64 row pivot buffer [n].
+- `useBlas`: When true, dispatches large trailing updates (rem >= 320) to CBLAS Level-3 kernels.
+
+### `linalgDet`
+
+```up
+func linalgDet(a: NdArray) -> float
+```
+
+Compute the determinant of a square matrix using LU factorization (returns 0.0 if singular).
+
+Parameters:
+- `a`: Square 2D NdArray.
+
+Returns: Scalar determinant.
+
+### `linalgSolve`
+
+```up
+func linalgSolve(a: NdArray, b: NdArray) -> NdArray
+```
+
+Solve a nonsingular dense linear system A * x = b using LU factorization with partial pivoting.
+
+Parameters:
+- `a`: Square 2D coefficient matrix [n, n].
+- `b`: Right-hand side vector of length n.
+
+Returns: Solution vector x of shape [n].
+
+```up
+a = ndMat(2, 2, [4.0, 1.0, 1.0, 3.0])
+b = ndVec([5.0, 4.0])
+x = linalgSolve(a, b)
+```
+
+### `linalgInv`
+
+```up
+func linalgInv(a: NdArray) -> NdArray
+```
+
+Compute the exact matrix inverse A^-1 by solving A * X = I via SIMD row-major simultaneous triangular solves.
+
+Parameters:
+- `a`: Nonsingular square 2D matrix [n, n].
+
+Returns: Inverse matrix of shape [n, n].
+
+### `linalgLstsq`
+
+```up
+func linalgLstsq(a: NdArray, b: NdArray) -> NdArray
+```
+
+Solve a linear least-squares problem min ||A * x - b||_2 via QR factorization with SVD minimum-norm fallback. Handles overdetermined (m >= n), underdetermined (m < n), and rank-deficient matrices matching NumPy linalg.lstsq.
+
+Parameters:
+- `a`: Design matrix of shape [m, n].
+- `b`: Observation vector of length m.
+
+Returns: Minimum-norm least-squares solution vector x of shape [n].
+
 ### `linalgPinv`
 
 ```up
@@ -4945,32 +5694,6 @@ Parameters:
 - `a`: Input NdArray.
 
 Returns: Scalar Frobenius norm.
-
-### `NdArray.matmul`
-
-```up
-func NdArray.matmul(other: NdArray) -> NdArray
-```
-
-Fluent matrix multiplication wrapper calling ndMatmul(this, other).
-
-Parameters:
-- `other`: Right operand NdArray.
-
-Returns: Matrix product NdArray.
-
-### `NdArray.dot`
-
-```up
-func NdArray.dot(other: NdArray) -> float
-```
-
-Fluent inner product wrapper calling ndDot(this, other).
-
-Parameters:
-- `other`: Right operand NdArray.
-
-Returns: Scalar inner product.
 
 ### `linalgTrace`
 
@@ -5052,91 +5775,6 @@ Returns: PowerIterResult with dominant eigenvalue, unit eigenvector, and iterati
 dom = powerIteration(ndMat(2, 2, [4.0, 1.0, 1.0, 3.0]), 1e-10, 100)
 ```
 
-### `ndInner`
-
-```up
-func ndInner(a: NdArray, b: NdArray) -> NdArray
-```
-
-Compute the inner product of 2 arrays (1D dot product, or sum-product over last axes for 2D), matching NumPy inner.
-
-Parameters:
-- `a`: First NdArray.
-- `b`: Second NdArray with matching trailing dimension.
-
-Returns: Scalar 1 element NdArray for 1D inputs, or 2D NdArray [m, n] for 2D inputs [m, k] and [n, k].
-
-### `ndVdot`
-
-```up
-func ndVdot(a: NdArray, b: NdArray) -> float
-```
-
-Compute the flattened vector dot product of 2 arrays, matching NumPy vdot for real arrays.
-
-Parameters:
-- `a`: First NdArray.
-- `b`: Second NdArray.
-
-Returns: Scalar dot product.
-
-### `ndCross`
-
-```up
-func ndCross(a: NdArray, b: NdArray) -> NdArray
-```
-
-Compute the 3D vector cross product a x b, matching NumPy cross.
-
-Parameters:
-- `a`: 3 element 1D NdArray.
-- `b`: 3 element 1D NdArray.
-
-Returns: 3 element 1D NdArray equal to a x b.
-
-### `ndTensordot`
-
-```up
-func ndTensordot(a: NdArray, b: NdArray, axes: int = 1) -> NdArray
-```
-
-Compute tensor contraction along the last axes of a and first axes of b, matching NumPy tensordot(a, b, axes).
-
-Parameters:
-- `a`: First NdArray.
-- `b`: Second NdArray.
-- `axes`: Number of trailing axes of a to contract with leading axes of b (default 1).
-
-Returns: Contracted NdArray.
-
-### `ndEinsum`
-
-```up
-func ndEinsum(subscripts: str, a: NdArray, b: NdArray) -> NdArray
-```
-
-Evaluate common Einstein summation contractions on 1 or 2 arrays, matching NumPy einsum. Supported subscripts include: "ij,jk->ik", "ij,kj->ik", "ji,jk->ik", "ij,j->i", "i,i->", "i,j->ij", "ij,ij->ij", "ij,ij->", "bij,bjk->bik", "ii->", "ii->i", "ij->ji", "ij->i", "ij->j".
-
-Parameters:
-- `subscripts`: Einstein summation notation string.
-- `a`: First NdArray operand.
-- `b`: Second NdArray operand (pass a for unary contractions).
-
-Returns: Resulting contracted NdArray.
-
-### `ndMultiDot`
-
-```up
-func ndMultiDot(mats: List<NdArray>) -> NdArray
-```
-
-Multiply a chain of 2D matrices left-to-right, matching NumPy linalg.multi_dot.
-
-Parameters:
-- `mats`: Non-empty list of compatible 2D NdArrays.
-
-Returns: Matrix product NdArray.
-
 ### `ndMatrixPower`
 
 ```up
@@ -5188,32 +5826,6 @@ Parameters:
 
 Returns: SlogdetResult containing sign and logabsdet.
 
-### `linalgEigvals`
-
-```up
-func linalgEigvals(a: NdArray) -> NdArray
-```
-
-Compute the real eigenvalues of a general square matrix via shifted QR iteration, matching NumPy linalg.eigvals.
-
-Parameters:
-- `a`: Square 2D matrix [n, n].
-
-Returns: 1D NdArray of eigenvalues (sorted descending for symmetric matrices).
-
-### `linalgEig`
-
-```up
-func linalgEig(a: NdArray) -> EighResult
-```
-
-Compute eigenvalues and eigenvectors of a square matrix, matching NumPy linalg.eig. Uses exact Jacobi eigendecomposition for symmetric matrices and QR iteration with inverse iteration for general real matrices.
-
-Parameters:
-- `a`: Square 2D matrix [n, n].
-
-Returns: EighResult containing eigenvalues (.values) and column eigenvectors (.vectors).
-
 ### `linalgNormOrder`
 
 ```up
@@ -5227,6 +5839,113 @@ Parameters:
 - `ord`: Norm order string (default "fro").
 
 Returns: Non-negative scalar norm.
+
+### `solveTriangular`
+
+```up
+func solveTriangular(a: NdArray, b: NdArray, lower: bool = true) -> NdArray
+```
+
+Solve a triangular linear system A * x = b in O(n^2) time via forward or backward substitution.
+
+Parameters:
+- `a`: Square triangular 2D NdArray of shape [n, n].
+- `b`: Right-hand side 1D vector NdArray of length n.
+- `lower`: When true, treat a as lower triangular; when false, treat a as upper triangular (default true).
+
+Returns: Solution vector NdArray of shape [n].
+
+```up
+l = ndMat(2, 2, [2.0, 0.0, 1.0, 3.0])
+x = solveTriangular(l, ndVec([4.0, 5.0]), true)
+```
+
+### `choleskySolve`
+
+```up
+func choleskySolve(l: NdArray, b: NdArray) -> NdArray
+```
+
+Solve a symmetric positive definite linear system L * L^T * x = b using a precomputed lower Cholesky factor L. Runs forward substitution L * y = b followed by backward substitution L^T * x = y in O(n^2) time.
+
+Parameters:
+- `l`: Lower triangular Cholesky factor of shape [n, n] produced by cholesky(a).
+- `b`: Right-hand side 1D vector NdArray of length n.
+
+Returns: Solution vector NdArray of shape [n].
+
+```up
+a = ndMat(2, 2, [4.0, 2.0, 2.0, 3.0])
+l = cholesky(a)
+x = choleskySolve(l, ndVec([6.0, 5.0]))
+```
+
+### `linalgSolveInto`
+
+```up
+func linalgSolveInto(a: NdArray, b: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil
+```
+
+Solve A * x = b into pre-allocated vector out [n] reusing a LinalgWorkspace with zero heap allocations. Uses blocked right-looking row-major LU with <4 x double> SIMD panels and Level-3 CBLAS dtrsm/dgemm (falling back automatically to pure-up SIMD trailing updates when BLAS is unavailable).
+
+Parameters:
+- `a`: Square 2D coefficient matrix [n, n].
+- `b`: Right-hand side 1D vector [n].
+- `out`: Pre-allocated contiguous 1D solution vector [n].
+- `ws`: Reusable LinalgWorkspace instance.
+
+### `linalgSolveMat`
+
+```up
+func linalgSolveMat(a: NdArray, b: NdArray) -> NdArray
+```
+
+Solve a matrix system A * X = B for multiple right-hand sides via a single LU factorization.
+
+Parameters:
+- `a`: Square nonsingular 2D matrix [n, n].
+- `b`: Right-hand side 2D matrix [n, k].
+
+Returns: Solution matrix X of shape [n, k].
+
+### `linalgExpm`
+
+```up
+func linalgExpm(a: NdArray) -> NdArray
+```
+
+Compute the matrix exponential exp(A) via Higham (2005) scaling-and-squaring Pade [13/13] approximant. Matches scipy.linalg.expm to near machine precision (< 1e-13) for general real square matrices.
+
+Parameters:
+- `a`: Square 2D matrix [n, n].
+
+Returns: Matrix exponential exp(A) of shape [n, n].
+
+### `NdArray.matmul`
+
+```up
+func NdArray.matmul(other: NdArray) -> NdArray
+```
+
+Fluent matrix multiplication wrapper calling ndMatmul(this, other).
+
+Parameters:
+- `other`: Right operand NdArray.
+
+Returns: Matrix product NdArray.
+
+### `NdArray.dot`
+
+```up
+func NdArray.dot(other: NdArray) -> float
+```
+
+Fluent inner product wrapper calling ndDot(this, other).
+
+Parameters:
+- `other`: Right operand NdArray.
+
+Returns: Scalar inner product.
 
 ### `NdArray.matmulPar`
 
@@ -5482,46 +6201,6 @@ Parameters:
 
 Returns: Non-negative scalar norm.
 
-### `solveTriangular`
-
-```up
-func solveTriangular(a: NdArray, b: NdArray, lower: bool = true) -> NdArray
-```
-
-Solve a triangular linear system A * x = b in O(n^2) time via forward or backward substitution.
-
-Parameters:
-- `a`: Square triangular 2D NdArray of shape [n, n].
-- `b`: Right-hand side 1D vector NdArray of length n.
-- `lower`: When true, treat a as lower triangular; when false, treat a as upper triangular (default true).
-
-Returns: Solution vector NdArray of shape [n].
-
-```up
-l = ndMat(2, 2, [2.0, 0.0, 1.0, 3.0])
-x = solveTriangular(l, ndVec([4.0, 5.0]), true)
-```
-
-### `choleskySolve`
-
-```up
-func choleskySolve(l: NdArray, b: NdArray) -> NdArray
-```
-
-Solve a symmetric positive definite linear system L * L^T * x = b using a precomputed lower Cholesky factor L. Runs forward substitution L * y = b followed by backward substitution L^T * x = y in O(n^2) time.
-
-Parameters:
-- `l`: Lower triangular Cholesky factor of shape [n, n] produced by cholesky(a).
-- `b`: Right-hand side 1D vector NdArray of length n.
-
-Returns: Solution vector NdArray of shape [n].
-
-```up
-a = ndMat(2, 2, [4.0, 2.0, 2.0, 3.0])
-l = cholesky(a)
-x = choleskySolve(l, ndVec([6.0, 5.0]))
-```
-
 ### `NdArray.solveTriangular`
 
 ```up
@@ -5561,166 +6240,40 @@ Parameters:
 - `other`: Right 2D matrix NdArray [k, n].
 - `out`: Pre-allocated contiguous 2D output matrix [m, n].
 
-### `linalgSolveInto`
+### `NdArray.schur`
 
 ```up
-func linalgSolveInto(a: NdArray, b: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil
+func NdArray.schur() -> SchurResult
 ```
 
-Solve A * x = b into pre-allocated vector out [n] reusing a LinalgWorkspace with zero heap allocations. Uses blocked right-looking row-major LU with <4 x double> SIMD panels and Level-3 CBLAS dtrsm/dgemm (falling back automatically to pure-up SIMD trailing updates when BLAS is unavailable).
+Fluent Real Schur decomposition wrapper calling linalgSchur(this).
 
-Parameters:
-- `a`: Square 2D coefficient matrix [n, n].
-- `b`: Right-hand side 1D vector [n].
-- `out`: Pre-allocated contiguous 1D solution vector [n].
-- `ws`: Reusable LinalgWorkspace instance.
+Returns: SchurResult with T and orthogonal Q.
 
-### `choleskyInto`
+### `NdArray.eigComplex`
 
 ```up
-func choleskyInto(a: NdArray, out: NdArray, ws: LinalgWorkspace) -> nil
+func NdArray.eigComplex() -> ComplexEigResult
 ```
 
-Compute lower-triangular Cholesky factor L (A = L * L^T) into pre-allocated matrix out [n, n] reusing a LinalgWorkspace. Uses blocked right-looking row-major Cholesky with <4 x double> SIMD diagonal blocks and Level-3 CBLAS dtrsm/dsyrk.
+Fluent complex eigendecomposition wrapper calling linalgEigComplex(this).
 
-Parameters:
-- `a`: Square symmetric positive definite 2D matrix [n, n].
-- `out`: Pre-allocated contiguous 2D matrix [n, n] overwritten with lower factor L.
-- `ws`: Reusable LinalgWorkspace instance.
+Returns: ComplexEigResult with real and imaginary eigenvalues and eigenvectors.
 
-### `qrDecompInto`
+### `NdArray.expm`
 
 ```up
-func qrDecompInto(a: NdArray, qOut: NdArray, rOut: NdArray, ws: LinalgWorkspace) -> nil
+func NdArray.expm() -> NdArray
 ```
 
-Compute Householder QR decomposition A = Q * R into pre-allocated qOut [m, m] and rOut [m, n] reusing a LinalgWorkspace. Uses Blocked Compact WY Householder QR with <4 x double> SIMD panels and Level-3 CBLAS dgemm/dtrmm for m, n >= 32, and unblocked 4-row SIMD Householder QR for smaller matrices.
+Fluent matrix exponential wrapper calling linalgExpm(this).
 
-Parameters:
-- `a`: Input 2D matrix [m, n].
-- `qOut`: Pre-allocated contiguous 2D matrix [m, m] overwritten with orthogonal Q.
-- `rOut`: Pre-allocated contiguous 2D matrix [m, n] overwritten with upper-triangular R.
-- `ws`: Reusable LinalgWorkspace instance.
-
-### `svdInto`
-
-```up
-func svdInto(a: NdArray, uOut: NdArray, sOut: NdArray, vtOut: NdArray, ws: LinalgWorkspace) -> nil
-```
-
-Compute thin SVD A = U * diag(s) * Vt into pre-allocated output arrays reusing a LinalgWorkspace. Uses zero-transpose Gram + SIMD eigendecomposition for well-conditioned matrices up to 128x128, automatically falling back to zero-transpose LAPACK dgesdd_ for ill-conditioned or larger matrices.
-
-Parameters:
-- `a`: Input 2D matrix [m, n].
-- `uOut`: Pre-allocated contiguous 2D matrix [m, min(m, n)].
-- `sOut`: Pre-allocated contiguous 1D vector [min(m, n)].
-- `vtOut`: Pre-allocated contiguous 2D matrix [min(m, n), n].
-- `ws`: Reusable LinalgWorkspace instance.
-
-### `eighInto`
-
-```up
-func eighInto(a: NdArray, valsOut: NdArray, vecsOut: NdArray, ws: LinalgWorkspace) -> nil
-```
-
-Compute symmetric eigendecomposition A = V * diag(w) * V^T into pre-allocated output arrays reusing a LinalgWorkspace. Uses flat-buffer <4 x double> SIMD Householder TRED2 + Wilkinson QL for n <= 128 and zero-copy LAPACK dsyevd_ for larger matrices.
-
-Parameters:
-- `a`: Square symmetric 2D matrix [n, n].
-- `valsOut`: Pre-allocated contiguous 1D vector [n] overwritten with ascending eigenvalues.
-- `vecsOut`: Pre-allocated contiguous 2D matrix [n, n] overwritten with column eigenvectors.
-- `ws`: Reusable LinalgWorkspace instance.
+Returns: Matrix exponential exp(A).
 
 <a id="fft"></a>
-## FFT and Spectral Analysis
+## FFT, Bluestein, DCT/DST, and Spectral Analysis
 
-Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution.
-
-### `extFftwMalloc`
-
-```up
-func extFftwMalloc(n: int64) -> Ptr
-```
-
-External FFTW3 16/32-byte SIMD-aligned heap allocator (fftw_malloc).
-
-### `extFftwFree`
-
-```up
-func extFftwFree(p: Ptr) -> nil
-```
-
-External FFTW3 aligned heap deallocator (fftw_free).
-
-### `extFftwPlanR2C1D`
-
-```up
-func extFftwPlanR2C1D(n: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
-```
-
-External FFTW3 1D real-to-complex plan builder (fftw_plan_dft_r2c_1d).
-
-### `extFftwPlanR2C2D`
-
-```up
-func extFftwPlanR2C2D(n0: int32, n1: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
-```
-
-External FFTW3 2D real-to-complex plan builder (fftw_plan_dft_r2c_2d).
-
-### `extFftwExecR2C`
-
-```up
-func extFftwExecR2C(plan: Ptr, inPtr: Ptr, outPtr: Ptr) -> nil
-```
-
-External FFTW3 new-array real-to-complex executor (fftw_execute_dft_r2c).
-
-### `extFftwDestroyPlan`
-
-```up
-func extFftwDestroyPlan(plan: Ptr) -> nil
-```
-
-External FFTW3 plan destructor (fftw_destroy_plan).
-
-### `fftwProbeMode`
-
-```up
-func fftwProbeMode() -> int
-```
-
-Probe and cache optional system FFTW3 shared library at runtime without compile-time dependencies. Honors UP_NUM_NO_FFTW=1 to force pure-up FFT execution and UP_NUM_FFTW_LIB=/path/to/libfftw3.so.3.
-
-Returns: Mode code: 2 when native FFTW3 is available, or 1 for pure-up fallback.
-
-### `fftwResetProbe`
-
-```up
-func fftwResetProbe() -> nil
-```
-
-Reset the cached FFTW3 runtime probe state (useful after changing UP_NUM_NO_FFTW or UP_NUM_FFTW_LIB).
-
-### `fftwIsAvailable`
-
-```up
-func fftwIsAvailable() -> bool
-```
-
-Return true when a native system FFTW3 library is available at runtime.
-
-Returns: True when FFTW3 acceleration is active.
-
-### `fftwBackend`
-
-```up
-func fftwBackend() -> str
-```
-
-Return the active FFT execution backend identifier ("fftw3" or "pure-up").
-
-Returns: Backend name string.
+Radix-2/4 Cooley-Tukey FFT, Bluestein O(n log n) arbitrary/prime-length FFT, 2D/N-D FFT, DCT/DST Type-II/III, FFTW3 plans, Welch PSD, and 1D convolution.
 
 ### `NUM_PI`
 
@@ -5830,19 +6383,47 @@ Parameters:
 
 Returns: Power-of-2 integer >= n.
 
+### `fftRadix2SmallStages`
+
+```up
+func fftRadix2SmallStages(re: List<float>, im: List<float>, n: int, inverse: bool) -> nil
+```
+
+Execute in-place radix-2/4/8 butterfly stages for small transform sizes (n >= 2, 4, 8).
+
+Parameters:
+- `re`: Mutable real component buffer of length n.
+- `im`: Mutable imaginary component buffer of length n.
+- `n`: Power-of-2 transform length.
+- `inverse`: When true, computes inverse butterfly phase signs.
+
+### `fftRadix2LargeStages`
+
+```up
+func fftRadix2LargeStages(re: List<float>, im: List<float>, n: int, inverse: bool) -> nil
+```
+
+Execute fused radix-4 and final radix-2 butterfly stages for stage sizes >= 16.
+
+Parameters:
+- `re`: Mutable real component buffer of length n.
+- `im`: Mutable imaginary component buffer of length n.
+- `n`: Power-of-2 transform length.
+- `inverse`: When true, computes inverse butterfly phase signs.
+
 ### `fftRadix2Stages`
 
 ```up
 func fftRadix2Stages(re: List<float>, im: List<float>, n: int, inverse: bool) -> nil
 ```
 
-Run in-place radix-2 DIT butterfly stages on already bit-reversed complex buffers. Fuses stages 1 and 2 (size=4) into a single pass and specializes stage 3 (size=8) with compile-time constants to eliminate twiddle table reads on the smallest stages.
+Execute in-place radix-2/radix-4 Cooley-Tukey FFT stages on bit-reversed arrays.
 
 Parameters:
-- `re`: Bit-reversed real component buffer of power-of-2 length n.
-- `im`: Bit-reversed imaginary component buffer of power-of-2 length n.
+- `re`: Mutable real component buffer (already bit-reversed).
+- `im`: Mutable imaginary component buffer (already bit-reversed).
 - `n`: Power-of-2 transform length.
-- `inverse`: When true, computes the inverse transform scaled by 1/n.
+- `inverse`: When true, computes the inverse transform and scales by 1/n.
 
 ### `fftRadix2`
 
@@ -5887,6 +6468,77 @@ Parameters:
 - `inverse`: When true, computes the inverse DFT scaled by 1/n.
 
 Returns: Transformed ComplexVec.
+
+### `fftBluestein`
+
+```up
+func fftBluestein(reIn: List<float>, imIn: List<float>, inverse: bool) -> ComplexVec
+```
+
+Compute an exact O(n log n) Discrete Fourier Transform for arbitrary (including prime) lengths via Bluestein chirp-z. Reduces an arbitrary-length DFT to a power-of-2 circular convolution of size M >= 2n - 1, achieving O(n log n) time and < 1e-13 accuracy for prime sizes (17, 97, 1009, ...).
+
+Parameters:
+- `reIn`: Input real components of length n.
+- `imIn`: Input imaginary components of length n.
+- `inverse`: When true, computes the inverse DFT scaled by 1/n.
+
+Returns: Transformed ComplexVec of length n.
+
+### `dct`
+
+```up
+func dct(x: NdArray, ortho: bool = false) -> NdArray
+```
+
+Compute the 1D Type-II Discrete Cosine Transform (DCT-II) in O(n log n) time via Makhoul FFT. Matches scipy.fft.dct(x, type=2, norm="ortho" if ortho else None).
+
+Parameters:
+- `x`: Real 1D input NdArray.
+- `ortho`: When true, applies orthonormal scaling so ||dct(x, true)||_2 == ||x||_2 (default false).
+
+Returns: 1D NdArray of DCT-II coefficients.
+
+### `idct`
+
+```up
+func idct(y: NdArray, ortho: bool = false) -> NdArray
+```
+
+Compute the 1D inverse Type-II Discrete Cosine Transform (IDCT / scaled DCT-III) in O(n log n) time. Exact inverse of dct(x, ortho) matching scipy.fft.idct(y, type=2, norm="ortho" if ortho else None).
+
+Parameters:
+- `y`: Real 1D DCT-II spectrum NdArray.
+- `ortho`: Must match the ortho flag used in the forward dct call (default false).
+
+Returns: Reconstructed 1D signal NdArray.
+
+### `dst`
+
+```up
+func dst(x: NdArray, ortho: bool = false) -> NdArray
+```
+
+Compute the 1D Type-II Discrete Sine Transform (DST-II) in O(n log n) time. Matches scipy.fft.dst(x, type=2, norm="ortho" if ortho else None).
+
+Parameters:
+- `x`: Real 1D input NdArray.
+- `ortho`: When true, applies orthonormal scaling (default false).
+
+Returns: 1D NdArray of DST-II coefficients.
+
+### `idst`
+
+```up
+func idst(y: NdArray, ortho: bool = false) -> NdArray
+```
+
+Compute the 1D inverse Type-II Discrete Sine Transform (IDST / scaled DST-III) in O(n log n) time. Exact inverse of dst(x, ortho) matching scipy.fft.idst(y, type=2, norm="ortho" if ortho else None).
+
+Parameters:
+- `y`: Real 1D DST-II spectrum NdArray.
+- `ortho`: Must match the ortho flag used in the forward dst call (default false).
+
+Returns: Reconstructed 1D signal NdArray.
 
 ### `fft`
 
@@ -6107,6 +6759,108 @@ Compute the 2D elementwise magnitude matrix sqrt(re^2 + im^2).
 
 Returns: 2D NdArray of shape [rows, cols].
 
+### `rfftfreq`
+
+```up
+func rfftfreq(n: int, d: float = 1.0) -> NdArray
+```
+
+Return the Discrete Fourier Transform sample frequencies for real-input rfft, matching NumPy fft.rfftfreq.
+
+Parameters:
+- `n`: Window length (> 0).
+- `d`: Sample spacing (default 1.0).
+
+Returns: 1D NdArray of length n / 2 + 1 containing non-negative frequencies.
+
+### `ifftshift`
+
+```up
+func ifftshift(x: NdArray) -> NdArray
+```
+
+Inverse of fftshift: undo zero-frequency centering, matching NumPy fft.ifftshift.
+
+Parameters:
+- `x`: Shifted 1D NdArray.
+
+Returns: Unshifted 1D NdArray.
+
+### `correlate1d`
+
+```up
+func correlate1d(a: NdArray, v: NdArray, mode: str = "full") -> NdArray
+```
+
+Compute 1D cross-correlation of 2 sequences, matching NumPy correlate.
+
+Parameters:
+- `a`: First 1D NdArray.
+- `v`: Second 1D NdArray.
+- `mode`: Output mode: "full", "same", or "valid" (default "full").
+
+Returns: Cross-correlated 1D NdArray.
+
+### `ndInterp`
+
+```up
+func ndInterp(x: NdArray, xp: NdArray, fp: NdArray) -> NdArray
+```
+
+1D piecewise linear interpolation over monotonically increasing knots, matching NumPy interp.
+
+Parameters:
+- `x`: Query coordinates NdArray.
+- `xp`: Monotonically increasing knot x-coordinates.
+- `fp`: Knot y-values matching xp.size.
+
+Returns: 1D NdArray of interpolated values clamped at endpoints.
+
+### `WelchResult`
+
+```up
+class WelchResult
+```
+
+Power spectral density result returned by Welch's overlapped periodogram estimator.
+
+Fields:
+- `freqs: NdArray`
+- `psd: NdArray`
+
+### `WelchResult.init`
+
+```up
+func WelchResult.init(freqs: NdArray, psd: NdArray) -> WelchResult
+```
+
+Construct a WelchResult holding frequency bins and averaged power spectral density.
+
+Parameters:
+- `freqs`: 1D NdArray of non-negative frequencies in Hz.
+- `psd`: 1D NdArray of one-sided power spectral density estimates.
+
+### `welchPsd`
+
+```up
+func welchPsd(signal: NdArray, fs: float = 1.0, nperseg: int = 256) -> WelchResult
+```
+
+Estimate the one-sided power spectral density using Welch's overlapped Hann-windowed periodogram. Divides the signal into 50% overlapping segments of length nperseg, removes segment means, applies a Hann taper, and averages scaled |RFFT|^2 magnitudes to reduce variance.
+
+Parameters:
+- `signal`: 1D real input NdArray.
+- `fs`: Sampling frequency in Hz (default 1.0).
+- `nperseg`: Segment length (clamped to signal.size, default 256).
+
+Returns: WelchResult containing freqs and one-sided psd arrays of length nperseg / 2 + 1.
+
+```up
+t = ndLinspace(0.0, 1.0, 256)
+sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0))
+w = welchPsd(sig, 256.0, 64)
+```
+
 ### `fftBitRevTable`
 
 ```up
@@ -6177,33 +6931,6 @@ Parameters:
 - `spec`: Input 2D ComplexMat returned by fft2.
 
 Returns: Reconstructed 2D ComplexMat in the spatial domain.
-
-### `rfftfreq`
-
-```up
-func rfftfreq(n: int, d: float = 1.0) -> NdArray
-```
-
-Return the Discrete Fourier Transform sample frequencies for real-input rfft, matching NumPy fft.rfftfreq.
-
-Parameters:
-- `n`: Window length (> 0).
-- `d`: Sample spacing (default 1.0).
-
-Returns: 1D NdArray of length n / 2 + 1 containing non-negative frequencies.
-
-### `ifftshift`
-
-```up
-func ifftshift(x: NdArray) -> NdArray
-```
-
-Inverse of fftshift: undo zero-frequency centering, matching NumPy fft.ifftshift.
-
-Parameters:
-- `x`: Shifted 1D NdArray.
-
-Returns: Unshifted 1D NdArray.
 
 ### `rfft2`
 
@@ -6291,196 +7018,91 @@ Parameters:
 
 Returns: ComplexMat of shape [batch, n] holding per-row spectra.
 
-### `correlate1d`
+### `extFftwMalloc`
 
 ```up
-func correlate1d(a: NdArray, v: NdArray, mode: str = "full") -> NdArray
+func extFftwMalloc(n: int64) -> Ptr
 ```
 
-Compute 1D cross-correlation of 2 sequences, matching NumPy correlate.
+External FFTW3 16/32-byte SIMD-aligned heap allocator (fftw_malloc).
 
-Parameters:
-- `a`: First 1D NdArray.
-- `v`: Second 1D NdArray.
-- `mode`: Output mode: "full", "same", or "valid" (default "full").
-
-Returns: Cross-correlated 1D NdArray.
-
-### `ndInterp`
+### `extFftwFree`
 
 ```up
-func ndInterp(x: NdArray, xp: NdArray, fp: NdArray) -> NdArray
+func extFftwFree(p: Ptr) -> nil
 ```
 
-1D piecewise linear interpolation over monotonically increasing knots, matching NumPy interp.
+External FFTW3 aligned heap deallocator (fftw_free).
 
-Parameters:
-- `x`: Query coordinates NdArray.
-- `xp`: Monotonically increasing knot x-coordinates.
-- `fp`: Knot y-values matching xp.size.
-
-Returns: 1D NdArray of interpolated values clamped at endpoints.
-
-### `NdArray.fft`
+### `extFftwPlanR2C1D`
 
 ```up
-func NdArray.fft() -> ComplexVec
+func extFftwPlanR2C1D(n: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
 ```
 
-Fluent 1D FFT receiver calling fft(this).
+External FFTW3 1D real-to-complex plan builder (fftw_plan_dft_r2c_1d).
 
-Returns: ComplexVec spectrum.
-
-### `NdArray.rfft`
+### `extFftwPlanR2C2D`
 
 ```up
-func NdArray.rfft() -> ComplexVec
+func extFftwPlanR2C2D(n0: int32, n1: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
 ```
 
-Fluent 1D real FFT receiver calling rfft(this).
+External FFTW3 2D real-to-complex plan builder (fftw_plan_dft_r2c_2d).
 
-Returns: Half-spectrum ComplexVec.
-
-### `NdArray.fft2`
+### `extFftwExecR2C`
 
 ```up
-func NdArray.fft2() -> ComplexMat
+func extFftwExecR2C(plan: Ptr, inPtr: Ptr, outPtr: Ptr) -> nil
 ```
 
-Fluent 2D FFT receiver calling fft2(this).
+External FFTW3 new-array real-to-complex executor (fftw_execute_dft_r2c).
 
-Returns: 2D ComplexMat spectrum.
-
-### `NdArray.convolve`
+### `extFftwDestroyPlan`
 
 ```up
-func NdArray.convolve(kernel: NdArray) -> NdArray
+func extFftwDestroyPlan(plan: Ptr) -> nil
 ```
 
-Fluent 1D convolution receiver calling ndConvolve1D(this, kernel).
+External FFTW3 plan destructor (fftw_destroy_plan).
 
-Parameters:
-- `kernel`: Convolution kernel NdArray.
-
-Returns: Convolved 1D NdArray.
-
-### `NdArray.correlate`
+### `fftwProbeMode`
 
 ```up
-func NdArray.correlate(kernel: NdArray, mode: str = "full") -> NdArray
+func fftwProbeMode() -> int
 ```
 
-Fluent 1D correlation receiver calling correlate1d(this, kernel, mode).
+Probe and cache optional system FFTW3 shared library at runtime without compile-time dependencies. Honors UP_NUM_NO_FFTW=1 to force pure-up FFT execution and UP_NUM_FFTW_LIB=/path/to/libfftw3.so.3.
 
-Parameters:
-- `kernel`: Correlation kernel NdArray.
-- `mode`: Mode string ("full", "same", "valid").
+Returns: Mode code: 2 when native FFTW3 is available, or 1 for pure-up fallback.
 
-Returns: Correlated 1D NdArray.
-
-### `ComplexVec.ifft`
+### `fftwResetProbe`
 
 ```up
-func ComplexVec.ifft() -> ComplexVec
+func fftwResetProbe() -> nil
 ```
 
-Fluent inverse FFT receiver on ComplexVec calling ifft(this).
+Reset the cached FFTW3 runtime probe state (useful after changing UP_NUM_NO_FFTW or UP_NUM_FFTW_LIB).
 
-Returns: Reconstructed ComplexVec.
-
-### `ComplexVec.irfft`
+### `fftwIsAvailable`
 
 ```up
-func ComplexVec.irfft(n: int) -> NdArray
+func fftwIsAvailable() -> bool
 ```
 
-Fluent inverse real FFT receiver on ComplexVec calling irfft(this, n).
+Return true when a native system FFTW3 library is available at runtime.
 
-Parameters:
-- `n`: Output real signal length.
+Returns: True when FFTW3 acceleration is active.
 
-Returns: Reconstructed real 1D NdArray.
-
-### `ComplexVec.conj`
+### `fftwBackend`
 
 ```up
-func ComplexVec.conj() -> ComplexVec
+func fftwBackend() -> str
 ```
 
-Return the complex conjugate of this ComplexVec.
+Return the active FFT execution backend identifier ("fftw3" or "pure-up").
 
-Returns: Conjugated ComplexVec (re, -im).
-
-### `ComplexVec.add`
-
-```up
-func ComplexVec.add(other: ComplexVec) -> ComplexVec
-```
-
-Add 2 equal-length ComplexVec instances elementwise.
-
-Parameters:
-- `other`: Right ComplexVec operand.
-
-Returns: Sum ComplexVec.
-
-### `ComplexVec.mul`
-
-```up
-func ComplexVec.mul(other: ComplexVec) -> ComplexVec
-```
-
-Multiply 2 equal-length ComplexVec instances elementwise.
-
-Parameters:
-- `other`: Right ComplexVec operand.
-
-Returns: Product ComplexVec.
-
-### `WelchResult`
-
-```up
-class WelchResult
-```
-
-Power spectral density result returned by Welch's overlapped periodogram estimator.
-
-Fields:
-- `freqs: NdArray`
-- `psd: NdArray`
-
-### `WelchResult.init`
-
-```up
-func WelchResult.init(freqs: NdArray, psd: NdArray) -> WelchResult
-```
-
-Construct a WelchResult holding frequency bins and averaged power spectral density.
-
-Parameters:
-- `freqs`: 1D NdArray of non-negative frequencies in Hz.
-- `psd`: 1D NdArray of one-sided power spectral density estimates.
-
-### `welchPsd`
-
-```up
-func welchPsd(signal: NdArray, fs: float = 1.0, nperseg: int = 256) -> WelchResult
-```
-
-Estimate the one-sided power spectral density using Welch's overlapped Hann-windowed periodogram. Divides the signal into 50% overlapping segments of length nperseg, removes segment means, applies a Hann taper, and averages scaled |RFFT|^2 magnitudes to reduce variance.
-
-Parameters:
-- `signal`: 1D real input NdArray.
-- `fs`: Sampling frequency in Hz (default 1.0).
-- `nperseg`: Segment length (clamped to signal.size, default 256).
-
-Returns: WelchResult containing freqs and one-sided psd arrays of length nperseg / 2 + 1.
-
-```up
-t = ndLinspace(0.0, 1.0, 256)
-sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0))
-w = welchPsd(sig, 256.0, 64)
-```
+Returns: Backend name string.
 
 ### `fftUnpackR2C1D`
 
@@ -6488,7 +7110,7 @@ w = welchPsd(sig, 256.0, 64)
 func fftUnpackR2C1D(ob: Ptr, n: int, pRe: Ptr, pIm: Ptr) -> nil
 ```
 
-Unpack an interleaved complex half-spectrum [n/2 + 1] from raw pointer ob into full split real/imag buffers with Hermitian mirroring.
+Unpack an interleaved 1D FFTW3 R2C half-spectrum into full Hermitian-symmetric real and imaginary buffers.
 
 Parameters:
 - `ob`: Pointer to interleaved float64 complex half-spectrum of length (n/2 + 1) * 2.
@@ -6683,6 +7305,148 @@ func Fft2Plan.destroy() -> nil
 ```
 
 Release any native FFTW3 plan and aligned buffers held by this Fft2Plan (safe to call multiple times).
+
+### `NdArray.fft`
+
+```up
+func NdArray.fft() -> ComplexVec
+```
+
+Fluent 1D FFT receiver calling fft(this).
+
+Returns: ComplexVec spectrum.
+
+### `NdArray.rfft`
+
+```up
+func NdArray.rfft() -> ComplexVec
+```
+
+Fluent 1D real FFT receiver calling rfft(this).
+
+Returns: Half-spectrum ComplexVec.
+
+### `NdArray.fft2`
+
+```up
+func NdArray.fft2() -> ComplexMat
+```
+
+Fluent 2D FFT receiver calling fft2(this).
+
+Returns: 2D ComplexMat spectrum.
+
+### `NdArray.convolve`
+
+```up
+func NdArray.convolve(kernel: NdArray) -> NdArray
+```
+
+Fluent 1D convolution receiver calling ndConvolve1D(this, kernel).
+
+Parameters:
+- `kernel`: Convolution kernel NdArray.
+
+Returns: Convolved 1D NdArray.
+
+### `NdArray.correlate`
+
+```up
+func NdArray.correlate(kernel: NdArray, mode: str = "full") -> NdArray
+```
+
+Fluent 1D correlation receiver calling correlate1d(this, kernel, mode).
+
+Parameters:
+- `kernel`: Correlation kernel NdArray.
+- `mode`: Mode string ("full", "same", "valid").
+
+Returns: Correlated 1D NdArray.
+
+### `ComplexVec.ifft`
+
+```up
+func ComplexVec.ifft() -> ComplexVec
+```
+
+Fluent inverse FFT receiver on ComplexVec calling ifft(this).
+
+Returns: Reconstructed ComplexVec.
+
+### `ComplexVec.irfft`
+
+```up
+func ComplexVec.irfft(n: int) -> NdArray
+```
+
+Fluent inverse real FFT receiver on ComplexVec calling irfft(this, n).
+
+Parameters:
+- `n`: Output real signal length.
+
+Returns: Reconstructed real 1D NdArray.
+
+### `ComplexVec.conj`
+
+```up
+func ComplexVec.conj() -> ComplexVec
+```
+
+Return the complex conjugate of this ComplexVec.
+
+Returns: Conjugated ComplexVec (re, -im).
+
+### `ComplexVec.add`
+
+```up
+func ComplexVec.add(other: ComplexVec) -> ComplexVec
+```
+
+Add 2 equal-length ComplexVec instances elementwise.
+
+Parameters:
+- `other`: Right ComplexVec operand.
+
+Returns: Sum ComplexVec.
+
+### `ComplexVec.mul`
+
+```up
+func ComplexVec.mul(other: ComplexVec) -> ComplexVec
+```
+
+Multiply 2 equal-length ComplexVec instances elementwise.
+
+Parameters:
+- `other`: Right ComplexVec operand.
+
+Returns: Product ComplexVec.
+
+### `NdArray.dct`
+
+```up
+func NdArray.dct(ortho: bool = false) -> NdArray
+```
+
+Fluent 1D Type-II DCT wrapper calling dct(this, ortho).
+
+Parameters:
+- `ortho`: Apply orthonormal scaling when true (default false).
+
+Returns: 1D DCT-II NdArray.
+
+### `NdArray.dst`
+
+```up
+func NdArray.dst(ortho: bool = false) -> NdArray
+```
+
+Fluent 1D Type-II DST wrapper calling dst(this, ortho).
+
+Parameters:
+- `ortho`: Apply orthonormal scaling when true (default false).
+
+Returns: 1D DST-II NdArray.
 
 <a id="random"></a>
 ## Random Number Generation
@@ -7293,7 +8057,7 @@ u = rng.ndUniform([4], 0.0, 1.0)
 <a id="stats"></a>
 ## Probability Distributions and Statistical Tests
 
-Special functions (lgamma, gammainc, betainc), Normal/Exponential/Student-t/Chi-squared PDF/CDF/PPF, moments, and hypothesis tests (t-tests, chi-squared, Spearman).
+Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and confidence intervals.
 
 ### `lgamma`
 
@@ -7679,10 +8443,265 @@ Parameters:
 
 Returns: Standardized NdArray matching a.shape.
 
+### `CiResult`
+
+```up
+class CiResult
+```
+
+Confidence interval result returned by meanConfidenceInterval.
+
+Fields:
+- `estimate: float`
+- `low: float`
+- `high: float`
+
+### `CiResult.init`
+
+```up
+func CiResult.init(estimate: float, low: float, high: float) -> CiResult
+```
+
+Initialize a CiResult container.
+
+Parameters:
+- `estimate`: Point estimate.
+- `low`: Lower confidence bound.
+- `high`: Upper confidence bound.
+
+### `CorrCiResult`
+
+```up
+class CorrCiResult
+```
+
+Correlation coefficient with hypothesis test p-value and Fisher-z confidence interval.
+
+Fields:
+- `r: float`
+- `pValue: float`
+- `ciLow: float`
+- `ciHigh: float`
+
+### `CorrCiResult.init`
+
+```up
+func CorrCiResult.init(r: float, pValue: float, ciLow: float, ciHigh: float) -> CorrCiResult
+```
+
+Initialize a CorrCiResult container.
+
+Parameters:
+- `r`: Correlation coefficient in [-1, 1].
+- `pValue`: Two-sided p-value against H0: correlation == 0.
+- `ciLow`: Lower bound of the (1 - alpha) confidence interval.
+- `ciHigh`: Upper bound of the (1 - alpha) confidence interval.
+
+### `fCdf`
+
+```up
+func fCdf(x: float, df1: float, df2: float) -> float
+```
+
+Evaluate the Snedecor F-distribution CDF P(F <= x) with numerator df1 and denominator df2. Matches scipy.stats.f.cdf(x, df1, df2) via regularized incomplete beta function.
+
+Parameters:
+- `x`: Evaluation point (returns 0.0 for x <= 0).
+- `df1`: Numerator degrees of freedom (> 0).
+- `df2`: Denominator degrees of freedom (> 0).
+
+Returns: Cumulative probability in [0, 1].
+
+### `tPpf`
+
+```up
+func tPpf(p: float, df: float) -> float
+```
+
+Evaluate the Student-t quantile (PPF) by inverting tCdf via bracketed bisection to 1e-12 accuracy.
+
+Parameters:
+- `p`: Target cumulative probability in (0, 1).
+- `df`: Degrees of freedom (> 0).
+
+Returns: Quantile t such that tCdf(t, df) == p.
+
+### `multivariateNormalLogpdf`
+
+```up
+func multivariateNormalLogpdf(x: NdArray, mean: NdArray, cov: NdArray) -> float
+```
+
+Evaluate the log-probability density of a d-dimensional Multivariate Normal distribution N(mean, cov). Uses Cholesky factorization cov = L * L^T matching scipy.stats.multivariate_normal.logpdf to < 1e-12.
+
+Parameters:
+- `x`: Observation vector NdArray of length d.
+- `mean`: Mean vector NdArray of length d.
+- `cov`: Symmetric positive definite covariance matrix [d, d].
+
+Returns: Scalar log density log p(x).
+
+### `multivariateNormalPdf`
+
+```up
+func multivariateNormalPdf(x: NdArray, mean: NdArray, cov: NdArray) -> float
+```
+
+Evaluate the probability density of a Multivariate Normal distribution N(mean, cov).
+
+Parameters:
+- `x`: Observation vector NdArray of length d.
+- `mean`: Mean vector NdArray of length d.
+- `cov`: Symmetric positive definite covariance matrix [d, d].
+
+Returns: Scalar probability density p(x).
+
+### `multivariateNormalSample`
+
+```up
+func multivariateNormalSample(rng: NumRng, mean: NdArray, cov: NdArray, nSamples: int) -> NdArray
+```
+
+Draw nSamples i.i.d. vectors from Multivariate Normal N(mean, cov) via Cholesky factor L.
+
+Parameters:
+- `rng`: Mutable NumRng random generator.
+- `mean`: Mean vector NdArray of length d.
+- `cov`: Symmetric positive definite covariance matrix [d, d].
+- `nSamples`: Number of multivariate samples to draw.
+
+Returns: 2D NdArray of shape [nSamples, d].
+
+### `fOneWay`
+
+```up
+func fOneWay(groups: List<NdArray>) -> StatTestResult
+```
+
+Perform a one-way Analysis of Variance (ANOVA) F-test across k >= 2 independent sample groups. Matches scipy.stats.f_oneway(g1, g2, ...) returning the F-statistic and exact upper-tail p-value.
+
+Parameters:
+- `groups`: List of >= 2 non-empty 1D sample NdArrays.
+
+Returns: StatTestResult with F-statistic (.statistic) and p-value (.pValue).
+
+### `mannwhitneyu`
+
+```up
+func mannwhitneyu(x: NdArray, y: NdArray) -> StatTestResult
+```
+
+Perform the two-sample Mann-Whitney U rank-sum test with tie correction and continuity-corrected normal p-value. Matches scipy.stats.mannwhitneyu(x, y, method="asymptotic", use_continuity=True).
+
+Parameters:
+- `x`: First sample NdArray.
+- `y`: Second sample NdArray.
+
+Returns: StatTestResult with U1 statistic (.statistic) and two-sided p-value (.pValue).
+
+### `ksSurvival`
+
+```up
+func ksSurvival(z: float) -> float
+```
+
+Evaluate the asymptotic Kolmogorov-Smirnov survival function P(K >= z) = 2 * sum_{k>=1} (-1)^{k-1} exp(-2 k^2 z^2).
+
+Parameters:
+- `z`: Non-negative scaled KS statistic sqrt(n) * D.
+
+Returns: Upper-tail probability in [0, 1].
+
+### `ks1Samp`
+
+```up
+func ks1Samp(x: NdArray, cdfFn: (float) -> float) -> StatTestResult
+```
+
+Perform a one-sample Kolmogorov-Smirnov goodness-of-fit test against a reference continuous CDF.
+
+Parameters:
+- `x`: Sample NdArray.
+- `cdfFn`: Reference cumulative distribution function F(t).
+
+Returns: StatTestResult with supremum distance D (.statistic) and asymptotic p-value (.pValue).
+
+### `ks2Samp`
+
+```up
+func ks2Samp(x: NdArray, y: NdArray) -> StatTestResult
+```
+
+Perform a two-sample Kolmogorov-Smirnov test comparing two empirical distributions.
+
+Parameters:
+- `x`: First sample NdArray.
+- `y`: Second sample NdArray.
+
+Returns: StatTestResult with two-sample distance D (.statistic) and asymptotic p-value (.pvalue).
+
+### `pearsonr`
+
+```up
+func pearsonr(x: NdArray, y: NdArray, alpha: float = 0.05) -> CorrCiResult
+```
+
+Compute Pearson product-moment correlation coefficient, exact Student-t p-value, and Fisher-z confidence interval. Matches scipy.stats.pearsonr(x, y) to < 1e-12.
+
+Parameters:
+- `x`: First 1D sample NdArray.
+- `y`: Second 1D sample NdArray of matching length (>= 3).
+- `alpha`: Significance level for the (1 - alpha) confidence interval (default 0.05).
+
+Returns: CorrCiResult with r, two-sided pValue, ciLow, and ciHigh.
+
+### `spearmanrCi`
+
+```up
+func spearmanrCi(x: NdArray, y: NdArray, alpha: float = 0.05) -> CorrCiResult
+```
+
+Compute Spearman rank correlation coefficient with exact Student-t p-value and Fisher-z confidence interval.
+
+Parameters:
+- `x`: First 1D sample NdArray.
+- `y`: Second 1D sample NdArray of matching length (>= 3).
+- `alpha`: Significance level for the (1 - alpha) confidence interval (default 0.05).
+
+Returns: CorrCiResult with Spearman rho, pValue, ciLow, and ciHigh.
+
+### `kendalltau`
+
+```up
+func kendalltau(x: NdArray, y: NdArray) -> StatTestResult
+```
+
+Compute Kendall tau-b rank correlation coefficient and asymptotic two-sided p-value with full tie adjustment. Matches scipy.stats.kendalltau(x, y, variant="b", method="asymptotic").
+
+Parameters:
+- `x`: First sample NdArray.
+- `y`: Second sample NdArray of matching length (>= 2).
+
+Returns: StatTestResult with Kendall tau-b (.statistic) and two-sided p-value (.pValue).
+
+### `meanConfidenceInterval`
+
+```up
+func meanConfidenceInterval(x: NdArray, alpha: float = 0.05) -> CiResult
+```
+
+Compute the exact two-sided Student-t (1 - alpha) confidence interval for a sample mean.
+
+Parameters:
+- `x`: Sample NdArray of length >= 2.
+- `alpha`: Significance level (default 0.05 for a 95% confidence interval).
+
+Returns: CiResult containing sample mean estimate, lower bound, and upper bound.
+
 <a id="calculus"></a>
 ## Calculus, Optimization, and ODE Solvers
 
-Polynomial fitting, discrete gradients, Jacobian, adaptive Simpson quadrature, coupled RK4 and adaptive Dormand-Prince RK4(5) ODE solvers, root finding, and Brent/BFGS/CG/Nelder-Mead optimization.
+Polynomials, gradients, Jacobian, adaptive Simpson quadrature, cubic splines, root finding, Nelder-Mead/Brent/BFGS/CG/L-BFGS/Levenberg-Marquardt optimization, RK4/RK45, and stiff Implicit Euler/BDF ODE solvers.
 
 ### `polyval`
 
@@ -8268,10 +9287,128 @@ Returns: OdeResult containing accepted time grid t, state history y, step count,
 sol = odeRk45((t: float, y: List<float>) -> List<float> => [-0.5 * y[0]], [1.0], 0.0, 2.0)
 ```
 
-<a id="sparse"></a>
-## Sparse Matrices
+### `LmResult`
 
-Coordinate (COO) and Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, Conjugate Gradient, and Jacobi-Preconditioned CG solvers.
+```up
+class LmResult
+```
+
+Result container for Levenberg-Marquardt nonlinear least squares optimization.
+
+Fields:
+- `x: List<float>`
+- `residuals: List<float>`
+- `cost: float`
+- `nit: int`
+- `converged: bool`
+
+### `LmResult.init`
+
+```up
+func LmResult.init(x: List<float>, residuals: List<float>, cost: float, nit: int, converged: bool) -> LmResult
+```
+
+Construct an LmResult holding fitted parameters, residual vector, half-sum-of-squares cost, and convergence flag.
+
+Parameters:
+- `x`: Optimal parameter vector.
+- `residuals`: Final residual vector r(x).
+- `cost`: Final objective 0.5 * sum(r_i^2).
+- `nit`: Number of iterations executed.
+- `converged`: True when step or gradient norm fell below tolerance.
+
+### `minimizeLbfgs`
+
+```up
+func minimizeLbfgs(f: (List<float>) -> float, x0: List<float>, tol: float = 1e-7, maxIter: int = 500, mHistory: int = 10) -> OptResult
+```
+
+Minimize a smooth scalar multivariate objective f(x) via Limited-Memory BFGS (L-BFGS) two-loop recursion. Uses O(m * n) memory instead of dense O(n^2) inverse Hessian matrices, matching scipy.optimize.minimize(method="L-BFGS-B").
+
+Parameters:
+- `f`: Scalar objective callback f(x).
+- `x0`: Initial parameter vector.
+- `tol`: Gradient L2 norm stopping tolerance (default 1e-7).
+- `maxIter`: Maximum iterations (default 500).
+- `mHistory`: Number of recent (s, y) curvature pairs retained (default 10).
+
+Returns: OptResult with optimal x, objective value, iteration count, and convergence flag.
+
+### `leastSquaresLm`
+
+```up
+func leastSquaresLm(resFn: (List<float>) -> List<float>, x0: List<float>, tol: float = 1e-10, maxIter: int = 200) -> LmResult
+```
+
+Solve a nonlinear least squares problem min 0.5 * ||r(x)||_2^2 via Levenberg-Marquardt damping. Uses central finite-difference Jacobians, Marquardt diagonal damping, and Nielsen gain-ratio updates.
+
+Parameters:
+- `resFn`: Residual vector callback r(x) returning List<float> of length m.
+- `x0`: Initial parameter vector of length n.
+- `tol`: Gradient/step stopping tolerance (default 1e-10).
+- `maxIter`: Maximum Levenberg-Marquardt iterations (default 200).
+
+Returns: LmResult containing optimal parameters, residuals, cost, iteration count, and convergence status.
+
+### `odeNewtonStage`
+
+```up
+func odeNewtonStage(f: (float, List<float>) -> List<float>, tNext: float, rhs: List<float>, coeff: float, yGuess: List<float>, tol: float) -> List<float>
+```
+
+Solve a nonlinear implicit ODE stage G(y) = y - rhs - coeff * f(tNext, y) = 0 via Newton-Raphson.
+
+Parameters:
+- `f`: Vector derivative callback f(t, y).
+- `tNext`: Target time point.
+- `rhs`: Known explicit right-hand side vector.
+- `coeff`: Implicit step coefficient (h for Backward Euler, 2h/3 for BDF-2).
+- `yGuess`: Initial Newton guess.
+- `tol`: Newton convergence tolerance.
+
+Returns: Converged stage state vector y.
+
+### `odeImplicitEuler`
+
+```up
+func odeImplicitEuler(f: (float, List<float>) -> List<float>, y0: List<float>, t0: float, t1: float, steps: int = 200, newtonTol: float = 1e-11) -> OdeResult
+```
+
+Solve a stiff ODE system dy/dt = f(t, y) via A-stable Implicit (Backward) Euler with Newton-Raphson. Solves y_{n+1} = y_n + h * f(t_{n+1}, y_{n+1}) at every step, remaining unconditionally stable on stiff systems.
+
+Parameters:
+- `f`: Vector derivative callback f(t, y).
+- `y0`: Initial state vector at t0.
+- `t0`: Start time.
+- `t1`: End time (t1 > t0).
+- `steps`: Number of uniform implicit steps (default 200).
+- `newtonTol`: Newton solver tolerance (default 1e-11).
+
+Returns: OdeResult containing time grid t, state history y [steps+1, d], step count, and nfev.
+
+### `odeBdf`
+
+```up
+func odeBdf(f: (float, List<float>) -> List<float>, y0: List<float>, t0: float, t1: float, rtol: float = 1e-5, atol: float = 1e-8, maxSteps: int = 5000) -> OdeResult
+```
+
+Solve a stiff ODE system dy/dt = f(t, y) via adaptive variable-step A-stable BDF-2 (Backward Differentiation Formula). Uses BDF-1 (Implicit Euler) for the startup step and variable-step 2nd-order BDF-2 with Newton-Raphson Jacobian solves and local truncation error control, matching scipy.integrate.solve_ivp(method="BDF").
+
+Parameters:
+- `f`: Vector derivative callback f(t, y).
+- `y0`: Initial state vector at t0.
+- `t0`: Start time.
+- `t1`: End time (t1 > t0).
+- `rtol`: Relative error tolerance (default 1e-5).
+- `atol`: Absolute error tolerance (default 1e-8).
+- `maxSteps`: Maximum accepted steps (default 5000).
+
+Returns: OdeResult containing accepted times t, state matrix y, step count, and estimated nfev.
+
+<a id="sparse"></a>
+## Sparse Matrices and Krylov Solvers
+
+CSR, CSC, and COO formats with lossless conversions, Gustavson SpGEMM, CG/Jacobi-PCG/IC(0)-PCG, and non-symmetric BiCGSTAB/GMRES with ILU(0) preconditioning.
 
 ### `CgWorkspace`
 
@@ -8442,44 +9579,6 @@ Returns: Compressed Sparse Row representation of a.
 sp = csrFromDense(ndEye(100), 1e-12)
 ```
 
-### `csrCgSolveInto`
-
-```up
-func csrCgSolveInto(a: CsrMatrix, b: NdArray, out: NdArray, tol: float, maxIter: int, ws: CgWorkspace) -> nil
-```
-
-Solve a symmetric positive definite sparse linear system A * x = b into pre-allocated out [n] reusing a CgWorkspace. Validates CSR indices once upfront, runs 2-row unrolled SpMV with fused p^T A p accumulation, and executes 8-wide <4 x double> SIMD FMA AXPY/dot updates with zero allocations per iteration.
-
-Parameters:
-- `a`: Symmetric positive definite CsrMatrix of shape [n, n].
-- `b`: Right-hand side vector NdArray of length n.
-- `out`: Pre-allocated contiguous 1D solution vector NdArray of length n.
-- `tol`: Residual L2 norm stopping tolerance.
-- `maxIter`: Maximum number of Conjugate Gradient iterations.
-- `ws`: Reusable CgWorkspace instance.
-
-### `csrCgSolve`
-
-```up
-func csrCgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray
-```
-
-Solve a symmetric positive definite sparse linear system A * x = b via Conjugate Gradient.
-
-Parameters:
-- `a`: Symmetric positive definite CsrMatrix of shape [n, n].
-- `b`: Right-hand side vector NdArray of length n.
-- `tol`: Residual L2 norm stopping tolerance.
-- `maxIter`: Maximum number of Conjugate Gradient iterations.
-
-Returns: Approximate solution vector x of shape [n].
-
-```up
-spMat = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)
-rhs = ndOnes([4])
-x = csrCgSolve(spMat, rhs, 1e-10, 500)
-```
-
 ### `NdArray.toCsr`
 
 ```up
@@ -8505,21 +9604,6 @@ Parameters:
 - `x`: Input 1D vector NdArray.
 
 Returns: Product vector NdArray.
-
-### `CsrMatrix.solveCg`
-
-```up
-func CsrMatrix.solveCg(b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray
-```
-
-Fluent Conjugate Gradient solver calling csrCgSolve(this, b, tol, maxIter).
-
-Parameters:
-- `b`: Right-hand side vector NdArray.
-- `tol`: Residual tolerance (default 1e-10).
-- `maxIter`: Maximum CG iterations (default 500).
-
-Returns: Solution vector NdArray.
 
 ### `CooMatrix`
 
@@ -8662,6 +9746,230 @@ Convert this CsrMatrix back into a coordinate list CooMatrix.
 
 Returns: CooMatrix containing the same nonzero entries.
 
+### `NdArray.toCoo`
+
+```up
+func NdArray.toCoo(tol: float = 1e-12) -> CooMatrix
+```
+
+Convert this dense 2D NdArray into a Coordinate list (COO) sparse matrix, dropping entries with |v| <= tol.
+
+Parameters:
+- `tol`: Zero-drop threshold (default 1e-12).
+
+Returns: CooMatrix representation.
+
+### `CscMatrix`
+
+```up
+class CscMatrix
+```
+
+Compressed Sparse Column (CSC) matrix storing column pointers, row indices, and nonzero values.
+
+Fields:
+- `rows: int`
+- `cols: int`
+- `values: List<float>`
+- `rowIdx: List<int>`
+- `colPtr: List<int>`
+
+### `CscMatrix.init`
+
+```up
+func CscMatrix.init(rows: int, cols: int, values: List<float>, rowIdx: List<int>, colPtr: List<int>) -> CscMatrix
+```
+
+Construct a CSC sparse matrix from explicit dimensions and raw index arrays.
+
+Parameters:
+- `rows`: Number of matrix rows.
+- `cols`: Number of matrix columns.
+- `values`: Nonzero entry values in column-major order.
+- `rowIdx`: Row index for each stored entry.
+- `colPtr`: Column offset pointers of length cols + 1.
+
+### `CscMatrix.nnz`
+
+```up
+func CscMatrix.nnz() -> int
+```
+
+Return the number of stored nonzero entries.
+
+Returns: Stored nonzero count.
+
+### `CscMatrix.spmv`
+
+```up
+func CscMatrix.spmv(x: NdArray) -> NdArray
+```
+
+Compute the sparse matrix-vector product y = A * x in O(nnz) time.
+
+Parameters:
+- `x`: Input 1D vector NdArray of length cols.
+
+Returns: Product 1D NdArray of length rows.
+
+### `CscMatrix.toDense`
+
+```up
+func CscMatrix.toDense() -> NdArray
+```
+
+Materialize this CSC matrix as a dense 2D NdArray.
+
+Returns: Dense NdArray of shape [rows, cols].
+
+### `CscMatrix.toCsr`
+
+```up
+func CscMatrix.toCsr() -> CsrMatrix
+```
+
+Convert this CSC matrix into CSR format in O(nnz + rows + cols) time.
+
+Returns: Equivalent CsrMatrix with sorted column indices per row.
+
+### `CscMatrix.toCoo`
+
+```up
+func CscMatrix.toCoo() -> CooMatrix
+```
+
+Convert this CSC matrix into coordinate list (COO) format.
+
+Returns: Equivalent CooMatrix.
+
+### `CsrMatrix.toCsc`
+
+```up
+func CsrMatrix.toCsc() -> CscMatrix
+```
+
+Convert this CsrMatrix into Compressed Sparse Column (CSC) format in O(nnz + rows + cols) time.
+
+Returns: Equivalent CscMatrix with sorted row indices per column.
+
+### `CooMatrix.toCsc`
+
+```up
+func CooMatrix.toCsc() -> CscMatrix
+```
+
+Convert this CooMatrix into Compressed Sparse Column (CSC) format (summing duplicate entries).
+
+Returns: Equivalent CscMatrix.
+
+### `cscFromDense`
+
+```up
+func cscFromDense(a: NdArray, tol: float = 1e-12) -> CscMatrix
+```
+
+Convert a dense 2D NdArray into a Compressed Sparse Column (CSC) matrix, dropping entries with |v| <= tol.
+
+Parameters:
+- `a`: Dense 2D NdArray.
+- `tol`: Zero-drop threshold (default 1e-12).
+
+Returns: CscMatrix representation.
+
+### `NdArray.toCsc`
+
+```up
+func NdArray.toCsc(tol: float = 1e-12) -> CscMatrix
+```
+
+Convert this dense 2D NdArray into a Compressed Sparse Column (CSC) matrix.
+
+Parameters:
+- `tol`: Zero-drop threshold (default 1e-12).
+
+Returns: CscMatrix representation.
+
+### `csrMatmul`
+
+```up
+func csrMatmul(a: CsrMatrix, b: CsrMatrix, tol: float = 1e-15) -> CsrMatrix
+```
+
+Multiply two CSR sparse matrices C = A * B via Gustavson sparse-sparse accumulator (SpGEMM). Runs in O(flops + nnz(C) log deg) time without materializing dense intermediate arrays and drops entries with |v| <= tol.
+
+Parameters:
+- `a`: Left CsrMatrix of shape [m, k].
+- `b`: Right CsrMatrix of shape [k, n].
+- `tol`: Optional drop tolerance for near-zero cancellation results (default 1e-15).
+
+Returns: Product CsrMatrix of shape [m, n] with sorted column indices per row.
+
+### `CsrMatrix.matmul`
+
+```up
+func CsrMatrix.matmul(other: CsrMatrix) -> CsrMatrix
+```
+
+Fluent sparse-sparse matrix multiplication calling csrMatmul(this, other).
+
+Parameters:
+- `other`: Right CsrMatrix operand.
+
+Returns: Product CsrMatrix.
+
+### `csrCgSolveInto`
+
+```up
+func csrCgSolveInto(a: CsrMatrix, b: NdArray, out: NdArray, tol: float, maxIter: int, ws: CgWorkspace) -> nil
+```
+
+Solve a symmetric positive definite sparse linear system A * x = b into pre-allocated out [n] reusing a CgWorkspace. Validates CSR indices once upfront, runs 2-row unrolled SpMV with fused p^T A p accumulation, and executes 8-wide <4 x double> SIMD FMA AXPY/dot updates with zero allocations per iteration.
+
+Parameters:
+- `a`: Symmetric positive definite CsrMatrix of shape [n, n].
+- `b`: Right-hand side vector NdArray of length n.
+- `out`: Pre-allocated contiguous 1D solution vector NdArray of length n.
+- `tol`: Residual L2 norm stopping tolerance.
+- `maxIter`: Maximum number of Conjugate Gradient iterations.
+- `ws`: Reusable CgWorkspace instance.
+
+### `csrCgSolve`
+
+```up
+func csrCgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray
+```
+
+Solve a symmetric positive definite sparse linear system A * x = b via Conjugate Gradient.
+
+Parameters:
+- `a`: Symmetric positive definite CsrMatrix of shape [n, n].
+- `b`: Right-hand side vector NdArray of length n.
+- `tol`: Residual L2 norm stopping tolerance.
+- `maxIter`: Maximum number of Conjugate Gradient iterations.
+
+Returns: Approximate solution vector x of shape [n].
+
+```up
+spMat = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)
+rhs = ndOnes([4])
+x = csrCgSolve(spMat, rhs, 1e-10, 500)
+```
+
+### `CsrMatrix.solveCg`
+
+```up
+func CsrMatrix.solveCg(b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray
+```
+
+Fluent Conjugate Gradient solver calling csrCgSolve(this, b, tol, maxIter).
+
+Parameters:
+- `b`: Right-hand side vector NdArray.
+- `tol`: Residual tolerance (default 1e-10).
+- `maxIter`: Maximum CG iterations (default 500).
+
+Returns: Solution vector NdArray.
+
 ### `csrPcgSolve`
 
 ```up
@@ -8698,18 +10006,218 @@ Parameters:
 
 Returns: Solution vector NdArray.
 
-### `NdArray.toCoo`
+### `Ic0Factor`
 
 ```up
-func NdArray.toCoo(tol: float = 1e-12) -> CooMatrix
+class Ic0Factor
 ```
 
-Convert this dense 2D NdArray into a Coordinate list (COO) sparse matrix, dropping entries with |v| <= tol.
+Zero-fill Incomplete Cholesky IC(0) factor L stored in lower-triangular CSR form.
+
+Fields:
+- `n: int`
+- `rowPtr: List<int>`
+- `colIdx: List<int>`
+- `values: List<float>`
+- `diagVal: List<float>`
+
+### `Ic0Factor.init`
+
+```up
+func Ic0Factor.init(n: int, rowPtr: List<int>, colIdx: List<int>, values: List<float>, diagVal: List<float>) -> Ic0Factor
+```
+
+Initialize an Ic0Factor container.
 
 Parameters:
-- `tol`: Zero-drop threshold (default 1e-12).
+- `n`: Matrix dimension.
+- `rowPtr`: Lower-triangular CSR row pointers of length n + 1.
+- `colIdx`: Column indices of lower-triangular entries (including diagonal).
+- `values`: Factor entries L_ij.
+- `diagVal`: Diagonal entries L_ii for fast triangular solves.
 
-Returns: CooMatrix representation.
+### `csrIc0Factor`
+
+```up
+func csrIc0Factor(a: CsrMatrix) -> Ic0Factor
+```
+
+Compute the zero-fill Incomplete Cholesky IC(0) factorization L * L^T ~= A for an SPD CSR matrix. Preserves the exact lower-triangular sparsity pattern of A and falls back to diagonal shift on breakdown.
+
+Parameters:
+- `a`: Symmetric positive definite CsrMatrix [n, n].
+
+Returns: Ic0Factor container usable with csrIc0Apply and csrPcgIc0Solve.
+
+### `csrIc0Apply`
+
+```up
+func csrIc0Apply(fac: Ic0Factor, r: List<float>) -> List<float>
+```
+
+Apply the IC(0) preconditioner solving (L * L^T) * z = r via forward and backward triangular substitution.
+
+Parameters:
+- `fac`: Precomputed Ic0Factor.
+- `r`: Input residual vector of length n.
+
+Returns: Preconditioned vector z of length n.
+
+### `csrPcgIc0Solve`
+
+```up
+func csrPcgIc0Solve(a: CsrMatrix, b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray
+```
+
+Solve an SPD sparse system A * x = b via IC(0)-Preconditioned Conjugate Gradient.
+
+Parameters:
+- `a`: Symmetric positive definite CsrMatrix [n, n].
+- `b`: Right-hand side vector NdArray [n].
+- `tol`: Residual L2 norm stopping tolerance (default 1e-10).
+- `maxIter`: Maximum PCG iterations (default 500).
+
+Returns: Solution vector NdArray [n].
+
+### `Ilu0Factor`
+
+```up
+class Ilu0Factor
+```
+
+Zero-fill Incomplete LU ILU(0) factor storing combined unit-lower L and upper U in CSR form.
+
+Fields:
+- `n: int`
+- `rowPtr: List<int>`
+- `colIdx: List<int>`
+- `values: List<float>`
+- `diagIdx: List<int>`
+
+### `Ilu0Factor.init`
+
+```up
+func Ilu0Factor.init(n: int, rowPtr: List<int>, colIdx: List<int>, values: List<float>, diagIdx: List<int>) -> Ilu0Factor
+```
+
+Initialize an Ilu0Factor container.
+
+Parameters:
+- `n`: Matrix dimension.
+- `rowPtr`: CSR row pointers of length n + 1.
+- `colIdx`: CSR column indices (sorted per row).
+- `values`: Combined L (strict lower) and U (diagonal + upper) entries.
+- `diagIdx`: Index into values/colIdx of the diagonal entry for each row.
+
+### `csrIlu0Factor`
+
+```up
+func csrIlu0Factor(a: CsrMatrix) -> Ilu0Factor
+```
+
+Compute the zero-fill Incomplete LU ILU(0) factorization L * U ~= A on a general square CSR sparsity pattern.
+
+Parameters:
+- `a`: Square CsrMatrix [n, n] (non-symmetric allowed).
+
+Returns: Ilu0Factor container usable with csrIlu0Apply, csrBicgstabSolve, and csrGmresSolve.
+
+### `csrIlu0Apply`
+
+```up
+func csrIlu0Apply(fac: Ilu0Factor, r: List<float>) -> List<float>
+```
+
+Apply the ILU(0) preconditioner solving (L * U) * z = r via unit-lower forward and upper backward substitution.
+
+Parameters:
+- `fac`: Precomputed Ilu0Factor.
+- `r`: Input vector of length n.
+
+Returns: Preconditioned vector z of length n.
+
+### `csrBicgstabSolve`
+
+```up
+func csrBicgstabSolve(a: CsrMatrix, b: NdArray, tol: float = 1e-10, maxIter: int = 500, useIlu0: bool = false) -> NdArray
+```
+
+Solve a general non-symmetric sparse linear system A * x = b via BiCGSTAB with optional ILU(0) right-preconditioning.
+
+Parameters:
+- `a`: Square CsrMatrix [n, n] (may be non-symmetric).
+- `b`: Right-hand side vector NdArray [n].
+- `tol`: Relative/absolute residual L2 stopping tolerance (default 1e-10).
+- `maxIter`: Maximum BiCGSTAB iterations (default 500).
+- `useIlu0`: When true, applies ILU(0) right preconditioning (default false).
+
+Returns: Approximate solution vector NdArray [n].
+
+### `csrGmresSolve`
+
+```up
+func csrGmresSolve(a: CsrMatrix, b: NdArray, tol: float = 1e-10, restart: int = 30, maxRestarts: int = 50, useIlu0: bool = false) -> NdArray
+```
+
+Solve a general non-symmetric sparse linear system A * x = b via restarted GMRES(m) with optional ILU(0) preconditioning.
+
+Parameters:
+- `a`: Square CsrMatrix [n, n] (may be non-symmetric).
+- `b`: Right-hand side vector NdArray [n].
+- `tol`: Residual L2 stopping tolerance (default 1e-10).
+- `restart`: Krylov subspace dimension m before restart (default 30).
+- `maxRestarts`: Maximum restart cycles (default 50).
+- `useIlu0`: When true, applies ILU(0) right preconditioning (default false).
+
+Returns: Approximate solution vector NdArray [n].
+
+### `CsrMatrix.solvePcgIc0`
+
+```up
+func CsrMatrix.solvePcgIc0(b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray
+```
+
+Fluent IC(0)-Preconditioned CG solver calling csrPcgIc0Solve(this, b, tol, maxIter).
+
+Parameters:
+- `b`: Right-hand side vector NdArray.
+- `tol`: Residual tolerance (default 1e-10).
+- `maxIter`: Maximum iterations (default 500).
+
+Returns: Solution vector NdArray.
+
+### `CsrMatrix.solveBicgstab`
+
+```up
+func CsrMatrix.solveBicgstab(b: NdArray, tol: float = 1e-10, maxIter: int = 500, useIlu0: bool = false) -> NdArray
+```
+
+Fluent BiCGSTAB solver for general non-symmetric sparse systems.
+
+Parameters:
+- `b`: Right-hand side vector NdArray.
+- `tol`: Residual tolerance (default 1e-10).
+- `maxIter`: Maximum iterations (default 500).
+- `useIlu0`: Enable ILU(0) right preconditioning (default false).
+
+Returns: Solution vector NdArray.
+
+### `CsrMatrix.solveGmres`
+
+```up
+func CsrMatrix.solveGmres(b: NdArray, tol: float = 1e-10, restart: int = 30, maxRestarts: int = 50, useIlu0: bool = false) -> NdArray
+```
+
+Fluent restarted GMRES(m) solver for general non-symmetric sparse systems.
+
+Parameters:
+- `b`: Right-hand side vector NdArray.
+- `tol`: Residual tolerance (default 1e-10).
+- `restart`: Krylov restart dimension (default 30).
+- `maxRestarts`: Maximum restart cycles (default 50).
+- `useIlu0`: Enable ILU(0) right preconditioning (default false).
+
+Returns: Solution vector NdArray.
 
 <a id="io"></a>
 ## NumPy and CSV I/O
@@ -9638,6 +11146,20 @@ Parameters:
 
 Returns: Scalar dot product.
 
+### `NdArray.lazy`
+
+```up
+func NdArray.lazy() -> LazyArray
+```
+
+Enter a zero-allocation fused lazy expression pipeline on this NdArray.
+
+Returns: LazyArray wrapping this NdArray.
+
+```up
+res = [1.0, -2.0, 3.0].toNdArray().lazy().mulScalar(2.0).clip(-1.0, 5.0).relu().eval()
+```
+
 ### `ParallelArray`
 
 ```up
@@ -9763,20 +11285,6 @@ Parameters:
 - `other`: Right NdArray operand matching this.arr.size.
 
 Returns: Product NdArray.
-
-### `NdArray.lazy`
-
-```up
-func NdArray.lazy() -> LazyArray
-```
-
-Enter a zero-allocation fused lazy expression pipeline on this NdArray.
-
-Returns: LazyArray wrapping this NdArray.
-
-```up
-res = [1.0, -2.0, 3.0].toNdArray().lazy().mulScalar(2.0).clip(-1.0, 5.0).relu().eval()
-```
 
 ### `NdArray.parallel`
 

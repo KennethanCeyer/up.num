@@ -1,0 +1,638 @@
+# up.num: N-D strided broadcasting arithmetic, scalar SIMD kernels, transcendental ufuncs, and activations
+
+import math
+import c
+import NdArray, ndBroadcastShape, ndShapesEqual, ndShapeStr, ndComputeSize from ndarray
+import ndBroadcastTo from ndarray.shape
+
+## Apply a binary arithmetic operation between a contiguous 2D matrix [m, n] and a 1D row vector [n].
+##
+## @param mat Contiguous 2D NdArray of shape [m, n].
+## @param row Contiguous 1D or [1, n] NdArray of length n.
+## @param op Operation code: 0 add, 1 sub, 2 mul, 3 div, 4 pow.
+## @param flip When true, computes row op mat instead of mat op row.
+## @return Result NdArray of shape [m, n].
+func ndRowBroadcastPair(mat: NdArray, row: NdArray, op: int, flip: bool) -> NdArray {
+    m = mat.shape[0]
+    n = mat.shape[1]
+    out = listFill(m * n, 0.0)
+    pm = mat.data.cPtr()
+    pr = row.data.cPtr()
+    po = out.cPtr()
+    if op == 0 {
+        for i in range(m) {
+            base = i * n; j = 0
+            while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pm, base + j) + Simd.loadPtr(pr, j)); j += 4 }
+            while j < n { po.writeF64((base + j) * 8, pm.readF64((base + j) * 8) + pr.readF64(j * 8)); j += 1 }
+        }
+    } else if op == 1 {
+        if flip {
+            for i in range(m) {
+                base = i * n; j = 0
+                while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pr, j) - Simd.loadPtr(pm, base + j)); j += 4 }
+                while j < n { po.writeF64((base + j) * 8, pr.readF64(j * 8) - pm.readF64((base + j) * 8)); j += 1 }
+            }
+        } else {
+            for i in range(m) {
+                base = i * n; j = 0
+                while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pm, base + j) - Simd.loadPtr(pr, j)); j += 4 }
+                while j < n { po.writeF64((base + j) * 8, pm.readF64((base + j) * 8) - pr.readF64(j * 8)); j += 1 }
+            }
+        }
+    } else if op == 2 {
+        for i in range(m) {
+            base = i * n; j = 0
+            while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pm, base + j) * Simd.loadPtr(pr, j)); j += 4 }
+            while j < n { po.writeF64((base + j) * 8, pm.readF64((base + j) * 8) * pr.readF64(j * 8)); j += 1 }
+        }
+    } else if op == 3 {
+        if flip {
+            for i in range(m) {
+                base = i * n; j = 0
+                while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pr, j) / Simd.loadPtr(pm, base + j)); j += 4 }
+                while j < n { po.writeF64((base + j) * 8, pr.readF64(j * 8) / pm.readF64((base + j) * 8)); j += 1 }
+            }
+        } else {
+            for i in range(m) {
+                base = i * n; j = 0
+                while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pm, base + j) / Simd.loadPtr(pr, j)); j += 4 }
+                while j < n { po.writeF64((base + j) * 8, pm.readF64((base + j) * 8) / pr.readF64(j * 8)); j += 1 }
+            }
+        }
+    } else {
+        md = mat.data
+        rd = row.data
+        if flip {
+            for i in range(m) {
+                base = i * n
+                for j in range(n) { out[base + j] = pow(rd[j], md[base + j]) }
+            }
+        } else {
+            for i in range(m) {
+                base = i * n
+                for j in range(n) { out[base + j] = pow(md[base + j], rd[j]) }
+            }
+        }
+    }
+    return NdArray(mat.shape, out)
+}
+
+## Evaluate a binary arithmetic operation over arbitrary N-D broadcasted strided views without materializing intermediate copies.
+##
+## Uses zero-copy stride-0 broadcast views and tight inner-axis loops for 0D, 1D, 2D, 3D, and higher-rank tensors.
+##
+## @param a Left operand NdArray.
+## @param b Right operand NdArray.
+## @param op Operation code: 0 add, 1 sub, 2 mul, 3 div, 4 pow.
+## @return Result NdArray with broadcasted shape.
+func ndStridedBroadcastPair(a: NdArray, b: NdArray, op: int) -> NdArray {
+    sh = ndBroadcastShape(a.shape, b.shape)
+    outSz = ndComputeSize(sh)
+    out = listFill(outSz, 0.0)
+    if outSz == 0 { return NdArray(sh, out) }
+    va = a.viewBroadcastTo(sh)
+    vb = b.viewBroadcastTo(sh)
+    nd = len(sh)
+    if nd == 0 {
+        x = va.data[va.offset]
+        y = vb.data[vb.offset]
+        if op == 0 { out[0] = x + y }
+        else if op == 1 { out[0] = x - y }
+        else if op == 2 { out[0] = x * y }
+        else if op == 3 { out[0] = x / y }
+        else { out[0] = pow(x, y) }
+        return NdArray(sh, out)
+    }
+    innerLen = sh[nd - 1]
+    outerCount = outSz / innerLen
+    aInSt = va.strides[nd - 1]
+    bInSt = vb.strides[nd - 1]
+    pa = va.data.cPtr()
+    pb = vb.data.cPtr()
+    po = out.cPtr()
+    coords = listFill(nd - 1, 0)
+    for o in range(outerCount) {
+        aBase = va.offset
+        bBase = vb.offset
+        for d in range(nd - 1) {
+            c = coords[d]
+            aBase += c * va.strides[d]
+            bBase += c * vb.strides[d]
+        }
+        oBase = o * innerLen
+        if op == 0 {
+            for j in range(innerLen) {
+                po.writeF64((oBase + j) * 8, pa.readF64((aBase + j * aInSt) * 8) + pb.readF64((bBase + j * bInSt) * 8))
+            }
+        } else if op == 1 {
+            for j in range(innerLen) {
+                po.writeF64((oBase + j) * 8, pa.readF64((aBase + j * aInSt) * 8) - pb.readF64((bBase + j * bInSt) * 8))
+            }
+        } else if op == 2 {
+            for j in range(innerLen) {
+                po.writeF64((oBase + j) * 8, pa.readF64((aBase + j * aInSt) * 8) * pb.readF64((bBase + j * bInSt) * 8))
+            }
+        } else if op == 3 {
+            for j in range(innerLen) {
+                po.writeF64((oBase + j) * 8, pa.readF64((aBase + j * aInSt) * 8) / pb.readF64((bBase + j * bInSt) * 8))
+            }
+        } else {
+            for j in range(innerLen) {
+                po.writeF64((oBase + j) * 8, pow(pa.readF64((aBase + j * aInSt) * 8), pb.readF64((bBase + j * bInSt) * 8)))
+            }
+        }
+        d = nd - 2
+        while d >= 0 {
+            coords[d] += 1
+            if coords[d] < sh[d] { break }
+            coords[d] = 0
+            d -= 1
+        }
+    }
+    return NdArray(sh, out)
+}
+
+## Dispatch a binary elementwise arithmetic op using contiguous SIMD, 2D row broadcast, or zero-copy N-D strided broadcast.
+##
+## @param a Left operand NdArray.
+## @param b Right operand NdArray.
+## @param op Operation code: 0 add, 1 sub, 2 mul, 3 div, 4 pow.
+## @return Elementwise result NdArray with broadcasted shape.
+func ndFastPair(a: NdArray, b: NdArray, op: int) -> NdArray {
+    aContig = a.isContiguous()
+    bContig = b.isContiguous()
+    if ndShapesEqual(a.shape, b.shape) && aContig && bContig {
+        if op == 0 { return NdArray(a.shape, a.data + b.data) }
+        if op == 1 { return NdArray(a.shape, a.data - b.data) }
+        if op == 2 { return NdArray(a.shape, a.data * b.data) }
+        if op == 3 { return NdArray(a.shape, a.data / b.data) }
+        n = a.size
+        out = listFill(n, 0.0)
+        ad = a.data
+        bd = b.data
+        for i in range(n) { out[i] = pow(ad[i], bd[i]) }
+        return NdArray(a.shape, out)
+    }
+    if aContig && bContig && len(a.shape) == 2 {
+        n = a.shape[1]
+        if (len(b.shape) == 1 && b.shape[0] == n) || (len(b.shape) == 2 && b.shape[0] == 1 && b.shape[1] == n) {
+            return ndRowBroadcastPair(a, b, op, false)
+        }
+    }
+    if aContig && bContig && len(b.shape) == 2 {
+        n = b.shape[1]
+        if (len(a.shape) == 1 && a.shape[0] == n) || (len(a.shape) == 2 && a.shape[0] == 1 && a.shape[1] == n) {
+            return ndRowBroadcastPair(b, a, op, true)
+        }
+    }
+    return ndStridedBroadcastPair(a, b, op)
+}
+
+## Elementwise addition a + b with NumPy broadcasting.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Sum NdArray.
+func ndAdd(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 0) }
+
+## Elementwise subtraction a - b with NumPy broadcasting.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Difference NdArray.
+func ndSub(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 1) }
+
+## Elementwise multiplication a * b with NumPy broadcasting.
+##
+## @param a Left operand.
+## @param b Right operand.
+## @return Product NdArray.
+func ndMul(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 2) }
+
+## Elementwise division a / b with NumPy broadcasting.
+##
+## @param a Numerator array.
+## @param b Denominator array.
+## @return Quotient NdArray.
+func ndDiv(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 3) }
+
+## Elementwise exponentiation a^b with NumPy broadcasting.
+##
+## @param a Base array.
+## @param b Exponent array.
+## @return Power NdArray.
+func ndPow(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 4) }
+
+## Add a scalar constant to every element of an NdArray via <4 x double> SIMD.
+##
+## @param a Input NdArray.
+## @param s Scalar addend.
+## @return Shifted NdArray.
+func ndAddScalar(a: NdArray, s: float) -> NdArray {
+    c = a.asContiguous()
+    n = c.size
+    out = listFill(n, 0.0)
+    ps = c.data.cPtr(); po = out.cPtr(); vs = Simd.splat(s); i = 0
+    while i + 7 < n {
+        Simd.storePtr(po, i, Simd.loadPtr(ps, i) + vs)
+        Simd.storePtr(po, i + 4, Simd.loadPtr(ps, i + 4) + vs)
+        i += 8
+    }
+    while i + 3 < n { Simd.storePtr(po, i, Simd.loadPtr(ps, i) + vs); i += 4 }
+    while i < n { po.writeF64(i * 8, ps.readF64(i * 8) + s); i += 1 }
+    return NdArray(c.shape, out)
+}
+
+## Subtract a scalar constant from every element of an NdArray via <4 x double> SIMD.
+##
+## @param a Input NdArray.
+## @param s Scalar subtrahend.
+## @return Shifted NdArray.
+func ndSubScalar(a: NdArray, s: float) -> NdArray {
+    return ndAddScalar(a, -s)
+}
+
+## Multiply every element of an NdArray by a scalar factor via accel_simd <4 x double> scaling.
+##
+## @param a Input NdArray.
+## @param s Scalar multiplier.
+## @return Scaled NdArray.
+func ndMulScalar(a: NdArray, s: float) -> NdArray {
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data * s)
+}
+
+## Divide every element of an NdArray by a scalar divisor.
+##
+## @param a Input NdArray.
+## @param s Nonzero scalar divisor.
+## @return Scaled NdArray.
+func ndDivScalar(a: NdArray, s: float) -> NdArray {
+    return ndMulScalar(a, 1.0 / s)
+}
+
+## Raise every element of an NdArray to a scalar power p.
+##
+## @param a Base NdArray.
+## @param p Scalar exponent.
+## @return Elementwise power NdArray.
+func ndPowScalar(a: NdArray, p: float) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = pow(c.data[i], p) }
+    return NdArray(c.shape, out)
+}
+
+## Compute fused elementwise multiply-add a * b + c with 3 way broadcasting via accel_simd FMA.
+##
+## @param a First multiplicand.
+## @param b Second multiplicand.
+## @param c Addend array.
+## @return Broadcasted NdArray containing a * b + c.
+func ndFma(a: NdArray, b: NdArray, c: NdArray) -> NdArray {
+    if a.isContiguous() && b.isContiguous() && c.isContiguous() && ndShapesEqual(a.shape, b.shape) && ndShapesEqual(a.shape, c.shape) {
+        return NdArray(a.shape, a.data.fma(b.data, c.data))
+    }
+    sh = ndBroadcastShape(ndBroadcastShape(a.shape, b.shape), c.shape)
+    aa = ndBroadcastTo(a, sh)
+    bb = ndBroadcastTo(b, sh)
+    cc = ndBroadcastTo(c, sh)
+    return NdArray(sh, aa.data.fma(bb.data, cc.data))
+}
+
+## Negate every element of an NdArray (-a) via accel_simd.
+##
+## @param a Input NdArray.
+## @return Negated NdArray.
+func ndNeg(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data * -1.0)
+}
+
+## Compute the elementwise absolute value |a| via accel_simd.
+##
+## @param a Input NdArray.
+## @return Non-negative NdArray.
+func ndAbs(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data.abs())
+}
+
+## Clamp every element of an NdArray into the closed interval [lo, hi] via accel_simd.
+##
+## @param a Input NdArray.
+## @param lo Minimum allowed value.
+## @param hi Maximum allowed value.
+## @return Clamped NdArray.
+func ndClip(a: NdArray, lo: float, hi: float) -> NdArray {
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data.clamp(lo, hi))
+}
+
+## Compute elementwise natural exponential e^x.
+##
+## @param a Input NdArray.
+## @return Exponential NdArray.
+func ndExp(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = math.exp(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise natural logarithm ln(x).
+##
+## @param a Input NdArray of positive values.
+## @return Logarithm NdArray.
+func ndLog(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = math.log(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise base-2 logarithm log2(x).
+##
+## @param a Input NdArray of positive values.
+## @return Base-2 logarithm NdArray.
+func ndLog2(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    invLn2 = 1.4426950408889634
+    for i in range(c.size) { out[i] = math.log(c.data[i]) * invLn2 }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise base-10 logarithm log10(x).
+##
+## @param a Input NdArray of positive values.
+## @return Base-10 logarithm NdArray.
+func ndLog10(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    invLn10 = 0.4342944819032518
+    for i in range(c.size) { out[i] = math.log(c.data[i]) * invLn10 }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise square root sqrt(x) via accel_simd.
+##
+## @param a Input NdArray of non-negative values.
+## @return Square root NdArray.
+func ndSqrt(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data.sqrt())
+}
+
+## Compute elementwise sine sin(x) for angles in radians.
+##
+## @param a Input NdArray of radian angles.
+## @return Sine NdArray.
+func ndSin(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = math.sin(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise cosine cos(x) for angles in radians.
+##
+## @param a Input NdArray of radian angles.
+## @return Cosine NdArray.
+func ndCos(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = math.cos(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise tangent tan(x) for angles in radians.
+##
+## @param a Input NdArray of radian angles.
+## @return Tangent NdArray.
+func ndTan(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = math.tan(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise hyperbolic tangent tanh(x) with overflow clamping at +/- 20.
+##
+## @param a Input NdArray.
+## @return Hyperbolic tangent NdArray in [-1.0, 1.0].
+func ndTanh(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        x = c.data[i]
+        if x > 20.0 { out[i] = 1.0 }
+        else if x < -20.0 { out[i] = -1.0 }
+        else {
+            e2 = math.exp(2.0 * x)
+            out[i] = (e2 - 1.0) / (e2 + 1.0)
+        }
+    }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise hyperbolic sine sinh(x).
+##
+## @param a Input NdArray.
+## @return Hyperbolic sine NdArray.
+func ndSinh(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        x = c.data[i]
+        out[i] = 0.5 * (math.exp(x) - math.exp(-x))
+    }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise hyperbolic cosine cosh(x).
+##
+## @param a Input NdArray.
+## @return Hyperbolic cosine NdArray.
+func ndCosh(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        x = c.data[i]
+        out[i] = 0.5 * (math.exp(x) + math.exp(-x))
+    }
+    return NdArray(c.shape, out)
+}
+
+## Approximate the scalar Gauss error function erf(x) using Abramowitz and Stegun 7.1.26.
+##
+## @param x Scalar input.
+## @return Approximate erf(x) with maximum absolute error under 1.5e-7.
+func ndErfScalar(x: float) -> float {
+    if x == 0.0 { return 0.0 }
+    sign = 1.0
+    if x < 0.0 { sign = -1.0 }
+    ax = abs(x)
+    if ax > 6.0 { return sign }
+    invSqrtPi = 0.56418958354775628695
+    if ax < 2.2 {
+        x2 = ax * ax
+        term = ax
+        s = term
+        for k in range(1, 50) {
+            term *= 2.0 * x2 / float(2 * k + 1)
+            s += term
+            if term <= s * 1e-16 { break }
+        }
+        return sign * 2.0 * invSqrtPi * math.exp(-x2) * s
+    }
+    b = ax
+    c = 1e30
+    d = 1.0 / b
+    h = d
+    for k in range(1, 60) {
+        a = 0.5 * float(k)
+        d = b + a * d
+        if abs(d) < 1e-30 { d = 1e-30 }
+        c = b + a / c
+        if abs(c) < 1e-30 { c = 1e-30 }
+        d = 1.0 / d
+        delta = c * d
+        h *= delta
+        if abs(delta - 1.0) < 1e-15 { break }
+    }
+    erfcVal = invSqrtPi * math.exp(-ax * ax) * h
+    return sign * (1.0 - erfcVal)
+}
+
+## Compute the elementwise Gauss error function erf(x).
+##
+## @param a Input NdArray.
+## @return Error function NdArray in [-1.0, 1.0].
+func ndErf(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = ndErfScalar(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+## Compute the numerically stable logistic sigmoid 1 / (1 + exp(-x)).
+##
+## @param a Input NdArray.
+## @return Probability NdArray in (0.0, 1.0).
+func ndSigmoid(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        x = c.data[i]
+        if x >= 0.0 {
+            out[i] = 1.0 / (1.0 + math.exp(-x))
+        } else {
+            ex = math.exp(x)
+            out[i] = ex / (1.0 + ex)
+        }
+    }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise rectified linear activation max(0.0, x) via accel_simd.
+##
+## @param a Input NdArray.
+## @return Non-negative NdArray.
+func ndRelu(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data.relu())
+}
+
+## Compute numerically stable elementwise softplus ln(1 + exp(x)).
+##
+## @param a Input NdArray.
+## @return Softplus NdArray.
+func ndSoftplus(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        x = c.data[i]
+        if x > 20.0 { out[i] = x }
+        else { out[i] = math.log(1.0 + math.exp(x)) }
+    }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise floor (largest integer <= x).
+##
+## @param a Input NdArray.
+## @return Floored NdArray.
+func ndFloor(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = floor(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+## Compute elementwise ceiling (smallest integer >= x).
+##
+## @param a Input NdArray.
+## @return Ceiled NdArray.
+func ndCeil(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = ceil(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+## Round every element to the nearest integer value.
+##
+## @param a Input NdArray.
+## @return Rounded NdArray.
+func ndRound(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = round(c.data[i]) }
+    return NdArray(c.shape, out)
+}
+
+## Return elementwise sign indicators (-1.0, 0.0, or 1.0).
+##
+## @param a Input NdArray.
+## @return Sign NdArray.
+func ndSign(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) {
+        v = c.data[i]
+        if v != v { out[i] = v }
+        else if v > 0.0 { out[i] = 1.0 }
+        else if v < 0.0 { out[i] = -1.0 }
+    }
+    return NdArray(c.shape, out)
+}
+
+## Compute numerically stable softmax normalized along the trailing axis.
+##
+## @param a Input NdArray of logits.
+## @return Probability NdArray whose slices along the last axis sum to 1.0.
+func ndSoftmax(a: NdArray) -> NdArray {
+    c = a.asContiguous()
+    if c.size == 0 { return c.clone() }
+    # Apply along last axis
+    lastDim = c.shape[len(c.shape) - 1]
+    outer = c.size / lastDim
+    out = listFill(c.size, 0.0)
+    for o in range(outer) {
+        base = o * lastDim
+        mx = c.data[base]
+        for j in range(1, lastDim) {
+            if c.data[base + j] > mx { mx = c.data[base + j] }
+        }
+        s = 0.0
+        for j in range(lastDim) {
+            e = math.exp(c.data[base + j] - mx)
+            out[base + j] = e
+            s += e
+        }
+        invS = 1.0 / s
+        for j in range(lastDim) { out[base + j] *= invS }
+    }
+    return NdArray(c.shape, out)
+}

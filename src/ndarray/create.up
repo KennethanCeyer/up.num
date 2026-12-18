@@ -1,0 +1,337 @@
+# up.num: N-dimensional array constructors, coordinate grids, triangular builders, and list conversions
+
+import math
+import NdArray, ndComputeSize, ndShapeStr, ndZeros, ndEye from ndarray
+
+## Allocate an NdArray filled with 1.0 of the given shape.
+##
+## @param shape Output array dimensions.
+## @return Ones-initialized NdArray.
+func ndOnes(shape: List<int>) -> NdArray {
+    sz = ndComputeSize(shape)
+    return NdArray(shape, listFill(sz, 1.0))
+}
+
+## Allocate an NdArray filled with a constant scalar value.
+##
+## @param shape Output array dimensions.
+## @param val Constant fill value.
+## @return Filled NdArray.
+func ndFull(shape: List<int>, val: float) -> NdArray {
+    sz = ndComputeSize(shape)
+    return NdArray(shape, listFill(sz, val))
+}
+
+## Create a 1D NdArray of evenly spaced values within the half-open interval [start, stop).
+##
+## @param start Start value (inclusive).
+## @param stop Stop value (exclusive).
+## @param step Nonzero increment between consecutive samples.
+## @return 1D NdArray sequence.
+func ndArange(start: float, stop: float, step: float) -> NdArray {
+    if step == 0.0 { throw Error("arange step cannot be zero") }
+    vals = List<float>()
+    cur = start
+    if step > 0.0 {
+        while cur < stop - 1e-12 {
+            vals.push(cur)
+            cur += step
+        }
+    } else {
+        while cur > stop + 1e-12 {
+            vals.push(cur)
+            cur += step
+        }
+    }
+    return NdArray([len(vals)], vals)
+}
+
+## Create a 1D NdArray of n linearly spaced samples over the closed interval [start, stop].
+##
+## @param start Start endpoint.
+## @param stop End endpoint (included when n > 1).
+## @param n Number of samples.
+## @return 1D NdArray of length max(0, n).
+##
+## Example:
+##   t = ndLinspace(0.0, 1.0, 101)
+func ndLinspace(start: float, stop: float, n: int) -> NdArray {
+    if n <= 0 { return ndZeros([0]) }
+    if n == 1 { return NdArray([1], [start]) }
+    vals = listFill(n, 0.0)
+    step = (stop - start) / float(n - 1)
+    for i in range(n) {
+        vals[i] = start + step * float(i)
+    }
+    vals[n - 1] = stop
+    return NdArray([n], vals)
+}
+
+## Create a 1D NdArray of n logarithmically spaced values from base^start to base^stop.
+##
+## @param start Starting exponent.
+## @param stop Ending exponent.
+## @param n Number of samples.
+## @param base Logarithm base (commonly 10.0 or 2.0).
+## @return 1D NdArray of length n.
+func ndLogspace(start: float, stop: float, n: int, base: float) -> NdArray {
+    lin = ndLinspace(start, stop, n)
+    out = listFill(n, 0.0)
+    for i in range(n) {
+        out[i] = pow(base, lin.data[i])
+    }
+    return NdArray([n], out)
+}
+
+
+## Create a square diagonal matrix from a list of diagonal entries.
+##
+## @param vals Diagonal entries of length n.
+## @return 2D diagonal NdArray of shape [n, n].
+func ndDiag(vals: List<float>) -> NdArray {
+    n = len(vals)
+    out = listFill(n * n, 0.0)
+    for i in range(n) { out[i * n + i] = vals[i] }
+    return NdArray([n, n], out)
+}
+
+## Create a 1D NdArray vector from a List<float>.
+##
+## @param vals Element values.
+## @return 1D NdArray of shape [len(vals)].
+func ndVec(vals: List<float>) -> NdArray {
+    return NdArray([len(vals)], vals.clone())
+}
+
+## Create a 2D NdArray matrix from explicit dimensions and row-major flat values.
+##
+## @param rows Number of rows.
+## @param cols Number of columns.
+## @param vals Flat row-major data of length rows * cols.
+## @return 2D NdArray of shape [rows, cols].
+func ndMat(rows: int, cols: int, vals: List<float>) -> NdArray {
+    if len(vals) != rows * cols {
+        throw Error("ndMat length mismatch: expected " + str(rows * cols) + " values for shape [" + str(rows) + ", " + str(cols) + "], got " + str(len(vals)))
+    }
+    return NdArray([rows, cols], vals.clone())
+}
+
+## Create a 2D NdArray from a rectangular nested list of rows.
+##
+## @param rows Nested list where every inner list has identical length.
+## @return 2D NdArray of shape [len(rows), len(rows[0])].
+func ndFrom2D(rows: List<List<float>>) -> NdArray {
+    r = len(rows)
+    if r == 0 { return ndZeros([0, 0]) }
+    c = len(rows[0])
+    out = listFill(r * c, 0.0)
+    for i in range(r) {
+        if len(rows[i]) != c {
+            throw Error("ragged 2D input in ndFrom2D: row " + str(i) + " has length " + str(len(rows[i])) + ", expected " + str(c))
+        }
+        for j in range(c) {
+            out[i * c + j] = rows[i][j]
+        }
+    }
+    return NdArray([r, c], out)
+}
+
+
+## Convert a native [float] list directly into a 1D NdArray via receiver syntax.
+##
+## @return 1D NdArray containing a cloned copy of the float list.
+##
+## Example:
+##   v = [1.0, 2.0, 3.0].toNdArray()
+func [float].toNdArray() -> NdArray {
+    return NdArray([len(it)], it.clone())
+}
+
+## Convert a nested [[float]] matrix literal directly into a 2D NdArray via receiver syntax.
+##
+## @return 2D NdArray of shape [rows, cols].
+##
+## Example:
+##   m = [[1.0, 2.0], [3.0, 4.0]].toNdArray()
+func [[float]].toNdArray() -> NdArray {
+    return ndFrom2D(it)
+}
+
+## Convert a native [int] list directly into a 1D float64 NdArray via receiver syntax.
+##
+## @return 1D NdArray with elements promoted to float64.
+##
+## Example:
+##   v = [1, 2, 3, 4].toNdArray()
+func [int].toNdArray() -> NdArray {
+    n = len(it)
+    out = listFill(n, 0.0)
+    for i in range(n) { out[i] = float(it[i]) }
+    return NdArray([n], out)
+}
+
+## Return a flat contiguous List<float> copy of all elements in row-major order.
+##
+## @return Flat List<float> of length this.size.
+func NdArray.toList() -> List<float> {
+    return this.flatten().data.clone()
+}
+
+## Freeze this NdArray into an immutable Frozen<NdArray> value verified at compile time.
+##
+## @return Immutable Frozen<NdArray>.
+func NdArray.frozen() -> Frozen<NdArray> {
+    return freeze(this)
+}
+
+## Return a zero-filled NdArray with the same shape as the template array.
+##
+## @param a Template NdArray.
+## @return Zero-initialized NdArray matching a.shape.
+func ndZerosLike(a: NdArray) -> NdArray {
+    return ndZeros(a.shape)
+}
+
+## Return a ones-filled NdArray with the same shape as the template array.
+##
+## @param a Template NdArray.
+## @return Ones-initialized NdArray matching a.shape.
+func ndOnesLike(a: NdArray) -> NdArray {
+    return ndOnes(a.shape)
+}
+
+## Return a constant-filled NdArray with the same shape as the template array.
+##
+## @param a Template NdArray.
+## @param val Fill constant.
+## @return Filled NdArray matching a.shape.
+func ndFullLike(a: NdArray, val: float) -> NdArray {
+    return ndFull(a.shape, val)
+}
+
+## Construct an n x n identity matrix, matching NumPy identity(n).
+##
+## @param n Matrix dimension.
+## @return 2D identity NdArray of shape [n, n].
+func ndIdentity(n: int) -> NdArray {
+    return ndEye(n)
+}
+
+## Pair of 2D coordinate grid matrices produced by ndMeshgrid or ndMgrid.
+class Meshgrid2D {
+    x: NdArray
+    y: NdArray
+
+    ## Initialize a Meshgrid2D container with X and Y coordinate grids.
+    ##
+    ## @param x 2D grid of x-coordinates.
+    ## @param y 2D grid of y-coordinates.
+    func init(x: NdArray, y: NdArray) {
+        this.x = x
+        this.y = y
+    }
+}
+
+## Build 2D Cartesian coordinate matrices (X, Y) from 1D coordinate vectors x and y.
+##
+## @param x 1D vector of length nx.
+## @param y 1D vector of length ny.
+## @return Meshgrid2D with x and y each of shape [ny, nx].
+func ndMeshgrid(x: NdArray, y: NdArray) -> Meshgrid2D {
+    xx = x.flatten()
+    yy = y.flatten()
+    nx = xx.size
+    ny = yy.size
+    gx = listFill(ny * nx, 0.0)
+    gy = listFill(ny * nx, 0.0)
+    for r in range(ny) {
+        yv = yy.data[r]
+        base = r * nx
+        for c in range(nx) {
+            gx[base + c] = xx.data[c]
+            gy[base + c] = yv
+        }
+    }
+    return Meshgrid2D(NdArray([ny, nx], gx), NdArray([ny, nx], gy))
+}
+
+## Build a dense 2D mesh grid from evenly spaced start/stop bounds, matching NumPy mgrid.
+##
+## @param xStart Start coordinate along X.
+## @param xStop End coordinate along X.
+## @param nx Number of X samples.
+## @param yStart Start coordinate along Y.
+## @param yStop End coordinate along Y.
+## @param ny Number of Y samples.
+## @return Meshgrid2D with coordinate grids of shape [ny, nx].
+func ndMgrid(xStart: float, xStop: float, nx: int, yStart: float, yStop: float, ny: int) -> Meshgrid2D {
+    return ndMeshgrid(ndLinspace(xStart, xStop, nx), ndLinspace(yStart, yStop, ny))
+}
+
+## Construct a 2D lower-triangular matrix of ones at and below the k-th diagonal.
+##
+## @param n Number of rows.
+## @param m Number of columns (defaults to n when < 0).
+## @param k Diagonal offset (0 main, > 0 above, < 0 below).
+## @return 2D NdArray of shape [n, m].
+func ndTri(n: int, m: int = -1, k: int = 0) -> NdArray {
+    cols = m
+    if cols < 0 { cols = n }
+    out = listFill(n * cols, 0.0)
+    for i in range(n) {
+        for j in range(cols) {
+            if j <= i + k { out[i * cols + j] = 1.0 }
+        }
+    }
+    return NdArray([n, cols], out)
+}
+
+## Return the lower triangle of a 2D matrix, zeroing elements above the k-th diagonal.
+##
+## @param a Input 2D NdArray.
+## @param k Diagonal offset (default 0).
+## @return Lower-triangular 2D NdArray.
+func ndTril(a: NdArray, k: int = 0) -> NdArray {
+    if a.ndim() != 2 { throw Error("ndTril requires a 2D matrix, got shape " + ndShapeStr(a.shape)) }
+    src = a.asContiguous()
+    r = src.shape[0]
+    c = src.shape[1]
+    out = listFill(r * c, 0.0)
+    for i in range(r) {
+        for j in range(c) {
+            if j <= i + k { out[i * c + j] = src.data[i * c + j] }
+        }
+    }
+    return NdArray([r, c], out)
+}
+
+## Return the upper triangle of a 2D matrix, zeroing elements below the k-th diagonal.
+##
+## @param a Input 2D NdArray.
+## @param k Diagonal offset (default 0).
+## @return Upper-triangular 2D NdArray.
+func ndTriu(a: NdArray, k: int = 0) -> NdArray {
+    if a.ndim() != 2 { throw Error("ndTriu requires a 2D matrix, got shape " + ndShapeStr(a.shape)) }
+    src = a.asContiguous()
+    r = src.shape[0]
+    c = src.shape[1]
+    out = listFill(r * c, 0.0)
+    for i in range(r) {
+        for j in range(c) {
+            if j >= i + k { out[i * c + j] = src.data[i * c + j] }
+        }
+    }
+    return NdArray([r, c], out)
+}
+
+## Fluent lower-triangle receiver calling ndTril(this, k).
+##
+## @param k Diagonal offset (default 0).
+## @return Lower-triangular 2D NdArray.
+func NdArray.tril(k: int = 0) -> NdArray => ndTril(this, k)
+
+## Fluent upper-triangle receiver calling ndTriu(this, k).
+##
+## @param k Diagonal offset (default 0).
+## @return Upper-triangular 2D NdArray.
+func NdArray.triu(k: int = 0) -> NdArray => ndTriu(this, k)

@@ -1,0 +1,157 @@
+# General N-D Einstein summation contraction engine & greedy optimal path planner tests
+
+import { NdArray, ndArange, ndEinsum, ndEinsumList, ndEinsumPath, ndMat, ndMatmul, ndVec, ndZeros, ndShapeStr } from mod
+
+## Assert two float64 values are within tol.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 10), formatFloat(b, 10))
+    }
+}
+
+test "up.num: general N-D einsum unary contractions (transpose, trace, diag, sum, repeated indices)" {
+    a = ndArange(1.0, 25.0, 1.0).reshape([2, 3, 4])
+    # 3D permutation ijk -> kji
+    p = ndEinsum("ijk->kji", a, a)
+    assertEq(ndShapeStr(p.shape), "[4, 3, 2]")
+    for i in range(2) {
+        for j in range(3) {
+            for k in range(4) {
+                assertNear(p.at([k, j, i]), a.at([i, j, k]), 1e-12)
+            }
+        }
+    }
+    # Partial reduction ijk -> ik (sum over j)
+    s1 = ndEinsum("ijk->ik", a, a)
+    assertEq(ndShapeStr(s1.shape), "[2, 4]")
+    for i in range(2) {
+        for k in range(4) {
+            expVal = a.at([i, 0, k]) + a.at([i, 1, k]) + a.at([i, 2, k])
+            assertNear(s1.get2(i, k), expVal, 1e-12)
+        }
+    }
+    # Full scalar reduction ijk ->
+    tot = ndEinsum("ijk->", a, a)
+    assertNear(tot.get1(0), 300.0, 1e-12)
+
+    # Repeated 3D diagonal & trace: iii->i and bijj->bi
+    cube = ndArange(1.0, 28.0, 1.0).reshape([3, 3, 3])
+    diag3 = ndEinsum("iii->i", cube, cube)
+    assertEq(ndShapeStr(diag3.shape), "[3]")
+    assertNear(diag3.get1(0), cube.at([0, 0, 0]), 1e-12)
+    assertNear(diag3.get1(1), cube.at([1, 1, 1]), 1e-12)
+    assertNear(diag3.get1(2), cube.at([2, 2, 2]), 1e-12)
+
+    bMat = ndArange(1.0, 19.0, 1.0).reshape([2, 3, 3])
+    bTrace = ndEinsum("bii->b", bMat, bMat)
+    assertEq(ndShapeStr(bTrace.shape), "[2]")
+    assertNear(bTrace.get1(0), 1.0 + 5.0 + 9.0, 1e-12)
+    assertNear(bTrace.get1(1), 10.0 + 14.0 + 18.0, 1e-12)
+}
+
+test "up.num: general N-D einsum binary contractions, multi-head attention, Ellipsis, and implicit output" {
+    # 4D multi-head attention score contraction: bhqd,bhkd->bhqk
+    q = ndArange(1.0, 49.0, 1.0).reshape([2, 2, 3, 4])
+    k = ndArange(0.5, 40.5, 0.5).reshape([2, 2, 5, 4])
+    scores = ndEinsum("bhqd,bhkd->bhqk", q, k)
+    assertEq(ndShapeStr(scores.shape), "[2, 2, 3, 5]")
+    for b in range(2) {
+        for h in range(2) {
+            for qi in range(3) {
+                for ki in range(5) {
+                    acc = 0.0
+                    for d in range(4) { acc += q.at([b, h, qi, d]) * k.at([b, h, ki, d]) }
+                    assertNear(scores.at([b, h, qi, ki]), acc, 1e-11)
+                }
+            }
+        }
+    }
+
+    # Tensor contraction abcd,bcef->adf (2 contracted axes b, c)
+    tA = ndArange(1.0, 25.0, 1.0).reshape([2, 2, 3, 2])
+    tB = ndArange(0.5, 24.5, 1.0).reshape([2, 3, 2, 2])
+    tC = ndEinsum("abcd,bcef->adf", tA, tB)
+    assertEq(ndShapeStr(tC.shape), "[2, 2, 2]")
+    for a in range(2) {
+        for d in range(2) {
+            for f in range(2) {
+                acc = 0.0
+                for b in range(2) {
+                    for c in range(3) {
+                        for e in range(2) {
+                            acc += tA.at([a, b, c, d]) * tB.at([b, c, e, f])
+                        }
+                    }
+                }
+                assertNear(tC.at([a, d, f]), acc, 1e-11)
+            }
+        }
+    }
+
+    # Ellipsis batched matmul: "...ij,...jk->...ik" on 4D tensors [2, 2, 3, 4] x [2, 2, 4, 2]
+    eA = ndArange(1.0, 49.0, 1.0).reshape([2, 2, 3, 4])
+    eB = ndArange(1.0, 33.0, 1.0).reshape([2, 2, 4, 2])
+    eC = ndEinsum("...ij,...jk->...ik", eA, eB)
+    assertEq(ndShapeStr(eC.shape), "[2, 2, 3, 2]")
+    for b0 in range(2) {
+        for b1 in range(2) {
+            for i in range(3) {
+                for j in range(2) {
+                    acc = 0.0
+                    for kk in range(4) { acc += eA.at([b0, b1, i, kk]) * eB.at([b0, b1, kk, j]) }
+                    assertNear(eC.at([b0, b1, i, j]), acc, 1e-11)
+                }
+            }
+        }
+    }
+
+    # Implicit output mode: "ij,jk" -> "ik" (sorted unique non-repeated letters)
+    m1 = ndMat(2, 3, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    m2 = ndMat(3, 2, [7.0, 8.0, 9.0, 10.0, 11.0, 12.0])
+    imp = ndEinsum("ij,jk", m1, m2)
+    ref = ndMatmul(m1, m2)
+    assertEq(ndShapeStr(imp.shape), "[2, 2]")
+    for i in range(4) { assertNear(imp.data[i], ref.data[i], 1e-12) }
+}
+
+test "up.num: multi-operand ndEinsumList & greedy optimal contraction path planner" {
+    # Chain A [12, 3] @ B [3, 2] @ C [2, 10]:
+    # Contracting (B, C) costs 3*2*10 = 60, whereas (A, B) costs 12*3*2 = 72
+    a = ndArange(1.0, 37.0, 1.0).reshape([12, 3])
+    b = ndArange(0.5, 3.5, 0.5).reshape([3, 2])
+    c = ndArange(1.0, 21.0, 1.0).reshape([2, 10])
+    path = ndEinsumPath("ij,jk,kl->il", [a, b, c])
+    assertEq(len(path), 2)
+    # Greedy picks (1, 2) first because 3*2*10=60 < 12*3*2=72
+    assertEq(ndShapeStr(path[0]), "[1, 2]")
+    assertEq(ndShapeStr(path[1]), "[0, 1]")
+
+    res = ndEinsumList("ij,jk,kl->il", [a, b, c])
+    ref = ndMatmul(ndMatmul(a, b), c)
+    assertEq(ndShapeStr(res.shape), "[12, 10]")
+    for i in range(res.size) { assertNear(res.data[i], ref.data[i], 1e-10) }
+
+    # Bilinear form x^T A y: "i,ij,j->"
+    x = ndVec([1.0, -2.0, 3.0])
+    mat = ndMat(3, 3, [2.0, 1.0, 0.0, 1.0, 3.0, -1.0, 0.0, -1.0, 4.0])
+    y = ndVec([4.0, 0.5, -1.5])
+    bilin = ndEinsumList("i,ij,j->", [x, mat, y])
+    # Manual x^T A y
+    expected = 0.0
+    for i in range(3) {
+        for j in range(3) { expected += x.get1(i) * mat.get2(i, j) * y.get1(j) }
+    }
+    assertNear(bilin.get1(0), expected, 1e-12)
+
+    # Error diagnostics on mismatched contracted dimension & operand count
+    sawDimErr = false
+    try { _ = ndEinsum("ij,jk->ik", ndZeros([2, 3]), ndZeros([4, 2])) } catch e { sawDimErr = true }
+    assert(sawDimErr)
+    sawCntErr = false
+    try { _ = ndEinsumList("ij,jk->ik", [a]) } catch e { sawCntErr = true }
+    assert(sawCntErr)
+}

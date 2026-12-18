@@ -22,84 +22,98 @@ const checkMode = process.argv.includes("--check");
 const MODULE_META = [
   {
     id: "mod",
+    files: ["mod.up"],
     file: "mod.up",
     title: "Package Entry Point",
     summary: "Unified module re-exporting every up.num subsystem and package version metadata."
   },
   {
     id: "ndarray",
+    files: ["ndarray.up", "ndarray/create.up", "ndarray/shape.up"],
     file: "ndarray.up",
-    title: "NdArray and Shape Ops",
-    summary: "Strided row-major float64 arrays, views, broadcasting, slicing, reshaping, concatenation, and masking."
+    title: "NdArray, Zero-Copy Views, and Shape Ops",
+    summary: "Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and shape manipulation."
   },
   {
     id: "ops",
+    files: ["ops/arith.up", "ops/reduce.up", "ops/sort_stats.up", "ops/einsum.up", "ops.up"],
     file: "ops.up",
-    title: "Elementwise Ops and Statistics",
-    summary: "Broadcasting arithmetic, transcendental ufuncs, activations, comparisons, axis reductions, quantiles, and histograms."
+    title: "Elementwise Ops, Reductions, and Einsum",
+    summary: "General N-D strided broadcasting arithmetic, transcendental ufuncs, comparisons, axis reductions, sorting/sets/histograms, and N-D einsum contraction engine with greedy path planning."
   },
   {
     id: "blas",
+    files: ["blas.up"],
     file: "blas.up",
     title: "Runtime BLAS/LAPACK Acceleration",
     summary: "Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback."
   },
   {
     id: "linalg",
+    files: ["linalg/blas_kernels.up", "linalg/decompositions.up", "linalg/svd.up", "linalg/eig.up", "linalg/solve.up", "linalg.up"],
     file: "linalg.up",
     title: "Linear Algebra",
-    summary: "Cache-blocked and multi-threaded GEMM, batched matmul, LU, Cholesky, row-major Householder QR, Householder tridiagonal eigendecomposition, SVD, and solvers."
+    summary: "BLIS 4x8 SIMD GEMM, LU, Cholesky, Householder QR, symmetric Eigh, Gram/One-Sided Jacobi SVD, Real Schur & Complex Eig, pinv, lstsq, and Pade [13/13] matrix exponential."
   },
   {
     id: "fft",
+    files: ["fft/core.up", "fft/nd.up", "fft/backend.up", "fft.up"],
     file: "fft.up",
-    title: "FFT and Spectral Analysis",
-    summary: "Radix-2 Cooley-Tukey FFT, inverse FFT, real half-spectrum transforms, frequency grids, and 1D convolution."
+    title: "FFT, Bluestein, DCT/DST, and Spectral Analysis",
+    summary: "Radix-2/4 Cooley-Tukey FFT, Bluestein O(n log n) arbitrary/prime-length FFT, 2D/N-D FFT, DCT/DST Type-II/III, FFTW3 plans, Welch PSD, and 1D convolution."
   },
   {
     id: "random",
+    files: ["random.up"],
     file: "random.up",
     title: "Random Number Generation",
     summary: "Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers."
   },
   {
     id: "stats",
+    files: ["stats.up"],
     file: "stats.up",
     title: "Probability Distributions and Statistical Tests",
-    summary: "Special functions (lgamma, gammainc, betainc), Normal/Exponential/Student-t/Chi-squared PDF/CDF/PPF, moments, and hypothesis tests (t-tests, chi-squared, Spearman)."
+    summary: "Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and confidence intervals."
   },
   {
     id: "calculus",
+    files: ["calculus.up", "calculus/opt_ode.up"],
     file: "calculus.up",
     title: "Calculus, Optimization, and ODE Solvers",
-    summary: "Polynomial fitting, discrete gradients, Jacobian, adaptive Simpson quadrature, coupled RK4 and adaptive Dormand-Prince RK4(5) ODE solvers, root finding, and Brent/BFGS/CG/Nelder-Mead optimization."
+    summary: "Polynomials, gradients, Jacobian, adaptive Simpson quadrature, cubic splines, root finding, Nelder-Mead/Brent/BFGS/CG/L-BFGS/Levenberg-Marquardt optimization, RK4/RK45, and stiff Implicit Euler/BDF ODE solvers."
   },
   {
     id: "sparse",
+    files: ["sparse.up", "sparse/solvers.up"],
     file: "sparse.up",
-    title: "Sparse Matrices",
-    summary: "Coordinate (COO) and Compressed Sparse Row (CSR) storage, sparse matrix-vector products, exact transpose, Conjugate Gradient, and Jacobi-Preconditioned CG solvers."
+    title: "Sparse Matrices and Krylov Solvers",
+    summary: "CSR, CSC, and COO formats with lossless conversions, Gustavson SpGEMM, CG/Jacobi-PCG/IC(0)-PCG, and non-symmetric BiCGSTAB/GMRES with ILU(0) preconditioning."
   },
   {
     id: "io",
+    files: ["io.up"],
     file: "io.up",
     title: "NumPy and CSV I/O",
     summary: "Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers."
   },
   {
     id: "lazy",
+    files: ["lazy.up", "lazy/parallel.up"],
     file: "lazy.up",
     title: "Lazy Kernel Fusion and upflow Parallelism",
     summary: "Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls."
   },
   {
     id: "stream",
+    files: ["stream.up"],
     file: "stream.up",
     title: "Reactive Numeric Streams",
     summary: "Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts."
   },
   {
     id: "device",
+    files: ["device.up"],
     file: "device.up",
     title: "Hardware Device Acceleration and @device Annotations",
     summary: "Zero-error @device(\"...\") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution."
@@ -178,12 +192,15 @@ function parseFuncHeader(raw, isMethod) {
 }
 
 function parseModule(meta) {
-  const filePath = path.join(srcDir, meta.file);
+  const symbols = [];
+  const missing = [];
+  const fileList = meta.files || [meta.file];
+
+  for (const relFile of fileList) {
+  const filePath = path.join(srcDir, relFile);
   const text = fs.readFileSync(filePath, "utf8");
   const lines = text.split(/\r?\n/);
 
-  const symbols = [];
-  const missing = [];
   let docBuffer = [];
   let currentClass = null;
   let braceDepth = 0;
@@ -218,13 +235,13 @@ function parseModule(meta) {
         const hasDoc = docBuffer.length > 0;
         const parsed = parseDocLines(docBuffer);
         if (!hasDoc || !parsed.summary) {
-          missing.push(`${meta.file}:${lineNum} ${kind} ${name}`);
+          missing.push(`${relFile}:${lineNum} ${kind} ${name}`);
         }
         const sym = {
           id: `${meta.id}-${name.toLowerCase()}`,
           module: meta.id,
           moduleTitle: meta.title,
-          file: `src/${meta.file}`,
+          file: `src/${relFile}`,
           line: lineNum,
           kind,
           name,
@@ -248,13 +265,13 @@ function parseModule(meta) {
           const hasDoc = docBuffer.length > 0;
           const parsed = parseDocLines(docBuffer);
           if (!hasDoc || !parsed.summary) {
-            missing.push(`${meta.file}:${lineNum} const ${name}`);
+            missing.push(`${relFile}:${lineNum} const ${name}`);
           }
           symbols.push({
             id: `${meta.id}-${name.toLowerCase()}`,
             module: meta.id,
             moduleTitle: meta.title,
-            file: `src/${meta.file}`,
+            file: `src/${relFile}`,
             line: lineNum,
             kind: "const",
             name,
@@ -275,13 +292,13 @@ function parseModule(meta) {
             const hasDoc = docBuffer.length > 0;
             const parsed = parseDocLines(docBuffer);
             if (!hasDoc || !parsed.summary) {
-              missing.push(`${meta.file}:${lineNum} func ${name}`);
+              missing.push(`${relFile}:${lineNum} func ${name}`);
             }
             symbols.push({
               id: `${meta.id}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
               module: meta.id,
               moduleTitle: meta.title,
-              file: `src/${meta.file}`,
+              file: `src/${relFile}`,
               line: lineNum,
               kind: isReceiver ? "method" : "func",
               name,
@@ -308,13 +325,13 @@ function parseModule(meta) {
         const hasDoc = docBuffer.length > 0;
         const parsed = parseDocLines(docBuffer);
         if (!hasDoc || !parsed.summary) {
-          missing.push(`${meta.file}:${lineNum} method ${fullName}`);
+          missing.push(`${relFile}:${lineNum} method ${fullName}`);
         }
         const mSym = {
           id: `${meta.id}-${fullName.toLowerCase().replaceAll(".", "-")}`,
           module: meta.id,
           moduleTitle: meta.title,
-          file: `src/${meta.file}`,
+          file: `src/${relFile}`,
           line: lineNum,
           kind: "method",
           owner: currentClass.name,
@@ -352,6 +369,7 @@ function parseModule(meta) {
         }
       }
     }
+  }
   }
 
   return {
@@ -465,13 +483,23 @@ function generateUpxData(modules, stats) {
   ].join("\n");
 }
 
+function collectUpFiles(dir, prefix = "") {
+  const res = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      res.push(...collectUpFiles(path.join(dir, entry.name), rel));
+    } else if (entry.name.endsWith(".up")) {
+      res.push(rel);
+    }
+  }
+  return res.sort();
+}
+
 function main() {
-  // Verify every .up file in src/ is accounted for
-  const actualFiles = fs
-    .readdirSync(srcDir)
-    .filter((f) => f.endsWith(".up"))
-    .sort();
-  const knownFiles = MODULE_META.map((m) => m.file).sort();
+  // Verify every .up file in src/** is accounted for
+  const actualFiles = collectUpFiles(srcDir);
+  const knownFiles = MODULE_META.flatMap((m) => m.files || [m.file]).sort();
   for (const f of actualFiles) {
     if (!knownFiles.includes(f)) {
       console.error(`[gen-docs] error: src/${f} is not registered in MODULE_META`);

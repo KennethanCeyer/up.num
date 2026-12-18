@@ -1,0 +1,162 @@
+# Bluestein O(n log n) arbitrary/prime-length FFT, Parseval theorem, non-pow2 2D/3D N-D FFT, and DCT/DST tests
+
+import math
+import { ComplexVec, NUM_PI, NdArray, dct, dftDirect, dst, fft, fft2, fftBluestein, fftn, idct, idst, ifft, ifft2, ifftn, ndArange, ndVec } from mod
+
+## Assert two float64 values are within tol.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 10), formatFloat(b, 10))
+    }
+}
+
+## Generate a smooth deterministic test signal of length n.
+##
+## @param n Signal length.
+## @return 1D NdArray of real float64 samples.
+func makeSignal(n: int) -> NdArray {
+    d = listFill(n, 0.0)
+    for i in range(n) {
+        fi = float(i)
+        d[i] = math.sin(0.37 * fi) + 0.5 * math.cos(1.13 * fi) + 0.1 * float((i % 7) - 3)
+    }
+    return NdArray([n], d)
+}
+
+test "up.num: Bluestein O(n log n) prime-length FFT/IFFT (17, 97, 1009) & Parseval energy theorem" {
+    # 1. Exact agreement with direct DFT on prime lengths 17 and 97
+    primesSmall = [17, 97]
+    for pi in range(len(primesSmall)) {
+        n = primesSmall[pi]
+        x = makeSignal(n)
+        spec = fft(x)
+        ref = dftDirect(x.data, listFill(n, 0.0), false)
+        maxErr = 0.0
+        for k in range(n) {
+            dr = abs(spec.re[k] - ref.re[k])
+            di = abs(spec.im[k] - ref.im[k])
+            if dr > maxErr { maxErr = dr }
+            if di > maxErr { maxErr = di }
+        }
+        assert(maxErr < 1e-11)
+    }
+
+    # 2. Roundtrip + Parseval energy identity across prime & composite lengths (17, 31, 97, 100, 255, 1009)
+    lengths = [17, 31, 97, 100, 255, 1009]
+    for li in range(len(lengths)) {
+        n = lengths[li]
+        x = makeSignal(n)
+        spec = fft(x)
+        rec = ifft(spec)
+        # Parseval: sum |x_t|^2 == (1/n) * sum |X_k|^2
+        timeE = 0.0
+        freqE = 0.0
+        maxRt = 0.0
+        for i in range(n) {
+            timeE += x.data[i] * x.data[i]
+            freqE += spec.re[i] * spec.re[i] + spec.im[i] * spec.im[i]
+            errRe = abs(rec.re[i] - x.data[i])
+            errIm = abs(rec.im[i])
+            if errRe > maxRt { maxRt = errRe }
+            if errIm > maxRt { maxRt = errIm }
+        }
+        freqE /= float(n)
+        relParseval = abs(timeE - freqE) / timeE
+        assert(relParseval < 1e-12)
+        assert(maxRt < 1e-11)
+    }
+
+    # Complex input Bluestein roundtrip for prime n = 101
+    reIn = makeSignal(101).data
+    imIn = listFill(101, 0.0)
+    for i in range(101) { imIn[i] = math.cos(0.71 * float(i)) }
+    fwd = fftBluestein(reIn, imIn, false)
+    inv = fftBluestein(fwd.re, fwd.im, true)
+    for i in range(101) {
+        assertNear(inv.re[i], reIn[i], 1e-11)
+        assertNear(inv.im[i], imIn[i], 1e-11)
+    }
+}
+
+test "up.num: 2D and 3D N-D FFT/IFFT roundtrip & Parseval on prime/non-pow2 shapes ([5,7], [3,5,7])" {
+    # 2D prime shape [5, 7]
+    a2 = makeSignal(35).reshape([5, 7])
+    f2 = fft2(a2)
+    r2 = ifft2(f2)
+    eTime2 = 0.0; eFreq2 = 0.0
+    for i in range(35) {
+        eTime2 += a2.data[i] * a2.data[i]
+        eFreq2 += f2.re.data[i] * f2.re.data[i] + f2.im.data[i] * f2.im.data[i]
+        assertNear(r2.re.data[i], a2.data[i], 1e-11)
+        assertNear(r2.im.data[i], 0.0, 1e-11)
+    }
+    assertNear(eTime2, eFreq2 / 35.0, 1e-10)
+
+    # 3D prime shape [3, 5, 7] (105 elements)
+    a3 = makeSignal(105).reshape([3, 5, 7])
+    f3 = fftn(a3)
+    r3 = ifftn(f3, [3, 5, 7])
+    eTime3 = 0.0; eFreq3 = 0.0
+    for i in range(105) {
+        eTime3 += a3.data[i] * a3.data[i]
+        eFreq3 += f3.re[i] * f3.re[i] + f3.im[i] * f3.im[i]
+        assertNear(r3.re[i], a3.data[i], 1e-11)
+        assertNear(r3.im[i], 0.0, 1e-11)
+    }
+    assertNear(eTime3, eFreq3 / 105.0, 1e-10)
+}
+
+test "up.num: DCT-II/IDCT and DST-II/IDST exact definitions, orthonormality, and roundtrip (pow2 & prime)" {
+    sizes = [1, 2, 5, 8, 17, 32]
+    for si in range(len(sizes)) {
+        n = sizes[si]
+        x = makeSignal(n)
+        # Direct O(n^2) SciPy Type-II DCT and DST reference verification
+        yDct = x.dct(false)
+        yDst = x.dst(false)
+        for k in range(n) {
+            refC = 0.0; refS = 0.0
+            for j in range(n) {
+                angC = NUM_PI * float(k) * float(2 * j + 1) / float(2 * n)
+                angS = NUM_PI * float(k + 1) * float(2 * j + 1) / float(2 * n)
+                refC += 2.0 * x.data[j] * math.cos(angC)
+                refS += 2.0 * x.data[j] * math.sin(angS)
+            }
+            assertNear(yDct.data[k], refC, 1e-11)
+            assertNear(yDst.data[k], refS, 1e-11)
+        }
+        # Exact unnormalized inverse roundtrip
+        rxC = idct(yDct, false)
+        rxS = idst(yDst, false)
+        for j in range(n) {
+            assertNear(rxC.data[j], x.data[j], 1e-11)
+            assertNear(rxS.data[j], x.data[j], 1e-11)
+        }
+        # Orthonormal energy preservation ||dct(x, true)||_2 == ||x||_2 and roundtrip
+        oDct = dct(x, true)
+        oDst = dst(x, true)
+        eX = 0.0; eC = 0.0; eS = 0.0
+        for j in range(n) {
+            eX += x.data[j] * x.data[j]
+            eC += oDct.data[j] * oDct.data[j]
+            eS += oDst.data[j] * oDst.data[j]
+        }
+        assertNear(eC, eX, 1e-11)
+        assertNear(eS, eX, 1e-11)
+        rxCO = idct(oDct, true)
+        rxSO = idst(oDst, true)
+        for j in range(n) {
+            assertNear(rxCO.data[j], x.data[j], 1e-11)
+            assertNear(rxSO.data[j], x.data[j], 1e-11)
+        }
+    }
+    # Empty 0-length guards
+    assertEq(dct(ndVec(List<float>()), false).size, 0)
+    assertEq(idct(ndVec(List<float>()), false).size, 0)
+    assertEq(dst(ndVec(List<float>()), false).size, 0)
+    assertEq(idst(ndVec(List<float>()), false).size, 0)
+}

@@ -1,0 +1,282 @@
+# Mathematical invariant verification suite for LU, QR, Cholesky, SVD, Eigh, Real Schur, Complex Eig, pinv, lstsq, and expm
+
+import math
+import { ComplexEigResult, NUM_PI, NdArray, SchurResult, cholesky, eigh, linalgCond, linalgDet, linalgEig, linalgEigComplex, linalgEigvals, linalgExpm, linalgInv, linalgLstsq, linalgMatrixRank, linalgNormFrob, linalgPinv, linalgSchur, linalgSolve, linalgSolveMat, luDecomp, ndDiag, ndEye, ndMat, ndMatmul, ndMatvec, ndSub, ndVec, ndZeros, qrDecomp, svd } from mod
+
+## Assert two float64 values are within tol.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 10), formatFloat(b, 10))
+    }
+}
+
+## Build an n x n Hilbert matrix H_ij = 1 / (i + j + 1) for ill-conditioned stress tests.
+##
+## @param n Matrix dimension.
+## @return Symmetric positive definite ill-conditioned NdArray [n, n].
+func makeHilbert(n: int) -> NdArray {
+    d = listFill(n * n, 0.0)
+    for i in range(n) {
+        for j in range(n) { d[i * n + j] = 1.0 / float(i + j + 1) }
+    }
+    return NdArray([n, n], d)
+}
+
+test "up.num: LU, QR, and Cholesky exact mathematical invariants (< 1e-12) including Hilbert H6" {
+    # General non-symmetric 5x5 matrix
+    a = ndMat(5, 5, [
+        3.0, -1.0,  2.0,  0.5, -0.2,
+        1.5,  4.0, -0.5,  1.2,  0.8,
+       -0.4,  2.1,  5.0, -1.3,  0.6,
+        0.9, -0.7,  1.4,  3.8, -1.1,
+        2.2,  0.3, -1.8,  0.7,  4.5
+    ])
+    # 1. LU invariant: ||P * A - L * U||_F < 1e-12
+    lu = luDecomp(a)
+    n = 5
+    pa = listFill(n * n, 0.0)
+    lMat = listFill(n * n, 0.0)
+    uMat = listFill(n * n, 0.0)
+    for i in range(n) {
+        for j in range(n) {
+            pa[i * n + j] = a.get2(lu.piv[i], j)
+            if i == j { lMat[i * n + j] = 1.0; uMat[i * n + j] = lu.lu.get2(i, j) }
+            else if i > j { lMat[i * n + j] = lu.lu.get2(i, j) }
+            else { uMat[i * n + j] = lu.lu.get2(i, j) }
+        }
+    }
+    luRes = linalgNormFrob(ndSub(NdArray([n, n], pa), ndMatmul(NdArray([n, n], lMat), NdArray([n, n], uMat))))
+    assert(luRes < 1e-12)
+
+    # 2. QR invariants: ||Q^T Q - I||_F < 1e-12 and ||Q R - A||_F < 1e-12 (square & tall 7x4)
+    qr = qrDecomp(a)
+    qtq = linalgNormFrob(ndSub(ndMatmul(qr.q.transpose2D(), qr.q), ndEye(5)))
+    qrErr = linalgNormFrob(ndSub(ndMatmul(qr.q, qr.r), a))
+    assert(qtq < 1e-12)
+    assert(qrErr < 1e-12)
+
+    tall = ndMat(7, 4, [
+        1.0, 2.0, -1.0, 0.5,
+        0.5, -1.0, 3.0, 1.2,
+       -2.0, 0.4, 1.5, -0.8,
+        3.1, 1.2, -0.7, 2.0,
+        0.2, -2.5, 0.9, 1.1,
+       -1.3, 0.8, 2.2, -1.5,
+        1.7, 1.9, -1.1, 0.3
+    ])
+    qrT = qrDecomp(tall)
+    assert(linalgNormFrob(ndSub(ndMatmul(qrT.q.transpose2D(), qrT.q), ndEye(7))) < 1e-12)
+    assert(linalgNormFrob(ndSub(ndMatmul(qrT.q, qrT.r), tall)) < 1e-12)
+
+    # 3. Cholesky invariant: ||L L^T - H||_F < 1e-12 on ill-conditioned Hilbert H6 (cond ~ 1.5e7)
+    h6 = makeHilbert(6)
+    l6 = cholesky(h6)
+    cholErr = linalgNormFrob(ndSub(ndMatmul(l6, l6.transpose2D()), h6))
+    assert(cholErr < 1e-12)
+}
+
+test "up.num: SVD invariants on rectangular, rank-deficient, zero, and Hilbert H7 matrices (< 1e-11)" {
+    # 1. Tall rectangular 6x4
+    tall = ndMat(6, 4, [
+        1.0, 2.0, 0.5, -1.0,
+       -0.5, 3.0, 1.2, 0.7,
+        2.1, -1.4, 0.8, 1.5,
+        0.3, 0.9, -2.2, 0.4,
+       -1.8, 1.1, 1.7, -0.6,
+        0.6, -0.7, 0.3, 2.3
+    ])
+    s1 = svd(tall)
+    rec1 = ndMatmul(ndMatmul(s1.u, ndDiag(s1.s.data)), s1.vt)
+    assert(linalgNormFrob(ndSub(rec1, tall)) < 1e-12)
+    assert(linalgNormFrob(ndSub(ndMatmul(s1.u.transpose2D(), s1.u), ndEye(4))) < 1e-12)
+    assert(linalgNormFrob(ndSub(ndMatmul(s1.vt, s1.vt.transpose2D()), ndEye(4))) < 1e-12)
+
+    # 2. Wide rectangular 3x5
+    wide = ndMat(3, 5, [
+        1.0, -2.0, 3.0, 0.5, -1.5,
+        2.0, 1.0, -0.5, 2.5, 0.8,
+       -1.2, 0.7, 1.8, -0.9, 2.2
+    ])
+    s2 = svd(wide)
+    rec2 = ndMatmul(ndMatmul(s2.u, ndDiag(s2.s.data)), s2.vt)
+    assert(linalgNormFrob(ndSub(rec2, wide)) < 1e-12)
+    assert(linalgNormFrob(ndSub(ndMatmul(s2.u.transpose2D(), s2.u), ndEye(3))) < 1e-12)
+    assert(linalgNormFrob(ndSub(ndMatmul(s2.vt, s2.vt.transpose2D()), ndEye(3))) < 1e-12)
+
+    # 3. Ill-conditioned Hilbert H7 (kappa ~ 4.75e8) — exercises one-sided Jacobi SVD accuracy!
+    h7 = makeHilbert(7)
+    sh = svd(h7)
+    recH = ndMatmul(ndMatmul(sh.u, ndDiag(sh.s.data)), sh.vt)
+    assert(linalgNormFrob(ndSub(recH, h7)) < 1e-12)
+    assert(linalgNormFrob(ndSub(ndMatmul(sh.u.transpose2D(), sh.u), ndEye(7))) < 1e-12)
+    assert(linalgNormFrob(ndSub(ndMatmul(sh.vt, sh.vt.transpose2D()), ndEye(7))) < 1e-12)
+    # Condition number of Hilbert H7 is ~ 4.75367e8
+    condH7 = linalgCond(h7)
+    assert(condH7 > 4.0e8 && condH7 < 5.5e8)
+
+    # 4. Rank-2 4x4 matrix — exercises svdCompleteOrthoCol orthonormal completion!
+    rk2 = ndMat(4, 4, [
+        1.0, 2.0, 3.0, 4.0,
+        2.0, 4.0, 6.0, 8.0,
+        1.0, 0.0, 1.0, 0.0,
+        2.0, 2.0, 4.0, 4.0
+    ])
+    sr = svd(rk2)
+    recR = ndMatmul(ndMatmul(sr.u, ndDiag(sr.s.data)), sr.vt)
+    assert(linalgNormFrob(ndSub(recR, rk2)) < 1e-12)
+    assert(linalgNormFrob(ndSub(ndMatmul(sr.u.transpose2D(), sr.u), ndEye(4))) < 1e-12)
+    assert(linalgNormFrob(ndSub(ndMatmul(sr.vt, sr.vt.transpose2D()), ndEye(4))) < 1e-12)
+    assertEq(linalgMatrixRank(rk2, 1e-10), 2)
+
+    # 5. Zero matrix SVD
+    z3 = ndZeros([3, 3])
+    sz = svd(z3)
+    assertNear(sz.s.get1(0), 0.0, 1e-14)
+    assert(linalgNormFrob(ndSub(ndMatmul(sz.u.transpose2D(), sz.u), ndEye(3))) < 1e-12)
+}
+
+test "up.num: Real Schur & general non-symmetric Complex Eig invariants (real + complex conjugate eigenvalues)" {
+    # 1. Non-symmetric matrix with distinct real eigenvalues (3, -1, 2, 5)
+    # Construct A = S * diag(3, -1, 2, 5) * S^-1
+    sMat = ndMat(4, 4, [
+        1.0, 1.0, 0.0, 1.0,
+        0.0, 1.0, 1.0, 0.0,
+        1.0, 0.0, 1.0, 1.0,
+        0.0, 0.0, 1.0, 2.0
+    ])
+    aReal = ndMatmul(ndMatmul(sMat, ndDiag([3.0, -1.0, 2.0, 5.0])), linalgInv(sMat))
+    sch1 = linalgSchur(aReal)
+    assert(linalgNormFrob(ndSub(ndMatmul(sch1.q.transpose2D(), sch1.q), ndEye(4))) < 1e-12)
+    assert(linalgNormFrob(ndSub(ndMatmul(ndMatmul(sch1.q, sch1.t), sch1.q.transpose2D()), aReal)) < 1e-11)
+
+    eig1 = linalgEig(aReal)
+    # Verify A * v_k == lambda_k * v_k for every eigenpair
+    for k in range(4) {
+        lam = eig1.values.get1(k)
+        vk = listFill(4, 0.0)
+        for r in range(4) { vk[r] = eig1.vectors.get2(r, k) }
+        av = ndMatvec(aReal, NdArray([4], vk))
+        err2 = 0.0
+        for r in range(4) { d = av.get1(r) - lam * vk[r]; err2 += d * d }
+        assert(sqrt(err2) < 1e-11)
+    }
+
+    # 2. Non-symmetric matrix with complex conjugate eigenvalues:
+    # Block [[1, -2], [2, 1]] has eigenvalues 1 +- 2i; coupled with [[3, -4], [1, 3]] -> 3 +- 2i
+    # Similarity transformed by non-orthogonal M so all entries are dense!
+    bBlk = ndMat(4, 4, [
+        1.0, -2.0, 0.5, -0.3,
+        2.0,  1.0, 0.2,  0.4,
+        0.0,  0.0, 3.0, -4.0,
+        0.0,  0.0, 1.0,  3.0
+    ])
+    aCpx = ndMatmul(ndMatmul(sMat, bBlk), linalgInv(sMat))
+    sch2 = aCpx.schur()
+    assert(linalgNormFrob(ndSub(ndMatmul(sch2.q.transpose2D(), sch2.q), ndEye(4))) < 1e-12)
+    assert(linalgNormFrob(ndSub(ndMatmul(ndMatmul(sch2.q, sch2.t), sch2.q.transpose2D()), aCpx)) < 1e-11)
+
+    ce = aCpx.eigComplex()
+    # Verify A * (vr + i vi) = (wr + i wi) * (vr + i vi) for ALL 4 complex eigenpairs!
+    sumRe = 0.0; sumIm = 0.0; sumAbsIm = 0.0
+    for k in range(4) {
+        wr = ce.re.get1(k); wi = ce.im.get1(k)
+        sumRe += wr; sumIm += wi; sumAbsIm += abs(wi)
+        vr = listFill(4, 0.0); vi = listFill(4, 0.0)
+        for r in range(4) { vr[r] = ce.vecRe.get2(r, k); vi[r] = ce.vecIm.get2(r, k) }
+        avr = ndMatvec(aCpx, NdArray([4], vr))
+        avi = ndMatvec(aCpx, NdArray([4], vi))
+        err2 = 0.0
+        for r in range(4) {
+            dr = avr.get1(r) - (wr * vr[r] - wi * vi[r])
+            di = avi.get1(r) - (wr * vi[r] + wi * vr[r])
+            err2 += dr * dr + di * di
+        }
+        assert(sqrt(err2) < 1e-11)
+    }
+    # Trace invariant: sum(wr) == trace(aCpx) == 1+1+3+3 = 8, sum(wi) == 0, sum(|wi|) == 2+2+2+2 = 8
+    assertNear(sumRe, 8.0, 1e-11)
+    assertNear(sumIm, 0.0, 1e-11)
+    assertNear(sumAbsIm, 8.0, 1e-11)
+
+    # 3. 3x3 cyclic permutation matrix (exercises exceptional shift breaking symmetry cycles!)
+    perm3 = ndMat(3, 3, [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0])
+    ceP = linalgEigComplex(perm3)
+    for k in range(3) {
+        # Cube roots of unity have |lambda| == 1
+        assertNear(sqrt(ceP.re.get1(k) * ceP.re.get1(k) + ceP.im.get1(k) * ceP.im.get1(k)), 1.0, 1e-11)
+    }
+}
+
+test "up.num: Moore-Penrose pinv 4 axioms, underdetermined/rank-deficient lstsq, and matrix expm Pade [13/13]" {
+    # 1. Moore-Penrose 4 axioms on rank-deficient 4x3 matrix
+    a = ndMat(4, 3, [
+        1.0, 2.0, 3.0,
+        2.0, 4.0, 6.0,
+        0.5, -1.0, -0.5,
+       -1.0, 3.0, 2.0
+    ])
+    ap = linalgPinv(a, 1e-12)
+    aap = ndMatmul(a, ap)
+    apa = ndMatmul(ap, a)
+    assert(linalgNormFrob(ndSub(ndMatmul(aap, a), a)) < 1e-11)
+    assert(linalgNormFrob(ndSub(ndMatmul(apa, ap), ap)) < 1e-11)
+    assert(linalgNormFrob(ndSub(aap, aap.transpose2D())) < 1e-11)
+    assert(linalgNormFrob(ndSub(apa, apa.transpose2D())) < 1e-11)
+
+    # 2. Underdetermined lstsq (2x3) returns minimum-norm solution satisfying A x = b
+    uMat = ndMat(2, 3, [1.0, 1.0, 1.0, 1.0, -1.0, 0.0])
+    bU = ndVec([3.0, 1.0])
+    xU = linalgLstsq(uMat, bU)
+    assert(linalgNormFrob(ndSub(ndMatvec(uMat, xU), bU)) < 1e-12)
+    # Minimum-norm solution for x+y+z=3, x-y=1 is [4/3, 1/3, 4/3]? Wait: check orthogonality x in rowspace(A)
+    # Nullspace vector is [1, 1, -2], so x . [1, 1, -2] == 0
+    assertNear(xU.get1(0) + xU.get1(1) - 2.0 * xU.get1(2), 0.0, 1e-12)
+
+    # Rank-deficient overdetermined lstsq
+    bR = ndVec([1.0, 2.0, -0.5, 2.0])
+    xR = linalgLstsq(a, bR)
+    # Normal equation A^T (A x - b) == 0
+    resR = ndSub(ndMatvec(a, xR), bR)
+    assert(linalgNormFrob(ndMatvec(a.transpose2D(), resR)) < 1e-11)
+
+    # 3. Matrix exponential expm: analytic rotation, Jordan block, scaling-and-squaring, and identities
+    halfPi = 0.5 * NUM_PI
+    rotGen = ndMat(2, 2, [0.0, -halfPi, halfPi, 0.0])
+    expRot = rotGen.expm()
+    assertNear(expRot.get2(0, 0), 0.0, 1e-13)
+    assertNear(expRot.get2(0, 1), -1.0, 1e-13)
+    assertNear(expRot.get2(1, 0), 1.0, 1e-13)
+    assertNear(expRot.get2(1, 1), 0.0, 1e-13)
+
+    # 3x3 Jordan block [[2,1,0],[0,2,1],[0,0,2]] -> e^2 * [[1,1,0.5],[0,1,1],[0,0,1]]
+    jBlk = ndMat(3, 3, [2.0, 1.0, 0.0, 0.0, 2.0, 1.0, 0.0, 0.0, 2.0])
+    expJ = linalgExpm(jBlk)
+    e2 = 7.389056098930650
+    assertNear(expJ.get2(0, 0), e2, 1e-11)
+    assertNear(expJ.get2(0, 1), e2, 1e-11)
+    assertNear(expJ.get2(0, 2), 0.5 * e2, 1e-11)
+    assertNear(expJ.get2(1, 1), e2, 1e-11)
+    assertNear(expJ.get2(1, 2), e2, 1e-11)
+    assertNear(expJ.get2(2, 0), 0.0, 1e-13)
+
+    # Large-norm scaling-and-squaring + identities: expm(M)*expm(-M) == I and det(expm(M)) == exp(trace(M))
+    m3 = ndMat(3, 3, [
+        3.0, -4.0,  2.0,
+        5.0, -2.0, -3.0,
+       -1.0,  6.0,  1.0
+    ])
+    negM3 = NdArray([3, 3], [-3.0, 4.0, -2.0, -5.0, 2.0, 3.0, 1.0, -6.0, -1.0])
+    ePos = linalgExpm(m3)
+    eNeg = linalgExpm(negM3)
+    assert(linalgNormFrob(ndSub(ndMatmul(ePos, eNeg), ndEye(3))) < 1e-11)
+    assertNear(linalgDet(ePos), math.exp(m3.trace()), 1e-9)
+
+    # linalgSolveMat multi-RHS check
+    rhs2 = ndMat(3, 2, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    xMat = linalgSolveMat(m3, rhs2)
+    assert(linalgNormFrob(ndSub(ndMatmul(m3, xMat), rhs2)) < 1e-12)
+}

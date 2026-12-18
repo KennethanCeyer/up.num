@@ -1,0 +1,156 @@
+# Sparse CSC/CSR/COO mutual conversions, Gustavson SpGEMM, IC(0)-PCG, ILU(0), BiCGSTAB, and restarted GMRES tests
+
+import { CooMatrix, CscMatrix, CsrMatrix, NdArray, cooFromDense, cscFromDense, csrBicgstabSolve, csrFromDense, csrGmresSolve, csrIc0Factor, csrIlu0Factor, csrMatmul, csrPcgIc0Solve, linalgNormFrob, linalgSolve, ndMat, ndMatmul, ndSub, ndVec } from mod
+
+## Assert two float64 values are within tol.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 10), formatFloat(b, 10))
+    }
+}
+
+## Build an n x n sparse 1D convection-diffusion matrix (non-symmetric when conv != 0).
+##
+## @param n System dimension.
+## @param conv Convection asymmetry coefficient.
+## @return Non-symmetric diagonally dominant CsrMatrix.
+func makeConvDiffCsr(n: int, conv: float) -> CsrMatrix {
+    rPtr = listFill(n + 1, 0)
+    cols = List<int>()
+    vals = List<float>()
+    for i in range(n) {
+        if i > 0 { cols.push(i - 1); vals.push(-1.0 - conv) }
+        cols.push(i); vals.push(2.5 + abs(conv))
+        if i + 1 < n { cols.push(i + 1); vals.push(-1.0 + conv) }
+        rPtr[i + 1] = len(cols)
+    }
+    return CsrMatrix(n, n, vals, cols, rPtr)
+}
+
+## Build an nx*ny 2D 5-point Poisson Laplacian SPD CSR matrix.
+##
+## @param nx Grid width.
+## @param ny Grid height.
+## @return SPD CsrMatrix of order nx * ny.
+func makePoisson2DCsr(nx: int, ny: int) -> CsrMatrix {
+    n = nx * ny
+    rPtr = listFill(n + 1, 0)
+    cols = List<int>()
+    vals = List<float>()
+    for y in range(ny) {
+        for x in range(nx) {
+            id = y * nx + x
+            if y > 0 { cols.push(id - nx); vals.push(-1.0) }
+            if x > 0 { cols.push(id - 1); vals.push(-1.0) }
+            cols.push(id); vals.push(4.0)
+            if x + 1 < nx { cols.push(id + 1); vals.push(-1.0) }
+            if y + 1 < ny { cols.push(id + nx); vals.push(-1.0) }
+            rPtr[id + 1] = len(cols)
+        }
+    }
+    return CsrMatrix(n, n, vals, cols, rPtr)
+}
+
+test "up.num: CSR <-> CSC <-> COO 6-way lossless conversions and CscMatrix SpMV" {
+    dense = ndMat(4, 5, [
+        0.0, 2.5, 0.0, -1.0, 0.0,
+        3.0, 0.0, 0.0,  0.0, 4.2,
+        0.0, -0.5, 1.5, 0.0, 0.0,
+        0.0, 0.0, 0.0,  6.0, -2.0
+    ])
+    csr = csrFromDense(dense, 1e-12)
+    csc = dense.toCsc(1e-12)
+    coo = cooFromDense(dense, 1e-12)
+    assertEq(csc.nnz(), csr.nnz())
+    assertEq(csc.nnz(), 8)
+
+    # All 6 mutual conversions preserve exact matrix entries
+    assert(linalgNormFrob(ndSub(csr.toCsc().toDense(), dense)) < 1e-14)
+    assert(linalgNormFrob(ndSub(csc.toCsr().toDense(), dense)) < 1e-14)
+    assert(linalgNormFrob(ndSub(csc.toCoo().toDense(), dense)) < 1e-14)
+    assert(linalgNormFrob(ndSub(coo.toCsc().toDense(), dense)) < 1e-14)
+    assert(linalgNormFrob(ndSub(coo.toCsc().toCsr().toCoo().toDense(), dense)) < 1e-14)
+
+    # CSC SpMV matches CSR SpMV and dense matvec
+    x = ndVec([1.0, -2.0, 3.0, 0.5, -1.5])
+    yCsc = csc.spmv(x)
+    yCsr = csr.spmv(x)
+    assert(linalgNormFrob(ndSub(yCsc, yCsr)) < 1e-14)
+}
+
+test "up.num: Gustavson SpGEMM (csrMatmul) exact parity with dense ndMatmul" {
+    aDense = ndMat(5, 4, [
+        2.0, 0.0, -1.0, 0.0,
+        0.0, 3.5,  0.0, 1.0,
+       -1.0, 0.0,  4.0, 2.0,
+        0.0, 0.0,  0.0, 5.0,
+        1.5, -2.0, 0.0, 0.0
+    ])
+    bDense = ndMat(4, 6, [
+        1.0, 0.0, 2.0, 0.0, -1.0, 0.0,
+        0.0, 4.0, 0.0, 1.0,  0.0, 3.0,
+        2.0, 0.0, 0.0, -2.0, 1.0, 0.0,
+        0.0, -1.0, 3.0, 0.0, 0.0, 2.0
+    ])
+    aCsr = aDense.toCsr(1e-12)
+    bCsr = bDense.toCsr(1e-12)
+    cCsr = aCsr.matmul(bCsr)
+    cRef = ndMatmul(aDense, bDense)
+    assertEq(cCsr.rows, 5)
+    assertEq(cCsr.cols, 6)
+    assert(linalgNormFrob(ndSub(cCsr.toDense(), cRef)) < 1e-13)
+
+    # Exact cancellation drops zero entries cleanly
+    p = ndMat(2, 2, [1.0, 1.0, 1.0, -1.0]).toCsr(1e-12)
+    q = ndMat(2, 2, [1.0, -1.0, 1.0, 1.0]).toCsr(1e-12)
+    pq = csrMatmul(p, q, 1e-12)
+    assertEq(pq.nnz(), 2)
+    assertNear(pq.toDense().get2(0, 0), 2.0, 1e-14)
+    assertNear(pq.toDense().get2(1, 1), -2.0, 1e-14)
+
+    # Dimension mismatch diagnostic
+    sawErr = false
+    try { _ = csrMatmul(bCsr, aCsr) } catch e { sawErr = true }
+    assert(sawErr)
+}
+
+test "up.num: IC(0)-PCG on 2D Poisson SPD Laplacian and BiCGSTAB / GMRES + ILU(0) on non-symmetric systems" {
+    # 1. 2D 8x8 Poisson SPD system (n = 64) solved with IC(0)-PCG
+    lap = makePoisson2DCsr(8, 8)
+    n = 64
+    bData = listFill(n, 0.0)
+    for i in range(n) { bData[i] = float((i % 7) - 3) + 0.5 }
+    b = NdArray([n], bData)
+    xIc0 = lap.solvePcgIc0(b, 1e-11, 200)
+    resIc0 = linalgNormFrob(ndSub(lap.spmv(xIc0), b))
+    assert(resIc0 < 1e-10)
+
+    # 2. Non-symmetric convection-diffusion system (n = 40, strong convection asymmetry)
+    ns = makeConvDiffCsr(40, 0.45)
+    bNsData = listFill(40, 0.0)
+    for i in range(40) { bNsData[i] = 1.0 + 0.25 * float(i % 5) }
+    bNs = NdArray([40], bNsData)
+    xExact = linalgSolve(ns.toDense(), bNs)
+
+    # BiCGSTAB unpreconditioned & ILU(0)-preconditioned
+    xBicg = ns.solveBicgstab(bNs, 1e-11, 500, false)
+    assert(linalgNormFrob(ndSub(ns.spmv(xBicg), bNs)) < 1e-10)
+    assert(linalgNormFrob(ndSub(xBicg, xExact)) < 1e-9)
+
+    xBicgIlu = csrBicgstabSolve(ns, bNs, 1e-11, 200, true)
+    assert(linalgNormFrob(ndSub(ns.spmv(xBicgIlu), bNs)) < 1e-10)
+    assert(linalgNormFrob(ndSub(xBicgIlu, xExact)) < 1e-9)
+
+    # Restarted GMRES(15) unpreconditioned & ILU(0)-preconditioned
+    xGmres = ns.solveGmres(bNs, 1e-11, 15, 40, false)
+    assert(linalgNormFrob(ndSub(ns.spmv(xGmres), bNs)) < 1e-10)
+    assert(linalgNormFrob(ndSub(xGmres, xExact)) < 1e-9)
+
+    xGmresIlu = csrGmresSolve(ns, bNs, 1e-11, 15, 20, true)
+    assert(linalgNormFrob(ndSub(ns.spmv(xGmresIlu), bNs)) < 1e-10)
+    assert(linalgNormFrob(ndSub(xGmresIlu, xExact)) < 1e-9)
+}

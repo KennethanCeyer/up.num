@@ -1,0 +1,757 @@
+# up.num: Sparse linear solvers (CG, Jacobi-PCG, IC(0)-PCG, BiCGSTAB, GMRES) and incomplete factor preconditioners
+
+import c
+import NdArray from ndarray
+import ndDot from linalg.blas_kernels
+import CgWorkspace, CsrMatrix, sparseZeroF64 from sparse
+
+## Solve a symmetric positive definite sparse linear system A * x = b into pre-allocated out [n] reusing a CgWorkspace.
+##
+## Validates CSR indices once upfront, runs 2-row unrolled SpMV with fused p^T A p accumulation,
+## and executes 8-wide <4 x double> SIMD FMA AXPY/dot updates with zero allocations per iteration.
+##
+## @param a Symmetric positive definite CsrMatrix of shape [n, n].
+## @param b Right-hand side vector NdArray of length n.
+## @param out Pre-allocated contiguous 1D solution vector NdArray of length n.
+## @param tol Residual L2 norm stopping tolerance.
+## @param maxIter Maximum number of Conjugate Gradient iterations.
+## @param ws Reusable CgWorkspace instance.
+func csrCgSolveInto(a: CsrMatrix, b: NdArray, out: NdArray, tol: float, maxIter: int, ws: CgWorkspace) {
+    n = a.rows
+    if a.cols != n { throw Error("csrCgSolveInto requires square CSR matrix") }
+    bb = b.asContiguous()
+    if bb.size != n || out.size != n { throw Error("csrCgSolveInto dimension mismatch") }
+    a.validateIndices()
+    ws.ensure(n)
+    px = out.data.cPtr()
+    pr = ws.r.cPtr()
+    pp = ws.p.cPtr()
+    pap = ws.ap.cPtr()
+    pb = bb.data.cPtr()
+    pv = a.values.cPtr()
+    pc = a.colIdx.cPtr()
+    prp = a.rowPtr.cPtr()
+    sparseZeroF64(px, n)
+    pr.copyFrom(pb, n * 8)
+    pp.copyFrom(pb, n * 8)
+    rsOld = bb.data.dot(bb.data)
+    tolSq = tol * tol
+    if rsOld <= tolSq { return }
+    for iter in range(maxIter) {
+        pAp0 = 0.0; pAp1 = 0.0
+        row = 0
+        st0 = prp.readI64(0)
+        while row + 1 < n {
+            en0 = prp.readI64((row + 1) * 8)
+            en1 = prp.readI64((row + 2) * 8)
+            acc0 = 0.0
+            k = st0
+            while k < en0 {
+                acc0 += pv.readF64(k * 8) * pp.readF64(pc.readI64(k * 8) * 8)
+                k += 1
+            }
+            acc1 = 0.0
+            k = en0
+            while k < en1 {
+                acc1 += pv.readF64(k * 8) * pp.readF64(pc.readI64(k * 8) * 8)
+                k += 1
+            }
+            st0 = en1
+            pap.writeF64(row * 8, acc0)
+            pap.writeF64((row + 1) * 8, acc1)
+            pAp0 += pp.readF64(row * 8) * acc0
+            pAp1 += pp.readF64((row + 1) * 8) * acc1
+            row += 2
+        }
+        while row < n {
+            en0 = prp.readI64((row + 1) * 8)
+            acc0 = 0.0
+            k = st0
+            while k < en0 {
+                acc0 += pv.readF64(k * 8) * pp.readF64(pc.readI64(k * 8) * 8)
+                k += 1
+            }
+            st0 = en0
+            pap.writeF64(row * 8, acc0)
+            pAp0 += pp.readF64(row * 8) * acc0
+            row += 1
+        }
+        pAp = pAp0 + pAp1
+        if abs(pAp) < 1e-30 { break }
+        alpha = rsOld / pAp
+        vAlpha = Simd.splat(alpha)
+        vNegAlpha = Simd.splat(-alpha)
+        vRs0 = Simd.splat(0.0); vRs1 = Simd.splat(0.0)
+        i = 0
+        while i + 7 < n {
+            vx0 = Simd.loadPtr(px, i); vp0 = Simd.loadPtr(pp, i)
+            vr0 = Simd.loadPtr(pr, i); vap0 = Simd.loadPtr(pap, i)
+            Simd.storePtr(px, i, vp0.fma(vAlpha, vx0))
+            nr0 = vap0.fma(vNegAlpha, vr0)
+            Simd.storePtr(pr, i, nr0)
+            vRs0 = nr0.fma(nr0, vRs0)
+
+            vx1 = Simd.loadPtr(px, i + 4); vp1 = Simd.loadPtr(pp, i + 4)
+            vr1 = Simd.loadPtr(pr, i + 4); vap1 = Simd.loadPtr(pap, i + 4)
+            Simd.storePtr(px, i + 4, vp1.fma(vAlpha, vx1))
+            nr1 = vap1.fma(vNegAlpha, vr1)
+            Simd.storePtr(pr, i + 4, nr1)
+            vRs1 = nr1.fma(nr1, vRs1)
+            i += 8
+        }
+        rsNew = (vRs0 + vRs1).sum()
+        while i < n {
+            off = i * 8
+            px.writeF64(off, px.readF64(off) + alpha * pp.readF64(off))
+            ri = pr.readF64(off) - alpha * pap.readF64(off)
+            pr.writeF64(off, ri)
+            rsNew += ri * ri
+            i += 1
+        }
+        if rsNew <= tolSq { break }
+        beta = rsNew / rsOld
+        vBeta = Simd.splat(beta)
+        i = 0
+        while i + 7 < n {
+            vr0 = Simd.loadPtr(pr, i); vp0 = Simd.loadPtr(pp, i)
+            Simd.storePtr(pp, i, vp0.fma(vBeta, vr0))
+            vr1 = Simd.loadPtr(pr, i + 4); vp1 = Simd.loadPtr(pp, i + 4)
+            Simd.storePtr(pp, i + 4, vp1.fma(vBeta, vr1))
+            i += 8
+        }
+        while i < n {
+            off = i * 8
+            pp.writeF64(off, pr.readF64(off) + beta * pp.readF64(off))
+            i += 1
+        }
+        rsOld = rsNew
+    }
+}
+
+## Solve a symmetric positive definite sparse linear system A * x = b via Conjugate Gradient.
+##
+## @param a Symmetric positive definite CsrMatrix of shape [n, n].
+## @param b Right-hand side vector NdArray of length n.
+## @param tol Residual L2 norm stopping tolerance.
+## @param maxIter Maximum number of Conjugate Gradient iterations.
+## @return Approximate solution vector x of shape [n].
+##
+## Example:
+##   spMat = csrFromDense(ndDiag([4.0, 5.0, 6.0, 7.0]), 1e-12)
+##   rhs = ndOnes([4])
+##   x = csrCgSolve(spMat, rhs, 1e-10, 500)
+func csrCgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray {
+    n = a.rows
+    out = NdArray([n], listFill(n, 0.0))
+    ws = CgWorkspace(n)
+    csrCgSolveInto(a, b, out, tol, maxIter, ws)
+    return out
+}
+
+## Fluent Conjugate Gradient solver calling csrCgSolve(this, b, tol, maxIter).
+##
+## @param b Right-hand side vector NdArray.
+## @param tol Residual tolerance (default 1e-10).
+## @param maxIter Maximum CG iterations (default 500).
+## @return Solution vector NdArray.
+func CsrMatrix.solveCg(b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray => csrCgSolve(this, b, tol, maxIter)
+
+## Solve a symmetric positive definite sparse system A * x = b via Jacobi-Preconditioned Conjugate Gradient.
+##
+## Uses the diagonal preconditioner M = diag(A) to reduce the effective condition number on
+## heterogeneous or anisotropic SPD systems while keeping O(nnz) cost per iteration.
+##
+## @param a Symmetric positive definite CsrMatrix of shape [n, n].
+## @param b Right-hand side vector NdArray of length n.
+## @param tol Residual L2 norm stopping tolerance.
+## @param maxIter Maximum number of PCG iterations.
+## @return Approximate solution vector x of shape [n].
+##
+## Example:
+##   sp = csrFromDense(ndDiag([10.0, 20.0, 30.0, 40.0]), 1e-12)
+##   x = csrPcgSolve(sp, ndOnes([4]), 1e-10, 200)
+func csrPcgSolve(a: CsrMatrix, b: NdArray, tol: float, maxIter: int) -> NdArray {
+    n = a.rows
+    bb = b.asContiguous()
+    bd = bb.data
+    vals = a.values
+    cols = a.colIdx
+    rptr = a.rowPtr
+    # Build inverse diagonal preconditioner M^-1
+    invDiag = listFill(n, 1.0)
+    for row in range(n) {
+        for k in range(rptr[row], rptr[row + 1]) {
+            if cols[k] == row && abs(vals[k]) > 1e-15 {
+                invDiag[row] = 1.0 / vals[k]
+                break
+            }
+        }
+    }
+    x = listFill(n, 0.0)
+    r = listFill(n, 0.0)
+    z = listFill(n, 0.0)
+    p = listFill(n, 0.0)
+    ap = listFill(n, 0.0)
+    rNormSq = 0.0
+    rzOld = 0.0
+    for i in range(n) {
+        ri = bd[i]
+        zi = invDiag[i] * ri
+        r[i] = ri
+        z[i] = zi
+        p[i] = zi
+        rNormSq += ri * ri
+        rzOld += ri * zi
+    }
+    tolSq = tol * tol
+    if rNormSq <= tolSq { return NdArray([n], x) }
+    for iter in range(maxIter) {
+        pAp = 0.0
+        for row in range(n) {
+            st = rptr[row]
+            en = rptr[row + 1]
+            acc = 0.0
+            for k in range(st, en) {
+                acc += vals[k] * p[cols[k]]
+            }
+            ap[row] = acc
+            pAp += p[row] * acc
+        }
+        if abs(pAp) < 1e-30 { break }
+        alpha = rzOld / pAp
+        rNormSq = 0.0
+        rzNew = 0.0
+        for i in range(n) {
+            x[i] += alpha * p[i]
+            ri = r[i] - alpha * ap[i]
+            zi = invDiag[i] * ri
+            r[i] = ri
+            z[i] = zi
+            rNormSq += ri * ri
+            rzNew += ri * zi
+        }
+        if rNormSq <= tolSq { break }
+        if abs(rzOld) < 1e-30 { break }
+        beta = rzNew / rzOld
+        for i in range(n) {
+            p[i] = z[i] + beta * p[i]
+        }
+        rzOld = rzNew
+    }
+    return NdArray([n], x)
+}
+
+## Fluent Jacobi-Preconditioned Conjugate Gradient solver calling csrPcgSolve(this, b, tol, maxIter).
+##
+## @param b Right-hand side vector NdArray.
+## @param tol Residual tolerance (default 1e-10).
+## @param maxIter Maximum PCG iterations (default 500).
+## @return Solution vector NdArray.
+func CsrMatrix.solvePcg(b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray => csrPcgSolve(this, b, tol, maxIter)
+
+
+## Zero-fill Incomplete Cholesky IC(0) factor L stored in lower-triangular CSR form.
+class Ic0Factor {
+    n: int
+    rowPtr: List<int>
+    colIdx: List<int>
+    values: List<float>
+    diagVal: List<float>
+
+    ## Initialize an Ic0Factor container.
+    ##
+    ## @param n Matrix dimension.
+    ## @param rowPtr Lower-triangular CSR row pointers of length n + 1.
+    ## @param colIdx Column indices of lower-triangular entries (including diagonal).
+    ## @param values Factor entries L_ij.
+    ## @param diagVal Diagonal entries L_ii for fast triangular solves.
+    func init(n: int, rowPtr: List<int>, colIdx: List<int>, values: List<float>, diagVal: List<float>) {
+        this.n = n
+        this.rowPtr = rowPtr
+        this.colIdx = colIdx
+        this.values = values
+        this.diagVal = diagVal
+    }
+}
+
+## Compute the zero-fill Incomplete Cholesky IC(0) factorization L * L^T ~= A for an SPD CSR matrix.
+##
+## Preserves the exact lower-triangular sparsity pattern of A and falls back to diagonal shift on breakdown.
+##
+## @param a Symmetric positive definite CsrMatrix [n, n].
+## @return Ic0Factor container usable with csrIc0Apply and csrPcgIc0Solve.
+func csrIc0Factor(a: CsrMatrix) -> Ic0Factor {
+    n = a.rows
+    if a.cols != n { throw Error("csrIc0Factor requires a square CSR matrix") }
+    a.validateIndices()
+    # Extract sorted lower-triangular entries (col <= row)
+    lPtr = listFill(n + 1, 0)
+    lCols = List<int>()
+    lVals = List<float>()
+    diagPos = listFill(n, -1)
+    for i in range(n) {
+        hasDiag = false
+        for k in range(a.rowPtr[i], a.rowPtr[i + 1]) {
+            c = a.colIdx[k]
+            if c <= i {
+                if c == i { diagPos[i] = len(lCols); hasDiag = true }
+                lCols.push(c)
+                lVals.push(a.values[k])
+            }
+        }
+        if !hasDiag {
+            diagPos[i] = len(lCols)
+            lCols.push(i)
+            lVals.push(1.0)
+        }
+        lPtr[i + 1] = len(lCols)
+    }
+    diagVal = listFill(n, 1.0)
+    # Row-wise incomplete Cholesky update
+    for i in range(n) {
+        for k in range(lPtr[i], lPtr[i + 1]) {
+            j = lCols[k]
+            s = lVals[k]
+            # Inner product of row i and row j for columns < j
+            pi = lPtr[i]; pj = lPtr[j]
+            piEnd = lPtr[i + 1]; pjEnd = lPtr[j + 1]
+            while pi < piEnd && pj < pjEnd {
+                ci = lCols[pi]; cj = lCols[pj]
+                if ci >= j || cj >= j { break }
+                if ci == cj {
+                    s -= lVals[pi] * lVals[pj]
+                    pi += 1; pj += 1
+                } else if ci < cj {
+                    pi += 1
+                } else {
+                    pj += 1
+                }
+            }
+            if j < i {
+                dj = diagVal[j]
+                if abs(dj) > 1e-15 { lVals[k] = s / dj } else { lVals[k] = 0.0 }
+            } else {
+                if s <= 1e-14 {
+                    # Small diagonal guard for near-indefinite sparsity patterns
+                    dOrig = abs(lVals[k])
+                    if dOrig < 1e-12 { dOrig = 1.0 }
+                    s = dOrig
+                }
+                lv = sqrt(s)
+                lVals[k] = lv
+                diagVal[i] = lv
+            }
+        }
+    }
+    return Ic0Factor(n, lPtr, lCols, lVals, diagVal)
+}
+
+## Apply the IC(0) preconditioner solving (L * L^T) * z = r via forward and backward triangular substitution.
+##
+## @param fac Precomputed Ic0Factor.
+## @param r Input residual vector of length n.
+## @return Preconditioned vector z of length n.
+func csrIc0Apply(fac: Ic0Factor, r: List<float>) -> List<float> {
+    n = fac.n
+    y = listFill(n, 0.0)
+    # Forward solve L * y = r
+    for i in range(n) {
+        s = r[i]
+        for k in range(fac.rowPtr[i], fac.rowPtr[i + 1]) {
+            j = fac.colIdx[k]
+            if j < i { s -= fac.values[k] * y[j] }
+        }
+        y[i] = s / fac.diagVal[i]
+    }
+    # Backward solve L^T * z = y using scatter accumulation
+    z = y.clone()
+    i = n - 1
+    while i >= 0 {
+        zi = z[i] / fac.diagVal[i]
+        z[i] = zi
+        for k in range(fac.rowPtr[i], fac.rowPtr[i + 1]) {
+            j = fac.colIdx[k]
+            if j < i { z[j] -= fac.values[k] * zi }
+        }
+        i -= 1
+    }
+    return z
+}
+
+## Solve an SPD sparse system A * x = b via IC(0)-Preconditioned Conjugate Gradient.
+##
+## @param a Symmetric positive definite CsrMatrix [n, n].
+## @param b Right-hand side vector NdArray [n].
+## @param tol Residual L2 norm stopping tolerance (default 1e-10).
+## @param maxIter Maximum PCG iterations (default 500).
+## @return Solution vector NdArray [n].
+func csrPcgIc0Solve(a: CsrMatrix, b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray {
+    n = a.rows
+    if a.cols != n { throw Error("csrPcgIc0Solve requires square CSR matrix") }
+    bb = b.asContiguous()
+    if bb.size != n { throw Error("csrPcgIc0Solve dimension mismatch") }
+    fac = csrIc0Factor(a)
+    x = listFill(n, 0.0)
+    r = bb.data.clone()
+    z = csrIc0Apply(fac, r)
+    p = z.clone()
+    rz = 0.0
+    for i in range(n) { rz += r[i] * z[i] }
+    tol2 = tol * tol
+    for iter in range(maxIter) {
+        rr = 0.0
+        for i in range(n) { rr += r[i] * r[i] }
+        if rr <= tol2 { break }
+        ap = a.spmv(NdArray([n], p)).data
+        pap = 0.0
+        for i in range(n) { pap += p[i] * ap[i] }
+        if abs(pap) < 1e-30 { break }
+        alpha = rz / pap
+        for i in range(n) {
+            x[i] += alpha * p[i]
+            r[i] -= alpha * ap[i]
+        }
+        z = csrIc0Apply(fac, r)
+        rzNew = 0.0
+        for i in range(n) { rzNew += r[i] * z[i] }
+        beta = rzNew / rz
+        for i in range(n) { p[i] = z[i] + beta * p[i] }
+        rz = rzNew
+    }
+    return NdArray([n], x)
+}
+
+## Zero-fill Incomplete LU ILU(0) factor storing combined unit-lower L and upper U in CSR form.
+class Ilu0Factor {
+    n: int
+    rowPtr: List<int>
+    colIdx: List<int>
+    values: List<float>
+    diagIdx: List<int>
+
+    ## Initialize an Ilu0Factor container.
+    ##
+    ## @param n Matrix dimension.
+    ## @param rowPtr CSR row pointers of length n + 1.
+    ## @param colIdx CSR column indices (sorted per row).
+    ## @param values Combined L (strict lower) and U (diagonal + upper) entries.
+    ## @param diagIdx Index into values/colIdx of the diagonal entry for each row.
+    func init(n: int, rowPtr: List<int>, colIdx: List<int>, values: List<float>, diagIdx: List<int>) {
+        this.n = n
+        this.rowPtr = rowPtr
+        this.colIdx = colIdx
+        this.values = values
+        this.diagIdx = diagIdx
+    }
+}
+
+## Compute the zero-fill Incomplete LU ILU(0) factorization L * U ~= A on a general square CSR sparsity pattern.
+##
+## @param a Square CsrMatrix [n, n] (non-symmetric allowed).
+## @return Ilu0Factor container usable with csrIlu0Apply, csrBicgstabSolve, and csrGmresSolve.
+func csrIlu0Factor(a: CsrMatrix) -> Ilu0Factor {
+    n = a.rows
+    if a.cols != n { throw Error("csrIlu0Factor requires square CSR matrix") }
+    a.validateIndices()
+    # Ensure every row has a diagonal slot and sorted columns
+    rPtr = listFill(n + 1, 0)
+    cIdx = List<int>()
+    vals = List<float>()
+    dIdx = listFill(n, -1)
+    for i in range(n) {
+        rowCols = List<int>()
+        rowVals = List<float>()
+        hasDiag = false
+        for k in range(a.rowPtr[i], a.rowPtr[i + 1]) {
+            c = a.colIdx[k]
+            if c == i { hasDiag = true }
+            rowCols.push(c)
+            rowVals.push(a.values[k])
+        }
+        if !hasDiag { rowCols.push(i); rowVals.push(1e-12) }
+        # Insertion sort by column index
+        rcLen = len(rowCols)
+        for p in range(1, rcLen) {
+            kc = rowCols[p]; kv = rowVals[p]; q = p - 1
+            while q >= 0 && rowCols[q] > kc {
+                rowCols[q + 1] = rowCols[q]; rowVals[q + 1] = rowVals[q]
+                q -= 1
+            }
+            rowCols[q + 1] = kc; rowVals[q + 1] = kv
+        }
+        for p in range(rcLen) {
+            if rowCols[p] == i { dIdx[i] = len(cIdx) }
+            cIdx.push(rowCols[p])
+            vals.push(rowVals[p])
+        }
+        rPtr[i + 1] = len(cIdx)
+    }
+    # IKJ Incomplete LU(0) sweep using row-position lookup
+    colPos = listFill(n, -1)
+    for i in range(n) {
+        rStart = rPtr[i]; rEnd = rPtr[i + 1]
+        for p in range(rStart, rEnd) { colPos[cIdx[p]] = p }
+        for pk in range(rStart, dIdx[i]) {
+            k = cIdx[pk]
+            ukk = vals[dIdx[k]]
+            if abs(ukk) < 1e-15 { ukk = 1e-15 }
+            lik = vals[pk] / ukk
+            vals[pk] = lik
+            for pj in range(dIdx[k] + 1, rPtr[k + 1]) {
+                j = cIdx[pj]
+                pos = colPos[j]
+                if pos >= 0 { vals[pos] -= lik * vals[pj] }
+            }
+        }
+        if abs(vals[dIdx[i]]) < 1e-15 { vals[dIdx[i]] = 1e-15 }
+        for p in range(rStart, rEnd) { colPos[cIdx[p]] = -1 }
+    }
+    return Ilu0Factor(n, rPtr, cIdx, vals, dIdx)
+}
+
+## Apply the ILU(0) preconditioner solving (L * U) * z = r via unit-lower forward and upper backward substitution.
+##
+## @param fac Precomputed Ilu0Factor.
+## @param r Input vector of length n.
+## @return Preconditioned vector z of length n.
+func csrIlu0Apply(fac: Ilu0Factor, r: List<float>) -> List<float> {
+    n = fac.n
+    y = listFill(n, 0.0)
+    for i in range(n) {
+        s = r[i]
+        for k in range(fac.rowPtr[i], fac.diagIdx[i]) {
+            s -= fac.values[k] * y[fac.colIdx[k]]
+        }
+        y[i] = s
+    }
+    z = listFill(n, 0.0)
+    i = n - 1
+    while i >= 0 {
+        s = y[i]
+        for k in range(fac.diagIdx[i] + 1, fac.rowPtr[i + 1]) {
+            s -= fac.values[k] * z[fac.colIdx[k]]
+        }
+        z[i] = s / fac.values[fac.diagIdx[i]]
+        i -= 1
+    }
+    return z
+}
+
+## Solve a general non-symmetric sparse linear system A * x = b via BiCGSTAB with optional ILU(0) right-preconditioning.
+##
+## @param a Square CsrMatrix [n, n] (may be non-symmetric).
+## @param b Right-hand side vector NdArray [n].
+## @param tol Relative/absolute residual L2 stopping tolerance (default 1e-10).
+## @param maxIter Maximum BiCGSTAB iterations (default 500).
+## @param useIlu0 When true, applies ILU(0) right preconditioning (default false).
+## @return Approximate solution vector NdArray [n].
+func csrBicgstabSolve(a: CsrMatrix, b: NdArray, tol: float = 1e-10, maxIter: int = 500, useIlu0: bool = false) -> NdArray {
+    n = a.rows
+    if a.cols != n { throw Error("csrBicgstabSolve requires square CSR matrix") }
+    bb = b.asContiguous()
+    if bb.size != n { throw Error("csrBicgstabSolve dimension mismatch") }
+    bNorm = 0.0
+    for i in range(n) { bNorm += bb.data[i] * bb.data[i] }
+    bNorm = sqrt(bNorm)
+    if bNorm == 0.0 { return NdArray([n], listFill(n, 0.0)) }
+    target = tol * bNorm
+    if tol > target { target = tol }
+    # Actually stop when ||r|| <= tol * max(1, ||b||) or ||r|| <= tol
+    target = tol
+    if bNorm > 1.0 { target = tol * bNorm }
+    ilu = Ilu0Factor(0, [0], List<int>(), List<float>(), List<int>())
+    if useIlu0 { ilu = csrIlu0Factor(a) }
+    shapeN = [n]
+    x = listFill(n, 0.0)
+    r = bb.data.clone()
+    rHat = bb.data.clone()
+    p = listFill(n, 0.0)
+    v = listFill(n, 0.0)
+    rhoPrev = 1.0; alpha = 1.0; omega = 1.0
+    for iter in range(maxIter) {
+        rNorm = 0.0
+        for i in range(n) { rNorm += r[i] * r[i] }
+        if sqrt(rNorm) <= target { break }
+        rho = 0.0
+        for i in range(n) { rho += rHat[i] * r[i] }
+        if abs(rho) < 1e-30 { break }
+        if iter == 0 {
+            for i in range(n) { p[i] = r[i] }
+        } else {
+            beta = (rho / rhoPrev) * (alpha / omega)
+            for i in range(n) { p[i] = r[i] + beta * (p[i] - omega * v[i]) }
+        }
+        y = p
+        if useIlu0 { y = csrIlu0Apply(ilu, p) }
+        v = a.spmv(NdArray(shapeN, y)).data
+        rv = 0.0
+        for i in range(n) { rv += rHat[i] * v[i] }
+        if abs(rv) < 1e-30 { break }
+        alpha = rho / rv
+        s = listFill(n, 0.0)
+        sNorm2 = 0.0
+        for i in range(n) {
+            si = r[i] - alpha * v[i]
+            s[i] = si
+            sNorm2 += si * si
+        }
+        if sqrt(sNorm2) <= target {
+            for i in range(n) { x[i] += alpha * y[i] }
+            break
+        }
+        z = s
+        if useIlu0 { z = csrIlu0Apply(ilu, s) }
+        t = a.spmv(NdArray(shapeN, z)).data
+        ts = 0.0; tt = 0.0
+        for i in range(n) { ts += t[i] * s[i]; tt += t[i] * t[i] }
+        if tt < 1e-30 {
+            for i in range(n) { x[i] += alpha * y[i] }
+            break
+        }
+        omega = ts / tt
+        for i in range(n) {
+            x[i] += alpha * y[i] + omega * z[i]
+            r[i] = s[i] - omega * t[i]
+        }
+        rhoPrev = rho
+        if abs(omega) < 1e-30 { break }
+    }
+    return NdArray([n], x)
+}
+
+## Solve a general non-symmetric sparse linear system A * x = b via restarted GMRES(m) with optional ILU(0) preconditioning.
+##
+## @param a Square CsrMatrix [n, n] (may be non-symmetric).
+## @param b Right-hand side vector NdArray [n].
+## @param tol Residual L2 stopping tolerance (default 1e-10).
+## @param restart Krylov subspace dimension m before restart (default 30).
+## @param maxRestarts Maximum restart cycles (default 50).
+## @param useIlu0 When true, applies ILU(0) right preconditioning (default false).
+## @return Approximate solution vector NdArray [n].
+func csrGmresSolve(a: CsrMatrix, b: NdArray, tol: float = 1e-10, restart: int = 30, maxRestarts: int = 50, useIlu0: bool = false) -> NdArray {
+    n = a.rows
+    if a.cols != n { throw Error("csrGmresSolve requires square CSR matrix") }
+    bb = b.asContiguous()
+    if bb.size != n { throw Error("csrGmresSolve dimension mismatch") }
+    bNorm = 0.0
+    for i in range(n) { bNorm += bb.data[i] * bb.data[i] }
+    bNorm = sqrt(bNorm)
+    if bNorm == 0.0 { return NdArray([n], listFill(n, 0.0)) }
+    target = tol
+    if bNorm > 1.0 { target = tol * bNorm }
+    m = restart
+    if m > n { m = n }
+    if m < 1 { m = 1 }
+    ilu = Ilu0Factor(0, [0], List<int>(), List<float>(), List<int>())
+    if useIlu0 { ilu = csrIlu0Factor(a) }
+    shapeN = [n]
+    x = listFill(n, 0.0)
+    for cyc in range(maxRestarts) {
+        ax = a.spmv(NdArray(shapeN, x)).data
+        r = listFill(n, 0.0)
+        beta = 0.0
+        for i in range(n) { ri = bb.data[i] - ax[i]; r[i] = ri; beta += ri * ri }
+        beta = sqrt(beta)
+        if beta <= target { break }
+        # Arnoldi basis V (m+1 vectors of length n) and upper Hessenberg H ((m+1) x m)
+        vBasis = List<List<float>>()
+        v0 = listFill(n, 0.0)
+        invB = 1.0 / beta
+        for i in range(n) { v0[i] = r[i] * invB }
+        vBasis.push(v0)
+        hMat = listFill((m + 1) * m, 0.0)
+        cs = listFill(m, 0.0); sn = listFill(m, 0.0)
+        g = listFill(m + 1, 0.0); g[0] = beta
+        kEnd = 0
+        for j in range(m) {
+            vj = vBasis[j]
+            z = vj
+            if useIlu0 { z = csrIlu0Apply(ilu, vj) }
+            w = a.spmv(NdArray(shapeN, z)).data
+            # Modified Gram-Schmidt with reorthogonalization
+            for i in range(j + 1) {
+                vi = vBasis[i]
+                hij = 0.0
+                for idx in range(n) { hij += w[idx] * vi[idx] }
+                hMat[i * m + j] = hij
+                for idx in range(n) { w[idx] -= hij * vi[idx] }
+            }
+            hNext = 0.0
+            for idx in range(n) { hNext += w[idx] * w[idx] }
+            hNext = sqrt(hNext)
+            hMat[(j + 1) * m + j] = hNext
+            vNext = listFill(n, 0.0)
+            if hNext > 1e-15 {
+                invH = 1.0 / hNext
+                for idx in range(n) { vNext[idx] = w[idx] * invH }
+            }
+            vBasis.push(vNext)
+            # Apply previous Givens rotations to column j of H
+            for i in range(j) {
+                t0 = cs[i] * hMat[i * m + j] + sn[i] * hMat[(i + 1) * m + j]
+                t1 = -sn[i] * hMat[i * m + j] + cs[i] * hMat[(i + 1) * m + j]
+                hMat[i * m + j] = t0
+                hMat[(i + 1) * m + j] = t1
+            }
+            # New Givens rotation eliminating H[j+1, j]
+            hj = hMat[j * m + j]; hj1 = hMat[(j + 1) * m + j]
+            denom = sqrt(hj * hj + hj1 * hj1)
+            if denom > 0.0 {
+                cs[j] = hj / denom; sn[j] = hj1 / denom
+                hMat[j * m + j] = denom; hMat[(j + 1) * m + j] = 0.0
+                gj = g[j]
+                g[j] = cs[j] * gj
+                g[j + 1] = -sn[j] * gj
+            }
+            kEnd = j + 1
+            if abs(g[j + 1]) <= target { break }
+        }
+        # Back-substitute upper triangular H[0..kEnd, 0..kEnd] * y = g[0..kEnd]
+        y = listFill(kEnd, 0.0)
+        i = kEnd - 1
+        while i >= 0 {
+            s = g[i]
+            for j in range(i + 1, kEnd) { s -= hMat[i * m + j] * y[j] }
+            d = hMat[i * m + i]
+            if abs(d) > 1e-15 { y[i] = s / d }
+            i -= 1
+        }
+        # Update x += M^-1 * (V * y)
+        upd = listFill(n, 0.0)
+        for j in range(kEnd) {
+            vj = vBasis[j]; yj = y[j]
+            for idx in range(n) { upd[idx] += yj * vj[idx] }
+        }
+        if useIlu0 { upd = csrIlu0Apply(ilu, upd) }
+        for idx in range(n) { x[idx] += upd[idx] }
+        if abs(g[kEnd]) <= target { break }
+    }
+    return NdArray([n], x)
+}
+
+## Fluent IC(0)-Preconditioned CG solver calling csrPcgIc0Solve(this, b, tol, maxIter).
+##
+## @param b Right-hand side vector NdArray.
+## @param tol Residual tolerance (default 1e-10).
+## @param maxIter Maximum iterations (default 500).
+## @return Solution vector NdArray.
+func CsrMatrix.solvePcgIc0(b: NdArray, tol: float = 1e-10, maxIter: int = 500) -> NdArray => csrPcgIc0Solve(this, b, tol, maxIter)
+
+## Fluent BiCGSTAB solver for general non-symmetric sparse systems.
+##
+## @param b Right-hand side vector NdArray.
+## @param tol Residual tolerance (default 1e-10).
+## @param maxIter Maximum iterations (default 500).
+## @param useIlu0 Enable ILU(0) right preconditioning (default false).
+## @return Solution vector NdArray.
+func CsrMatrix.solveBicgstab(b: NdArray, tol: float = 1e-10, maxIter: int = 500, useIlu0: bool = false) -> NdArray => csrBicgstabSolve(this, b, tol, maxIter, useIlu0)
+
+## Fluent restarted GMRES(m) solver for general non-symmetric sparse systems.
+##
+## @param b Right-hand side vector NdArray.
+## @param tol Residual tolerance (default 1e-10).
+## @param restart Krylov restart dimension (default 30).
+## @param maxRestarts Maximum restart cycles (default 50).
+## @param useIlu0 Enable ILU(0) right preconditioning (default false).
+## @return Solution vector NdArray.
+func CsrMatrix.solveGmres(b: NdArray, tol: float = 1e-10, restart: int = 30, maxRestarts: int = 50, useIlu0: bool = false) -> NdArray => csrGmresSolve(this, b, tol, restart, maxRestarts, useIlu0)
