@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340" width="680" height="340" role="img" aria-label="NumPy .npy, .npz, and CSV Roundtrip">
+<title>NumPy .npy, .npz, and CSV Roundtrip</title>
+<desc>4x4 float64 array | lossless roundtrip Frobenius err=0.000000000000. Vector chart with 1 series: Format Size (B).</desc>
 <style>.up-mark{transition:opacity .15s ease}.up-mark:hover{opacity:.82}</style>
 <rect width="680" height="340" rx="12" fill="#000000" stroke="#262626" stroke-width="1" />
 <text x="28" y="34" fill="#ffffff" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="600" letter-spacing="-0.02em">NumPy .npy, .npz, and CSV Roundtrip</text>

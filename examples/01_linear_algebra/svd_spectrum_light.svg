@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 380" width="680" height="380" role="img" aria-label="Thin SVD Singular Spectrum">
+<title>Thin SVD Singular Spectrum</title>
+<desc>6x6 SPD stiffness | det=19067.60 | cond=2.94 | ||Ax-b||=0.00000000. Vector chart with 1 series: Singular Value.</desc>
 <style>.up-mark{transition:opacity .15s ease}.up-mark:hover{opacity:.82}</style>
 <rect width="680" height="380" rx="12" fill="#ffffff" stroke="#e5e7eb" stroke-width="1" />
 <text x="28" y="34" fill="#101216" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="600" letter-spacing="-0.02em">Thin SVD Singular Spectrum</text>
