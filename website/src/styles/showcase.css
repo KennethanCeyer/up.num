@@ -356,7 +356,7 @@
 
 .eco-chart-row {
     display: grid;
-    grid-template-columns: 200px minmax(0, 1fr) 150px;
+    grid-template-columns: minmax(180px, 272px) minmax(0, 1fr) 144px;
     gap: 14px;
     align-items: center;
 }
@@ -530,7 +530,9 @@
 
 .eco-table-wrap {
     width: 100%;
+    max-width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     border-radius: var(--radius-md);
     border: 1px solid var(--border-subtle);
     background: var(--bg-canvas);
@@ -615,6 +617,32 @@
     padding-top: 8px;
 }
 
+/* Prevent ShowcaseMarquee card title and category badge clipping */
+.showcase-spotlight-title-row {
+    align-items: flex-end;
+}
+
+.showcase-spotlight-heading {
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: baseline;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.showcase-spotlight-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.showcase-spotlight-cat {
+    flex-shrink: 0;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+}
+
 @media (max-width: 960px) {
     .eco-hero-inner,
     .eco-examples-grid,
@@ -640,9 +668,35 @@
     .eco-cap-grid {
         grid-template-columns: minmax(0, 1fr);
     }
+    .eco-chart-panel {
+        padding: 16px;
+    }
     .eco-chart-row {
-        grid-template-columns: 128px minmax(0, 1fr) 108px;
-        gap: 8px;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "lang val"
+            "track track";
+        gap: 6px 10px;
+        align-items: baseline;
+    }
+    .eco-chart-lang {
+        grid-area: lang;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        overflow-wrap: anywhere;
+        line-height: 1.35;
+        font-size: 12.5px;
+    }
+    .eco-chart-val {
+        grid-area: val;
+        text-align: right;
+        white-space: nowrap;
+        font-size: 12px;
+    }
+    .eco-chart-track {
+        grid-area: track;
+        width: 100%;
     }
 }
 
@@ -654,6 +708,8 @@
     border-radius: var(--radius-md);
     background: var(--bg-subtle);
     color: var(--text-primary);
+    max-width: 100%;
+    min-width: 0;
 }
 
 .num-math-head {
@@ -690,12 +746,14 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    min-width: 0;
 }
 
 .num-math-eq-row {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
 }
 
 .num-math-eq-label {
@@ -705,9 +763,25 @@
     color: var(--text-secondary);
 }
 
+.katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+}
+
+.katex-display > .katex {
+    display: inline-block;
+    min-width: 100%;
+    text-align: center;
+}
+
 .num-math-display {
     overflow-x: auto;
     overflow-y: hidden;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
     padding: 6px 4px;
     color: var(--text-primary);
 }
@@ -735,5 +809,14 @@
 .num-display-math {
     display: block;
     overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
     margin: 12px 0;
+}
+
+@media (max-width: 640px) {
+    .num-math-card {
+        padding: 14px 12px;
+    }
 }

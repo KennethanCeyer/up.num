@@ -646,6 +646,20 @@
   border-radius: var(--radius-xs);
 }
 
+/* Prevent SegmentedControl horizontal overflow on narrow mobile viewports */
+.wu-segmented {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Docs table safe horizontal scroll on mobile */
+.docs-table-wrap,
+.wu-table-wrap {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .num-hero-grid,
@@ -680,5 +694,15 @@
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+  }
+
+  .wu-segmented {
+    grid-auto-columns: minmax(max-content, 1fr);
+  }
+
+  .wu-segmented-btn {
+    padding: 0 10px;
+    font-size: 12.5px;
+    white-space: nowrap;
   }
 }
