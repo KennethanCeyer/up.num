@@ -175,7 +175,7 @@ export func HomePage({ navigate, theme }) {
                         <p className="eco-eyebrow">Standard Hardware Benchmarks</p>
                         <h2 className="eco-h2">Measured on isolated GCP n2-standard-8.</h2>
                         <p className="eco-sub">
-                            Intel Ice Lake 8 vCPU VM with 1 thread pinned across all targets, OS page-cache drops, and verified numerical accuracy against NumPy 2.5.5, SciPy 1.18.1, C++20 Eigen/OpenBLAS/FFTW3, and Rust faer/ndarray.
+                            Single-threaded comparison against NumPy, SciPy, C++ Eigen/OpenBLAS/FFTW3, and Rust faer/ndarray with checksum verification.
                         </p>
                     </div>
                     <a href="/benchmarks" onClick={go("/benchmarks")} className="eco-btn-secondary">

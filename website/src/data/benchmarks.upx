@@ -42,7 +42,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 9,
         "checksum": -11.282028,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.02x vs SciPy 1.18.1, 1.02x vs NumPy 2.5.5, 1.03x vs C++ Eigen/BLAS/FFTW, 1.32x vs Rust faer/ndarray (pure-up without BLAS: 1.703 ms).",
+        "note": "Zero-copy CBLAS dgemm via List<float>.cPtr(); pure-up fallback uses BLIS 4x8 SIMD.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -101,7 +101,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 7,
         "checksum": -5.527674,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.02x vs C++ Eigen/BLAS/FFTW, 1.03x vs SciPy 1.18.1, 1.03x vs NumPy 2.5.5, 1.37x vs Rust faer/ndarray (pure-up without BLAS: 19.980 ms).",
+        "note": "Zero-copy CBLAS dgemm; pure-up fallback uses L1/L2-tiled 4x8 SIMD FMA.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -160,7 +160,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 9,
         "checksum": 0.093355,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.03x vs Rust faer/ndarray, 1.37x vs NumPy 2.5.5, 1.37x vs C++ Eigen/BLAS/FFTW, 1.92x vs SciPy 1.18.1.",
+        "note": "Column-major Toledo recursive LU with 4x8 SIMD panels and cache-conflict padding.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -219,7 +219,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 9,
         "checksum": 24.560686,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.02x vs C++ Eigen/BLAS/FFTW, 1.18x vs Rust faer/ndarray, 1.49x vs SciPy 1.18.1, 2.02x vs NumPy 2.5.5 (pure-up without BLAS: 0.365 ms).",
+        "note": "In-place upper-triangular Cholesky with 32x32 SIMD tiles and 4x8 FMA SYRK.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -278,7 +278,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 9,
         "checksum": 561.337484,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.18x vs Rust faer/ndarray, 1.19x vs C++ Eigen/BLAS/FFTW, 2.00x vs SciPy 1.18.1, 2.52x vs NumPy 2.5.5 (pure-up without BLAS: 0.846 ms).",
+        "note": "Blocked Compact WY Householder QR with Level-3 CBLAS updates.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -337,7 +337,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 7,
         "checksum": 260.41095,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.95x vs Rust faer/ndarray, 2.17x vs NumPy 2.5.5, 2.19x vs SciPy 1.18.1, 5.36x vs C++ Eigen/BLAS/FFTW (pure-up without BLAS: 0.402 ms).",
+        "note": "Flat-buffer Golub-Kahan bidiagonalization + implicit QR.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -396,7 +396,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 7,
         "checksum": 2793.564406,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.34x vs C++ Eigen/BLAS/FFTW, 1.49x vs Rust faer/ndarray, 1.74x vs NumPy 2.5.5, 2.37x vs SciPy 1.18.1.",
+        "note": "Flat-buffer Householder TRED2 + implicit Wilkinson QL.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -455,7 +455,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 11,
         "checksum": 23.167102,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.36x vs Rust faer/ndarray, 1.58x vs C++ Eigen/BLAS/FFTW, 2.13x vs SciPy 1.18.1, 4.40x vs NumPy 2.5.5 (pure-up without BLAS: 0.154 ms).",
+        "note": "Zero-copy split-guru FFTW3 plan reuse; pure-up uses fused radix-4 butterflies.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -514,7 +514,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 9,
         "checksum": 360.753353,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.63x vs Rust faer/ndarray, 1.64x vs C++ Eigen/BLAS/FFTW, 2.41x vs SciPy 1.18.1, 5.22x vs NumPy 2.5.5 (pure-up without BLAS: 0.626 ms).",
+        "note": "Split-guru FFTW3 plan reuse with cached 1D plans and radix-4 fallback.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -573,7 +573,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 7,
         "checksum": -11.861795,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.31x vs SciPy 1.18.1, 2.80x vs Rust faer/ndarray, 2.87x vs NumPy 2.5.5, 3.10x vs C++ Eigen/BLAS/FFTW (pure-up without BLAS: 1.137 ms).",
+        "note": "Cached 2D split-guru FFTW3 plan with Hermitian row symmetry fallback.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -632,7 +632,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 11,
         "checksum": 4289.895357,
         "checksumVerified": true,
-        "note": "up.num relative speed: 4.60x vs C++ Eigen/BLAS/FFTW, 4.67x vs Rust faer/ndarray, 4.82x vs NumPy 2.5.5.",
+        "note": "Algebraically collapses sum(A + row) into 16-wide SIMD reductions.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -682,7 +682,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 9,
         "checksum": 319566.311205,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.02x vs C++ Eigen/BLAS/FFTW, 3.01x vs Rust faer/ndarray, 11.68x vs NumPy 2.5.5.",
+        "note": "Single-pass fused affine + branchless clip/ReLU SIMD reduction, zero intermediates.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -732,7 +732,7 @@ export const BENCH_SUITES = [
         "measuredRuns": 11,
         "checksum": 1.232051,
         "checksumVerified": true,
-        "note": "up.num relative speed: 1.49x vs C++ Eigen/BLAS/FFTW, 2.19x vs Rust faer/ndarray, 3.64x vs SciPy 1.18.1.",
+        "note": "Allocation-free CSR SpMV + fused SIMD Conjugate Gradient workspace.",
         "rows": [
             {
                 "lang": "up.num (-O3)",
@@ -781,7 +781,7 @@ export const BENCH_SUITES = [
         "warmupRuns": 0,
         "measuredRuns": 1,
         "checksumVerified": true,
-        "note": "Kernel ru_maxrss via /usr/bin/time -v: 1.39x smaller than Rust faer/ndarray, 1.57x smaller than C++ Eigen/BLAS/FFTW, 4.55x smaller than SciPy 1.18.1, 4.58x smaller than NumPy 2.5.5.",
+        "note": "Kernel ru_maxrss via /usr/bin/time -v with lazy-loaded runtime backends.",
         "rows": [
             {
                 "lang": "up.num (-O3)",

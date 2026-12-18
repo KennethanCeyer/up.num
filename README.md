@@ -6,7 +6,7 @@
 <h1 align="center">up.num</h1>
 
 <p align="center">
-  Native N-dimensional numerical computing for <a href="https://uplang.dev">up</a> with broadcasting arrays, linear algebra, FFT, ODE solvers, sparse matrices, and NumPy <code>.npy</code> interop.
+  Native N-dimensional numerical computing for <a href="https://uplang.dev">up</a> — broadcasting arrays, linear algebra, FFT, ODE solvers, sparse systems, hardware device dispatch, and NumPy <code>.npy</code> interop.
 </p>
 
 <p align="center">
@@ -21,17 +21,15 @@
   <img src="./docs/assets/demo_light.svg#gh-light-mode-only" width="680" alt="up.num demo" />
 </p>
 
-`up.num` gives `up` programs arrays, linear algebra, spectral analysis, statistics, hypothesis tests, adaptive ODE solvers, nonlinear optimization, sparse linear systems, and NumPy file interop in a single native package. Code compiles directly through LLVM 18 with no Python, BLAS, or LAPACK runtime required (and automatically accelerates with runtime CBLAS/FFTW3 when available). Browse interactive demos, LaTeX algorithm guides, and the 762 symbol API reference at [num.uplang.dev](https://num.uplang.dev).
+`up.num` compiles straight to native code via LLVM 18 with no required Python, BLAS, or LAPACK installation, and picks up system CBLAS/LAPACK, FFTW3, Apple Accelerate/Metal, or CUDA automatically at runtime when present. Full docs, interactive demos, and the 816-symbol API reference live at [num.uplang.dev](https://num.uplang.dev).
 
 ## Installation
-
-Install `up.num` with [upkg](https://upkg.uplang.dev):
 
 ```bash
 up pkg add up.num
 ```
 
-Or declare it in `upkg.toml` and run `up pkg install`:
+Or in `upkg.toml` followed by `up pkg install`:
 
 ```toml
 [dependencies]
@@ -40,23 +38,21 @@ Or declare it in `upkg.toml` and run `up pkg install`:
 
 ## Quick Start
 
-Solve a linear system, run a zero-allocation fused lazy pipeline, and process a reactive sensor stream in `main.up`:
-
 ```up
 import math
 import { ndLinspace, toNdArray, watchValue } from up.num
 
 func main() {
-    # 1. Fluent receivers on native lists & matrices
+    # Solve Ax = b from native lists
     a = [[4.0, 1.0, 0.0], [1.0, 3.0, 1.0], [0.0, 1.0, 2.0]].toNdArray()
     b = [1.0, 2.0, 3.0].toNdArray()
     x = a.solve(b)
 
-    # 2. Zero-allocation fused lazy pipeline + upflow parallelism
+    # Zero-allocation fused lazy pipeline
     signal = ndLinspace(-2.0, 2.0, 64)
     fusedSum = signal.lazy().mulScalar(1.5).addScalar(0.5).clip(-1.0, 2.0).relu().sum()
 
-    # 3. Reactive numeric stream with rolling EMA & threshold alerts
+    # Reactive numeric stream with EMA and threshold alerts
     sensor = watchValue(0.0)
     alerts = sensor.stream().ema(0.5).threshold(2.0).collect()
     sensor.feed([1.0, 2.0, 5.0].toNdArray())
@@ -66,31 +62,44 @@ func main() {
 }
 ```
 
-Run with optimization enabled:
-
 ```bash
 up run -O3 main.up
 ```
-
-Expected output:
 
 ```text
 solve x = NdArray(shape=[3], data=[0.2222, 0.1111, 1.4444])
 fusedSum = 49.0000 alerts = 1
 ```
 
-## Design and Capabilities
+## Hardware Acceleration (`@device`)
 
-Write array code directly on native `up` lists and matrices, chain transformations without intermediate copies, and scale heavy loops across CPU cores. Under the hood, `up.num` pairs NumPy-compatible strided `NdArray` views with 5 `up`-native execution pillars:
+Annotate compute kernels with `@device("mps")`, `@device("gpu")`, `@device("cuda")`, `@device("tpu")`, `@device("npu")`, `@device("simd")`, or `@device("auto")`, or bind arrays directly with `.onDevice(...)`. On machines without the requested accelerator, `up.num` resolves safely to the fastest available backend (Apple Accelerate AMX/vDSP, CBLAS, or pure-`up` 4-wide SIMD) without errors.
 
-- **Type Receiver Extensions**: Convert `[float]`, `[[float]]`, and `[int]` directly with `.toNdArray()`, and call fluent methods on `NdArray`, `ComplexVec`, and `CsrMatrix`.
-- **Fluent Chaining & Ergonomics**: Chain left-to-right with named/default arguments (`axis = 1, keepdims = true`, `ddof = 1`, `atol = 1e-8`), trailing block lambdas (`a.map { it * 2.0 }`, `a.filter { it > 0.0 }`), and compile-time `a.frozen()`.
-- **`upflow` Multi-Threaded Parallelism**: Scale compute-heavy work across OS threads via `.parallel(workers).matmul(b)`, `.parallel(workers).fftRows()`, `.parallel(workers).sum()`, and deterministic `rng.normalParallel(...)`.
-- **Zero-Allocation `.lazy()` Kernel Fusion**: Fuse chained elementwise/broadcast stages into a single tight loop with algebraic affine compression and no intermediate `NdArray` allocations (`a.lazy().parallel(4)...sum()`).
-- **Reactive Numeric Streams**: Build live rolling mean, rolling std, EMA, z-score, and threshold pipelines with `watchValue(init).stream().filter { ... }.map { ... }.subscribe { ... }`.
+```up
+import { DeviceContext, deviceRun, ndEye, ndOnes } from up.num
+
+@device("mps", fallback = "simd")
+func matmulKernel(ctx: DeviceContext) {
+    _ = ctx.matmul()
+}
+
+func main() {
+    ctx = DeviceContext(ndEye(4), ndOnes([4, 4]))
+    _ = deviceRun("matmulKernel", ctx)
+    direct = ndEye(4).onDevice("gpu").matmul(ndOnes([4, 4])).toCpu()
+    print("resolved:", ctx.resolved, "sum:", formatFloat(direct.sum(), 1))
+}
+```
+
+## Capabilities
+
+- **Strided `NdArray` & Fluent Receivers**: Convert `[float]`, `[[float]]`, and `[int]` via `.toNdArray()`, slice with zero-copy views, and chain operations with named/default parameters and trailing lambdas (`.map { ... }`, `.filter { ... }`).
+- **SIMD & Hardware Backends**: Pure-`up` BLIS-tiled 4x8 `<4 x double>` FMA GEMM and `accel_simd` vector ops, with zero-copy runtime dispatch to CBLAS/LAPACK, FFTW3, Apple Accelerate (AMX/vDSP), Metal/MPS, and CUDA.
+- **Lazy Fusion & `upflow` Parallelism**: `.lazy()` collapses chained elementwise and broadcast stages into a single allocation-free pass; `.parallel(workers)` spreads GEMM, FFT rows, reductions, and RNG across OS threads.
+- **Reactive Streams & Scientific Suite**: Rolling EMA/z-score streams (`watchValue`), LU/Cholesky/QR/Eigh/SVD, 1D/2D/N-D FFT & Welch PSD, RK45 ODEs, BFGS/CG/Brent optimization, hypothesis tests, COO/CSR/PCG sparse solvers, and `.npy`/`.npz`/CSV I/O.
 
 <details>
-<summary>Architecture pipeline and strided NdArray memory layout diagrams</summary>
+<summary>Architecture and strided NdArray layout diagrams</summary>
 
 ![up.num architecture pipeline](./docs/assets/pipeline_overview_dark.svg#gh-dark-mode-only)
 ![up.num architecture pipeline](./docs/assets/pipeline_overview_light.svg#gh-light-mode-only)
@@ -100,9 +109,9 @@ Write array code directly on native `up` lists and matrices, chain transformatio
 
 </details>
 
-## Examples Showcase
+## Examples
 
-Every example lives in its own folder under [examples/](./examples/README.md) with runnable `up.num` source code and vector SVG charts rendered natively with [`up.plot`](https://github.com/KennethanCeyer/up.plot) ([plot.uplang.dev](https://plot.uplang.dev)). Run `(cd examples && up pkg install)` once, then execute any example with `up run -O3`.
+Runnable examples with [`up.plot`](https://github.com/KennethanCeyer/up.plot) SVG outputs live under [examples/](./examples/README.md). Run `(cd examples && up pkg install)` once, then `up run -O3`.
 
 | Linear Algebra ([`01_linear_algebra`](./examples/01_linear_algebra/)) | Spectral FFT ([`02_spectral_fft`](./examples/02_spectral_fft/)) |
 | :---: | :---: |
@@ -112,22 +121,19 @@ Every example lives in its own folder under [examples/](./examples/README.md) wi
 | :---: | :---: |
 | <img src="./examples/03_ode_dynamics/ode_trajectory_dark.svg#gh-dark-mode-only" width="420" alt="RK4 damped oscillator trajectory" /><img src="./examples/03_ode_dynamics/ode_trajectory_light.svg#gh-light-mode-only" width="420" alt="RK4 damped oscillator trajectory" /> | <img src="./examples/05_sparse_pde/poisson_solution_dark.svg#gh-dark-mode-only" width="420" alt="1D Poisson CSR CG solution" /><img src="./examples/05_sparse_pde/poisson_solution_light.svg#gh-light-mode-only" width="420" alt="1D Poisson CSR CG solution" /> |
 
-Additional folders: [Splines and Optimization](./examples/04_splines_and_opt/) and [NumPy and CSV Interop](./examples/06_numpy_interop/). Browse all interactive previews at [num.uplang.dev/examples](https://num.uplang.dev/examples).
+More examples: [Splines & Optimization](./examples/04_splines_and_opt/) and [NumPy & CSV Interop](./examples/06_numpy_interop/) — also browsable at [num.uplang.dev/examples](https://num.uplang.dev/examples).
 
 ## Benchmarks
 
-> [!NOTE]
-> **Benchmarking environment:** Collected on an isolated ephemeral **GCP `n2-standard-8` (Intel Ice Lake Xeon @ 2.60 GHz, 8 vCPU, 31.3 GB RAM, Ubuntu 24.04.5 LTS)** with 1 thread pinned across all peers (`OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `faer::Parallelism::None`, `workers=1`), OS page caches dropped, warmup plus median of 7 to 11 runs, and strict residual and cross-peer checksum verification ([CI run](https://github.com/KennethanCeyer/up/actions/runs/50150378157)).
->
-> **Empirical validation posture:** Every comparison runs against peer numerical libraries rather than hand-written scalar loops. On isolated GCP `n2-standard-8`, `up.num` finishes **#1 across all 14/14 workloads** (100% residual and cross-peer checksum verified): up to **11.68x** faster than NumPy on fused pipelines, **4.60x** faster than C++ Eigen on broadcast reductions, **1.95x** faster than Rust `faer` on thin SVD, **1.31x–1.63x** faster than the fastest peer on 1D/2D FFTs, **1.49x** faster than Eigen on sparse CSR CG, ahead of all peers on GEMM 256/512, LU solve, Cholesky, QR, and Eigh, and **18.13 MB** Peak RSS (**1.39x** smaller than Rust and **4.58x** smaller than NumPy). If you encounter numerical edge cases or workload discrepancies, please open an [issue](https://github.com/KennethanCeyer/up.num/issues).
+Benchmarked on an isolated GCP `n2-standard-8` VM (Intel Ice Lake @ 2.60 GHz, Ubuntu 24.04, 1 thread pinned across all libraries, page caches dropped, median of 7–11 runs, residuals and checksums verified; [CI run](https://github.com/KennethanCeyer/up/actions/runs/50150378157)). Peers: NumPy 2.5.5, SciPy 1.18.1, C++20 Eigen 3.4 / OpenBLAS / FFTW3 (`g++ -O3 -march=native`), and Rust `faer 0.19` / `ndarray 0.16` / `rustfft 6.2` (`--release -C target-cpu=native`).
 
-Peer libraries compared: **`up.num`** (`up 0.3.0 -O3 --fp-contract`, default zero-copy `cblas+fftw3` plus `UP_NUM_NO_BLAS=1 UP_NUM_NO_FFTW=1` pure-`up`), **NumPy 2.5.5** (OpenBLAS), **SciPy 1.18.1**, **C++20 Eigen 3.4.0 + OpenBLAS + FFTW3** (`g++ 13.3.0 -O3 -march=native`), and **Rust `faer 0.19` + `ndarray 0.16` + `rustfft 6.2`** (`rustc 1.100.1 --release -C target-cpu=native`).
+`up.num` ranks #1 on all 14 workloads while keeping peak memory at 18.1 MB. Dense linear algebra tracks or edges past native C++/Rust BLAS backends, while lazy fusion, broadcast reductions, split-guru FFTs, and allocation-free sparse CG open the widest gaps. Full per-workload numbers are in the chart and table below.
 
 ![up.num GCP n2-standard-8 benchmarks](./docs/assets/bench_n2_dark.svg#gh-dark-mode-only)
 ![up.num GCP n2-standard-8 benchmarks](./docs/assets/bench_n2_light.svg#gh-light-mode-only)
 
 <details>
-<summary>Full measured results table on GCP n2-standard-8 (14/14 #1 wins, 1 thread pinned, lower is better)</summary>
+<summary>Full GCP n2-standard-8 results table (1 thread pinned, lower is better)</summary>
 
 | Workload | `up.num` (`-O3`) | `up.num` (pure) | NumPy 2.5.5 | SciPy 1.18.1 | C++ Eigen/BLAS/FFTW | Rust faer/ndarray |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -152,14 +158,13 @@ Peer libraries compared: **`up.num`** (`up 0.3.0 -O3 --fp-contract`, default zer
 
 | Guide | What it covers |
 | --- | --- |
-| [User Guide & Cross-Comparison](./docs/GUIDE.md) | NumPy / SciPy / PyTorch User Guide cross-comparison matrix, 4 stage learning roadmap, and package architecture |
-| [Step-by-Step LaTeX Algorithm Guides](./docs/guides/01_ndarray_layout_broadcasting.md) | 8 deep guides with LaTeX derivations and runnable `up` snippets: [Layout & Broadcasting](./docs/guides/01_ndarray_layout_broadcasting.md), [Einsum & Tensors](./docs/guides/02_einsum_tensor_contractions.md), [Linear Algebra](./docs/guides/03_linear_algebra_decompositions.md), [FFT & Welch PSD](./docs/guides/04_fft_spectral_analysis.md), [Calculus, Splines & RK45](./docs/guides/05_calculus_interpolation_ode.md), [Optimization (BFGS/CG/Brent)](./docs/guides/06_optimization_root_finding.md), [Stats, Tests & PCG64](./docs/guides/07_probability_stats_rng.md), [COO/CSR/PCG & Performance](./docs/guides/08_sparse_and_performance.md) |
-| [NumPy 1:1 Parity Matrix](./docs/numpy_parity.md) | Function-by-function mapping from NumPy/SciPy APIs to idiomatic `up.num` receivers and functions |
-| [Performance & Fair Peer Benchmarks](./docs/PERFORMANCE.md) | Isolated GCP `n2-standard-8` benchmarks vs NumPy, SciPy, C++ Eigen/OpenBLAS/FFTW3, and Rust `faer`, plus LLVM IR analysis |
-| [API Reference (762 Symbols)](./docs/REFERENCE.md) | Complete module, class, method, and function signatures across all 13 `up.num` modules |
-| [Examples Gallery](./examples/README.md) | 6 self-contained numerical programs with verified outputs and `up.plot` SVG visualizations |
-| [Data Visualization (`up.plot`)](https://plot.uplang.dev) | Companion native plotting library ([`KennethanCeyer/up.plot`](https://github.com/KennethanCeyer/up.plot)) powering every example chart |
-| [Interactive Website](https://num.uplang.dev) | Live browser playground, KaTeX rendered docs, interactive benchmarks, and searchable API at [num.uplang.dev](https://num.uplang.dev) |
+| [User Guide](./docs/GUIDE.md) | NumPy / SciPy / PyTorch mapping, learning roadmap, and package layout |
+| [Algorithm Guides](./docs/guides/01_ndarray_layout_broadcasting.md) | 8 LaTeX guides with runnable snippets: [Layout](./docs/guides/01_ndarray_layout_broadcasting.md), [Einsum](./docs/guides/02_einsum_tensor_contractions.md), [Linalg](./docs/guides/03_linear_algebra_decompositions.md), [FFT](./docs/guides/04_fft_spectral_analysis.md), [Calculus & ODE](./docs/guides/05_calculus_interpolation_ode.md), [Optimization](./docs/guides/06_optimization_root_finding.md), [Stats & RNG](./docs/guides/07_probability_stats_rng.md), [Sparse & Perf](./docs/guides/08_sparse_and_performance.md) |
+| [NumPy Parity Matrix](./docs/numpy_parity.md) | 1:1 mapping from NumPy/SciPy functions to `up.num` |
+| [Performance & Benchmarks](./docs/PERFORMANCE.md) | GCP `n2-standard-8` methodology, kernel notes, and hardware backends |
+| [API Reference (816 Symbols)](./docs/REFERENCE.md) | Signatures across all 14 modules |
+| [Examples](./examples/README.md) | 6 self-contained numerical programs with `up.plot` charts |
+| [Website](https://num.uplang.dev) | Browser playground, KaTeX docs, interactive charts, and API search |
 
 ## License
 

@@ -454,8 +454,8 @@ export const NUM_DOC_CHAPTERS = [
         slug: "numpy-parity",
         group: "Sparse, Performance and Parity",
         title: "up-Native Pillars and NumPy Parity",
-        subtitle: "Receivers, fluent chaining, zero-allocation lazy fusion, upflow parallelism, reactive streams, and 666 symbol parity",
-        description: "Combine up receiver extensions, fused LazyArray pipelines (up to 6x faster than NumPy), upflow multi-threading, reactive numeric streams, and full 1:1 NumPy/SciPy parity.",
+        subtitle: "Receivers, fluent chaining, lazy fusion, @device acceleration, upflow parallelism, streams, and 816-symbol parity",
+        description: "Combine up receiver extensions, fused LazyArray pipelines, @device hardware dispatch, upflow multi-threading, reactive numeric streams, and 1:1 NumPy/SciPy parity.",
         sections: [
             {
                 id: "fluent-receivers",
@@ -491,15 +491,24 @@ export const NUM_DOC_CHAPTERS = [
                 code: "import { toNdArray, watchValue } from up.num\n\nfunc main() {\n    sensor = watchValue(0.0)\n    alerts = sensor.stream().ema(0.5).threshold(2.0).collect()\n    sensor.feed([1.0, 2.0, 5.0].toNdArray())\n    print(\"alerts:\", alerts.count(), \"values:\", alerts.toNdArray().toStr())\n}"
             },
             {
+                id: "device-dispatch",
+                heading: "Hardware Acceleration with @device(\"...\")",
+                body: "Annotate kernels with @device(\"mps\"), @device(\"gpu\"), @device(\"cuda\"), @device(\"tpu\"), @device(\"npu\"), or @device(\"simd\") and run them through deviceRun, or bind arrays directly with .onDevice(...). Missing accelerators fall back automatically to Apple Accelerate AMX/vDSP, CBLAS, or pure-up SIMD with zero errors.",
+                codeTitle: "Annotated @device kernel and fluent DeviceArray",
+                codeLang: "up",
+                code: "import { DeviceContext, deviceRun, ndEye, ndOnes } from up.num\n\n@device(\"mps\", fallback = \"simd\")\nfunc matmulKernel(ctx: DeviceContext) {\n    _ = ctx.matmul()\n}\n\nfunc main() {\n    ctx = DeviceContext(ndEye(4), ndOnes([4, 4]))\n    _ = deviceRun(\"matmulKernel\", ctx)\n    direct = ndEye(4).onDevice(\"gpu\").matmul(ndOnes([4, 4])).toCpu()\n    print(\"resolved:\", ctx.resolved, \"sum:\", formatFloat(direct.sum(), 1))\n}"
+            },
+            {
                 id: "parity-matrix",
-                heading: "1:1 NumPy and SciPy Parity Summary (666 Symbols)",
-                body: "up.num covers 13 modules with 666 documented symbols verified against NumPy and SciPy reference values.",
+                heading: "1:1 NumPy and SciPy Parity Summary (816 Symbols)",
+                body: "up.num covers 14 modules with 816 documented symbols verified against NumPy and SciPy reference values.",
                 table: {
                     headers: ["Subsystem", "Source Module", "Highlights"],
                     rows: [
                         ["Array Creation & Manipulation", "src/ndarray.up", "sliceAxis/sliceND, meshgrid, mgrid, tri/tril/triu, split/hsplit/vsplit, roll, flip, rot90, swapaxes, moveaxis, tileND, pad (4 modes), nonzero/argwhere, put/choose/select"],
-                        ["Sorting, Stats, Sets & NaN", "src/ops.up", "radix sort, argsort, partition, searchsorted, uniqueCounts, bincount, histogram2d, digitize, covMatrix, corrcoefMatrix, diffN, nan* suite, set ops"],
-                        ["Linear Algebra & Tensors", "src/linalg.up, src/blas.up", "einsum, tensordot, bmm, kron, outer, inner, cross, multiDot, svd, eig, eigh (Householder+QL), qr, cholesky, choleskySolve, solveTriangular, lu, solve, lstsq, inv, pinv, slogdet, runtime BLAS"],
+                        ["Sorting, Stats, Sets & NaN", "src/ops.up", "SIMD ufuncs/broadcasting, bucket+quicksort, argsort, partition, searchsorted, uniqueCounts, bincount, histogram2d, digitize, covMatrix, corrcoefMatrix, diffN, nan* suite, set ops"],
+                        ["Linear Algebra & Tensors", "src/linalg.up, src/blas.up", "BLIS 4x8 SIMD GEMM, einsum, tensordot, bmm, kron, outer, inner, cross, multiDot, svd, eig, eigh (Householder+QL), qr, cholesky, choleskySolve, solveTriangular, lu, solve, lstsq, inv, pinv, slogdet, runtime BLAS"],
+                        ["Hardware Devices", "src/device.up", "@device(\"mps\"|\"gpu\"|\"cuda\"|\"tpu\"|\"npu\"|\"simd\"|\"auto\"), deviceRun, deviceInfo, DeviceArray (.onDevice/.toDevice), Apple Accelerate AMX/vDSP, Metal/MPS & CUDA probing"],
                         ["FFT & Spectral", "src/fft.up", "fft/ifft, N/2 packed rfft/irfft, fft2/ifft2, rfft2/irfft2, fftn/ifftn, welchPsd, fftBatchParallel, rfftfreq, ifftshift, convolve, correlate, ndInterp"],
                         ["Calculus, Splines, ODE & Optimization", "src/calculus.up", "ndGradient, ndJacobian, quadAdaptive, cubicSplineFit, odeRk4, odeRk4System, odeRk45, rootBrentq, rootNewton, minimizeBrent, minimizeBfgs, minimizeCg, minimizeNelderMead, polyroots"],
                         ["Random & Statistical Tests", "src/random.up, src/stats.up", "defaultRng (Xoshiro256** Ziggurat), pcgRng (PCG64), normalParallel, lgamma, gammainc, betainc, norm/expon/t/chi2 PDF/CDF/PPF, ttest1Samp, ttestInd, chi2GoodnessOfFit, spearmanr, ndSkew, ndKurtosis"],

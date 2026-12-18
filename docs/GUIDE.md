@@ -34,7 +34,7 @@ Every topic from the official NumPy, SciPy, and PyTorch Tensor User Guides maps 
 | Optimization & Root Finding | `scipy.optimize.{brentq,newton,minimize_scalar,minimize(BFGS/CG/Nelder-Mead)}` | `torch.optim` / L-BFGS | `rootBisect`, `rootBrentq`, `rootNewton`, `minimizeBrent`, `minimizeBfgs`, `minimizeCg`, `minimizeNelderMead` | [06. Optimization & Roots](./guides/06_optimization_root_finding.md) |
 | Distributions, Stats Tests & RNG | `np.random.default_rng` (PCG64), `scipy.stats.{norm,t,chi2,ttest_ind,chisquare,spearmanr}` | `torch.distributions`, `torch.Generator` | `defaultRng` (Xoshiro256** + Ziggurat), `pcgRng` (PCG64), `normPdf/Cdf/Ppf`, `tCdf`, `chi2Cdf`, `ttest1Samp`, `ttestInd`, `chi2GoodnessOfFit`, `spearmanr` | [07. Stats & RNG](./guides/07_probability_stats_rng.md) |
 | Sparse Matrices (COO/CSR/PCG) | `scipy.sparse.{coo_matrix,csr_matrix}`, `scipy.sparse.linalg.cg` | `torch.sparse_coo_tensor`, `torch.sparse_csr_tensor` | `CooMatrix`, `CsrMatrix`, `coo.toCsr()`, `csr.toCoo()`, `csrCgSolve`, `csrPcgSolve` | [08. Sparse & Performance](./guides/08_sparse_and_performance.md) |
-| Fusion, SIMD & Multi-Threading | NumExpr / Numba / BLAS threads | `torch.compile` fusion, intra-op threads | `.lazy()` zero-allocation fusion, `.parallel(workers)` via `upflow`, 32x32 cache-blocked GEMM, runtime BLAS probe | [08. Sparse & Performance](./guides/08_sparse_and_performance.md) |
+| Fusion, SIMD & Hardware Devices | NumExpr / Numba / BLAS threads | `torch.compile`, `.to("mps" / "cuda")` | `.lazy()` fusion, `.parallel(w)`, `@device("mps" / "gpu" / "tpu" / "npu")`, `.onDevice(...)`, BLIS 4x8 SIMD GEMM, runtime BLAS | [08. Sparse & Performance](./guides/08_sparse_and_performance.md) |
 
 ## Learning Roadmap
 
@@ -65,6 +65,7 @@ Follow this 4 stage progression from fundamentals to high-throughput scientific 
 | `lazy.up` | `LazyArray`, `.lazy()`, `.parallel(w)` | Zero-allocation expression graph with affine fusion and `upflow` parallel execution |
 | `stream.up` | `watchValue`, `.stream()`, `.ema()`, `.threshold()` | Reactive numeric streams for rolling statistics and real-time telemetry |
 | `blas.up` | `blasBackend`, `blasMatmul`, `blasSolve`, `blasCholesky` | Optional zero-dependency runtime CBLAS/LAPACK acceleration with automatic pure-`up` fallback |
+| `device.up` | `@device("...")`, `deviceRun`, `deviceInfo`, `DeviceArray`, `.onDevice(...)` | Hardware device probing (Apple MPS/Accelerate, CUDA, ROCm, TPU, NPU, SIMD) with error-free fallback |
 | `linalg.up` | `ndMatmul`, `ndBmm`, `ndEinsum`, `linalgSolve`, `choleskySolve`, `qrDecomp`, `svd`, `eigh` | 32x32 cache-blocked GEMM, LU/QR/Cholesky/SVD/eigen decompositions, and tensor contractions |
 | `fft.up` | `ComplexVec`, `fft`, `ifft`, `rfft`, `fft2`, `welchPsd`, `windowHann` | Iterative radix-2 Cooley-Tukey FFT, $N/2$ real-packed RFFT, Welch PSD, and 2D/N-D transforms |
 | `calculus.up` | `quadAdaptive`, `odeRk4`, `odeRk4System`, `odeRk45`, `rootBrentq`, `minimizeBrent`, `minimizeBfgs`, `minimizeCg`, `cubicSplineFit` | Quadrature, Jacobian, splines, coupled & adaptive ODE solvers, root finding, and nonlinear optimization |
@@ -112,4 +113,4 @@ func main() {
 }
 ```
 
-See [docs/REFERENCE.md](./REFERENCE.md) for all 666 exported symbols, [docs/numpy_parity.md](./numpy_parity.md) for the NumPy 1:1 migration table, and [docs/PERFORMANCE.md](./PERFORMANCE.md) for the 22-kernel benchmark analysis against NumPy 2.5.5.
+See [docs/REFERENCE.md](./REFERENCE.md) for all 816 exported symbols across 14 modules, [docs/numpy_parity.md](./numpy_parity.md) for the NumPy 1:1 migration table, and [docs/PERFORMANCE.md](./PERFORMANCE.md) for GCP `n2-standard-8` peer benchmarks and kernel details.

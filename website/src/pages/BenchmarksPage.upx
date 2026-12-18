@@ -22,7 +22,7 @@ export func BenchmarksPage() {
                 <p className="eco-eyebrow">GCP {BENCH_ENV.machineType}</p>
                 <h1 className="eco-h2">{BENCH_META.headline}</h1>
                 <p className="eco-sub">
-                    Every workload runs on an isolated ephemeral GCP {BENCH_ENV.machineType} ({BENCH_ENV.cpuPlatform}, {BENCH_ENV.vcpus} vCPU, {BENCH_ENV.memoryGb} GB RAM) with 1 thread pinned across all targets, OS page caches dropped, warmup plus median of 7 to 11 runs, and strict residual and cross-peer checksum verification.
+                    Isolated GCP {BENCH_ENV.machineType} ({BENCH_ENV.cpuPlatform}, 1 thread pinned, caches dropped, median of 7–11 runs, residuals and checksums verified).
                 </p>
             </div>
             <a

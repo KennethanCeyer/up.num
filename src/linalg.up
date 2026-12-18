@@ -1309,8 +1309,7 @@ func ndMatmulInto(a: NdArray, b: NdArray, out: NdArray) {
         blasMatmulInto(aa, bb, out)
         return
     }
-    res = ndMatmul(aa, bb)
-    out.data.cPtr().copyFrom(res.data.cPtr(), m * n * 8)
+    _ = ndGemmStripPtr(aa.data.cPtr(), bb.data.cPtr(), out.data.cPtr(), 0, m, k, n)
 }
 
 ## Compute the inner (dot) product of 2 equal-length arrays via zero-copy CBLAS ddot or pure-up accel_simd 16-wide <4 x double> FMA kernel.
@@ -1367,64 +1366,172 @@ func ndMatvec(a: NdArray, x: NdArray) -> NdArray {
         if bres.size == m { return bres }
     }
     out = listFill(m, 0.0)
-    ad = aa.data
-    xd = xx.data
+    pa = aa.data.cPtr()
+    px = xx.data.cPtr()
+    po = out.cPtr()
     i = 0
     while i + 3 < m {
         b0 = i * k; b1 = b0 + k; b2 = b1 + k; b3 = b2 + k
-        s0 = 0.0; s1 = 0.0; s2 = 0.0; s3 = 0.0
-        for p in range(k) {
-            xv = xd[p]
-            s0 += ad[b0 + p] * xv
-            s1 += ad[b1 + p] * xv
-            s2 += ad[b2 + p] * xv
-            s3 += ad[b3 + p] * xv
+        vs0 = Simd.splat(0.0); vs1 = Simd.splat(0.0); vs2 = Simd.splat(0.0); vs3 = Simd.splat(0.0)
+        p = 0
+        while p + 3 < k {
+            vx = Simd.loadPtr(px, p)
+            vs0 = Simd.loadPtr(pa, b0 + p).fma(vx, vs0)
+            vs1 = Simd.loadPtr(pa, b1 + p).fma(vx, vs1)
+            vs2 = Simd.loadPtr(pa, b2 + p).fma(vx, vs2)
+            vs3 = Simd.loadPtr(pa, b3 + p).fma(vx, vs3)
+            p += 4
         }
-        out[i] = s0; out[i + 1] = s1; out[i + 2] = s2; out[i + 3] = s3
+        s0 = vs0.sum(); s1 = vs1.sum(); s2 = vs2.sum(); s3 = vs3.sum()
+        while p < k {
+            xv = px.readF64(p * 8)
+            s0 += pa.readF64((b0 + p) * 8) * xv
+            s1 += pa.readF64((b1 + p) * 8) * xv
+            s2 += pa.readF64((b2 + p) * 8) * xv
+            s3 += pa.readF64((b3 + p) * 8) * xv
+            p += 1
+        }
+        po.writeF64(i * 8, s0); po.writeF64((i + 1) * 8, s1)
+        po.writeF64((i + 2) * 8, s2); po.writeF64((i + 3) * 8, s3)
         i += 4
     }
     while i < m {
         base = i * k
-        acc = 0.0
-        for p in range(k) { acc += ad[base + p] * xd[p] }
-        out[i] = acc
+        vs0 = Simd.splat(0.0)
+        p = 0
+        while p + 3 < k {
+            vs0 = Simd.loadPtr(pa, base + p).fma(Simd.loadPtr(px, p), vs0)
+            p += 4
+        }
+        acc = vs0.sum()
+        while p < k { acc += pa.readF64((base + p) * 8) * px.readF64(p * 8); p += 1 }
+        po.writeF64(i * 8, acc)
         i += 1
     }
     return NdArray([m], out)
 }
 
-## Compute a row strip [r0, r1) of C = A * B directly on shared raw CMem pointers for parallel GEMM.
+## Compute a row strip [r0, r1) of C = A * B directly on shared raw CMem pointers via L1-blocked 4x8 <4 x double> SIMD FMA microkernels.
 ##
 ## @param pa Raw pointer to contiguous float64 matrix A [m, k].
 ## @param pb Raw pointer to contiguous float64 matrix B [k, n].
-## @param pc Raw pointer to zero-initialized output matrix C [m, n].
+## @param pc Raw pointer to output matrix C [m, n] (rows [r0, r1) overwritten).
 ## @param r0 Inclusive start row index.
 ## @param r1 Exclusive end row index.
 ## @param k Shared inner dimension.
 ## @param n Column count of B and C.
 ## @return Number of rows processed (r1 - r0).
 func ndGemmStripPtr(pa: Ptr, pb: Ptr, pc: Ptr, r0: int, r1: int, k: int, n: int) -> int {
-    # Zero-copy multi-threaded cache-friendly i-p-j GEMM strip on shared CMem buffers
-    for i in range(r0, r1) {
-        aBase = i * k
-        cBase = i * n
-        for p in range(k) {
-            aip = pa.readF64((aBase + p) * 8)
-            if aip == 0.0 { continue }
-            bBase = p * n
-            for j in range(n) {
-                co = (cBase + j) * 8
-                pc.writeF64(co, pc.readF64(co) + aip * pb.readF64((bBase + j) * 8))
+    rows = r1 - r0
+    if rows <= 0 || k <= 0 || n <= 0 { return 0 }
+    blasZeroF64(pc.offset(r0 * n * 8), rows * n)
+    kcMax = 64
+    ncMax = 64
+    mcMax = 64
+    bPanel = listFill(kcMax * ncMax, 0.0)
+    pBp = bPanel.cPtr()
+    p0 = 0
+    while p0 < k {
+        kb = k - p0
+        if kb > kcMax { kb = kcMax }
+        j0 = 0
+        while j0 < n {
+            nb = n - j0
+            if nb > ncMax { nb = ncMax }
+            nb8 = (nb >> 3) << 3
+            # Pack kb x nb8 into contiguous (kb x 8) micro-panels (<= 32 KB L1/L2 resident)
+            jj = 0
+            while jj < nb8 {
+                panelBase = jj * kb
+                for p in range(kb) {
+                    bOff = (p0 + p) * n + j0 + jj
+                    Simd.storePtr(pBp, panelBase + p * 8, Simd.loadPtr(pb, bOff))
+                    Simd.storePtr(pBp, panelBase + p * 8 + 4, Simd.loadPtr(pb, bOff + 4))
+                }
+                jj += 8
             }
+            i0 = r0
+            while i0 < r1 {
+                iEnd = i0 + mcMax
+                if iEnd > r1 { iEnd = r1 }
+                jj = 0
+                while jj < nb8 {
+                    panelBase = jj * kb
+                    j = j0 + jj
+                    i = i0
+                    while i + 3 < iEnd {
+                        a0 = i * k + p0; a1 = a0 + k; a2 = a1 + k; a3 = a2 + k
+                        c0 = i * n + j; c1 = c0 + n; c2 = c1 + n; c3 = c2 + n
+                        c00 = Simd.loadPtr(pc, c0); c01 = Simd.loadPtr(pc, c0 + 4)
+                        c10 = Simd.loadPtr(pc, c1); c11 = Simd.loadPtr(pc, c1 + 4)
+                        c20 = Simd.loadPtr(pc, c2); c21 = Simd.loadPtr(pc, c2 + 4)
+                        c30 = Simd.loadPtr(pc, c3); c31 = Simd.loadPtr(pc, c3 + 4)
+                        for p in range(kb) {
+                            bp = panelBase + p * 8
+                            vb0 = Simd.loadPtr(pBp, bp)
+                            vb1 = Simd.loadPtr(pBp, bp + 4)
+                            va0 = Simd.splat(pa.readF64((a0 + p) * 8))
+                            va1 = Simd.splat(pa.readF64((a1 + p) * 8))
+                            va2 = Simd.splat(pa.readF64((a2 + p) * 8))
+                            va3 = Simd.splat(pa.readF64((a3 + p) * 8))
+                            c00 = vb0.fma(va0, c00); c01 = vb1.fma(va0, c01)
+                            c10 = vb0.fma(va1, c10); c11 = vb1.fma(va1, c11)
+                            c20 = vb0.fma(va2, c20); c21 = vb1.fma(va2, c21)
+                            c30 = vb0.fma(va3, c30); c31 = vb1.fma(va3, c31)
+                        }
+                        Simd.storePtr(pc, c0, c00); Simd.storePtr(pc, c0 + 4, c01)
+                        Simd.storePtr(pc, c1, c10); Simd.storePtr(pc, c1 + 4, c11)
+                        Simd.storePtr(pc, c2, c20); Simd.storePtr(pc, c2 + 4, c21)
+                        Simd.storePtr(pc, c3, c30); Simd.storePtr(pc, c3 + 4, c31)
+                        i += 4
+                    }
+                    while i < iEnd {
+                        a0 = i * k + p0; c0 = i * n + j
+                        c00 = Simd.loadPtr(pc, c0); c01 = Simd.loadPtr(pc, c0 + 4)
+                        for p in range(kb) {
+                            bp = panelBase + p * 8
+                            va0 = Simd.splat(pa.readF64((a0 + p) * 8))
+                            c00 = Simd.loadPtr(pBp, bp).fma(va0, c00)
+                            c01 = Simd.loadPtr(pBp, bp + 4).fma(va0, c01)
+                        }
+                        Simd.storePtr(pc, c0, c00); Simd.storePtr(pc, c0 + 4, c01)
+                        i += 1
+                    }
+                    jj += 8
+                }
+                j = j0 + nb8
+                while j + 3 < j0 + nb {
+                    for i in range(i0, iEnd) {
+                        a0 = i * k + p0; c0 = i * n + j
+                        c00 = Simd.loadPtr(pc, c0)
+                        for p in range(kb) {
+                            c00 = Simd.loadPtr(pb, (p0 + p) * n + j).fma(Simd.splat(pa.readF64((a0 + p) * 8)), c00)
+                        }
+                        Simd.storePtr(pc, c0, c00)
+                    }
+                    j += 4
+                }
+                while j < j0 + nb {
+                    for i in range(i0, iEnd) {
+                        a0 = i * k + p0; co = (i * n + j) * 8
+                        acc = pc.readF64(co)
+                        for p in range(kb) {
+                            acc += pa.readF64((a0 + p) * 8) * pb.readF64(((p0 + p) * n + j) * 8)
+                        }
+                        pc.writeF64(co, acc)
+                    }
+                    j += 1
+                }
+                i0 = iEnd
+            }
+            j0 += nb
         }
+        p0 += kb
     }
-    return r1 - r0
+    return rows
 }
 
-## Multiply 1D/2D arrays via zero-copy CBLAS dgemm or pure-up row-panel 4-way p-unrolled FMA GEMM.
-##
-## Packs B rows into non-aliasing contiguous panels and accumulates 2 rows of C in local
-## contiguous buffers so LLVM 18 auto-vectorizes the inner j-loop into AVX2/NEON FMA with zero bounds checks.
+## Multiply 1D/2D arrays via zero-copy CBLAS dgemm or pure-up L1-blocked 4x8 <4 x double> SIMD FMA GEMM.
 ##
 ## @param a Left operand (1D vector or 2D matrix [m, k]).
 ## @param b Right operand (1D vector or 2D matrix [k, n]).
@@ -1452,68 +1559,8 @@ func ndMatmul(a: NdArray, b: NdArray) -> NdArray {
     if m * k * n >= 32768 && blasIsAvailable() {
         return blasMatmul(aa, bb)
     }
-    ad = aa.data
-    bd = bb.data
     out = listFill(m * n, 0.0)
-    bRows = List<List<float>>()
-    for p in range(k) {
-        row = listFill(n, 0.0)
-        bBase = p * n
-        for j in range(n) { row[j] = bd[bBase + j] }
-        bRows.push(row)
-    }
-    rowC0 = listFill(n, 0.0)
-    rowC1 = listFill(n, 0.0)
-    i = 0
-    while i + 1 < m {
-        for j in range(n) { rowC0[j] = 0.0; rowC1[j] = 0.0 }
-        aBase0 = i * k; aBase1 = aBase0 + k
-        p = 0
-        while p + 3 < k {
-            a00 = ad[aBase0 + p]; a01 = ad[aBase0 + p + 1]; a02 = ad[aBase0 + p + 2]; a03 = ad[aBase0 + p + 3]
-            a10 = ad[aBase1 + p]; a11 = ad[aBase1 + p + 1]; a12 = ad[aBase1 + p + 2]; a13 = ad[aBase1 + p + 3]
-            r0 = bRows[p]; r1 = bRows[p + 1]; r2 = bRows[p + 2]; r3 = bRows[p + 3]
-            for j in range(n) {
-                b0 = r0[j]; b1 = r1[j]; b2 = r2[j]; b3 = r3[j]
-                rowC0[j] += a00 * b0 + a01 * b1 + a02 * b2 + a03 * b3
-                rowC1[j] += a10 * b0 + a11 * b1 + a12 * b2 + a13 * b3
-            }
-            p += 4
-        }
-        while p < k {
-            a00 = ad[aBase0 + p]; a10 = ad[aBase1 + p]; r0 = bRows[p]
-            for j in range(n) {
-                b0 = r0[j]
-                rowC0[j] += a00 * b0
-                rowC1[j] += a10 * b0
-            }
-            p += 1
-        }
-        cBase0 = i * n; cBase1 = cBase0 + n
-        for j in range(n) { out[cBase0 + j] = rowC0[j]; out[cBase1 + j] = rowC1[j] }
-        i += 2
-    }
-    while i < m {
-        for j in range(n) { rowC0[j] = 0.0 }
-        aBase = i * k
-        p = 0
-        while p + 3 < k {
-            a0 = ad[aBase + p]; a1 = ad[aBase + p + 1]; a2 = ad[aBase + p + 2]; a3 = ad[aBase + p + 3]
-            r0 = bRows[p]; r1 = bRows[p + 1]; r2 = bRows[p + 2]; r3 = bRows[p + 3]
-            for j in range(n) {
-                rowC0[j] += a0 * r0[j] + a1 * r1[j] + a2 * r2[j] + a3 * r3[j]
-            }
-            p += 4
-        }
-        while p < k {
-            a0 = ad[aBase + p]; r0 = bRows[p]
-            for j in range(n) { rowC0[j] += a0 * r0[j] }
-            p += 1
-        }
-        cBase = i * n
-        for j in range(n) { out[cBase + j] = rowC0[j] }
-        i += 1
-    }
+    _ = ndGemmStripPtr(aa.data.cPtr(), bb.data.cPtr(), out.cPtr(), 0, m, k, n)
     return NdArray([m, n], out)
 }
 
@@ -1721,12 +1768,12 @@ func linalgDet(a: NdArray) -> float {
 ##   b = ndVec([5.0, 4.0])
 ##   x = linalgSolve(a, b)
 func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
-    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 64 && blasIsAvailable() {
-        aa = a.asContiguous()
-        bb0 = b.asContiguous()
-        if bb0.size != a.shape[0] { throw Error("linalgSolve RHS dimension mismatch") }
-        bres = blasSolve(aa, bb0)
-        if bres.size == a.shape[0] { return bres }
+    if len(a.shape) == 2 && a.shape[0] == a.shape[1] && a.shape[0] >= 32 {
+        n = a.shape[0]
+        xOut = NdArray([n], listFill(n, 0.0))
+        ws = LinalgWorkspace(n)
+        linalgSolveInto(a, b, xOut, ws)
+        return xOut
     }
     res = luDecomp(a)
     n = a.shape[0]
@@ -1751,7 +1798,7 @@ func linalgSolve(a: NdArray, b: NdArray) -> NdArray {
     return NdArray([n], x)
 }
 
-## Compute the exact matrix inverse A^-1 by solving A * X = I via row-major simultaneous triangular solves.
+## Compute the exact matrix inverse A^-1 by solving A * X = I via SIMD row-major simultaneous triangular solves.
 ##
 ## @param a Nonsingular square 2D matrix [n, n].
 ## @return Inverse matrix of shape [n, n].
@@ -1762,50 +1809,94 @@ func linalgInv(a: NdArray) -> NdArray {
     }
     res = luDecomp(a)
     n = a.shape[0]
-    lu = res.lu.data
+    pLu = res.lu.data.cPtr()
     piv = res.piv
     x = listFill(n * n, 0.0)
-    for i in range(n) { x[i * n + piv[i]] = 1.0 }
-    # Forward substitution L * Y = P across all n RHS columns contiguously
+    px = x.cPtr()
+    for i in range(n) { px.writeF64((i * n + piv[i]) * 8, 1.0) }
+    # Forward substitution L * Y = P across all n RHS columns via 4-row SIMD FMA
     for k in range(n) {
         kBase = k * n
         i = k + 1
-        while i + 1 < n {
-            r0 = i * n; r1 = r0 + n
-            l0 = lu[r0 + k]; l1 = lu[r1 + k]
-            for j in range(n) {
-                xk = x[kBase + j]
-                x[r0 + j] = x[r0 + j] - l0 * xk
-                x[r1 + j] = x[r1 + j] - l1 * xk
+        while i + 3 < n {
+            r0 = i * n; r1 = r0 + n; r2 = r1 + n; r3 = r2 + n
+            vl0 = Simd.splat(-pLu.readF64((r0 + k) * 8))
+            vl1 = Simd.splat(-pLu.readF64((r1 + k) * 8))
+            vl2 = Simd.splat(-pLu.readF64((r2 + k) * 8))
+            vl3 = Simd.splat(-pLu.readF64((r3 + k) * 8))
+            j = 0
+            while j + 3 < n {
+                vx = Simd.loadPtr(px, kBase + j)
+                Simd.storePtr(px, r0 + j, vx.fma(vl0, Simd.loadPtr(px, r0 + j)))
+                Simd.storePtr(px, r1 + j, vx.fma(vl1, Simd.loadPtr(px, r1 + j)))
+                Simd.storePtr(px, r2 + j, vx.fma(vl2, Simd.loadPtr(px, r2 + j)))
+                Simd.storePtr(px, r3 + j, vx.fma(vl3, Simd.loadPtr(px, r3 + j)))
+                j += 4
             }
-            i += 2
+            while j < n {
+                xk = px.readF64((kBase + j) * 8)
+                px.writeF64((r0 + j) * 8, px.readF64((r0 + j) * 8) - pLu.readF64((r0 + k) * 8) * xk)
+                px.writeF64((r1 + j) * 8, px.readF64((r1 + j) * 8) - pLu.readF64((r1 + k) * 8) * xk)
+                px.writeF64((r2 + j) * 8, px.readF64((r2 + j) * 8) - pLu.readF64((r2 + k) * 8) * xk)
+                px.writeF64((r3 + j) * 8, px.readF64((r3 + j) * 8) - pLu.readF64((r3 + k) * 8) * xk)
+                j += 1
+            }
+            i += 4
         }
         while i < n {
-            r0 = i * n; l0 = lu[r0 + k]
-            for j in range(n) { x[r0 + j] = x[r0 + j] - l0 * x[kBase + j] }
+            r0 = i * n; l0 = pLu.readF64((r0 + k) * 8); vl0 = Simd.splat(-l0)
+            j = 0
+            while j + 3 < n {
+                Simd.storePtr(px, r0 + j, Simd.loadPtr(px, kBase + j).fma(vl0, Simd.loadPtr(px, r0 + j)))
+                j += 4
+            }
+            while j < n { px.writeF64((r0 + j) * 8, px.readF64((r0 + j) * 8) - l0 * px.readF64((kBase + j) * 8)); j += 1 }
             i += 1
         }
     }
-    # Backward substitution U * X = Y across all n RHS columns contiguously
+    # Backward substitution U * X = Y across all n RHS columns via 4-row SIMD FMA
     k = n - 1
     while k >= 0 {
         kBase = k * n
-        invD = 1.0 / lu[kBase + k]
-        for j in range(n) { x[kBase + j] = x[kBase + j] * invD }
+        invD = 1.0 / pLu.readF64((kBase + k) * 8)
+        vInv = Simd.splat(invD)
+        j = 0
+        while j + 3 < n { Simd.storePtr(px, kBase + j, Simd.loadPtr(px, kBase + j) * vInv); j += 4 }
+        while j < n { px.writeF64((kBase + j) * 8, px.readF64((kBase + j) * 8) * invD); j += 1 }
         i = 0
-        while i + 1 < k {
-            r0 = i * n; r1 = r0 + n
-            u0 = lu[r0 + k]; u1 = lu[r1 + k]
-            for j in range(n) {
-                xk = x[kBase + j]
-                x[r0 + j] = x[r0 + j] - u0 * xk
-                x[r1 + j] = x[r1 + j] - u1 * xk
+        while i + 3 < k {
+            r0 = i * n; r1 = r0 + n; r2 = r1 + n; r3 = r2 + n
+            vu0 = Simd.splat(-pLu.readF64((r0 + k) * 8))
+            vu1 = Simd.splat(-pLu.readF64((r1 + k) * 8))
+            vu2 = Simd.splat(-pLu.readF64((r2 + k) * 8))
+            vu3 = Simd.splat(-pLu.readF64((r3 + k) * 8))
+            j = 0
+            while j + 3 < n {
+                vx = Simd.loadPtr(px, kBase + j)
+                Simd.storePtr(px, r0 + j, vx.fma(vu0, Simd.loadPtr(px, r0 + j)))
+                Simd.storePtr(px, r1 + j, vx.fma(vu1, Simd.loadPtr(px, r1 + j)))
+                Simd.storePtr(px, r2 + j, vx.fma(vu2, Simd.loadPtr(px, r2 + j)))
+                Simd.storePtr(px, r3 + j, vx.fma(vu3, Simd.loadPtr(px, r3 + j)))
+                j += 4
             }
-            i += 2
+            while j < n {
+                xk = px.readF64((kBase + j) * 8)
+                px.writeF64((r0 + j) * 8, px.readF64((r0 + j) * 8) - pLu.readF64((r0 + k) * 8) * xk)
+                px.writeF64((r1 + j) * 8, px.readF64((r1 + j) * 8) - pLu.readF64((r1 + k) * 8) * xk)
+                px.writeF64((r2 + j) * 8, px.readF64((r2 + j) * 8) - pLu.readF64((r2 + k) * 8) * xk)
+                px.writeF64((r3 + j) * 8, px.readF64((r3 + j) * 8) - pLu.readF64((r3 + k) * 8) * xk)
+                j += 1
+            }
+            i += 4
         }
         while i < k {
-            r0 = i * n; u0 = lu[r0 + k]
-            for j in range(n) { x[r0 + j] = x[r0 + j] - u0 * x[kBase + j] }
+            r0 = i * n; u0 = pLu.readF64((r0 + k) * 8); vu0 = Simd.splat(-u0)
+            j = 0
+            while j + 3 < n {
+                Simd.storePtr(px, r0 + j, Simd.loadPtr(px, kBase + j).fma(vu0, Simd.loadPtr(px, r0 + j)))
+                j += 4
+            }
+            while j < n { px.writeF64((r0 + j) * 8, px.readF64((r0 + j) * 8) - u0 * px.readF64((kBase + j) * 8)); j += 1 }
             i += 1
         }
         k -= 1
@@ -1813,7 +1904,7 @@ func linalgInv(a: NdArray) -> NdArray {
     return NdArray([n, n], x)
 }
 
-## Compute the lower-triangular Cholesky factor L satisfying A = L * L^T via right-looking row-contiguous updates.
+## Compute the lower-triangular Cholesky factor L satisfying A = L * L^T via blocked 4x8 SIMD or LAPACK dpotrf_.
 ##
 ## @param a Square symmetric positive definite 2D matrix [n, n].
 ## @return Lower-triangular matrix L of shape [n, n].
@@ -1822,9 +1913,11 @@ func cholesky(a: NdArray) -> NdArray {
         throw Error("cholesky requires square SPD matrix")
     }
     n = a.shape[0]
-    if n >= 64 && blasIsAvailable() {
-        bres = blasCholesky(a.asContiguous())
-        if bres.size == n * n { return bres }
+    if n >= 32 {
+        out = NdArray([n, n], listFill(n * n, 0.0))
+        ws = LinalgWorkspace(n)
+        choleskyInto(a, out, ws)
+        return out
     }
     u = a.toContiguous().data
     for k in range(n) {
@@ -1836,17 +1929,6 @@ func cholesky(a: NdArray) -> NdArray {
         u[kBase + k] = sd
         for j in range(k + 1, n) { u[kBase + j] = u[kBase + j] * invSd }
         i = k + 1
-        while i + 1 < n {
-            r0 = i * n; r1 = r0 + n
-            c0 = u[kBase + i]; c1 = u[kBase + i + 1]
-            u[r0 + i] = u[r0 + i] - c0 * c0
-            for j in range(i + 1, n) {
-                ukj = u[kBase + j]
-                u[r0 + j] = u[r0 + j] - c0 * ukj
-                u[r1 + j] = u[r1 + j] - c1 * ukj
-            }
-            i += 2
-        }
         while i < n {
             r0 = i * n; c0 = u[kBase + i]
             for j in range(i, n) { u[r0 + j] = u[r0 + j] - c0 * u[kBase + j] }

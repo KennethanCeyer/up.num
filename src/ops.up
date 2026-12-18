@@ -15,43 +15,52 @@ func ndRowBroadcastPair(mat: NdArray, row: NdArray, op: int, flip: bool) -> NdAr
     m = mat.shape[0]
     n = mat.shape[1]
     out = listFill(m * n, 0.0)
-    md = mat.data
-    rd = row.data
+    pm = mat.data.cPtr()
+    pr = row.data.cPtr()
+    po = out.cPtr()
     if op == 0 {
         for i in range(m) {
-            base = i * n
-            for j in range(n) { out[base + j] = md[base + j] + rd[j] }
+            base = i * n; j = 0
+            while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pm, base + j) + Simd.loadPtr(pr, j)); j += 4 }
+            while j < n { po.writeF64((base + j) * 8, pm.readF64((base + j) * 8) + pr.readF64(j * 8)); j += 1 }
         }
     } else if op == 1 {
         if flip {
             for i in range(m) {
-                base = i * n
-                for j in range(n) { out[base + j] = rd[j] - md[base + j] }
+                base = i * n; j = 0
+                while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pr, j) - Simd.loadPtr(pm, base + j)); j += 4 }
+                while j < n { po.writeF64((base + j) * 8, pr.readF64(j * 8) - pm.readF64((base + j) * 8)); j += 1 }
             }
         } else {
             for i in range(m) {
-                base = i * n
-                for j in range(n) { out[base + j] = md[base + j] - rd[j] }
+                base = i * n; j = 0
+                while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pm, base + j) - Simd.loadPtr(pr, j)); j += 4 }
+                while j < n { po.writeF64((base + j) * 8, pm.readF64((base + j) * 8) - pr.readF64(j * 8)); j += 1 }
             }
         }
     } else if op == 2 {
         for i in range(m) {
-            base = i * n
-            for j in range(n) { out[base + j] = md[base + j] * rd[j] }
+            base = i * n; j = 0
+            while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pm, base + j) * Simd.loadPtr(pr, j)); j += 4 }
+            while j < n { po.writeF64((base + j) * 8, pm.readF64((base + j) * 8) * pr.readF64(j * 8)); j += 1 }
         }
     } else if op == 3 {
         if flip {
             for i in range(m) {
-                base = i * n
-                for j in range(n) { out[base + j] = rd[j] / md[base + j] }
+                base = i * n; j = 0
+                while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pr, j) / Simd.loadPtr(pm, base + j)); j += 4 }
+                while j < n { po.writeF64((base + j) * 8, pr.readF64(j * 8) / pm.readF64((base + j) * 8)); j += 1 }
             }
         } else {
             for i in range(m) {
-                base = i * n
-                for j in range(n) { out[base + j] = md[base + j] / rd[j] }
+                base = i * n; j = 0
+                while j + 3 < n { Simd.storePtr(po, base + j, Simd.loadPtr(pm, base + j) / Simd.loadPtr(pr, j)); j += 4 }
+                while j < n { po.writeF64((base + j) * 8, pm.readF64((base + j) * 8) / pr.readF64(j * 8)); j += 1 }
             }
         }
     } else {
+        md = mat.data
+        rd = row.data
         if flip {
             for i in range(m) {
                 base = i * n
@@ -77,21 +86,15 @@ func ndFastPair(a: NdArray, b: NdArray, op: int) -> NdArray {
     aContig = a.isContiguous()
     bContig = b.isContiguous()
     if ndShapesEqual(a.shape, b.shape) && aContig && bContig {
+        if op == 0 { return NdArray(a.shape, a.data + b.data) }
+        if op == 1 { return NdArray(a.shape, a.data - b.data) }
+        if op == 2 { return NdArray(a.shape, a.data * b.data) }
+        if op == 3 { return NdArray(a.shape, a.data / b.data) }
         n = a.size
         out = listFill(n, 0.0)
         ad = a.data
         bd = b.data
-        if op == 0 {
-            for i in range(n) { out[i] = ad[i] + bd[i] }
-        } else if op == 1 {
-            for i in range(n) { out[i] = ad[i] - bd[i] }
-        } else if op == 2 {
-            for i in range(n) { out[i] = ad[i] * bd[i] }
-        } else if op == 3 {
-            for i in range(n) { out[i] = ad[i] / bd[i] }
-        } else {
-            for i in range(n) { out[i] = pow(ad[i], bd[i]) }
-        }
+        for i in range(n) { out[i] = pow(ad[i], bd[i]) }
         return NdArray(a.shape, out)
     }
     if aContig && bContig && len(a.shape) == 2 {
@@ -147,40 +150,43 @@ func ndDiv(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 3) }
 ## @return Power NdArray.
 func ndPow(a: NdArray, b: NdArray) -> NdArray { return ndFastPair(a, b, 4) }
 
-## Add a scalar constant to every element of an NdArray.
+## Add a scalar constant to every element of an NdArray via <4 x double> SIMD.
 ##
 ## @param a Input NdArray.
 ## @param s Scalar addend.
 ## @return Shifted NdArray.
 func ndAddScalar(a: NdArray, s: float) -> NdArray {
-    c = a.toContiguous()
-    out = listFill(c.size, 0.0)
-    for i in range(c.size) { out[i] = c.data[i] + s }
+    c = a.asContiguous()
+    n = c.size
+    out = listFill(n, 0.0)
+    ps = c.data.cPtr(); po = out.cPtr(); vs = Simd.splat(s); i = 0
+    while i + 7 < n {
+        Simd.storePtr(po, i, Simd.loadPtr(ps, i) + vs)
+        Simd.storePtr(po, i + 4, Simd.loadPtr(ps, i + 4) + vs)
+        i += 8
+    }
+    while i + 3 < n { Simd.storePtr(po, i, Simd.loadPtr(ps, i) + vs); i += 4 }
+    while i < n { po.writeF64(i * 8, ps.readF64(i * 8) + s); i += 1 }
     return NdArray(c.shape, out)
 }
 
-## Subtract a scalar constant from every element of an NdArray.
+## Subtract a scalar constant from every element of an NdArray via <4 x double> SIMD.
 ##
 ## @param a Input NdArray.
 ## @param s Scalar subtrahend.
 ## @return Shifted NdArray.
 func ndSubScalar(a: NdArray, s: float) -> NdArray {
-    c = a.toContiguous()
-    out = listFill(c.size, 0.0)
-    for i in range(c.size) { out[i] = c.data[i] - s }
-    return NdArray(c.shape, out)
+    return ndAddScalar(a, -s)
 }
 
-## Multiply every element of an NdArray by a scalar factor.
+## Multiply every element of an NdArray by a scalar factor via accel_simd <4 x double> scaling.
 ##
 ## @param a Input NdArray.
 ## @param s Scalar multiplier.
 ## @return Scaled NdArray.
 func ndMulScalar(a: NdArray, s: float) -> NdArray {
-    c = a.toContiguous()
-    out = listFill(c.size, 0.0)
-    for i in range(c.size) { out[i] = c.data[i] * s }
-    return NdArray(c.shape, out)
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data * s)
 }
 
 ## Divide every element of an NdArray by a scalar divisor.
@@ -198,65 +204,56 @@ func ndDivScalar(a: NdArray, s: float) -> NdArray {
 ## @param p Scalar exponent.
 ## @return Elementwise power NdArray.
 func ndPowScalar(a: NdArray, p: float) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) { out[i] = pow(c.data[i], p) }
     return NdArray(c.shape, out)
 }
 
-## Compute fused elementwise multiply-add a * b + c with 3 way broadcasting.
+## Compute fused elementwise multiply-add a * b + c with 3 way broadcasting via accel_simd FMA.
 ##
 ## @param a First multiplicand.
 ## @param b Second multiplicand.
 ## @param c Addend array.
 ## @return Broadcasted NdArray containing a * b + c.
 func ndFma(a: NdArray, b: NdArray, c: NdArray) -> NdArray {
+    if a.isContiguous() && b.isContiguous() && c.isContiguous() && ndShapesEqual(a.shape, b.shape) && ndShapesEqual(a.shape, c.shape) {
+        return NdArray(a.shape, a.data.fma(b.data, c.data))
+    }
     sh = ndBroadcastShape(ndBroadcastShape(a.shape, b.shape), c.shape)
     aa = ndBroadcastTo(a, sh)
     bb = ndBroadcastTo(b, sh)
     cc = ndBroadcastTo(c, sh)
-    out = listFill(aa.size, 0.0)
-    for i in range(aa.size) { out[i] = aa.data[i] * bb.data[i] + cc.data[i] }
-    return NdArray(sh, out)
+    return NdArray(sh, aa.data.fma(bb.data, cc.data))
 }
 
-## Negate every element of an NdArray (-a).
+## Negate every element of an NdArray (-a) via accel_simd.
 ##
 ## @param a Input NdArray.
 ## @return Negated NdArray.
 func ndNeg(a: NdArray) -> NdArray {
-    c = a.toContiguous()
-    out = listFill(c.size, 0.0)
-    for i in range(c.size) { out[i] = -c.data[i] }
-    return NdArray(c.shape, out)
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data * -1.0)
 }
 
-## Compute the elementwise absolute value |a|.
+## Compute the elementwise absolute value |a| via accel_simd.
 ##
 ## @param a Input NdArray.
 ## @return Non-negative NdArray.
 func ndAbs(a: NdArray) -> NdArray {
-    c = a.toContiguous()
-    out = listFill(c.size, 0.0)
-    for i in range(c.size) { out[i] = abs(c.data[i]) }
-    return NdArray(c.shape, out)
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data.abs())
 }
 
-## Clamp every element of an NdArray into the closed interval [lo, hi].
+## Clamp every element of an NdArray into the closed interval [lo, hi] via accel_simd.
 ##
 ## @param a Input NdArray.
 ## @param lo Minimum allowed value.
 ## @param hi Maximum allowed value.
 ## @return Clamped NdArray.
 func ndClip(a: NdArray, lo: float, hi: float) -> NdArray {
-    c = a.toContiguous()
-    out = listFill(c.size, 0.0)
-    for i in range(c.size) {
-        v = c.data[i]
-        if v < lo { v = lo } else if v > hi { v = hi }
-        out[i] = v
-    }
-    return NdArray(c.shape, out)
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data.clamp(lo, hi))
 }
 
 ## Compute elementwise natural exponential e^x.
@@ -264,7 +261,7 @@ func ndClip(a: NdArray, lo: float, hi: float) -> NdArray {
 ## @param a Input NdArray.
 ## @return Exponential NdArray.
 func ndExp(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) { out[i] = math.exp(c.data[i]) }
     return NdArray(c.shape, out)
@@ -275,7 +272,7 @@ func ndExp(a: NdArray) -> NdArray {
 ## @param a Input NdArray of positive values.
 ## @return Logarithm NdArray.
 func ndLog(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) { out[i] = math.log(c.data[i]) }
     return NdArray(c.shape, out)
@@ -286,7 +283,7 @@ func ndLog(a: NdArray) -> NdArray {
 ## @param a Input NdArray of positive values.
 ## @return Base-2 logarithm NdArray.
 func ndLog2(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     invLn2 = 1.4426950408889634
     for i in range(c.size) { out[i] = math.log(c.data[i]) * invLn2 }
@@ -298,22 +295,20 @@ func ndLog2(a: NdArray) -> NdArray {
 ## @param a Input NdArray of positive values.
 ## @return Base-10 logarithm NdArray.
 func ndLog10(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     invLn10 = 0.4342944819032518
     for i in range(c.size) { out[i] = math.log(c.data[i]) * invLn10 }
     return NdArray(c.shape, out)
 }
 
-## Compute elementwise square root sqrt(x).
+## Compute elementwise square root sqrt(x) via accel_simd.
 ##
 ## @param a Input NdArray of non-negative values.
 ## @return Square root NdArray.
 func ndSqrt(a: NdArray) -> NdArray {
-    c = a.toContiguous()
-    out = listFill(c.size, 0.0)
-    for i in range(c.size) { out[i] = sqrt(c.data[i]) }
-    return NdArray(c.shape, out)
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data.sqrt())
 }
 
 ## Compute elementwise sine sin(x) for angles in radians.
@@ -321,7 +316,7 @@ func ndSqrt(a: NdArray) -> NdArray {
 ## @param a Input NdArray of radian angles.
 ## @return Sine NdArray.
 func ndSin(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) { out[i] = math.sin(c.data[i]) }
     return NdArray(c.shape, out)
@@ -332,7 +327,7 @@ func ndSin(a: NdArray) -> NdArray {
 ## @param a Input NdArray of radian angles.
 ## @return Cosine NdArray.
 func ndCos(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) { out[i] = math.cos(c.data[i]) }
     return NdArray(c.shape, out)
@@ -343,7 +338,7 @@ func ndCos(a: NdArray) -> NdArray {
 ## @param a Input NdArray of radian angles.
 ## @return Tangent NdArray.
 func ndTan(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) { out[i] = math.tan(c.data[i]) }
     return NdArray(c.shape, out)
@@ -354,7 +349,7 @@ func ndTan(a: NdArray) -> NdArray {
 ## @param a Input NdArray.
 ## @return Hyperbolic tangent NdArray in [-1.0, 1.0].
 func ndTanh(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) {
         x = c.data[i]
@@ -373,7 +368,7 @@ func ndTanh(a: NdArray) -> NdArray {
 ## @param a Input NdArray.
 ## @return Hyperbolic sine NdArray.
 func ndSinh(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) {
         x = c.data[i]
@@ -387,7 +382,7 @@ func ndSinh(a: NdArray) -> NdArray {
 ## @param a Input NdArray.
 ## @return Hyperbolic cosine NdArray.
 func ndCosh(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) {
         x = c.data[i]
@@ -415,7 +410,7 @@ func ndErfScalar(x: float) -> float {
 ## @param a Input NdArray.
 ## @return Error function NdArray in [-1.0, 1.0].
 func ndErf(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) { out[i] = ndErfScalar(c.data[i]) }
     return NdArray(c.shape, out)
@@ -426,7 +421,7 @@ func ndErf(a: NdArray) -> NdArray {
 ## @param a Input NdArray.
 ## @return Probability NdArray in (0.0, 1.0).
 func ndSigmoid(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) {
         x = c.data[i]
@@ -440,18 +435,13 @@ func ndSigmoid(a: NdArray) -> NdArray {
     return NdArray(c.shape, out)
 }
 
-## Compute elementwise rectified linear activation max(0.0, x).
+## Compute elementwise rectified linear activation max(0.0, x) via accel_simd.
 ##
 ## @param a Input NdArray.
 ## @return Non-negative NdArray.
 func ndRelu(a: NdArray) -> NdArray {
-    c = a.toContiguous()
-    out = listFill(c.size, 0.0)
-    for i in range(c.size) {
-        v = c.data[i]
-        if v > 0.0 { out[i] = v }
-    }
-    return NdArray(c.shape, out)
+    c = a.asContiguous()
+    return NdArray(c.shape, c.data.relu())
 }
 
 ## Compute numerically stable elementwise softplus ln(1 + exp(x)).
@@ -459,7 +449,7 @@ func ndRelu(a: NdArray) -> NdArray {
 ## @param a Input NdArray.
 ## @return Softplus NdArray.
 func ndSoftplus(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) {
         x = c.data[i]
@@ -474,7 +464,7 @@ func ndSoftplus(a: NdArray) -> NdArray {
 ## @param a Input NdArray.
 ## @return Floored NdArray.
 func ndFloor(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) { out[i] = floor(c.data[i]) }
     return NdArray(c.shape, out)
@@ -485,7 +475,7 @@ func ndFloor(a: NdArray) -> NdArray {
 ## @param a Input NdArray.
 ## @return Ceiled NdArray.
 func ndCeil(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) { out[i] = ceil(c.data[i]) }
     return NdArray(c.shape, out)
@@ -496,7 +486,7 @@ func ndCeil(a: NdArray) -> NdArray {
 ## @param a Input NdArray.
 ## @return Rounded NdArray.
 func ndRound(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) { out[i] = round(c.data[i]) }
     return NdArray(c.shape, out)
@@ -507,7 +497,7 @@ func ndRound(a: NdArray) -> NdArray {
 ## @param a Input NdArray.
 ## @return Sign NdArray.
 func ndSign(a: NdArray) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     out = listFill(c.size, 0.0)
     for i in range(c.size) {
         v = c.data[i]
@@ -522,8 +512,8 @@ func ndSign(a: NdArray) -> NdArray {
 ## @param a Input NdArray of logits.
 ## @return Probability NdArray whose slices along the last axis sum to 1.0.
 func ndSoftmax(a: NdArray) -> NdArray {
-    c = a.toContiguous()
-    if c.size == 0 { return c }
+    c = a.asContiguous()
+    if c.size == 0 { return c.clone() }
     # Apply along last axis
     lastDim = c.shape[len(c.shape) - 1]
     outer = c.size / lastDim
@@ -660,7 +650,7 @@ func ndSum(a: NdArray) -> float {
 ## @param a Input NdArray.
 ## @return Scalar product.
 func ndProd(a: NdArray) -> float {
-    c = a.toContiguous()
+    c = a.asContiguous()
     p = 1.0
     for i in range(c.size) { p *= c.data[i] }
     return p
@@ -675,7 +665,7 @@ func ndMean(a: NdArray) -> float {
     return ndSum(a) / float(a.size)
 }
 
-## Compute the variance of all elements with delta degrees of freedom ddof.
+## Compute the variance of all elements with delta degrees of freedom ddof via <4 x double> SIMD.
 ##
 ## @param a Input NdArray.
 ## @param ddof Divisor offset (0 for population variance, 1 for unbiased sample variance).
@@ -683,12 +673,22 @@ func ndMean(a: NdArray) -> float {
 func ndVar(a: NdArray, ddof: int) -> float {
     n = a.size
     if n <= ddof { return 0.0 }
-    c = a.toContiguous()
+    c = a.asContiguous()
     mu = ndMean(c)
-    acc = 0.0
-    for i in range(n) {
-        d = c.data[i] - mu
+    ps = c.data.cPtr()
+    vMu = Simd.splat(mu)
+    va0 = Simd.splat(0.0); va1 = Simd.splat(0.0)
+    i = 0
+    while i + 7 < n {
+        d0 = Simd.loadPtr(ps, i) - vMu; va0 = d0.fma(d0, va0)
+        d1 = Simd.loadPtr(ps, i + 4) - vMu; va1 = d1.fma(d1, va1)
+        i += 8
+    }
+    acc = (va0 + va1).sum()
+    while i < n {
+        d = ps.readF64(i * 8) - mu
         acc += d * d
+        i += 1
     }
     return acc / float(n - ddof)
 }
@@ -708,7 +708,7 @@ func ndStd(a: NdArray, ddof: int) -> float {
 ## @return Minimum scalar value.
 func ndMin(a: NdArray) -> float {
     if a.size == 0 { throw Error("ndMin on empty array") }
-    c = a.toContiguous()
+    c = a.asContiguous()
     m = c.data[0]
     for i in range(1, c.size) {
         if c.data[i] < m { m = c.data[i] }
@@ -722,7 +722,7 @@ func ndMin(a: NdArray) -> float {
 ## @return Maximum scalar value.
 func ndMax(a: NdArray) -> float {
     if a.size == 0 { throw Error("ndMax on empty array") }
-    c = a.toContiguous()
+    c = a.asContiguous()
     m = c.data[0]
     for i in range(1, c.size) {
         if c.data[i] > m { m = c.data[i] }
@@ -736,7 +736,7 @@ func ndMax(a: NdArray) -> float {
 ## @return Zero-based flat index of the minimum value.
 func ndArgmin(a: NdArray) -> int {
     if a.size == 0 { throw Error("ndArgmin on empty array") }
-    c = a.toContiguous()
+    c = a.asContiguous()
     best = 0
     mv = c.data[0]
     for i in range(1, c.size) {
@@ -751,7 +751,7 @@ func ndArgmin(a: NdArray) -> int {
 ## @return Zero-based flat index of the maximum value.
 func ndArgmax(a: NdArray) -> int {
     if a.size == 0 { throw Error("ndArgmax on empty array") }
-    c = a.toContiguous()
+    c = a.asContiguous()
     best = 0
     mv = c.data[0]
     for i in range(1, c.size) {
@@ -766,7 +766,7 @@ func ndArgmax(a: NdArray) -> int {
 ## @param axis Reduction axis (supports negative indexing).
 ## @return Reduced NdArray.
 func ndSumAxis(a: NdArray, axis: int) -> NdArray {
-    c = a.toContiguous()
+    c = a.asContiguous()
     nd = len(c.shape)
     ax = axis
     if ax < 0 { ax += nd }
@@ -782,12 +782,20 @@ func ndSumAxis(a: NdArray, axis: int) -> NdArray {
     inner = 1
     for d in range(ax + 1, nd) { inner *= c.shape[d] }
     out = listFill(outer * inner, 0.0)
+    ps = c.data.cPtr()
+    po = out.cPtr()
     for o in range(outer) {
+        dstBase = o * inner
         for k in range(axLen) {
             srcBase = (o * axLen + k) * inner
-            dstBase = o * inner
-            for j in range(inner) {
-                out[dstBase + j] += c.data[srcBase + j]
+            j = 0
+            while j + 3 < inner {
+                Simd.storePtr(po, dstBase + j, Simd.loadPtr(po, dstBase + j) + Simd.loadPtr(ps, srcBase + j))
+                j += 4
+            }
+            while j < inner {
+                po.writeF64((dstBase + j) * 8, po.readF64((dstBase + j) * 8) + ps.readF64((srcBase + j) * 8))
+                j += 1
             }
         }
     }
@@ -837,15 +845,14 @@ func ndCumprod(a: NdArray) -> NdArray {
     return NdArray([c.size], out)
 }
 
-## Compute the Euclidean (L2 / Frobenius) norm sqrt(sum(x_i^2)).
+## Compute the Euclidean (L2 / Frobenius) norm sqrt(sum(x_i^2)) via accel_simd.
 ##
 ## @param a Input NdArray.
 ## @return Scalar L2 norm.
 func ndNorm(a: NdArray) -> float {
-    c = a.toContiguous()
-    s = 0.0
-    for i in range(c.size) { s += c.data[i] * c.data[i] }
-    return sqrt(s)
+    c = a.asContiguous()
+    if c.size == 0 { return 0.0 }
+    return c.data.norm()
 }
 
 ## Sort a float64 subrange [lo0, hi0] in place via iterative median-of-3 quicksort with insertion-sort tail.

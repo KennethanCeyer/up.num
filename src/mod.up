@@ -12,6 +12,7 @@ import sparse
 import io
 import lazy
 import stream
+import device
 
 ## Return the current semantic version string of the up.num package.
 ##

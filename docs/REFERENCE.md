@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 762 exported symbols across 13 modules.
+Complete API reference for `up.num` covering 816 exported symbols across 14 modules.
 
 ## Modules
 
@@ -19,6 +19,7 @@ Complete API reference for `up.num` covering 762 exported symbols across 13 modu
 | [NumPy and CSV I/O](#io) | `src/io.up` | 23 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
 | [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 59 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
 | [Reactive Numeric Streams](#stream) | `src/stream.up` | 37 | Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts. |
+| [Hardware Device Acceleration and @device Annotations](#device) | `src/device.up` | 54 | Zero-error @device("...") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution. |
 
 <a id="mod"></a>
 ## Package Entry Point
@@ -1480,7 +1481,7 @@ Returns: Power NdArray.
 func ndAddScalar(a: NdArray, s: float) -> NdArray
 ```
 
-Add a scalar constant to every element of an NdArray.
+Add a scalar constant to every element of an NdArray via <4 x double> SIMD.
 
 Parameters:
 - `a`: Input NdArray.
@@ -1494,7 +1495,7 @@ Returns: Shifted NdArray.
 func ndSubScalar(a: NdArray, s: float) -> NdArray
 ```
 
-Subtract a scalar constant from every element of an NdArray.
+Subtract a scalar constant from every element of an NdArray via <4 x double> SIMD.
 
 Parameters:
 - `a`: Input NdArray.
@@ -1508,7 +1509,7 @@ Returns: Shifted NdArray.
 func ndMulScalar(a: NdArray, s: float) -> NdArray
 ```
 
-Multiply every element of an NdArray by a scalar factor.
+Multiply every element of an NdArray by a scalar factor via accel_simd <4 x double> scaling.
 
 Parameters:
 - `a`: Input NdArray.
@@ -1550,7 +1551,7 @@ Returns: Elementwise power NdArray.
 func ndFma(a: NdArray, b: NdArray, c: NdArray) -> NdArray
 ```
 
-Compute fused elementwise multiply-add a * b + c with 3 way broadcasting.
+Compute fused elementwise multiply-add a * b + c with 3 way broadcasting via accel_simd FMA.
 
 Parameters:
 - `a`: First multiplicand.
@@ -1565,7 +1566,7 @@ Returns: Broadcasted NdArray containing a * b + c.
 func ndNeg(a: NdArray) -> NdArray
 ```
 
-Negate every element of an NdArray (-a).
+Negate every element of an NdArray (-a) via accel_simd.
 
 Parameters:
 - `a`: Input NdArray.
@@ -1578,7 +1579,7 @@ Returns: Negated NdArray.
 func ndAbs(a: NdArray) -> NdArray
 ```
 
-Compute the elementwise absolute value |a|.
+Compute the elementwise absolute value |a| via accel_simd.
 
 Parameters:
 - `a`: Input NdArray.
@@ -1591,7 +1592,7 @@ Returns: Non-negative NdArray.
 func ndClip(a: NdArray, lo: float, hi: float) -> NdArray
 ```
 
-Clamp every element of an NdArray into the closed interval [lo, hi].
+Clamp every element of an NdArray into the closed interval [lo, hi] via accel_simd.
 
 Parameters:
 - `a`: Input NdArray.
@@ -1658,7 +1659,7 @@ Returns: Base-10 logarithm NdArray.
 func ndSqrt(a: NdArray) -> NdArray
 ```
 
-Compute elementwise square root sqrt(x).
+Compute elementwise square root sqrt(x) via accel_simd.
 
 Parameters:
 - `a`: Input NdArray of non-negative values.
@@ -1788,7 +1789,7 @@ Returns: Probability NdArray in (0.0, 1.0).
 func ndRelu(a: NdArray) -> NdArray
 ```
 
-Compute elementwise rectified linear activation max(0.0, x).
+Compute elementwise rectified linear activation max(0.0, x) via accel_simd.
 
 Parameters:
 - `a`: Input NdArray.
@@ -2045,7 +2046,7 @@ Returns: Scalar mean.
 func ndVar(a: NdArray, ddof: int) -> float
 ```
 
-Compute the variance of all elements with delta degrees of freedom ddof.
+Compute the variance of all elements with delta degrees of freedom ddof via <4 x double> SIMD.
 
 Parameters:
 - `a`: Input NdArray.
@@ -2179,7 +2180,7 @@ Returns: 1D NdArray of cumulative products.
 func ndNorm(a: NdArray) -> float
 ```
 
-Compute the Euclidean (L2 / Frobenius) norm sqrt(sum(x_i^2)).
+Compute the Euclidean (L2 / Frobenius) norm sqrt(sum(x_i^2)) via accel_simd.
 
 Parameters:
 - `a`: Input NdArray.
@@ -4556,12 +4557,12 @@ Returns: Result vector NdArray of shape [m].
 func ndGemmStripPtr(pa: Ptr, pb: Ptr, pc: Ptr, r0: int, r1: int, k: int, n: int) -> int
 ```
 
-Compute a row strip [r0, r1) of C = A * B directly on shared raw CMem pointers for parallel GEMM.
+Compute a row strip [r0, r1) of C = A * B directly on shared raw CMem pointers via L1-blocked 4x8 <4 x double> SIMD FMA microkernels.
 
 Parameters:
 - `pa`: Raw pointer to contiguous float64 matrix A [m, k].
 - `pb`: Raw pointer to contiguous float64 matrix B [k, n].
-- `pc`: Raw pointer to zero-initialized output matrix C [m, n].
+- `pc`: Raw pointer to output matrix C [m, n] (rows [r0, r1) overwritten).
 - `r0`: Inclusive start row index.
 - `r1`: Exclusive end row index.
 - `k`: Shared inner dimension.
@@ -4575,7 +4576,7 @@ Returns: Number of rows processed (r1 - r0).
 func ndMatmul(a: NdArray, b: NdArray) -> NdArray
 ```
 
-Multiply 1D/2D arrays via zero-copy CBLAS dgemm or pure-up row-panel 4-way p-unrolled FMA GEMM. Packs B rows into non-aliasing contiguous panels and accumulates 2 rows of C in local contiguous buffers so LLVM 18 auto-vectorizes the inner j-loop into AVX2/NEON FMA with zero bounds checks.
+Multiply 1D/2D arrays via zero-copy CBLAS dgemm or pure-up L1-blocked 4x8 <4 x double> SIMD FMA GEMM.
 
 Parameters:
 - `a`: Left operand (1D vector or 2D matrix [m, k]).
@@ -4708,7 +4709,7 @@ x = linalgSolve(a, b)
 func linalgInv(a: NdArray) -> NdArray
 ```
 
-Compute the exact matrix inverse A^-1 by solving A * X = I via row-major simultaneous triangular solves.
+Compute the exact matrix inverse A^-1 by solving A * X = I via SIMD row-major simultaneous triangular solves.
 
 Parameters:
 - `a`: Nonsingular square 2D matrix [n, n].
@@ -4721,7 +4722,7 @@ Returns: Inverse matrix of shape [n, n].
 func cholesky(a: NdArray) -> NdArray
 ```
 
-Compute the lower-triangular Cholesky factor L satisfying A = L * L^T via right-looking row-contiguous updates.
+Compute the lower-triangular Cholesky factor L satisfying A = L * L^T via blocked 4x8 SIMD or LAPACK dpotrf_.
 
 Parameters:
 - `a`: Square symmetric positive definite 2D matrix [n, n].
@@ -10175,3 +10176,654 @@ Parameters:
 - `initArr`: Starting NdArray snapshot.
 
 Returns: Initialized WatchArray.
+
+<a id="device"></a>
+## Hardware Device Acceleration and @device Annotations
+
+Zero-error @device("...") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution.
+
+### `extMtlCreateSystemDefaultDevice`
+
+```up
+func extMtlCreateSystemDefaultDevice() -> Ptr
+```
+
+External macOS Metal default GPU device constructor (MTLCreateSystemDefaultDevice).
+
+### `extMpsSupportsDevice`
+
+```up
+func extMpsSupportsDevice(dev: Ptr) -> int8
+```
+
+External macOS Metal Performance Shaders capability check (MPSSupportsMTLDevice).
+
+### `extCfRelease`
+
+```up
+func extCfRelease(obj: Ptr) -> nil
+```
+
+External macOS CoreFoundation object release (CFRelease) to guarantee zero leaks after Metal probing.
+
+### `extCudaGetDeviceCount`
+
+```up
+func extCudaGetDeviceCount(countPtr: Ptr) -> int32
+```
+
+External NVIDIA CUDA runtime device count query (cudaGetDeviceCount).
+
+### `extAccelSgemm`
+
+```up
+func extAccelSgemm(order: int32, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: float32, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: float32, cBuf: Ptr, ldc: int32) -> nil
+```
+
+External Apple Accelerate single-precision GEMM (cblas_sgemm) for AMX FP32 acceleration.
+
+### `extVdspSumD`
+
+```up
+func extVdspSumD(a: Ptr, stride: int64, out: Ptr, n: int64) -> nil
+```
+
+External Apple Accelerate double-precision vector sum (vDSP_sveD).
+
+### `extVdspDotD`
+
+```up
+func extVdspDotD(a: Ptr, sa: int64, b: Ptr, sb: int64, out: Ptr, n: int64) -> nil
+```
+
+External Apple Accelerate double-precision dot product (vDSP_dotprD).
+
+### `DeviceSpec`
+
+```up
+class DeviceSpec
+```
+
+Parsed metadata from a @device("...") compile-time annotation discovered via reflect.
+
+Fields:
+- `target: str`
+- `kind: str`
+- `device: str`
+- `fallback: str`
+- `precision: str`
+
+### `DeviceSpec.init`
+
+```up
+func DeviceSpec.init(target: str, kind: str, device: str, fallback: str = "", precision: str = "fp64") -> DeviceSpec
+```
+
+Construct a DeviceSpec describing an annotated function, method, or class.
+
+Parameters:
+- `target`: Annotated symbol name (e.g. "myKernel" or "Runner.step").
+- `kind`: Declaration kind ("func", "method", or "class").
+- `device`: Requested hardware device string (e.g. "mps", "gpu", "cuda", "tpu", "npu", "simd", "cpu", "auto").
+- `fallback`: Optional fallback device override.
+- `precision`: Numeric precision hint ("fp64" or "fp32").
+
+### `DeviceInfo`
+
+```up
+class DeviceInfo
+```
+
+Snapshot of detected hardware acceleration backends and resolved execution target.
+
+Fields:
+- `requested: str`
+- `resolved: str`
+- `blasBackend: str`
+- `simdLanes: int`
+- `hasMps: bool`
+- `hasAccelerate: bool`
+- `hasCuda: bool`
+- `hasRocm: bool`
+- `hasTpu: bool`
+- `hasNpu: bool`
+
+### `DeviceInfo.init`
+
+```up
+func DeviceInfo.init(requested: str, resolved: str, blasName: str, simdLanes: int, hasMps: bool, hasAccelerate: bool, hasCuda: bool, hasRocm: bool, hasTpu: bool, hasNpu: bool) -> DeviceInfo
+```
+
+Construct a DeviceInfo capability report.
+
+Parameters:
+- `requested`: Normalized requested device name.
+- `resolved`: Concrete available backend selected for execution.
+- `blasName`: Active BLAS backend string ("cblas", "cblas64", or "pure-up").
+- `simdLanes`: Number of FP64 SIMD lanes per vector register.
+- `hasMps`: True when Apple Metal Performance Shaders GPU support is detected.
+- `hasAccelerate`: True when Apple Accelerate AMX/vDSP is detected.
+- `hasCuda`: True when an NVIDIA CUDA GPU runtime is detected.
+- `hasRocm`: True when an AMD ROCm/rocBLAS runtime is detected.
+- `hasTpu`: True when a Cloud TPU/PJRT runtime is detected.
+- `hasNpu`: True when an NPU runtime (CoreML ANE, OpenVINO, QNN, DirectML, ONNX Runtime) is detected.
+
+### `DeviceInfo.toStr`
+
+```up
+func DeviceInfo.toStr() -> str
+```
+
+Format a concise single-line summary of the active device resolution.
+
+Returns: Human-readable summary string.
+
+### `DeviceContext`
+
+```up
+class DeviceContext
+```
+
+Mutable execution payload passed to @device("...") annotated functions via deviceRun.
+
+Fields:
+- `a: NdArray`
+- `b: NdArray`
+- `out: NdArray`
+- `scalar: float`
+- `requested: str`
+- `resolved: str`
+- `precision: str`
+- `tag: str`
+
+### `DeviceContext.init`
+
+```up
+func DeviceContext.init(a: NdArray = ndZeros([0]), b: NdArray = ndZeros([0])) -> DeviceContext
+```
+
+Create a DeviceContext carrying optional input operands a and b.
+
+Parameters:
+- `a`: Primary input NdArray (defaults to empty [0] array).
+- `b`: Secondary input NdArray (defaults to empty [0] array).
+
+### `DeviceContext.matmul`
+
+```up
+func DeviceContext.matmul() -> NdArray
+```
+
+Multiply ctx.a * ctx.b on the context's active device and store into ctx.out.
+
+Returns: Product NdArray.
+
+### `DeviceContext.add`
+
+```up
+func DeviceContext.add() -> NdArray
+```
+
+Add ctx.a + ctx.b and store into ctx.out.
+
+Returns: Sum NdArray.
+
+### `DeviceContext.dot`
+
+```up
+func DeviceContext.dot() -> float
+```
+
+Compute dot product of ctx.a and ctx.b using the context's resolved backend and store in ctx.scalar.
+
+Returns: Scalar dot product.
+
+### `DeviceContext.sum`
+
+```up
+func DeviceContext.sum() -> float
+```
+
+Sum all elements of ctx.a using the context's resolved backend and store in ctx.scalar.
+
+Returns: Scalar sum.
+
+### `deviceNormalize`
+
+```up
+func deviceNormalize(name: str) -> str
+```
+
+Normalize a user-provided device name or alias into a canonical lowercase identifier. Recognizes auto, cpu, simd, blas, accelerate/amx, mps/metal, cuda, rocm/hip, gpu, tpu, and npu/ane. Unknown strings normalize safely to "auto" so execution never fails.
+
+Parameters:
+- `name`: Device identifier string (case-insensitive, supports "cuda:0" / "mps:0" suffixes).
+
+Returns: Canonical device identifier string.
+
+### `deviceToCode`
+
+```up
+func deviceToCode(canonical: str) -> int
+```
+
+Map a canonical device string to an internal integer slot code.
+
+Parameters:
+- `canonical`: Normalized device string.
+
+Returns: Integer code in 0..10.
+
+### `deviceFromCode`
+
+```up
+func deviceFromCode(code: int) -> str
+```
+
+Map an internal integer slot code back to a canonical device string.
+
+Parameters:
+- `code`: Integer code in 0..10.
+
+Returns: Canonical device string.
+
+### `deviceHasAccelerate`
+
+```up
+func deviceHasAccelerate() -> bool
+```
+
+Probe and cache availability of Apple Accelerate (AMX cblas_sgemm and vDSP) at runtime.
+
+Returns: True when Apple Accelerate framework is available on this host.
+
+### `deviceHasMps`
+
+```up
+func deviceHasMps() -> bool
+```
+
+Probe and cache availability of Apple Metal Performance Shaders (MPS) GPU hardware at runtime.
+
+Returns: True when a Metal GPU supporting MPS is active on this host.
+
+### `deviceHasCuda`
+
+```up
+func deviceHasCuda() -> bool
+```
+
+Probe and cache availability of an NVIDIA CUDA GPU runtime at runtime.
+
+Returns: True when libcudart reports at least one active CUDA device.
+
+### `deviceHasRocm`
+
+```up
+func deviceHasRocm() -> bool
+```
+
+Probe and cache availability of an AMD ROCm/rocBLAS runtime.
+
+Returns: True when librocblas or libhipblas is present on this host.
+
+### `deviceHasTpu`
+
+```up
+func deviceHasTpu() -> bool
+```
+
+Probe and cache availability of a Cloud TPU / PJRT runtime.
+
+Returns: True when libtpu or PJRT TPU environment is detected.
+
+### `deviceHasNpu`
+
+```up
+func deviceHasNpu() -> bool
+```
+
+Probe and cache availability of an NPU runtime (Apple CoreML ANE, OpenVINO, Qualcomm QNN, DirectML, or ONNX Runtime).
+
+Returns: True when a supported NPU runtime library is present on this host.
+
+### `deviceReset`
+
+```up
+func deviceReset() -> nil
+```
+
+Reset cached hardware device probe results and active device selection.
+
+### `deviceAvailable`
+
+```up
+func deviceAvailable(name: str) -> bool
+```
+
+Return true if the requested hardware device backend is natively available on this host.
+
+Parameters:
+- `name`: Device name or alias ("cpu", "simd", "blas", "accelerate", "mps", "cuda", "rocm", "gpu", "tpu", "npu", "auto").
+
+Returns: True when the named backend is available without fallback.
+
+### `deviceResolve`
+
+```up
+func deviceResolve(name: str, fallback: str = "") -> str
+```
+
+Resolve a requested device name (and optional fallback) to the fastest concrete backend available on this machine. Never throws on missing hardware: e.g. requesting "mps", "cuda", "tpu", or "npu" on a CPU-only machine gracefully resolves to "accelerate", "blas", or "simd".
+
+Parameters:
+- `name`: Requested device name or alias.
+- `fallback`: Optional preferred fallback device if name is unavailable.
+
+Returns: Concrete available backend identifier ("mps", "cuda", "rocm", "accelerate", "blas", "simd", or "cpu").
+
+### `deviceList`
+
+```up
+func deviceList() -> List<str>
+```
+
+Return the list of hardware acceleration backends natively available on this host.
+
+Returns: List of available device identifiers in priority order.
+
+### `deviceSet`
+
+```up
+func deviceSet(name: str) -> str
+```
+
+Set the active process-wide target device and return the resolved backend identifier.
+
+Parameters:
+- `name`: Requested device name (e.g. "mps", "gpu", "simd", "cpu", "auto").
+
+Returns: Concrete resolved backend identifier.
+
+### `deviceCurrent`
+
+```up
+func deviceCurrent() -> str
+```
+
+Return the currently active requested device name (defaults to "auto").
+
+Returns: Canonical active device identifier.
+
+### `deviceInfo`
+
+```up
+func deviceInfo(name: str = "") -> DeviceInfo
+```
+
+Inspect full hardware acceleration capabilities and resolved backend for an optional target device.
+
+Parameters:
+- `name`: Optional target device name (defaults to the current active device).
+
+Returns: DeviceInfo snapshot.
+
+### `deviceAnnotations`
+
+```up
+func deviceAnnotations() -> List<DeviceSpec>
+```
+
+Parse all @device("...") annotations in the compiled program using up runtime reflection. Supports positional device argument plus optional named arguments fallback="..." and precision="fp32"|"fp64".
+
+Returns: List of DeviceSpec entries discovered in the current binary.
+
+### `deviceForTarget`
+
+```up
+func deviceForTarget(target: str) -> DeviceSpec
+```
+
+Look up the @device("...") specification attached to a named function, method, or class. Returns a default "auto" DeviceSpec if the target has no @device annotation.
+
+Parameters:
+- `target`: Symbol name (e.g. "myKernel" or "MyClass.run").
+
+Returns: Matching DeviceSpec or default auto spec.
+
+### `deviceRun`
+
+```up
+func deviceRun(target: str, ctx: DeviceContext) -> bool
+```
+
+Invoke a @device("...") annotated function or method with automatic device scoping and zero-error fallback. Reads @device(dev, fallback = ..., precision = ...) via reflect, resolves the fastest available backend, sets the active device scope, invokes target(ctx) via reflect.invoke, and restores the prior device.
+
+Parameters:
+- `target`: Annotated function name or "ClassName.methodName" taking one DeviceContext parameter.
+- `ctx`: DeviceContext carrying inputs and receiving outputs.
+
+Returns: True when target was found and invoked, false if no callable target matched.
+
+### `deviceMatmul`
+
+```up
+func deviceMatmul(a: NdArray, b: NdArray, device: str = "", precision: str = "fp64") -> NdArray
+```
+
+Execute matrix multiplication A * B on a specific target device with optional FP32 AMX acceleration and zero-error fallback. Honors explicit "simd"/"cpu" requests (running pure-up BLIS 4x8 SIMD microkernels without external BLAS) and dispatches "mps"/"accelerate"/"gpu"/"cuda"/"tpu"/"npu"/"blas"/"auto" to the fastest native backend.
+
+Parameters:
+- `a`: Left 2D matrix [m, k].
+- `b`: Right 2D matrix [k, n].
+- `device`: Optional requested device (defaults to deviceCurrent()).
+- `precision`: Precision hint ("fp64" exact default, or "fp32" for Apple AMX cblas_sgemm fast path).
+
+Returns: Product 2D NdArray [m, n].
+
+### `deviceDot`
+
+```up
+func deviceDot(a: NdArray, b: NdArray, device: str = "") -> float
+```
+
+Compute inner product sum(a_i * b_i) using the requested hardware backend (Apple vDSP, CBLAS, or accel_simd).
+
+Parameters:
+- `a`: First input NdArray.
+- `b`: Second input NdArray.
+- `device`: Optional target device (defaults to deviceCurrent()).
+
+Returns: Scalar inner product.
+
+### `deviceSum`
+
+```up
+func deviceSum(a: NdArray, device: str = "") -> float
+```
+
+Compute sum of all elements using the requested hardware backend (Apple vDSP or accel_simd).
+
+Parameters:
+- `a`: Input NdArray.
+- `device`: Optional target device (defaults to deviceCurrent()).
+
+Returns: Scalar sum.
+
+### `DeviceArray`
+
+```up
+class DeviceArray
+```
+
+Fluent device-bound NdArray wrapper dispatching matrix and vector operations onto a requested hardware target.
+
+Fields:
+- `arr: NdArray`
+- `requestedDevice: str`
+- `resolvedBackend: str`
+- `precision: str`
+
+### `DeviceArray.init`
+
+```up
+func DeviceArray.init(arr: NdArray, device: str = "", precision: str = "fp64") -> DeviceArray
+```
+
+Bind an NdArray to a target hardware device with automatic fallback.
+
+Parameters:
+- `arr`: Underlying NdArray.
+- `device`: Target device name (e.g. "mps", "gpu", "cuda", "tpu", "npu", "simd", "cpu", "auto").
+- `precision`: Precision hint ("fp64" default or "fp32").
+
+### `DeviceArray.requested`
+
+```up
+func DeviceArray.requested() -> str
+```
+
+Return the normalized requested device name.
+
+Returns: Requested device string.
+
+### `DeviceArray.backend`
+
+```up
+func DeviceArray.backend() -> str
+```
+
+Return the concrete available backend selected for execution.
+
+Returns: Resolved backend string.
+
+### `DeviceArray.toCpu`
+
+```up
+func DeviceArray.toCpu() -> NdArray
+```
+
+Return the underlying host NdArray.
+
+Returns: Underlying NdArray.
+
+### `DeviceArray.matmul`
+
+```up
+func DeviceArray.matmul(other: NdArray) -> DeviceArray
+```
+
+Multiply this array by other on the bound device.
+
+Parameters:
+- `other`: Right-hand NdArray operand.
+
+Returns: New DeviceArray holding the product.
+
+### `DeviceArray.add`
+
+```up
+func DeviceArray.add(other: NdArray) -> DeviceArray
+```
+
+Add other elementwise and keep the result bound to the same device.
+
+Parameters:
+- `other`: Right-hand NdArray operand.
+
+Returns: New DeviceArray holding the sum.
+
+### `DeviceArray.sub`
+
+```up
+func DeviceArray.sub(other: NdArray) -> DeviceArray
+```
+
+Subtract other elementwise and keep the result bound to the same device.
+
+Parameters:
+- `other`: Right-hand NdArray operand.
+
+Returns: New DeviceArray holding the difference.
+
+### `DeviceArray.mul`
+
+```up
+func DeviceArray.mul(other: NdArray) -> DeviceArray
+```
+
+Multiply by other elementwise and keep the result bound to the same device.
+
+Parameters:
+- `other`: Right-hand NdArray operand.
+
+Returns: New DeviceArray holding the elementwise product.
+
+### `DeviceArray.relu`
+
+```up
+func DeviceArray.relu() -> DeviceArray
+```
+
+Apply elementwise ReLU max(0, x) and keep the result bound to the same device.
+
+Returns: New DeviceArray after ReLU.
+
+### `DeviceArray.dot`
+
+```up
+func DeviceArray.dot(other: NdArray) -> float
+```
+
+Compute dot product with other on the bound device.
+
+Parameters:
+- `other`: Right-hand NdArray operand.
+
+Returns: Scalar inner product.
+
+### `DeviceArray.sum`
+
+```up
+func DeviceArray.sum() -> float
+```
+
+Compute sum reduction of all elements on the bound device.
+
+Returns: Scalar sum.
+
+### `NdArray.onDevice`
+
+```up
+func NdArray.onDevice(device: str = "", precision: str = "fp64") -> DeviceArray
+```
+
+Bind an NdArray to a target hardware device ("mps", "gpu", "cuda", "tpu", "npu", "simd", "cpu", "auto") with zero-error fallback.
+
+Parameters:
+- `device`: Target device string (defaults to active deviceCurrent()).
+- `precision`: Precision hint ("fp64" default or "fp32").
+
+Returns: DeviceArray executing operations on the resolved hardware backend.
+
+```up
+res = ndEye(4).onDevice("mps").matmul(ndOnes([4, 4])).toCpu()
+```
+
+### `NdArray.toDevice`
+
+```up
+func NdArray.toDevice(device: str = "", precision: str = "fp64") -> DeviceArray
+```
+
+Alias for NdArray.onDevice matching PyTorch-style .toDevice("mps") ergonomics.
+
+Parameters:
+- `device`: Target device string (defaults to active deviceCurrent()).
+- `precision`: Precision hint ("fp64" default or "fp32").
+
+Returns: DeviceArray bound to the resolved hardware backend.
+
+```up
+res = ndEye(4).toDevice("gpu").matmul(ndOnes([4, 4])).toCpu()
+```

@@ -97,6 +97,12 @@ const MODULE_META = [
     file: "stream.up",
     title: "Reactive Numeric Streams",
     summary: "Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts."
+  },
+  {
+    id: "device",
+    file: "device.up",
+    title: "Hardware Device Acceleration and @device Annotations",
+    summary: "Zero-error @device(\"...\") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution."
   }
 ];
 

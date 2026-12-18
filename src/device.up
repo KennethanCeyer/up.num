@@ -1,0 +1,659 @@
+# up.num: Hardware accelerator probing, @device("...") annotation dispatch, and device-scoped arrays
+
+import c
+import os
+import json
+import reflect
+import NdArray, ndZeros, ndShapesEqual from ndarray
+import ndAdd, ndSub, ndMul, ndRelu, ndSum from ops
+import blasIsAvailable, blasBackend, blasMatmul from blas
+import ndMatmul, ndGemmStripPtr, ndDot from linalg
+
+## External macOS Metal default GPU device constructor (MTLCreateSystemDefaultDevice).
+@c.extern(lib = "up_num_metal", sym = "MTLCreateSystemDefaultDevice")
+func extMtlCreateSystemDefaultDevice() -> Ptr
+
+## External macOS Metal Performance Shaders capability check (MPSSupportsMTLDevice).
+@c.extern(lib = "up_num_mps", sym = "MPSSupportsMTLDevice")
+func extMpsSupportsDevice(dev: Ptr) -> int8
+
+## External macOS CoreFoundation object release (CFRelease) to guarantee zero leaks after Metal probing.
+@c.extern(lib = "up_num_cf", sym = "CFRelease")
+func extCfRelease(obj: Ptr) -> nil
+
+## External NVIDIA CUDA runtime device count query (cudaGetDeviceCount).
+@c.extern(lib = "up_num_cuda", sym = "cudaGetDeviceCount")
+func extCudaGetDeviceCount(countPtr: Ptr) -> int32
+
+## External Apple Accelerate single-precision GEMM (cblas_sgemm) for AMX FP32 acceleration.
+@c.extern(lib = "up_num_accel", sym = "cblas_sgemm")
+func extAccelSgemm(order: int32, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: float32, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: float32, cBuf: Ptr, ldc: int32) -> nil
+
+## External Apple Accelerate double-precision vector sum (vDSP_sveD).
+@c.extern(lib = "up_num_accel", sym = "vDSP_sveD")
+func extVdspSumD(a: Ptr, stride: int64, out: Ptr, n: int64) -> nil
+
+## External Apple Accelerate double-precision dot product (vDSP_dotprD).
+@c.extern(lib = "up_num_accel", sym = "vDSP_dotprD")
+func extVdspDotD(a: Ptr, sa: int64, b: Ptr, sb: int64, out: Ptr, n: int64) -> nil
+
+## Parsed metadata from a @device("...") compile-time annotation discovered via reflect.
+class DeviceSpec {
+    target: str
+    kind: str
+    device: str
+    fallback: str
+    precision: str
+
+    ## Construct a DeviceSpec describing an annotated function, method, or class.
+    ##
+    ## @param target Annotated symbol name (e.g. "myKernel" or "Runner.step").
+    ## @param kind Declaration kind ("func", "method", or "class").
+    ## @param device Requested hardware device string (e.g. "mps", "gpu", "cuda", "tpu", "npu", "simd", "cpu", "auto").
+    ## @param fallback Optional fallback device override.
+    ## @param precision Numeric precision hint ("fp64" or "fp32").
+    func init(target: str, kind: str, device: str, fallback: str = "", precision: str = "fp64") {
+        this.target = target
+        this.kind = kind
+        this.device = device
+        this.fallback = fallback
+        this.precision = precision
+    }
+}
+
+## Snapshot of detected hardware acceleration backends and resolved execution target.
+class DeviceInfo {
+    requested: str
+    resolved: str
+    blasBackend: str
+    simdLanes: int
+    hasMps: bool
+    hasAccelerate: bool
+    hasCuda: bool
+    hasRocm: bool
+    hasTpu: bool
+    hasNpu: bool
+
+    ## Construct a DeviceInfo capability report.
+    ##
+    ## @param requested Normalized requested device name.
+    ## @param resolved Concrete available backend selected for execution.
+    ## @param blasName Active BLAS backend string ("cblas", "cblas64", or "pure-up").
+    ## @param simdLanes Number of FP64 SIMD lanes per vector register.
+    ## @param hasMps True when Apple Metal Performance Shaders GPU support is detected.
+    ## @param hasAccelerate True when Apple Accelerate AMX/vDSP is detected.
+    ## @param hasCuda True when an NVIDIA CUDA GPU runtime is detected.
+    ## @param hasRocm True when an AMD ROCm/rocBLAS runtime is detected.
+    ## @param hasTpu True when a Cloud TPU/PJRT runtime is detected.
+    ## @param hasNpu True when an NPU runtime (CoreML ANE, OpenVINO, QNN, DirectML, ONNX Runtime) is detected.
+    func init(requested: str, resolved: str, blasName: str, simdLanes: int, hasMps: bool, hasAccelerate: bool, hasCuda: bool, hasRocm: bool, hasTpu: bool, hasNpu: bool) {
+        this.requested = requested
+        this.resolved = resolved
+        this.blasBackend = blasName
+        this.simdLanes = simdLanes
+        this.hasMps = hasMps
+        this.hasAccelerate = hasAccelerate
+        this.hasCuda = hasCuda
+        this.hasRocm = hasRocm
+        this.hasTpu = hasTpu
+        this.hasNpu = hasNpu
+    }
+
+    ## Format a concise single-line summary of the active device resolution.
+    ##
+    ## @return Human-readable summary string.
+    func toStr() -> str {
+        return "DeviceInfo(requested=" + this.requested + ", resolved=" + this.resolved + ", blas=" + this.blasBackend + ", simd=" + str(this.simdLanes) + "xf64)"
+    }
+}
+
+## Mutable execution payload passed to @device("...") annotated functions via deviceRun.
+class DeviceContext {
+    a: NdArray
+    b: NdArray
+    out: NdArray
+    scalar: float
+    requested: str
+    resolved: str
+    precision: str
+    tag: str
+
+    ## Create a DeviceContext carrying optional input operands a and b.
+    ##
+    ## @param a Primary input NdArray (defaults to empty [0] array).
+    ## @param b Secondary input NdArray (defaults to empty [0] array).
+    func init(a: NdArray = ndZeros([0]), b: NdArray = ndZeros([0])) {
+        this.a = a
+        this.b = b
+        this.out = ndZeros([0])
+        this.scalar = 0.0
+        this.requested = "auto"
+        this.resolved = deviceResolve("auto")
+        this.precision = "fp64"
+        this.tag = ""
+    }
+
+    ## Multiply ctx.a * ctx.b on the context's active device and store into ctx.out.
+    ##
+    ## @return Product NdArray.
+    func matmul() -> NdArray {
+        this.out = deviceMatmul(this.a, this.b, this.resolved, this.precision)
+        return this.out
+    }
+
+    ## Add ctx.a + ctx.b and store into ctx.out.
+    ##
+    ## @return Sum NdArray.
+    func add() -> NdArray {
+        this.out = ndAdd(this.a, this.b)
+        return this.out
+    }
+
+    ## Compute dot product of ctx.a and ctx.b using the context's resolved backend and store in ctx.scalar.
+    ##
+    ## @return Scalar dot product.
+    func dot() -> float {
+        this.scalar = deviceDot(this.a, this.b, this.resolved)
+        return this.scalar
+    }
+
+    ## Sum all elements of ctx.a using the context's resolved backend and store in ctx.scalar.
+    ##
+    ## @return Scalar sum.
+    func sum() -> float {
+        this.scalar = deviceSum(this.a, this.resolved)
+        return this.scalar
+    }
+}
+
+## Normalize a user-provided device name or alias into a canonical lowercase identifier.
+##
+## Recognizes auto, cpu, simd, blas, accelerate/amx, mps/metal, cuda, rocm/hip, gpu, tpu, and npu/ane.
+## Unknown strings normalize safely to "auto" so execution never fails.
+##
+## @param name Device identifier string (case-insensitive, supports "cuda:0" / "mps:0" suffixes).
+## @return Canonical device identifier string.
+func deviceNormalize(name: str) -> str {
+    s = name.trim().toLower()
+    if s == "" || s == "auto" || s == "default" { return "auto" }
+    colon = s.indexOf(":")
+    if colon > 0 { s = s.slice(0, colon) }
+    if s == "cpu" || s == "host" { return "cpu" }
+    if s == "simd" || s == "avx" || s == "avx2" || s == "neon" { return "simd" }
+    if s == "blas" || s == "openblas" || s == "mkl" || s == "blis" { return "blas" }
+    if s == "accelerate" || s == "amx" || s == "vdsp" { return "accelerate" }
+    if s == "mps" || s == "metal" || s == "apple" { return "mps" }
+    if s == "cuda" || s == "cublas" || s == "nvidia" { return "cuda" }
+    if s == "rocm" || s == "hip" || s == "amd" { return "rocm" }
+    if s == "gpu" { return "gpu" }
+    if s == "tpu" || s == "pjrt" { return "tpu" }
+    if s == "npu" || s == "ane" || s == "coreml" || s == "neural" || s == "directml" { return "npu" }
+    return "auto"
+}
+
+## Map a canonical device string to an internal integer slot code.
+##
+## @param canonical Normalized device string.
+## @return Integer code in 0..10.
+func deviceToCode(canonical: str) -> int {
+    if canonical == "cpu" { return 1 }
+    if canonical == "simd" { return 2 }
+    if canonical == "blas" { return 3 }
+    if canonical == "accelerate" { return 4 }
+    if canonical == "mps" { return 5 }
+    if canonical == "cuda" { return 6 }
+    if canonical == "rocm" { return 7 }
+    if canonical == "gpu" { return 8 }
+    if canonical == "tpu" { return 9 }
+    if canonical == "npu" { return 10 }
+    return 0
+}
+
+## Map an internal integer slot code back to a canonical device string.
+##
+## @param code Integer code in 0..10.
+## @return Canonical device string.
+func deviceFromCode(code: int) -> str {
+    if code == 1 { return "cpu" }
+    if code == 2 { return "simd" }
+    if code == 3 { return "blas" }
+    if code == 4 { return "accelerate" }
+    if code == 5 { return "mps" }
+    if code == 6 { return "cuda" }
+    if code == 7 { return "rocm" }
+    if code == 8 { return "gpu" }
+    if code == 9 { return "tpu" }
+    if code == 10 { return "npu" }
+    return "auto"
+}
+
+## Probe and cache availability of Apple Accelerate (AMX cblas_sgemm and vDSP) at runtime.
+##
+## @return True when Apple Accelerate framework is available on this host.
+func deviceHasAccelerate() -> bool {
+    v = c.getGlobal(221).addr()
+    if v != 0 { return v == 2 }
+    if os.env("UP_NUM_NO_ACCEL") == "1" { c.setGlobal(221, c.null().offset(1)); return false }
+    fw = "@reg:up_num_accel=/System/Library/Frameworks/Accelerate.framework/Accelerate"
+    ok = c.hasSym(fw, "cblas_sgemm") && c.hasSym(fw, "vDSP_sveD") && c.hasSym(fw, "vDSP_dotprD")
+    c.setGlobal(221, c.null().offset(if ok { 2 } else { 1 }))
+    return ok
+}
+
+## Probe and cache availability of Apple Metal Performance Shaders (MPS) GPU hardware at runtime.
+##
+## @return True when a Metal GPU supporting MPS is active on this host.
+func deviceHasMps() -> bool {
+    v = c.getGlobal(222).addr()
+    if v != 0 { return v == 2 }
+    if os.env("UP_NUM_NO_MPS") == "1" { c.setGlobal(222, c.null().offset(1)); return false }
+    ok = false
+    if c.hasSym("@reg:up_num_metal=/System/Library/Frameworks/Metal.framework/Metal", "MTLCreateSystemDefaultDevice") && c.hasSym("@reg:up_num_mps=/System/Library/Frameworks/MetalPerformanceShaders.framework/MetalPerformanceShaders", "MPSSupportsMTLDevice") {
+        dev = extMtlCreateSystemDefaultDevice()
+        if !dev.isNull() {
+            ok = extMpsSupportsDevice(dev) != 0
+            if c.hasSym("@reg:up_num_cf=/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", "CFRelease") { extCfRelease(dev) }
+        }
+    }
+    c.setGlobal(222, c.null().offset(if ok { 2 } else { 1 }))
+    return ok
+}
+
+## Probe and cache availability of an NVIDIA CUDA GPU runtime at runtime.
+##
+## @return True when libcudart reports at least one active CUDA device.
+func deviceHasCuda() -> bool {
+    v = c.getGlobal(223).addr()
+    if v != 0 { return v == 2 }
+    if os.env("UP_NUM_NO_CUDA") == "1" { c.setGlobal(223, c.null().offset(1)); return false }
+    ok = false
+    cands = ["libcudart.so.12", "libcudart.so", "cudart64_12.dll", "cudart64_110.dll"]
+    for i in range(len(cands)) {
+        if c.hasSym("@reg:up_num_cuda=" + cands[i], "cudaGetDeviceCount") {
+            cnt = listFill(2, 0)
+            if extCudaGetDeviceCount(cnt.cPtr()) == 0 && cnt.cPtr().readI32(0) > 0 { ok = true }
+            break
+        }
+    }
+    c.setGlobal(223, c.null().offset(if ok { 2 } else { 1 }))
+    return ok
+}
+
+## Probe and cache availability of an AMD ROCm/rocBLAS runtime.
+##
+## @return True when librocblas or libhipblas is present on this host.
+func deviceHasRocm() -> bool {
+    v = c.getGlobal(224).addr()
+    if v != 0 { return v == 2 }
+    ok = c.hasSym("librocblas.so", "rocblas_create_handle") || c.hasSym("libhipblas.so", "hipblasCreate")
+    c.setGlobal(224, c.null().offset(if ok { 2 } else { 1 }))
+    return ok
+}
+
+## Probe and cache availability of a Cloud TPU / PJRT runtime.
+##
+## @return True when libtpu or PJRT TPU environment is detected.
+func deviceHasTpu() -> bool {
+    v = c.getGlobal(225).addr()
+    if v != 0 { return v == 2 }
+    ok = os.env("PJRT_DEVICE") == "TPU" || os.env("TPU_NAME") != "" || c.hasSym("libtpu.so", "GetPjrtApi")
+    c.setGlobal(225, c.null().offset(if ok { 2 } else { 1 }))
+    return ok
+}
+
+## Probe and cache availability of an NPU runtime (Apple CoreML ANE, OpenVINO, Qualcomm QNN, DirectML, or ONNX Runtime).
+##
+## @return True when a supported NPU runtime library is present on this host.
+func deviceHasNpu() -> bool {
+    v = c.getGlobal(226).addr()
+    if v != 0 { return v == 2 }
+    ok = c.hasSym("/System/Library/Frameworks/CoreML.framework/CoreML", "MLModelErrorDomain") || c.hasSym("libopenvino_c.so", "ov_core_create") || c.hasSym("libQnnHtp.so", "QnnInterface_getProviders") || c.hasSym("DirectML.dll", "DMLCreateDevice")
+    c.setGlobal(226, c.null().offset(if ok { 2 } else { 1 }))
+    return ok
+}
+
+## Reset cached hardware device probe results and active device selection.
+func deviceReset() {
+    for slot in range(220, 228) { c.setGlobal(slot, c.null()) }
+}
+
+## Return true if the requested hardware device backend is natively available on this host.
+##
+## @param name Device name or alias ("cpu", "simd", "blas", "accelerate", "mps", "cuda", "rocm", "gpu", "tpu", "npu", "auto").
+## @return True when the named backend is available without fallback.
+func deviceAvailable(name: str) -> bool {
+    d = deviceNormalize(name)
+    if d == "auto" || d == "cpu" || d == "simd" { return true }
+    if d == "blas" { return blasIsAvailable() }
+    if d == "accelerate" { return deviceHasAccelerate() }
+    if d == "mps" { return deviceHasMps() }
+    if d == "cuda" { return deviceHasCuda() }
+    if d == "rocm" { return deviceHasRocm() }
+    if d == "gpu" { return deviceHasCuda() || deviceHasMps() || deviceHasRocm() }
+    if d == "tpu" { return deviceHasTpu() }
+    return deviceHasNpu()
+}
+
+## Resolve a requested device name (and optional fallback) to the fastest concrete backend available on this machine.
+##
+## Never throws on missing hardware: e.g. requesting "mps", "cuda", "tpu", or "npu" on a CPU-only machine
+## gracefully resolves to "accelerate", "blas", or "simd".
+##
+## @param name Requested device name or alias.
+## @param fallback Optional preferred fallback device if name is unavailable.
+## @return Concrete available backend identifier ("mps", "cuda", "rocm", "accelerate", "blas", "simd", or "cpu").
+func deviceResolve(name: str, fallback: str = "") -> str {
+    d = deviceNormalize(name)
+    if d == "cpu" { return "cpu" }
+    if d == "simd" { return "simd" }
+    if d == "mps" && deviceHasMps() { return "mps" }
+    if d == "cuda" && deviceHasCuda() { return "cuda" }
+    if d == "rocm" && deviceHasRocm() { return "rocm" }
+    if d == "accelerate" && deviceHasAccelerate() { return "accelerate" }
+    if d == "blas" && blasIsAvailable() { return "blas" }
+    if d == "gpu" {
+        if deviceHasCuda() { return "cuda" }
+        if deviceHasMps() { return "mps" }
+        if deviceHasRocm() { return "rocm" }
+    }
+    if d == "tpu" && deviceHasTpu() { return "tpu" }
+    if d == "npu" && deviceHasNpu() { return "npu" }
+    if fallback != "" {
+        fb = deviceNormalize(fallback)
+        if fb != d && deviceAvailable(fb) { return deviceResolve(fb) }
+    }
+    if deviceHasMps() { return "mps" }
+    if deviceHasCuda() { return "cuda" }
+    if deviceHasAccelerate() { return "accelerate" }
+    if blasIsAvailable() { return "blas" }
+    return "simd"
+}
+
+## Return the list of hardware acceleration backends natively available on this host.
+##
+## @return List of available device identifiers in priority order.
+func deviceList() -> List<str> {
+    out = List<str>()
+    if deviceHasMps() { out.push("mps") }
+    if deviceHasCuda() { out.push("cuda") }
+    if deviceHasRocm() { out.push("rocm") }
+    if deviceHasTpu() { out.push("tpu") }
+    if deviceHasNpu() { out.push("npu") }
+    if deviceHasAccelerate() { out.push("accelerate") }
+    if blasIsAvailable() { out.push("blas") }
+    out.push("simd")
+    out.push("cpu")
+    return out
+}
+
+## Set the active process-wide target device and return the resolved backend identifier.
+##
+## @param name Requested device name (e.g. "mps", "gpu", "simd", "cpu", "auto").
+## @return Concrete resolved backend identifier.
+func deviceSet(name: str) -> str {
+    norm = deviceNormalize(name)
+    c.setGlobal(220, c.null().offset(deviceToCode(norm)))
+    return deviceResolve(norm)
+}
+
+## Return the currently active requested device name (defaults to "auto").
+##
+## @return Canonical active device identifier.
+func deviceCurrent() -> str => deviceFromCode(c.getGlobal(220).addr())
+
+## Inspect full hardware acceleration capabilities and resolved backend for an optional target device.
+##
+## @param name Optional target device name (defaults to the current active device).
+## @return DeviceInfo snapshot.
+func deviceInfo(name: str = "") -> DeviceInfo {
+    req = if name == "" { deviceCurrent() } else { deviceNormalize(name) }
+    return DeviceInfo(req, deviceResolve(req), blasBackend(), 4, deviceHasMps(), deviceHasAccelerate(), deviceHasCuda(), deviceHasRocm(), deviceHasTpu(), deviceHasNpu())
+}
+
+## Parse all @device("...") annotations in the compiled program using up runtime reflection.
+##
+## Supports positional device argument plus optional named arguments fallback="..." and precision="fp32"|"fp64".
+##
+## @return List of DeviceSpec entries discovered in the current binary.
+func deviceAnnotations() -> List<DeviceSpec> {
+    out = List<DeviceSpec>()
+    raw = reflect.annotationsJson()
+    arr = json.parse(raw)
+    if !arr.isValid() { return out }
+    n = arr.len()
+    for i in range(n) {
+        item = arr.at(i)
+        if item.get("name").asStr() != "device" { continue }
+        kind = item.get("kind").asStr()
+        owner = item.get("owner").asStr()
+        tgt = item.get("target").asStr()
+        if kind == "method" && owner != "" { tgt = owner + "." + tgt }
+        args = item.get("args")
+        dev = "auto"
+        if args.isValid() && args.len() > 0 { dev = deviceNormalize(args.at(0).asStr()) }
+        fb = ""
+        prec = "fp64"
+        named = item.get("named")
+        if named.isValid() {
+            if named.has("fallback") { fb = deviceNormalize(named.get("fallback").asStr()) }
+            if named.has("precision") { prec = named.get("precision").asStr().toLower() }
+        }
+        out.push(DeviceSpec(tgt, kind, dev, fb, prec))
+    }
+    return out
+}
+
+## Look up the @device("...") specification attached to a named function, method, or class.
+##
+## Returns a default "auto" DeviceSpec if the target has no @device annotation.
+##
+## @param target Symbol name (e.g. "myKernel" or "MyClass.run").
+## @return Matching DeviceSpec or default auto spec.
+func deviceForTarget(target: str) -> DeviceSpec {
+    specs = deviceAnnotations()
+    for i in range(len(specs)) {
+        if specs[i].target == target { return specs[i] }
+    }
+    return DeviceSpec(target, "func", "auto", "", "fp64")
+}
+
+## Invoke a @device("...") annotated function or method with automatic device scoping and zero-error fallback.
+##
+## Reads @device(dev, fallback = ..., precision = ...) via reflect, resolves the fastest available backend,
+## sets the active device scope, invokes target(ctx) via reflect.invoke, and restores the prior device.
+##
+## @param target Annotated function name or "ClassName.methodName" taking one DeviceContext parameter.
+## @param ctx DeviceContext carrying inputs and receiving outputs.
+## @return True when target was found and invoked, false if no callable target matched.
+func deviceRun(target: str, ctx: DeviceContext) -> bool {
+    spec = deviceForTarget(target)
+    prev = deviceCurrent()
+    resolved = deviceResolve(spec.device, spec.fallback)
+    ctx.requested = spec.device
+    ctx.resolved = resolved
+    ctx.precision = spec.precision
+    _ = deviceSet(resolved)
+    ok = false
+    try {
+        ok = reflect.invoke(target, ctx)
+    } catch e {
+        _ = deviceSet(prev)
+        throw e
+    }
+    _ = deviceSet(prev)
+    return ok
+}
+
+## Execute matrix multiplication A * B on a specific target device with optional FP32 AMX acceleration and zero-error fallback.
+##
+## Honors explicit "simd"/"cpu" requests (running pure-up BLIS 4x8 SIMD microkernels without external BLAS)
+## and dispatches "mps"/"accelerate"/"gpu"/"cuda"/"tpu"/"npu"/"blas"/"auto" to the fastest native backend.
+##
+## @param a Left 2D matrix [m, k].
+## @param b Right 2D matrix [k, n].
+## @param device Optional requested device (defaults to deviceCurrent()).
+## @param precision Precision hint ("fp64" exact default, or "fp32" for Apple AMX cblas_sgemm fast path).
+## @return Product 2D NdArray [m, n].
+func deviceMatmul(a: NdArray, b: NdArray, device: str = "", precision: str = "fp64") -> NdArray {
+    req = if device == "" { deviceCurrent() } else { deviceNormalize(device) }
+    res = deviceResolve(req)
+    if len(a.shape) == 2 && len(b.shape) == 2 {
+        m = a.shape[0]; k = a.shape[1]; n = b.shape[1]
+        if b.shape[0] != k { throw Error("deviceMatmul inner dimension mismatch") }
+        if m == 0 || k == 0 || n == 0 { return NdArray([m, n], listFill(m * n, 0.0)) }
+        if res == "simd" || res == "cpu" {
+            aa = a.asContiguous(); bb = b.asContiguous()
+            out = listFill(m * n, 0.0)
+            _ = ndGemmStripPtr(aa.data.cPtr(), bb.data.cPtr(), out.cPtr(), 0, m, k, n)
+            return NdArray([m, n], out)
+        }
+        if precision == "fp32" && (res == "mps" || res == "accelerate") && deviceHasAccelerate() && m * k * n >= 16384 {
+            aa = a.asContiguous(); bb = b.asContiguous()
+            fa = listFill((m * k + 1) / 2, 0); fb = listFill((k * n + 1) / 2, 0); fc = listFill((m * n + 1) / 2, 0)
+            pfa = fa.cPtr(); pfb = fb.cPtr(); pfc = fc.cPtr(); pa = aa.data.cPtr(); pb = bb.data.cPtr()
+            for i in range(m * k) { pfa.writeF32(i * 4, pa.readF64(i * 8)) }
+            for i in range(k * n) { pfb.writeF32(i * 4, pb.readF64(i * 8)) }
+            extAccelSgemm(101, 111, 111, m, n, k, 1.0, pfa, k, pfb, n, 0.0, pfc, n)
+            out = listFill(m * n, 0.0); po = out.cPtr()
+            for i in range(m * n) { po.writeF64(i * 8, pfc.readF32(i * 4)) }
+            return NdArray([m, n], out)
+        }
+        if m * k * n >= 32768 && blasIsAvailable() { return blasMatmul(a.asContiguous(), b.asContiguous()) }
+    }
+    return ndMatmul(a, b)
+}
+
+## Compute inner product sum(a_i * b_i) using the requested hardware backend (Apple vDSP, CBLAS, or accel_simd).
+##
+## @param a First input NdArray.
+## @param b Second input NdArray.
+## @param device Optional target device (defaults to deviceCurrent()).
+## @return Scalar inner product.
+func deviceDot(a: NdArray, b: NdArray, device: str = "") -> float {
+    req = if device == "" { deviceCurrent() } else { deviceNormalize(device) }
+    res = deviceResolve(req)
+    aa = a.asContiguous(); bb = b.asContiguous()
+    if aa.size != bb.size { throw Error("deviceDot length mismatch") }
+    if aa.size == 0 { return 0.0 }
+    if (res == "accelerate" || res == "mps") && deviceHasAccelerate() && aa.size >= 1024 {
+        out = listFill(1, 0.0)
+        extVdspDotD(aa.data.cPtr(), 1, bb.data.cPtr(), 1, out.cPtr(), aa.size)
+        return out[0]
+    }
+    if res == "simd" || res == "cpu" { return aa.data.dot(bb.data) }
+    return ndDot(aa, bb)
+}
+
+## Compute sum of all elements using the requested hardware backend (Apple vDSP or accel_simd).
+##
+## @param a Input NdArray.
+## @param device Optional target device (defaults to deviceCurrent()).
+## @return Scalar sum.
+func deviceSum(a: NdArray, device: str = "") -> float {
+    req = if device == "" { deviceCurrent() } else { deviceNormalize(device) }
+    res = deviceResolve(req)
+    aa = a.asContiguous()
+    if aa.size == 0 { return 0.0 }
+    if (res == "accelerate" || res == "mps") && deviceHasAccelerate() && aa.size >= 1024 {
+        out = listFill(1, 0.0)
+        extVdspSumD(aa.data.cPtr(), 1, out.cPtr(), aa.size)
+        return out[0]
+    }
+    return ndSum(aa)
+}
+
+## Fluent device-bound NdArray wrapper dispatching matrix and vector operations onto a requested hardware target.
+class DeviceArray {
+    arr: NdArray
+    requestedDevice: str
+    resolvedBackend: str
+    precision: str
+
+    ## Bind an NdArray to a target hardware device with automatic fallback.
+    ##
+    ## @param arr Underlying NdArray.
+    ## @param device Target device name (e.g. "mps", "gpu", "cuda", "tpu", "npu", "simd", "cpu", "auto").
+    ## @param precision Precision hint ("fp64" default or "fp32").
+    func init(arr: NdArray, device: str = "", precision: str = "fp64") {
+        req = if device == "" { deviceCurrent() } else { deviceNormalize(device) }
+        this.arr = arr
+        this.requestedDevice = req
+        this.resolvedBackend = deviceResolve(req)
+        this.precision = precision.toLower()
+    }
+
+    ## Return the normalized requested device name.
+    ##
+    ## @return Requested device string.
+    func requested() -> str => this.requestedDevice
+
+    ## Return the concrete available backend selected for execution.
+    ##
+    ## @return Resolved backend string.
+    func backend() -> str => this.resolvedBackend
+
+    ## Return the underlying host NdArray.
+    ##
+    ## @return Underlying NdArray.
+    func toCpu() -> NdArray => this.arr
+
+    ## Multiply this array by other on the bound device.
+    ##
+    ## @param other Right-hand NdArray operand.
+    ## @return New DeviceArray holding the product.
+    func matmul(other: NdArray) -> DeviceArray => DeviceArray(deviceMatmul(this.arr, other, this.requestedDevice, this.precision), this.requestedDevice, this.precision)
+
+    ## Add other elementwise and keep the result bound to the same device.
+    ##
+    ## @param other Right-hand NdArray operand.
+    ## @return New DeviceArray holding the sum.
+    func add(other: NdArray) -> DeviceArray => DeviceArray(ndAdd(this.arr, other), this.requestedDevice, this.precision)
+
+    ## Subtract other elementwise and keep the result bound to the same device.
+    ##
+    ## @param other Right-hand NdArray operand.
+    ## @return New DeviceArray holding the difference.
+    func sub(other: NdArray) -> DeviceArray => DeviceArray(ndSub(this.arr, other), this.requestedDevice, this.precision)
+
+    ## Multiply by other elementwise and keep the result bound to the same device.
+    ##
+    ## @param other Right-hand NdArray operand.
+    ## @return New DeviceArray holding the elementwise product.
+    func mul(other: NdArray) -> DeviceArray => DeviceArray(ndMul(this.arr, other), this.requestedDevice, this.precision)
+
+    ## Apply elementwise ReLU max(0, x) and keep the result bound to the same device.
+    ##
+    ## @return New DeviceArray after ReLU.
+    func relu() -> DeviceArray => DeviceArray(ndRelu(this.arr), this.requestedDevice, this.precision)
+
+    ## Compute dot product with other on the bound device.
+    ##
+    ## @param other Right-hand NdArray operand.
+    ## @return Scalar inner product.
+    func dot(other: NdArray) -> float => deviceDot(this.arr, other, this.requestedDevice)
+
+    ## Compute sum reduction of all elements on the bound device.
+    ##
+    ## @return Scalar sum.
+    func sum() -> float => deviceSum(this.arr, this.requestedDevice)
+}
+
+## Bind an NdArray to a target hardware device ("mps", "gpu", "cuda", "tpu", "npu", "simd", "cpu", "auto") with zero-error fallback.
+##
+## @param device Target device string (defaults to active deviceCurrent()).
+## @param precision Precision hint ("fp64" default or "fp32").
+## @return DeviceArray executing operations on the resolved hardware backend.
+##
+## Example:
+##   res = ndEye(4).onDevice("mps").matmul(ndOnes([4, 4])).toCpu()
+func NdArray.onDevice(device: str = "", precision: str = "fp64") -> DeviceArray => DeviceArray(this, device, precision)
+
+## Alias for NdArray.onDevice matching PyTorch-style .toDevice("mps") ergonomics.
+##
+## @param device Target device string (defaults to active deviceCurrent()).
+## @param precision Precision hint ("fp64" default or "fp32").
+## @return DeviceArray bound to the resolved hardware backend.
+##
+## Example:
+##   res = ndEye(4).toDevice("gpu").matmul(ndOnes([4, 4])).toCpu()
+func NdArray.toDevice(device: str = "", precision: str = "fp64") -> DeviceArray => DeviceArray(this, device, precision)
