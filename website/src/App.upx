@@ -206,7 +206,7 @@ export func App({ initialPath }) {
         const slug = route === "/docs" ? "getting-started" : route.slice(6)
         page = <DocsPage slug={slug} navigate={navigate} theme={theme} />
     } else if route === "/examples" {
-        page = <ExamplesPage theme={theme} />
+        page = <ExamplesPage theme={theme} navigate={navigate} />
     } else if route === "/playground" {
         page = <PlaygroundPage initialTab={playgroundTab} />
     } else if route === "/reference" {

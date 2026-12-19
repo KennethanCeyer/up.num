@@ -90,14 +90,6 @@ jobs:
           up doc --check --min-coverage 95
           node scripts/gen-docs.mjs --check
 
-      - name: Verify all documentation and website code snippets
-        if: matrix.coverage_gate
-        working-directory: pkg
-        shell: bash
-        run: |
-          set -euo pipefail
-          UP_BACKEND=embedded node scripts/verify-snippets.mjs
-
       - name: Verify all 6 up.num + up.plot examples (-O3) and website sync
         if: matrix.coverage_gate
         working-directory: pkg
@@ -105,6 +97,14 @@ jobs:
         run: |
           set -euo pipefail
           UP_BACKEND=embedded node scripts/sync-examples.mjs --run --check
+
+      - name: Verify 100% of documentation, README, examples, playground, and reference snippets (0 skipped)
+        if: matrix.coverage_gate
+        working-directory: pkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          UP_BACKEND=embedded node scripts/verify-snippets.mjs
 
       - name: Run full test suite with coverage gate (>= 95%) (Linux standalone)
         if: matrix.coverage_gate

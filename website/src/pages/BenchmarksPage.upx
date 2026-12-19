@@ -1,4 +1,4 @@
-import { CodeBlock } from 'wrapup'
+import { CodeBlock } from '../components/CodeBlock.upx'
 import { BenchmarkChart } from '../components/BenchmarkChart.upx'
 import { BENCH_ENV, BENCH_META, BENCH_PURE_UP, BENCH_SUITES, BENCH_VS_NUMPY_22 } from '../data/benchmarks.upx'
 
@@ -113,6 +113,7 @@ export func BenchmarksPage() {
             <CodeBlock
                 title="reproduce.sh"
                 lang="bash"
+                runnable={false}
                 code={`# Run the peer-library suite locally
 node benchmarks/peers/run_peers.mjs
 

@@ -4,10 +4,28 @@
 
 import math
 import { NUM_PI, NumRng, toNdArray, windowHann } from up.num
-import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
+import { Figure, PlotTheme, figureSize, saveSvg } from up.plot
+
+func monoTheme(dark: bool) -> PlotTheme {
+    font = "'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif"
+    mono = "'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+    if dark {
+        return PlotTheme(
+            "mono-dark", "#000000", "#111111", "#ffffff", "#a1a1aa",
+            "#262626", "#ffffff", "#262626", "#ffffff", "#71717a",
+            ["#ffffff", "#a1a1aa", "#71717a", "#52525b", "#d4d4d8", "#3f3f46"],
+            font, mono
+        )
+    }
+    return PlotTheme(
+        "mono-light", "#ffffff", "#fafafa", "#101216", "#52525b",
+        "#eaeaea", "#101216", "#eaeaea", "#101216", "#71717a",
+        ["#101216", "#52525b", "#71717a", "#a1a1aa", "#27272a", "#d4d4d8"],
+        font, mono
+    )
+}
 
 func buildSpectrumFigure(freqs: List<float>, powers: List<float>, p1: int, p2: int, p3: int, subtitle: str, th: PlotTheme) -> Figure {
-    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     return figureSize(680, 400)
         .setTheme(th)
         .setTitle("Windowed RFFT Power Spectrum")
@@ -63,8 +81,8 @@ func main() {
     }
 
     sub = "N=1024 Hann window | detected peaks: " + str(p1) + " Hz, " + str(p2) + " Hz, " + str(p3) + " Hz"
-    saveSvg("examples/02_spectral_fft/fft_spectrum_dark.svg", buildSpectrumFigure(freqs, powers, p1, p2, p3, sub, themeDark()))
-    saveSvg("examples/02_spectral_fft/fft_spectrum_light.svg", buildSpectrumFigure(freqs, powers, p1, p2, p3, sub, themeLight()))
+    saveSvg("examples/02_spectral_fft/fft_spectrum_dark.svg", buildSpectrumFigure(freqs, powers, p1, p2, p3, sub, monoTheme(true)))
+    saveSvg("examples/02_spectral_fft/fft_spectrum_light.svg", buildSpectrumFigure(freqs, powers, p1, p2, p3, sub, monoTheme(false)))
 
     print("samples =", n)
     print("peak_1 =", p1, "Hz  power =", formatFloat(psd.get1(p1), 2))

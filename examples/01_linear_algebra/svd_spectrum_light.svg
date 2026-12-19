@@ -7,37 +7,37 @@
     .up-legend-item { cursor: pointer; transition: opacity 150ms ease; }
   </style>
   <rect x="0" y="0" width="680.0" height="380.0" fill="#ffffff"/>
-  <text x="24" y="30" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="700" letter-spacing="-0.015em" fill="#101216">Thin SVD Singular Spectrum</text>
-  <text x="24" y="48" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#6b7280">6x6 SPD stiffness | det=19067.60 | cond=2.94 | ||Ax-b||=0.00000000</text>
-  <rect class="up-plot-area" data-ml="92.0" data-mt="78.0" data-pw="526.0" data-ph="258.0" x="92.0" y="78.0" width="526.0" height="258.0" fill="#f6f7f9"/>
-  <text x="92.0" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">0</text>
-  <line x1="197.2" y1="78.0" x2="197.2" y2="336.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="197.2" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">2</text>
-  <line x1="302.4" y1="78.0" x2="302.4" y2="336.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="302.4" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">4</text>
-  <line x1="407.6" y1="78.0" x2="407.6" y2="336.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="407.6" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">6</text>
-  <line x1="512.8" y1="78.0" x2="512.8" y2="336.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="512.8" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">8</text>
-  <line x1="618.0" y1="78.0" x2="618.0" y2="336.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="618.0" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">10</text>
+  <text x="24" y="30" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="700" letter-spacing="-0.015em" fill="#101216">Thin SVD Singular Spectrum</text>
+  <text x="24" y="48" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#52525b">6x6 SPD stiffness | det=19067.60 | cond=2.94 | ||Ax-b||=0.00000000</text>
+  <rect class="up-plot-area" data-ml="92.0" data-mt="78.0" data-pw="526.0" data-ph="258.0" x="92.0" y="78.0" width="526.0" height="258.0" fill="#fafafa"/>
+  <text x="92.0" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">0</text>
+  <line x1="197.2" y1="78.0" x2="197.2" y2="336.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="197.2" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">2</text>
+  <line x1="302.4" y1="78.0" x2="302.4" y2="336.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="302.4" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">4</text>
+  <line x1="407.6" y1="78.0" x2="407.6" y2="336.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="407.6" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">6</text>
+  <line x1="512.8" y1="78.0" x2="512.8" y2="336.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="512.8" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">8</text>
+  <line x1="618.0" y1="78.0" x2="618.0" y2="336.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="618.0" y="352.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">10</text>
   <line x1="92.0" y1="78.0" x2="92.0" y2="336.0" stroke="#101216" stroke-width="1.2"/>
-  <text x="82.0" y="103.5" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_1</title>sigma_1</text>
+  <text x="82.0" y="103.5" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_1</title>sigma_1</text>
   <rect class="up-mark" data-series="Singular Value" data-label="sigma_1" data-value="8.499" x="92.0" y="84.9" width="447.0" height="27.7" rx="2" fill="#101216"/>
   <text x="545.0" y="102.5" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">8.499</text>
-  <text x="82.0" y="146.5" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_2</title>sigma_2</text>
+  <text x="82.0" y="146.5" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_2</title>sigma_2</text>
   <rect class="up-mark" data-series="Singular Value" data-label="sigma_2" data-value="7.036" x="92.0" y="127.9" width="370.1" height="27.7" rx="2" fill="#101216"/>
   <text x="468.1" y="145.5" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">7.036</text>
-  <text x="82.0" y="189.5" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_3</title>sigma_3</text>
+  <text x="82.0" y="189.5" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_3</title>sigma_3</text>
   <rect class="up-mark" data-series="Singular Value" data-label="sigma_3" data-value="5.822" x="92.0" y="170.9" width="306.3" height="27.7" rx="2" fill="#101216"/>
   <text x="404.3" y="188.5" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">5.822</text>
-  <text x="82.0" y="232.5" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_4</title>sigma_4</text>
+  <text x="82.0" y="232.5" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_4</title>sigma_4</text>
   <rect class="up-mark" data-series="Singular Value" data-label="sigma_4" data-value="4.829" x="92.0" y="213.9" width="254.0" height="27.7" rx="2" fill="#101216"/>
   <text x="352.0" y="231.5" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">4.829</text>
-  <text x="82.0" y="275.5" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_5</title>sigma_5</text>
+  <text x="82.0" y="275.5" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_5</title>sigma_5</text>
   <rect class="up-mark" data-series="Singular Value" data-label="sigma_5" data-value="3.923" x="92.0" y="256.9" width="206.3" height="27.7" rx="2" fill="#101216"/>
   <text x="304.3" y="274.5" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">3.923</text>
-  <text x="82.0" y="318.5" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_6</title>sigma_6</text>
+  <text x="82.0" y="318.5" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>sigma_6</title>sigma_6</text>
   <rect class="up-mark" data-series="Singular Value" data-label="sigma_6" data-value="2.891" x="92.0" y="299.9" width="152.1" height="27.7" rx="2" fill="#101216"/>
   <text x="250.1" y="317.5" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">2.891</text>
 </svg>

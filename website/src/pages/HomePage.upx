@@ -1,11 +1,19 @@
 import { useState } from 'react'
 import { mountTermrecPlayer } from '@kennethanceyer/termrec-player'
-import { AsciiHeroCanvas, CodeBlock, CopyButton, ImageLightbox, ShowcaseMarquee, TermrecPlayer } from 'wrapup'
+import { AsciiHeroCanvas, CopyButton, ImageLightbox, ShowcaseMarquee, TermrecPlayer } from 'wrapup'
 import { BenchmarkChart } from '../components/BenchmarkChart.upx'
+import { CodeBlock } from '../components/CodeBlock.upx'
 import { SponsorSection } from '../components/SponsorSection.upx'
 import { DEMO_CAST } from '../data/demo_cast.upx'
 import { SHOWCASE_EXAMPLES } from '../data/examples.upx'
 import { REFERENCE_STATS } from '../data/reference.upx'
+
+func examplePlaygroundTab(exId) {
+    if exId === "01_linear_algebra" { return "matrix" }
+    if exId === "02_spectral_fft" { return "fft" }
+    if exId === "03_ode_dynamics" || exId === "04_splines_and_opt" { return "ode" }
+    return ""
+}
 
 const CAPABILITIES = [
     {
@@ -151,10 +159,6 @@ export func HomePage({ navigate, theme }) {
                         >
                             <img src={exImg} alt={activeEx.name + " computed chart"} loading="lazy" decoding="async" />
                         </button>
-                        <pre className="eco-stdout">{activeEx.output}</pre>
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                        <CodeBlock title={activeEx.repoPath} lang="up" code={activeEx.code} />
                         <div className="eco-example-actions">
                             <span className="eco-chart-unit">{activeEx.runCmd}</span>
                             <a href={activeEx.githubUrl} target="_blank" rel="noopener noreferrer" className="eco-chart-link">
@@ -162,6 +166,20 @@ export func HomePage({ navigate, theme }) {
                                 <span>Open Folder</span>
                             </a>
                         </div>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+                        <CodeBlock
+                            title={activeEx.repoPath}
+                            lang="up"
+                            code={activeEx.code}
+                            runnable={true}
+                            output={activeEx.output}
+                            onRun={navigate ? (() => {
+                                const tab = examplePlaygroundTab(activeEx.id)
+                                navigate(tab ? ("/playground?tab=" + tab) : "/playground")
+                            }) : null}
+                            className="num-example-code"
+                        />
                     </div>
                 </div>
             </div>

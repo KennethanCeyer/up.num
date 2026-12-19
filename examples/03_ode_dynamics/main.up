@@ -4,10 +4,28 @@
 
 import math
 import { NUM_PI, ndLinspace, odeScalar, scalarFn } from up.num
-import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
+import { Figure, PlotTheme, figureSize, saveSvg } from up.plot
+
+func monoTheme(dark: bool) -> PlotTheme {
+    font = "'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif"
+    mono = "'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+    if dark {
+        return PlotTheme(
+            "mono-dark", "#000000", "#111111", "#ffffff", "#a1a1aa",
+            "#262626", "#ffffff", "#262626", "#ffffff", "#71717a",
+            ["#ffffff", "#a1a1aa", "#71717a", "#52525b", "#d4d4d8", "#3f3f46"],
+            font, mono
+        )
+    }
+    return PlotTheme(
+        "mono-light", "#ffffff", "#fafafa", "#101216", "#52525b",
+        "#eaeaea", "#101216", "#eaeaea", "#101216", "#71717a",
+        ["#101216", "#52525b", "#71717a", "#a1a1aa", "#27272a", "#d4d4d8"],
+        font, mono
+    )
+}
 
 func buildTrajectoryFigure(ts: List<float>, osc: List<float>, env: List<float>, subtitle: str, th: PlotTheme) -> Figure {
-    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     return figureSize(680, 400)
         .setTheme(th)
         .setTitle("RK4 Damped Oscillator Trajectory")
@@ -47,8 +65,8 @@ func main() {
     rk4Err = abs(env.get1(steps) - exactEnd)
 
     sub = "200 steps [0, 8s] | RK4 error=" + formatFloat(rk4Err, 10) + " | quad(sin,0,pi)=" + formatFloat(area, 8)
-    saveSvg("examples/03_ode_dynamics/ode_trajectory_dark.svg", buildTrajectoryFigure(ts.data, osc.data, env.data, sub, themeDark()))
-    saveSvg("examples/03_ode_dynamics/ode_trajectory_light.svg", buildTrajectoryFigure(ts.data, osc.data, env.data, sub, themeLight()))
+    saveSvg("examples/03_ode_dynamics/ode_trajectory_dark.svg", buildTrajectoryFigure(ts.data, osc.data, env.data, sub, monoTheme(true)))
+    saveSvg("examples/03_ode_dynamics/ode_trajectory_light.svg", buildTrajectoryFigure(ts.data, osc.data, env.data, sub, monoTheme(false)))
 
     print("rk4 decay y(8.0) =", formatFloat(env.get1(steps), 8), "exact =", formatFloat(exactEnd, 8))
     print("rk4 error =", formatFloat(rk4Err, 12))

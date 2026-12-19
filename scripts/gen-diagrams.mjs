@@ -20,7 +20,7 @@ const THEMES = {
     bg: "#ffffff",
     surface: "#fafafa",
     surfaceAlt: "#f4f4f5",
-    border: "#e4e4e7",
+    border: "#eaeaea",
     borderStrong: "#101216",
     ink: "#101216",
     inkMuted: "#52525b",
@@ -30,9 +30,9 @@ const THEMES = {
   },
   dark: {
     bg: "#000000",
-    surface: "#0d0d0f",
+    surface: "#111111",
     surfaceAlt: "#18181b",
-    border: "#27272a",
+    border: "#262626",
     borderStrong: "#ffffff",
     ink: "#ffffff",
     inkMuted: "#a1a1aa",
@@ -48,8 +48,8 @@ function renderNdArrayDiagram(themeName) {
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 340" width="880" height="340" role="img" aria-label="NdArray row-major memory layout and broadcasting diagram">
   <defs>
     <style>
-      .t-title { font-family: 'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; font-weight: 700; fill: ${t.ink}; }
-      .t-label { font-family: 'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 11px; font-weight: 600; fill: ${t.inkMuted}; letter-spacing: 0.04em; text-transform: uppercase; }
+      .t-title { font-family: 'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; font-weight: 700; fill: ${t.ink}; }
+      .t-label { font-family: 'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 11px; font-weight: 600; fill: ${t.inkMuted}; letter-spacing: 0.04em; text-transform: uppercase; }
       .t-mono { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; fill: ${t.ink}; }
       .t-mono-sm { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: ${t.inkMuted}; }
       .t-inv { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; fill: ${t.accentInk}; }
@@ -170,11 +170,11 @@ function renderPipelineDiagram(themeName) {
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 332" width="880" height="332" role="img" aria-label="up.num module architecture and native LLVM compilation pipeline">
   <defs>
     <style>
-      .t-title { font-family: 'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; font-weight: 700; fill: ${t.ink}; }
-      .t-mono-bold { font-family: 'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; font-weight: 700; fill: ${t.ink}; }
+      .t-title { font-family: 'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; font-weight: 700; fill: ${t.ink}; }
+      .t-mono-bold { font-family: 'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 12px; font-weight: 700; fill: ${t.ink}; }
       .t-mono { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; fill: ${t.ink}; }
       .t-mono-sm { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: ${t.inkMuted}; }
-      .t-desc { font-family: 'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 11px; fill: ${t.inkFaint}; }
+      .t-desc { font-family: 'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 11px; fill: ${t.inkFaint}; }
       .t-inv { font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; fill: ${t.accentInk}; }
     </style>
   </defs>

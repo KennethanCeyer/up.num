@@ -7,50 +7,50 @@
     .up-legend-item { cursor: pointer; transition: opacity 150ms ease; }
   </style>
   <rect x="0" y="0" width="680.0" height="400.0" fill="#ffffff"/>
-  <text x="24" y="30" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="700" letter-spacing="-0.015em" fill="#101216">Windowed RFFT Power Spectrum</text>
-  <text x="24" y="48" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#6b7280">N=1024 Hann window | detected peaks: 18 Hz, 47 Hz, 92 Hz</text>
-  <rect class="up-plot-area" data-ml="65.8" data-mt="76.0" data-pw="588.2" data-ph="264.0" x="65.8" y="76.0" width="588.2" height="264.0" fill="#f6f7f9"/>
+  <text x="24" y="30" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="700" letter-spacing="-0.015em" fill="#101216">Windowed RFFT Power Spectrum</text>
+  <text x="24" y="48" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#52525b">N=1024 Hann window | detected peaks: 18 Hz, 47 Hz, 92 Hz</text>
+  <rect class="up-plot-area" data-ml="65.8" data-mt="76.0" data-pw="588.2" data-ph="264.0" x="65.8" y="76.0" width="588.2" height="264.0" fill="#fafafa"/>
   <line x1="61.8" y1="340.0" x2="65.8" y2="340.0" stroke="#101216" stroke-width="1"/>
-  <text x="57.8" y="343.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">0</text>
-  <line x1="65.8" y1="274.0" x2="654.0" y2="274.0" stroke="#e7ebf1" stroke-width="1"/>
+  <text x="57.8" y="343.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">0</text>
+  <line x1="65.8" y1="274.0" x2="654.0" y2="274.0" stroke="#eaeaea" stroke-width="1"/>
   <line x1="61.8" y1="274.0" x2="65.8" y2="274.0" stroke="#101216" stroke-width="1"/>
-  <text x="57.8" y="277.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">20</text>
-  <line x1="65.8" y1="208.0" x2="654.0" y2="208.0" stroke="#e7ebf1" stroke-width="1"/>
+  <text x="57.8" y="277.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">20</text>
+  <line x1="65.8" y1="208.0" x2="654.0" y2="208.0" stroke="#eaeaea" stroke-width="1"/>
   <line x1="61.8" y1="208.0" x2="65.8" y2="208.0" stroke="#101216" stroke-width="1"/>
-  <text x="57.8" y="211.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">40</text>
-  <line x1="65.8" y1="142.0" x2="654.0" y2="142.0" stroke="#e7ebf1" stroke-width="1"/>
+  <text x="57.8" y="211.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">40</text>
+  <line x1="65.8" y1="142.0" x2="654.0" y2="142.0" stroke="#eaeaea" stroke-width="1"/>
   <line x1="61.8" y1="142.0" x2="65.8" y2="142.0" stroke="#101216" stroke-width="1"/>
-  <text x="57.8" y="145.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">60</text>
+  <text x="57.8" y="145.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">60</text>
   <line x1="61.8" y1="76.0" x2="65.8" y2="76.0" stroke="#101216" stroke-width="1"/>
-  <text x="57.8" y="79.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">80</text>
+  <text x="57.8" y="79.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">80</text>
   <line x1="65.8" y1="76.0" x2="65.8" y2="340.0" stroke="#101216" stroke-width="1"/>
   <line x1="65.8" y1="340.0" x2="654.0" y2="340.0" stroke="#101216" stroke-width="1.2"/>
   <line x1="65.8" y1="340.0" x2="65.8" y2="344.0" stroke="#101216" stroke-width="1"/>
-  <text x="65.8" y="358.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">0</text>
-  <line x1="261.9" y1="76.0" x2="261.9" y2="340.0" stroke="#e7ebf1" stroke-width="1"/>
+  <text x="65.8" y="358.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">0</text>
+  <line x1="261.9" y1="76.0" x2="261.9" y2="340.0" stroke="#eaeaea" stroke-width="1"/>
   <line x1="261.9" y1="340.0" x2="261.9" y2="344.0" stroke="#101216" stroke-width="1"/>
-  <text x="261.9" y="358.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">50</text>
-  <line x1="457.9" y1="76.0" x2="457.9" y2="340.0" stroke="#e7ebf1" stroke-width="1"/>
+  <text x="261.9" y="358.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">50</text>
+  <line x1="457.9" y1="76.0" x2="457.9" y2="340.0" stroke="#eaeaea" stroke-width="1"/>
   <line x1="457.9" y1="340.0" x2="457.9" y2="344.0" stroke="#101216" stroke-width="1"/>
-  <text x="457.9" y="358.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">100</text>
+  <text x="457.9" y="358.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">100</text>
   <line x1="654.0" y1="340.0" x2="654.0" y2="344.0" stroke="#101216" stroke-width="1"/>
-  <text x="654.0" y="358.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">150</text>
-  <text x="359.9" y="390.0" text-anchor="middle" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#6b7280">Frequency (Hz)</text>
-  <text x="16" y="208.0" text-anchor="middle" transform="rotate(-90 16 208.0)" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#6b7280">Power</text>
+  <text x="654.0" y="358.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">150</text>
+  <text x="359.9" y="390.0" text-anchor="middle" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#52525b">Frequency (Hz)</text>
+  <text x="16" y="208.0" text-anchor="middle" transform="rotate(-90 16 208.0)" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#52525b">Power</text>
   <g data-series-group="0">
   <path class="up-area-fill" d="M 65.8,340.0 L 69.7,340.0 L 73.6,340.0 L 77.6,340.0 L 81.5,340.0 L 85.4,340.0 L 89.3,340.0 L 93.2,340.0 L 97.2,340.0 L 101.1,340.0 L 105.0,340.0 L 108.9,340.0 L 112.9,340.0 L 116.8,340.0 L 120.7,340.0 L 124.6,340.0 L 128.5,340.0 L 132.5,285.9 L 136.4,128.6 L 140.3,287.1 L 144.2,340.0 L 148.1,340.0 L 152.1,340.0 L 156.0,340.0 L 159.9,340.0 L 163.8,340.0 L 167.8,340.0 L 171.7,340.0 L 175.6,340.0 L 179.5,340.0 L 183.4,340.0 L 187.4,340.0 L 191.3,340.0 L 195.2,340.0 L 199.1,340.0 L 203.0,340.0 L 207.0,340.0 L 210.9,340.0 L 214.8,340.0 L 218.7,340.0 L 222.7,340.0 L 226.6,340.0 L 230.5,340.0 L 234.4,340.0 L 238.3,340.0 L 242.3,340.0 L 246.2,319.0 L 250.1,253.1 L 254.0,317.7 L 257.9,340.0 L 261.9,340.0 L 265.8,340.0 L 269.7,340.0 L 273.6,340.0 L 277.6,340.0 L 281.5,340.0 L 285.4,340.0 L 289.3,340.0 L 293.2,340.0 L 297.2,340.0 L 301.1,340.0 L 305.0,340.0 L 308.9,340.0 L 312.8,340.0 L 316.8,340.0 L 320.7,340.0 L 324.6,339.9 L 328.5,340.0 L 332.5,340.0 L 336.4,340.0 L 340.3,340.0 L 344.2,340.0 L 348.1,340.0 L 352.1,340.0 L 356.0,340.0 L 359.9,340.0 L 363.8,340.0 L 367.7,340.0 L 371.7,340.0 L 375.6,340.0 L 379.5,340.0 L 383.4,340.0 L 387.3,340.0 L 391.3,340.0 L 395.2,340.0 L 399.1,340.0 L 403.0,340.0 L 407.0,340.0 L 410.9,340.0 L 414.8,340.0 L 418.7,340.0 L 422.6,330.7 L 426.6,303.0 L 430.5,330.6 L 434.4,340.0 L 438.3,339.9 L 442.2,339.9 L 446.2,340.0 L 450.1,340.0 L 454.0,340.0 L 457.9,340.0 L 461.9,340.0 L 465.8,340.0 L 469.7,340.0 L 473.6,340.0 L 477.5,340.0 L 481.5,340.0 L 485.4,340.0 L 489.3,340.0 L 493.2,340.0 L 497.1,340.0 L 501.1,340.0 L 505.0,340.0 L 508.9,340.0 L 512.8,340.0 L 516.8,340.0 L 520.7,340.0 L 524.6,340.0 L 528.5,340.0 L 532.4,340.0 L 536.4,340.0 L 540.3,340.0 L 544.2,340.0 L 548.1,340.0 L 552.0,340.0 L 556.0,340.0 L 559.9,340.0 L 563.8,340.0 L 563.8,340.0 L 65.8,340.0 Z" fill="#101216" fill-opacity="0.05"/>
   <path class="up-line-path" data-series="Hann RFFT PSD" d="M 65.8,340.0 L 69.7,340.0 L 73.6,340.0 L 77.6,340.0 L 81.5,340.0 L 85.4,340.0 L 89.3,340.0 L 93.2,340.0 L 97.2,340.0 L 101.1,340.0 L 105.0,340.0 L 108.9,340.0 L 112.9,340.0 L 116.8,340.0 L 120.7,340.0 L 124.6,340.0 L 128.5,340.0 L 132.5,285.9 L 136.4,128.6 L 140.3,287.1 L 144.2,340.0 L 148.1,340.0 L 152.1,340.0 L 156.0,340.0 L 159.9,340.0 L 163.8,340.0 L 167.8,340.0 L 171.7,340.0 L 175.6,340.0 L 179.5,340.0 L 183.4,340.0 L 187.4,340.0 L 191.3,340.0 L 195.2,340.0 L 199.1,340.0 L 203.0,340.0 L 207.0,340.0 L 210.9,340.0 L 214.8,340.0 L 218.7,340.0 L 222.7,340.0 L 226.6,340.0 L 230.5,340.0 L 234.4,340.0 L 238.3,340.0 L 242.3,340.0 L 246.2,319.0 L 250.1,253.1 L 254.0,317.7 L 257.9,340.0 L 261.9,340.0 L 265.8,340.0 L 269.7,340.0 L 273.6,340.0 L 277.6,340.0 L 281.5,340.0 L 285.4,340.0 L 289.3,340.0 L 293.2,340.0 L 297.2,340.0 L 301.1,340.0 L 305.0,340.0 L 308.9,340.0 L 312.8,340.0 L 316.8,340.0 L 320.7,340.0 L 324.6,339.9 L 328.5,340.0 L 332.5,340.0 L 336.4,340.0 L 340.3,340.0 L 344.2,340.0 L 348.1,340.0 L 352.1,340.0 L 356.0,340.0 L 359.9,340.0 L 363.8,340.0 L 367.7,340.0 L 371.7,340.0 L 375.6,340.0 L 379.5,340.0 L 383.4,340.0 L 387.3,340.0 L 391.3,340.0 L 395.2,340.0 L 399.1,340.0 L 403.0,340.0 L 407.0,340.0 L 410.9,340.0 L 414.8,340.0 L 418.7,340.0 L 422.6,330.7 L 426.6,303.0 L 430.5,330.6 L 434.4,340.0 L 438.3,339.9 L 442.2,339.9 L 446.2,340.0 L 450.1,340.0 L 454.0,340.0 L 457.9,340.0 L 461.9,340.0 L 465.8,340.0 L 469.7,340.0 L 473.6,340.0 L 477.5,340.0 L 481.5,340.0 L 485.4,340.0 L 489.3,340.0 L 493.2,340.0 L 497.1,340.0 L 501.1,340.0 L 505.0,340.0 L 508.9,340.0 L 512.8,340.0 L 516.8,340.0 L 520.7,340.0 L 524.6,340.0 L 528.5,340.0 L 532.4,340.0 L 536.4,340.0 L 540.3,340.0 L 544.2,340.0 L 548.1,340.0 L 552.0,340.0 L 556.0,340.0 L 559.9,340.0 L 563.8,340.0" fill="none" stroke="#101216" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <circle cx="136.4" cy="128.6" r="7.5" fill="none" stroke="#101216" stroke-width="1.1" opacity="0.35"/>
   <circle cx="136.4" cy="128.6" r="3.5" fill="#101216" stroke="#ffffff" stroke-width="1.5"/>
-  <rect class="up-annotation-box" x="113.4" y="100.6" width="46.0" height="20.0" rx="4" fill="#ffffff" stroke="#e5e7eb" stroke-width="1"/>
+  <rect class="up-annotation-box" x="113.4" y="100.6" width="46.0" height="20.0" rx="4" fill="#ffffff" stroke="#eaeaea" stroke-width="1"/>
   <text x="136.4" y="114.1" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#101216">18 Hz</text>
   <circle cx="250.1" cy="253.1" r="7.5" fill="none" stroke="#101216" stroke-width="1.1" opacity="0.35"/>
   <circle cx="250.1" cy="253.1" r="3.5" fill="#101216" stroke="#ffffff" stroke-width="1.5"/>
-  <rect class="up-annotation-box" x="227.1" y="225.1" width="46.0" height="20.0" rx="4" fill="#ffffff" stroke="#e5e7eb" stroke-width="1"/>
+  <rect class="up-annotation-box" x="227.1" y="225.1" width="46.0" height="20.0" rx="4" fill="#ffffff" stroke="#eaeaea" stroke-width="1"/>
   <text x="250.1" y="238.6" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#101216">47 Hz</text>
   <circle cx="426.6" cy="303.0" r="7.5" fill="none" stroke="#101216" stroke-width="1.1" opacity="0.35"/>
   <circle cx="426.6" cy="303.0" r="3.5" fill="#101216" stroke="#ffffff" stroke-width="1.5"/>
-  <rect class="up-annotation-box" x="403.6" y="275.0" width="46.0" height="20.0" rx="4" fill="#ffffff" stroke="#e5e7eb" stroke-width="1"/>
+  <rect class="up-annotation-box" x="403.6" y="275.0" width="46.0" height="20.0" rx="4" fill="#ffffff" stroke="#eaeaea" stroke-width="1"/>
   <text x="426.6" y="288.5" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#101216">92 Hz</text>
 </svg>

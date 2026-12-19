@@ -103,7 +103,7 @@ if (doRun) {
     const res = spawnSync(upBin, ["run", "-O3", relMain], {
       cwd: rootDir,
       encoding: "utf8",
-      timeout: 180000
+      timeout: 300000
     });
     if (res.status !== 0) {
       console.error(`[sync-examples] FAIL running ${relMain}:\n${res.stderr || res.stdout}`);

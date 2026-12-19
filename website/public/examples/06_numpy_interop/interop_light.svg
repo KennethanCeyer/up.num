@@ -7,26 +7,26 @@
     .up-legend-item { cursor: pointer; transition: opacity 150ms ease; }
   </style>
   <rect x="0" y="0" width="680.0" height="340.0" fill="#ffffff"/>
-  <text x="24" y="30" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="700" letter-spacing="-0.015em" fill="#101216">NumPy .npy, .npz, and CSV Roundtrip</text>
-  <text x="24" y="48" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#6b7280">4x4 float64 array | lossless roundtrip Frobenius err=0.000000000000</text>
-  <rect class="up-plot-area" data-ml="135.6" data-mt="78.0" data-pw="482.4" data-ph="218.0" x="135.6" y="78.0" width="482.4" height="218.0" fill="#f6f7f9"/>
-  <text x="135.6" y="312.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">0</text>
-  <line x1="256.2" y1="78.0" x2="256.2" y2="296.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="256.2" y="312.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">100</text>
-  <line x1="376.8" y1="78.0" x2="376.8" y2="296.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="376.8" y="312.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">200</text>
-  <line x1="497.4" y1="78.0" x2="497.4" y2="296.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="497.4" y="312.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">300</text>
-  <line x1="618.0" y1="78.0" x2="618.0" y2="296.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="618.0" y="312.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">400</text>
+  <text x="24" y="30" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="700" letter-spacing="-0.015em" fill="#101216">NumPy .npy, .npz, and CSV Roundtrip</text>
+  <text x="24" y="48" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#52525b">4x4 float64 array | lossless roundtrip Frobenius err=0.000000000000</text>
+  <rect class="up-plot-area" data-ml="135.6" data-mt="78.0" data-pw="482.4" data-ph="218.0" x="135.6" y="78.0" width="482.4" height="218.0" fill="#fafafa"/>
+  <text x="135.6" y="312.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">0</text>
+  <line x1="256.2" y1="78.0" x2="256.2" y2="296.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="256.2" y="312.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">100</text>
+  <line x1="376.8" y1="78.0" x2="376.8" y2="296.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="376.8" y="312.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">200</text>
+  <line x1="497.4" y1="78.0" x2="497.4" y2="296.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="497.4" y="312.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">300</text>
+  <line x1="618.0" y1="78.0" x2="618.0" y2="296.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="618.0" y="312.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">400</text>
   <line x1="135.6" y1="78.0" x2="135.6" y2="296.0" stroke="#101216" stroke-width="1.2"/>
-  <text x="125.6" y="118.3" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>NumPy .npy (v1.0)</title>NumPy .npy (v1.0)</text>
+  <text x="125.6" y="118.3" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>NumPy .npy (v1.0)</title>NumPy .npy (v1.0)</text>
   <rect class="up-mark" data-series="Format Size (B)" data-label="NumPy .npy (v1.0)" data-value="256" x="135.6" y="89.6" width="308.7" height="47.9" rx="2" fill="#101216"/>
   <text x="450.3" y="117.3" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">256</text>
-  <text x="125.6" y="191.0" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>NumPy .npz (ZIP)</title>NumPy .npz (ZIP)</text>
+  <text x="125.6" y="191.0" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>NumPy .npz (ZIP)</title>NumPy .npz (ZIP)</text>
   <rect class="up-mark" data-series="Format Size (B)" data-label="NumPy .npz (ZIP)" data-value="374" x="135.6" y="162.3" width="451.0" height="47.9" rx="2" fill="#101216"/>
   <text x="592.6" y="190.0" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">374</text>
-  <text x="125.6" y="263.7" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>2D CSV Text</title>2D CSV Text</text>
+  <text x="125.6" y="263.7" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>2D CSV Text</title>2D CSV Text</text>
   <rect class="up-mark" data-series="Format Size (B)" data-label="2D CSV Text" data-value="48" x="135.6" y="235.0" width="57.9" height="47.9" rx="2" fill="#101216"/>
   <text x="199.5" y="262.7" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">48</text>
 </svg>

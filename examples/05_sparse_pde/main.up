@@ -4,10 +4,28 @@
 
 import math
 import { CsrMatrix, NUM_PI, toNdArray } from up.num
-import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
+import { Figure, PlotTheme, figureSize, saveSvg } from up.plot
+
+func monoTheme(dark: bool) -> PlotTheme {
+    font = "'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif"
+    mono = "'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+    if dark {
+        return PlotTheme(
+            "mono-dark", "#000000", "#111111", "#ffffff", "#a1a1aa",
+            "#262626", "#ffffff", "#262626", "#ffffff", "#71717a",
+            ["#ffffff", "#a1a1aa", "#71717a", "#52525b", "#d4d4d8", "#3f3f46"],
+            font, mono
+        )
+    }
+    return PlotTheme(
+        "mono-light", "#ffffff", "#fafafa", "#101216", "#52525b",
+        "#eaeaea", "#101216", "#eaeaea", "#101216", "#71717a",
+        ["#101216", "#52525b", "#71717a", "#a1a1aa", "#27272a", "#d4d4d8"],
+        font, mono
+    )
+}
 
 func buildPoissonFigure(xs: List<float>, u: List<float>, exact: List<float>, subtitle: str, th: PlotTheme) -> Figure {
-    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     return figureSize(680, 400)
         .setTheme(th)
         .setTitle("1D Poisson PDE via CSR Conjugate Gradient")
@@ -63,8 +81,8 @@ func main() {
     }
 
     sub = "N=64 grid | nnz=" + str(a.nnz()) + " | density=" + formatFloat(100.0 * float(a.nnz()) / float(n * n), 1) + "% | max err=" + formatFloat(maxErr, 6)
-    saveSvg("examples/05_sparse_pde/poisson_solution_dark.svg", buildPoissonFigure(xs, u.data, exact.data, sub, themeDark()))
-    saveSvg("examples/05_sparse_pde/poisson_solution_light.svg", buildPoissonFigure(xs, u.data, exact.data, sub, themeLight()))
+    saveSvg("examples/05_sparse_pde/poisson_solution_dark.svg", buildPoissonFigure(xs, u.data, exact.data, sub, monoTheme(true)))
+    saveSvg("examples/05_sparse_pde/poisson_solution_light.svg", buildPoissonFigure(xs, u.data, exact.data, sub, monoTheme(false)))
 
     print("grid N =", n, "nnz =", a.nnz())
     print("midpoint u(0.5) =", formatFloat(u.get1(n / 2), 6), "exact =", formatFloat(exact.get1(n / 2), 6))

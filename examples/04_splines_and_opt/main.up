@@ -4,10 +4,28 @@
 
 import math
 import { ndLinspace, optimize, scalarFn } from up.num
-import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
+import { Figure, PlotTheme, figureSize, saveSvg } from up.plot
+
+func monoTheme(dark: bool) -> PlotTheme {
+    font = "'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif"
+    mono = "'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+    if dark {
+        return PlotTheme(
+            "mono-dark", "#000000", "#111111", "#ffffff", "#a1a1aa",
+            "#262626", "#ffffff", "#262626", "#ffffff", "#71717a",
+            ["#ffffff", "#a1a1aa", "#71717a", "#52525b", "#d4d4d8", "#3f3f46"],
+            font, mono
+        )
+    }
+    return PlotTheme(
+        "mono-light", "#ffffff", "#fafafa", "#101216", "#52525b",
+        "#eaeaea", "#101216", "#eaeaea", "#101216", "#71717a",
+        ["#101216", "#52525b", "#71717a", "#a1a1aa", "#27272a", "#d4d4d8"],
+        font, mono
+    )
+}
 
 func buildSplineFigure(kx: List<float>, ky: List<float>, qx: List<float>, qy: List<float>, subtitle: str, th: PlotTheme) -> Figure {
-    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     return figureSize(680, 400)
         .setTheme(th)
         .setTitle("Cubic Spline and Nelder-Mead Optimization")
@@ -45,8 +63,8 @@ func main() {
         .nelderMead()
 
     sub = "9 knots | Brentq cos(x)=x -> " + formatFloat(dottie, 6) + " | Rosenbrock=(" + formatFloat(opt[0], 4) + ", " + formatFloat(opt[1], 4) + ")"
-    saveSvg("examples/04_splines_and_opt/spline_opt_dark.svg", buildSplineFigure(kx.data, ky.data, qx.data, qy.data, sub, themeDark()))
-    saveSvg("examples/04_splines_and_opt/spline_opt_light.svg", buildSplineFigure(kx.data, ky.data, qx.data, qy.data, sub, themeLight()))
+    saveSvg("examples/04_splines_and_opt/spline_opt_dark.svg", buildSplineFigure(kx.data, ky.data, qx.data, qy.data, sub, monoTheme(true)))
+    saveSvg("examples/04_splines_and_opt/spline_opt_light.svg", buildSplineFigure(kx.data, ky.data, qx.data, qy.data, sub, monoTheme(false)))
 
     print("spline(2.5) =", formatFloat(sp.eval(2.5), 6))
     print("brentq cos(x)-x=0 ->", formatFloat(dottie, 10))

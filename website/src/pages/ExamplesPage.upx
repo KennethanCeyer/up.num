@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react'
-import { CodeBlock, CopyButton, ImageLightbox } from 'wrapup'
+import { CopyButton, ImageLightbox } from 'wrapup'
+import { CodeBlock } from '../components/CodeBlock.upx'
 import { SHOWCASE_EXAMPLES } from '../data/examples.upx'
 
-export func ExamplesPage({ theme }) {
+func exampleLabTab(exId) {
+    if exId === "01_linear_algebra" { return "matrix" }
+    if exId === "02_spectral_fft" { return "fft" }
+    if exId === "03_ode_dynamics" || exId === "04_splines_and_opt" { return "ode" }
+    return ""
+}
+
+export func ExamplesPage({ theme, navigate }) {
     const [activeCat, setActiveCat] = useState("all")
-    const [openCodeId, setOpenCodeId] = useState(SHOWCASE_EXAMPLES[0].id)
+    const [expandedId, setExpandedId] = useState("")
     const [zoomItem, setZoomItem] = useState(null)
 
     useEffect(() => {
         if typeof window === "undefined" { return }
         const h = window.location.hash ? window.location.hash.slice(1) : ""
         if h !== "" {
-            setOpenCodeId(h)
+            setExpandedId(h)
         }
     }, [])
 
@@ -52,7 +60,8 @@ export func ExamplesPage({ theme }) {
         <div className="eco-examples-grid">
             {visible.map((ex) => {
                 const imgSrc = theme === "dark" ? ex.thumbDark : ex.thumbLight
-                const codeOpen = openCodeId === ex.id
+                const isExpanded = expandedId === ex.id
+                const labTab = exampleLabTab(ex.id)
                 return <article key={ex.id} id={ex.id} className="eco-example-card">
                     <div className="eco-example-head">
                         <div>
@@ -85,8 +94,6 @@ export func ExamplesPage({ theme }) {
                         Your browser does not support HTML5 audio playback.
                     </audio>}
 
-                    <pre className="eco-stdout">{ex.output}</pre>
-
                     <div className="eco-example-actions">
                         <div className="eco-install-bar" style={{ padding: "6px 8px 6px 12px", fontSize: "12px" }}>
                             <span className="eco-install-cmd">{ex.runCmd}</span>
@@ -95,14 +102,22 @@ export func ExamplesPage({ theme }) {
                         <button
                             type="button"
                             className="eco-chart-link"
-                            onClick={() => setOpenCodeId(codeOpen ? "" : ex.id)}
+                            onClick={() => setExpandedId(isExpanded ? "" : ex.id)}
                         >
-                            <i className={codeOpen ? "ri-arrow-up-s-line" : "ri-code-s-slash-line"} aria-hidden="true" />
-                            <span>{codeOpen ? "Hide Source" : "View Source"}</span>
+                            <i className={isExpanded ? "ri-contract-up-down-line" : "ri-expand-up-down-line"} aria-hidden="true" />
+                            <span>{isExpanded ? "Compact Source" : "Expand Source"}</span>
                         </button>
                     </div>
 
-                    {codeOpen && <CodeBlock title={ex.repoPath} lang="up" code={ex.code} />}
+                    <CodeBlock
+                        title={ex.repoPath}
+                        lang="up"
+                        code={ex.code}
+                        runnable={true}
+                        output={ex.output}
+                        onRun={navigate ? (() => navigate(labTab ? ("/playground?tab=" + labTab) : "/playground")) : null}
+                        className={isExpanded ? "num-example-code is-expanded" : "num-example-code"}
+                    />
                 </article>
             })}
         </div>

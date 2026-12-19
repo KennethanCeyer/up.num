@@ -23,11 +23,30 @@ import {
     windowHamming,
     windowHann
 } from up.num
-import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
+import { Figure, PlotTheme, figureSize, saveSvg } from up.plot
+
+## Build a strict flat monochrome PlotTheme locked to up's design tokens.
+func monoDocTheme(dark: bool) -> PlotTheme {
+    font = "'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif"
+    mono = "'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+    if dark {
+        return PlotTheme(
+            "mono-dark", "#000000", "#111111", "#ffffff", "#a1a1aa",
+            "#262626", "#ffffff", "#262626", "#ffffff", "#71717a",
+            ["#ffffff", "#a1a1aa", "#71717a", "#52525b", "#d4d4d8", "#3f3f46"],
+            font, mono
+        )
+    }
+    return PlotTheme(
+        "mono-light", "#ffffff", "#fafafa", "#101216", "#52525b",
+        "#eaeaea", "#101216", "#eaeaea", "#101216", "#71717a",
+        ["#101216", "#52525b", "#71717a", "#a1a1aa", "#27272a", "#d4d4d8"],
+        font, mono
+    )
+}
 
 ## Configure shared Gilroy typography on a plot theme.
 func withDocFont(th: PlotTheme) -> PlotTheme {
-    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     return th
 }
 
@@ -135,8 +154,8 @@ func main() {
     wHann = windowHann(wn).data
     wHamm = windowHamming(wn).data
     wBlkm = windowBlackman(wn).data
-    saveSvg(outDir + "window_response_dark.svg", buildWindowFigure(wXs, wHann, wHamm, wBlkm, themeDark()))
-    saveSvg(outDir + "window_response_light.svg", buildWindowFigure(wXs, wHann, wHamm, wBlkm, themeLight()))
+    saveSvg(outDir + "window_response_dark.svg", buildWindowFigure(wXs, wHann, wHamm, wBlkm, monoDocTheme(true)))
+    saveSvg(outDir + "window_response_light.svg", buildWindowFigure(wXs, wHann, wHamm, wBlkm, monoDocTheme(false)))
 
     # 2. Welch PSD
     nSig = 4096
@@ -159,8 +178,8 @@ func main() {
         if i >= 10 && i < 45 && psdDb[i] > psdDb[p1Idx] { p1Idx = i }
         if i >= 45 && i < 95 && psdDb[i] > psdDb[p2Idx] { p2Idx = i }
     }
-    saveSvg(outDir + "welch_psd_dark.svg", buildWelchFigure(wr.freqs.data, psdDb, wr.freqs.get1(p1Idx), psdDb[p1Idx], wr.freqs.get1(p2Idx), psdDb[p2Idx], themeDark()))
-    saveSvg(outDir + "welch_psd_light.svg", buildWelchFigure(wr.freqs.data, psdDb, wr.freqs.get1(p1Idx), psdDb[p1Idx], wr.freqs.get1(p2Idx), psdDb[p2Idx], themeLight()))
+    saveSvg(outDir + "welch_psd_dark.svg", buildWelchFigure(wr.freqs.data, psdDb, wr.freqs.get1(p1Idx), psdDb[p1Idx], wr.freqs.get1(p2Idx), psdDb[p2Idx], monoDocTheme(true)))
+    saveSvg(outDir + "welch_psd_light.svg", buildWelchFigure(wr.freqs.data, psdDb, wr.freqs.get1(p1Idx), psdDb[p1Idx], wr.freqs.get1(p2Idx), psdDb[p2Idx], monoDocTheme(false)))
 
     # 3. Normal PDF & CDF
     dXs = ndLinspace(-4.0, 4.0, 161)
@@ -175,8 +194,8 @@ func main() {
         pWide[i] = normPdf(x, 0.0, 1.6)
         cStd[i] = normCdf(x, 0.0, 1.0)
     }
-    saveSvg(outDir + "prob_distributions_dark.svg", buildDistFigure(dXs.data, pNarrow, pStd, pWide, cStd, themeDark()))
-    saveSvg(outDir + "prob_distributions_light.svg", buildDistFigure(dXs.data, pNarrow, pStd, pWide, cStd, themeLight()))
+    saveSvg(outDir + "prob_distributions_dark.svg", buildDistFigure(dXs.data, pNarrow, pStd, pWide, cStd, monoDocTheme(true)))
+    saveSvg(outDir + "prob_distributions_light.svg", buildDistFigure(dXs.data, pNarrow, pStd, pWide, cStd, monoDocTheme(false)))
 
     # 4. RNG Histogram vs Exact Normal PDF
     rngH = NumRng(42)
@@ -196,8 +215,8 @@ func main() {
         exactD[i] = normPdf(c, 0.0, 1.0)
     }
     rngSub = "N=10,000 samples | mean=" + formatFloat(samples.mean(), 4) + " | std=" + formatFloat(samples.std(0), 4)
-    saveSvg(outDir + "rng_histogram_dark.svg", buildRngHistFigure(centers, dens, exactD, rngSub, themeDark()))
-    saveSvg(outDir + "rng_histogram_light.svg", buildRngHistFigure(centers, dens, exactD, rngSub, themeLight()))
+    saveSvg(outDir + "rng_histogram_dark.svg", buildRngHistFigure(centers, dens, exactD, rngSub, monoDocTheme(true)))
+    saveSvg(outDir + "rng_histogram_light.svg", buildRngHistFigure(centers, dens, exactD, rngSub, monoDocTheme(false)))
 
     # 5. Stiff ODE (y' = -25*(y - cos(t)), y(0) = 0)
     stiffFn = (t: float, y: List<float>) => [-25.0 * (y[0] - math.cos(t))]
@@ -216,8 +235,8 @@ func main() {
     yRkList = listFill(rkRes.t.size, 0.0)
     for i in range(rkRes.t.size) { yRkList[i] = rkRes.y.get2(i, 0) }
     stiffSub = "BDF-2: " + str(bdfRes.steps) + " steps | RK45: " + str(rkRes.steps) + " steps | Implicit Euler: " + str(ieRes.steps) + " steps"
-    saveSvg(outDir + "stiff_ode_dark.svg", buildStiffOdeFigure(tRef.data, yEx, bdfRes.t.data, yBdfList, rkRes.t.data, yRkList, stiffSub, themeDark()))
-    saveSvg(outDir + "stiff_ode_light.svg", buildStiffOdeFigure(tRef.data, yEx, bdfRes.t.data, yBdfList, rkRes.t.data, yRkList, stiffSub, themeLight()))
+    saveSvg(outDir + "stiff_ode_dark.svg", buildStiffOdeFigure(tRef.data, yEx, bdfRes.t.data, yBdfList, rkRes.t.data, yRkList, stiffSub, monoDocTheme(true)))
+    saveSvg(outDir + "stiff_ode_light.svg", buildStiffOdeFigure(tRef.data, yEx, bdfRes.t.data, yBdfList, rkRes.t.data, yRkList, stiffSub, monoDocTheme(false)))
 
     # 6. Optimization comparison on 2D Rosenbrock from (-1.2, 1.0)
     gdX = minimizeGradDescent(rosenbrock, [-1.2, 1.0], 0.001, 4000)
@@ -235,8 +254,8 @@ func main() {
     optLabels = ["L-BFGS (" + str(lbfgsR.nit) + " it)", "BFGS (" + str(bfgsR.nit) + " it)", "Nelder-Mead", "Grad Descent"]
     optDigits = [-math.log10(fLbfgs), -math.log10(fBfgs), -math.log10(fNm), -math.log10(fGd)]
     optSub = "Start x0=(-1.2, 1.0) -> global min (1, 1) | L-BFGS & BFGS reach machine precision"
-    saveSvg(outDir + "opt_rosenbrock_dark.svg", buildOptFigure(optLabels, optDigits, optSub, themeDark()))
-    saveSvg(outDir + "opt_rosenbrock_light.svg", buildOptFigure(optLabels, optDigits, optSub, themeLight()))
+    saveSvg(outDir + "opt_rosenbrock_dark.svg", buildOptFigure(optLabels, optDigits, optSub, monoDocTheme(true)))
+    saveSvg(outDir + "opt_rosenbrock_light.svg", buildOptFigure(optLabels, optDigits, optSub, monoDocTheme(false)))
 
     # 7. Finite-difference truncation vs roundoff error V-curve
     logHs = listFill(14, 0.0)
@@ -255,8 +274,8 @@ func main() {
         fwdErrs[k] = math.log10(ef)
         ctrErrs[k] = math.log10(ec)
     }
-    saveSvg(outDir + "diff_integration_dark.svg", buildDiffFigure(logHs, fwdErrs, ctrErrs, themeDark()))
-    saveSvg(outDir + "diff_integration_light.svg", buildDiffFigure(logHs, fwdErrs, ctrErrs, themeLight()))
+    saveSvg(outDir + "diff_integration_dark.svg", buildDiffFigure(logHs, fwdErrs, ctrErrs, monoDocTheme(true)))
+    saveSvg(outDir + "diff_integration_light.svg", buildDiffFigure(logHs, fwdErrs, ctrErrs, monoDocTheme(false)))
 
     print("generated 14 doc SVGs in", outDir)
     print("welch peaks:", formatFloat(wr.freqs.get1(p1Idx), 1), "Hz and", formatFloat(wr.freqs.get1(p2Idx), 1), "Hz")

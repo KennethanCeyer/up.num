@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
-import { CodeBlock, SegmentedControl, StepSlider, Tabs } from 'wrapup'
+import { useEffect, useMemo, useState } from 'react'
+import { SegmentedControl, StepSlider, Tabs } from 'wrapup'
+import { CodeBlock } from '../components/CodeBlock.upx'
+import { runUpNumInBrowser } from '../lib/numRunner.upx'
 
 const LAB_TABS = [
     { id: "fft", label: "FFT and Windowing", icon: "ri-pulse-line" },
@@ -450,6 +452,10 @@ export func PlaygroundPage({ initialTab }) {
                 "}"
             ].join("\n")
 
+    const fftOutput = useMemo(() => runUpNumInBrowser(fftCode).output, [fftCode])
+    const matrixOutput = useMemo(() => runUpNumInBrowser(matrixCode).output, [matrixCode])
+    const simOutput = useMemo(() => runUpNumInBrowser(simCode).output, [simCode])
+
     return <div className="num-page">
         <div className="num-section-head">
             <span className="num-kicker">Interactive Numerical Lab</span>
@@ -527,7 +533,7 @@ export func PlaygroundPage({ initialTab }) {
                         <text x="444" y="186" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">32 Hz</text>
                     </svg>
                 </div>
-                <CodeBlock code={fftCode} title="Matching up.num snippet" lang="up" />
+                <CodeBlock code={fftCode} title="Matching up.num snippet" lang="up" runnable={true} output={fftOutput} outputMeta="verified with up.num 0.4.2" />
             </div>
         </div>}
 
@@ -563,7 +569,7 @@ export func PlaygroundPage({ initialTab }) {
                         <text x="16" y="44" fill="var(--text-primary)" fontSize="11" fontFamily="var(--font-mono)">solid: A*u and basis</text>
                     </svg>
                 </div>
-                <CodeBlock code={matrixCode} title="Matching up.num snippet" lang="up" />
+                <CodeBlock code={matrixCode} title="Matching up.num snippet" lang="up" runnable={true} output={matrixOutput} outputMeta="verified with up.num 0.4.2" />
             </div>
         </div>}
 
@@ -637,7 +643,7 @@ export func PlaygroundPage({ initialTab }) {
                         </g>}
                     </svg>
                 </div>
-                <CodeBlock code={simCode} title="Matching up.num snippet" lang="up" />
+                <CodeBlock code={simCode} title="Matching up.num snippet" lang="up" runnable={true} output={simOutput} outputMeta="verified with up.num 0.4.2" />
             </div>
         </div>}
     </div>

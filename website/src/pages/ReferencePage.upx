@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CodeBlock, CopyButton, HeadingAnchor, SegmentedControl, highlightCode, scrollToCurrentHash } from 'wrapup'
+import { CopyButton, HeadingAnchor, SegmentedControl, highlightCode, scrollToCurrentHash } from 'wrapup'
+import { CodeBlock } from '../components/CodeBlock.upx'
+import { VERIFIED_REF_OUTPUTS } from '../data/doc_outputs.upx'
 import { REFERENCE_ITEMS, REFERENCE_MODULES, REFERENCE_STATS } from '../data/reference.upx'
 
 const KIND_OPTIONS = [
@@ -233,7 +235,13 @@ export func ReferencePage() {
                         ))}
                     </ul>}
                     {item.returns && <p className="num-muted"><strong>Returns:</strong> {item.returns}</p>}
-                    {item.example && <CodeBlock code={item.example} title="Example" lang="up" />}
+                    {item.example && <CodeBlock
+                        code={item.example}
+                        title="Example"
+                        lang="up"
+                        runnable={true}
+                        output={VERIFIED_REF_OUTPUTS && VERIFIED_REF_OUTPUTS[item.name] ? VERIFIED_REF_OUTPUTS[item.name] : ""}
+                    />}
                 </article>
             ))}
 

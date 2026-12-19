@@ -4,12 +4,30 @@
 
 import math
 import { ndMat, toNdArray } from up.num
-import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
+import { Figure, PlotTheme, figureSize, saveSvg } from up.plot
 
 func fmt2(v: float) -> str => formatFloat(v, 2)
 
+func monoTheme(dark: bool) -> PlotTheme {
+    font = "'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif"
+    mono = "'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+    if dark {
+        return PlotTheme(
+            "mono-dark", "#000000", "#111111", "#ffffff", "#a1a1aa",
+            "#262626", "#ffffff", "#262626", "#ffffff", "#71717a",
+            ["#ffffff", "#a1a1aa", "#71717a", "#52525b", "#d4d4d8", "#3f3f46"],
+            font, mono
+        )
+    }
+    return PlotTheme(
+        "mono-light", "#ffffff", "#fafafa", "#101216", "#52525b",
+        "#eaeaea", "#101216", "#eaeaea", "#101216", "#71717a",
+        ["#101216", "#52525b", "#71717a", "#a1a1aa", "#27272a", "#d4d4d8"],
+        font, mono
+    )
+}
+
 func buildSpectrumFigure(labels: List<str>, svals: List<float>, subtitle: str, th: PlotTheme) -> Figure {
-    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     return figureSize(680, 380)
         .setTheme(th)
         .setTitle("Thin SVD Singular Spectrum")
@@ -61,8 +79,8 @@ func main() {
     }
 
     sub = "6x6 SPD stiffness | det=" + fmt2(detVal) + " | cond=" + fmt2(condVal) + " | ||Ax-b||=" + formatFloat(resNorm, 8)
-    saveSvg("examples/01_linear_algebra/svd_spectrum_dark.svg", buildSpectrumFigure(labels, svals, sub, themeDark()))
-    saveSvg("examples/01_linear_algebra/svd_spectrum_light.svg", buildSpectrumFigure(labels, svals, sub, themeLight()))
+    saveSvg("examples/01_linear_algebra/svd_spectrum_dark.svg", buildSpectrumFigure(labels, svals, sub, monoTheme(true)))
+    saveSvg("examples/01_linear_algebra/svd_spectrum_light.svg", buildSpectrumFigure(labels, svals, sub, monoTheme(false)))
 
     print("solve x =", x.toStr())
     print("||Ax - b||_2 =", formatFloat(resNorm, 12))

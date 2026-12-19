@@ -1,0 +1,172 @@
+// Unified runnable CodeBlock matching canonical uplang.dev standards:
+// syntax-highlighted code, Run / Re-run button, live execution via numRunner,
+// always-visible verified `up run -O3` output pane (.code-output), and Reset/Copy controls.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { highlightCode, highlightLine } from 'wrapup'
+import { runUpNum } from '../lib/numRunner.upx'
+
+export { highlightCode, highlightLine }
+
+export func CodeBlock({
+    code,
+    title,
+    lang,
+    runnable,
+    output,
+    outputMeta,
+    onRun,
+    playgroundLabel,
+    className
+}) {
+    const source = String(code == null ? "" : code)
+    const resolvedLang = lang || "up"
+    const isShell = resolvedLang === "bash" || resolvedLang === "sh" || resolvedLang === "shell"
+    const canRun = runnable !== undefined ? Boolean(runnable) : resolvedLang === "up"
+    const verifiedOutput = typeof output === "string" && output.length > 0 ? output : ""
+    const hasVerifiedOutput = verifiedOutput.length > 0
+    const highlighted = useMemo(() => highlightCode(source, resolvedLang), [source, resolvedLang])
+
+    const [copied, setCopied] = useState(false)
+    const [running, setRunning] = useState(false)
+    const [runCount, setRunCount] = useState(0)
+    const [runResult, setRunResult] = useState(null)
+    const runSeqRef = useRef(0)
+
+    useEffect(() => {
+        runSeqRef.current = runSeqRef.current + 1
+        setRunning(false)
+        setRunCount(0)
+        setRunResult(null)
+    }, [source])
+
+    const handleCopy = () => {
+        if typeof navigator !== "undefined" && navigator.clipboard {
+            navigator.clipboard.writeText(source).catch(() => {})
+        }
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1600)
+    }
+
+    const handleRun = async () => {
+        if running { return }
+        const seq = runSeqRef.current + 1
+        runSeqRef.current = seq
+        setRunning(true)
+        const res = await runUpNum(source, verifiedOutput)
+        if runSeqRef.current !== seq { return }
+        setRunResult(res)
+        setRunCount((c) => c + 1)
+        setRunning(false)
+    }
+
+    const rootClass = className ? ("code-block " + className) : "code-block"
+    const pgText = playgroundLabel || "Playground"
+
+    return <div className={rootClass}>
+        <div className="code-header">
+            <span className="code-title">
+                <i className={isShell ? "ri-terminal-line" : "ri-file-code-line"} aria-hidden="true" />
+                <span>{title || resolvedLang}</span>
+            </span>
+            <div className="code-actions">
+                {canRun && <button
+                    type="button"
+                    className="code-action-btn code-run-btn"
+                    onClick={handleRun}
+                    disabled={running}
+                    aria-busy={running}
+                    aria-label={running ? "Running code snippet" : (runResult != null ? "Re-run code snippet" : "Run code snippet")}
+                >
+                    <i className={running ? "ri-loader-4-line" : "ri-play-fill"} aria-hidden="true" />
+                    <span>{running ? "Running..." : (runResult != null ? "Re-run" : "Run")}</span>
+                </button>}
+                {canRun && onRun && <button
+                    type="button"
+                    className="code-action-btn code-pg-btn"
+                    onClick={() => onRun(source)}
+                    aria-label={"Open snippet in " + pgText}
+                >
+                    <i className="ri-external-link-line" aria-hidden="true" />
+                    <span className="code-action-label-pg">{pgText}</span>
+                </button>}
+                <button
+                    type="button"
+                    className="code-action-btn"
+                    onClick={handleCopy}
+                    aria-label={copied ? "Code copied" : "Copy code"}
+                >
+                    <i className={copied ? "ri-check-line" : "ri-file-copy-line"} aria-hidden="true" />
+                    <span>{copied ? "Copied" : "Copy"}</span>
+                </button>
+            </div>
+        </div>
+        <pre className="code-pre"><code>{highlighted}</code></pre>
+        {runResult != null && <div className="code-output code-output-live" role="region" aria-label="Execution output" aria-live="polite">
+            <div className="code-output-bar">
+                <div className="code-output-meta">
+                    <i className={runResult.ok ? "ri-terminal-line" : "ri-error-warning-line"} aria-hidden="true" />
+                    <span>{runResult.ok ? "Output" : "Error"}</span>
+                    <span className="code-output-time tnum">
+                        {(runResult.engine || "up.num browser VM") + " | " + String(runResult.elapsedMs) + " ms" + (runCount > 1 ? (" | run #" + String(runCount)) : "")}
+                    </span>
+                </div>
+                <div className="code-actions">
+                    <button
+                        type="button"
+                        className="code-action-btn"
+                        onClick={handleRun}
+                        disabled={running}
+                        aria-label="Re-run code snippet"
+                    >
+                        <i className="ri-refresh-line" aria-hidden="true" />
+                        <span>Re-run</span>
+                    </button>
+                    {onRun && <button
+                        type="button"
+                        className="code-action-btn"
+                        onClick={() => onRun(source)}
+                        aria-label={"Open snippet in " + pgText}
+                    >
+                        <i className="ri-external-link-line" aria-hidden="true" />
+                        <span>{pgText}</span>
+                    </button>}
+                    <button
+                        type="button"
+                        className="code-action-btn"
+                        onClick={() => { setRunResult(null); setRunCount(0) }}
+                        aria-label={hasVerifiedOutput ? "Reset to verified output" : "Clear output"}
+                    >
+                        <i className="ri-close-line" aria-hidden="true" />
+                        <span>{hasVerifiedOutput ? "Reset" : "Clear"}</span>
+                    </button>
+                </div>
+            </div>
+            <pre className="code-output-pre">
+                {runResult.output}
+                {!runResult.ok && <div className="pg-error">{runResult.output ? "\n" : ""}Error: {runResult.error}</div>}
+            </pre>
+        </div>}
+        {runResult == null && hasVerifiedOutput && <div className="code-output code-output-verified" role="region" aria-label="Verified compiler output">
+            <div className="code-output-bar">
+                <div className="code-output-meta">
+                    <i className="ri-check-double-line" aria-hidden="true" />
+                    <span>Output</span>
+                    <span className="code-output-time tnum">{outputMeta || "verified with up 0.4.2 (-O3)"}</span>
+                </div>
+                {canRun && <div className="code-actions">
+                    <button
+                        type="button"
+                        className="code-action-btn"
+                        onClick={handleRun}
+                        disabled={running}
+                        aria-label="Run code snippet"
+                    >
+                        <i className="ri-play-line" aria-hidden="true" />
+                        <span>Run</span>
+                    </button>
+                </div>}
+            </div>
+            <pre className="code-output-pre">{verifiedOutput}</pre>
+        </div>}
+    </div>
+}

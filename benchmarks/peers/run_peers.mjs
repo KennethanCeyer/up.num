@@ -293,14 +293,14 @@ function fmtVal(v, unit) {
 function renderMonochromeSvg(suites, theme, envSubtitle) {
   const dark = theme === "dark";
   const bg = dark ? "#000000" : "#ffffff";
-  const panelBg = dark ? "#0a0a0c" : "#fafafa";
-  const border = dark ? "#262626" : "#e4e4e7";
-  const grid = dark ? "#1f1f23" : "#ececef";
-  const fg = dark ? "#ffffff" : "#09090b";
+  const panelBg = dark ? "#111111" : "#fafafa";
+  const border = dark ? "#262626" : "#eaeaea";
+  const grid = dark ? "#1f1f23" : "#f0f0f2";
+  const fg = dark ? "#ffffff" : "#101216";
   const muted = dark ? "#a1a1aa" : "#52525b";
-  const barHi = dark ? "#ffffff" : "#09090b";
+  const barHi = dark ? "#ffffff" : "#101216";
   const barPeer = dark ? "#52525b" : "#a1a1aa";
-  const track = dark ? "#18181b" : "#e4e4e7";
+  const track = dark ? "#18181b" : "#f0f0f2";
 
   const width = 1040;
   const cols = 2;
@@ -320,9 +320,9 @@ function renderMonochromeSvg(suites, theme, envSubtitle) {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="up.num Fair Peer-Library Benchmarks">`
   );
   parts.push(`  <style>
-    .title { font: 700 18px 'Gilroy', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: ${fg}; }
-    .sub { font: 400 12px 'Gilroy', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: ${muted}; }
-    .panel { font: 700 12.5px 'Gilroy', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: ${fg}; }
+    .title { font: 700 18px 'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: ${fg}; }
+    .sub { font: 400 12px 'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: ${muted}; }
+    .panel { font: 700 12.5px 'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; fill: ${fg}; }
     .lbl { font: 500 10.5px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: ${muted}; }
     .lbl-hi { font: 700 10.5px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: ${fg}; }
     .val { font: 500 10.5px 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: ${muted}; font-variant-numeric: tabular-nums; }

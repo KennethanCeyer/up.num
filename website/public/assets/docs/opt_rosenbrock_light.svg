@@ -7,29 +7,29 @@
     .up-legend-item { cursor: pointer; transition: opacity 150ms ease; }
   </style>
   <rect x="0" y="0" width="680.0" height="360.0" fill="#ffffff"/>
-  <text x="24" y="30" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="700" letter-spacing="-0.015em" fill="#101216">2D Rosenbrock Accuracy by Optimizer (-log10 f(x*))</text>
-  <text x="24" y="48" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#6b7280">Start x0=(-1.2, 1.0) -&gt; global min (1, 1) | L-BFGS &amp; BFGS reach machine precision</text>
-  <rect class="up-plot-area" data-ml="115.2" data-mt="78.0" data-pw="502.8" data-ph="238.0" x="115.2" y="78.0" width="502.8" height="238.0" fill="#f6f7f9"/>
-  <text x="115.2" y="332.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">0</text>
-  <line x1="240.9" y1="78.0" x2="240.9" y2="316.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="240.9" y="332.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">5</text>
-  <line x1="366.6" y1="78.0" x2="366.6" y2="316.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="366.6" y="332.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">10</text>
-  <line x1="492.3" y1="78.0" x2="492.3" y2="316.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="492.3" y="332.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">15</text>
-  <line x1="618.0" y1="78.0" x2="618.0" y2="316.0" stroke="#e7ebf1" stroke-width="1"/>
-  <text x="618.0" y="332.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">20</text>
+  <text x="24" y="30" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="700" letter-spacing="-0.015em" fill="#101216">2D Rosenbrock Accuracy by Optimizer (-log10 f(x*))</text>
+  <text x="24" y="48" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#52525b">Start x0=(-1.2, 1.0) -&gt; global min (1, 1) | L-BFGS &amp; BFGS reach machine precision</text>
+  <rect class="up-plot-area" data-ml="115.2" data-mt="78.0" data-pw="502.8" data-ph="238.0" x="115.2" y="78.0" width="502.8" height="238.0" fill="#fafafa"/>
+  <text x="115.2" y="332.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">0</text>
+  <line x1="240.9" y1="78.0" x2="240.9" y2="316.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="240.9" y="332.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">5</text>
+  <line x1="366.6" y1="78.0" x2="366.6" y2="316.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="366.6" y="332.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">10</text>
+  <line x1="492.3" y1="78.0" x2="492.3" y2="316.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="492.3" y="332.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">15</text>
+  <line x1="618.0" y1="78.0" x2="618.0" y2="316.0" stroke="#eaeaea" stroke-width="1"/>
+  <text x="618.0" y="332.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#52525b">20</text>
   <line x1="115.2" y1="78.0" x2="115.2" y2="316.0" stroke="#101216" stroke-width="1.2"/>
-  <text x="105.2" y="111.8" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>L-BFGS (41 it)</title>L-BFGS (41 it)</text>
+  <text x="105.2" y="111.8" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>L-BFGS (41 it)</title>L-BFGS (41 it)</text>
   <rect class="up-mark" data-series="Digits" data-label="L-BFGS (41 it)" data-value="16" x="115.2" y="87.5" width="402.2" height="39.0" rx="2" fill="#101216"/>
   <text x="523.4" y="110.8" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">16</text>
-  <text x="105.2" y="171.2" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>BFGS (35 it)</title>BFGS (35 it)</text>
+  <text x="105.2" y="171.2" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>BFGS (35 it)</title>BFGS (35 it)</text>
   <rect class="up-mark" data-series="Digits" data-label="BFGS (35 it)" data-value="16" x="115.2" y="147.0" width="402.2" height="39.0" rx="2" fill="#101216"/>
   <text x="523.4" y="170.2" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">16</text>
-  <text x="105.2" y="230.8" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>Nelder-Mead</title>Nelder-Mead</text>
+  <text x="105.2" y="230.8" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>Nelder-Mead</title>Nelder-Mead</text>
   <rect class="up-mark" data-series="Digits" data-label="Nelder-Mead" data-value="10.266" x="115.2" y="206.5" width="258.1" height="39.0" rx="2" fill="#101216"/>
   <text x="379.3" y="229.8" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">10.266</text>
-  <text x="105.2" y="290.2" text-anchor="end" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>Grad Descent</title>Grad Descent</text>
+  <text x="105.2" y="290.2" text-anchor="end" font-family="'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#101216"><title>Grad Descent</title>Grad Descent</text>
   <rect class="up-mark" data-series="Digits" data-label="Grad Descent" data-value="2.031" x="115.2" y="266.0" width="51.1" height="39.0" rx="2" fill="#101216"/>
   <text x="172.3" y="289.2" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#101216">2.031</text>
 </svg>

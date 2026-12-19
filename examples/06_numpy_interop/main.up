@@ -3,10 +3,28 @@
 # Run from repo root: up run -O3 examples/06_numpy_interop/main.up
 
 import { csvLoad, npyLoad, npzArchive, npzLoad, toNdArray } from up.num
-import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
+import { Figure, PlotTheme, figureSize, saveSvg } from up.plot
+
+func monoTheme(dark: bool) -> PlotTheme {
+    font = "'Gilroy', 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif"
+    mono = "'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+    if dark {
+        return PlotTheme(
+            "mono-dark", "#000000", "#111111", "#ffffff", "#a1a1aa",
+            "#262626", "#ffffff", "#262626", "#ffffff", "#71717a",
+            ["#ffffff", "#a1a1aa", "#71717a", "#52525b", "#d4d4d8", "#3f3f46"],
+            font, mono
+        )
+    }
+    return PlotTheme(
+        "mono-light", "#ffffff", "#fafafa", "#101216", "#52525b",
+        "#eaeaea", "#101216", "#eaeaea", "#101216", "#71717a",
+        ["#101216", "#52525b", "#71717a", "#a1a1aa", "#27272a", "#d4d4d8"],
+        font, mono
+    )
+}
 
 func buildInteropFigure(npyBytes: int, npzBytes: int, csvBytes: int, err: float, th: PlotTheme) -> Figure {
-    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
     labels = ["NumPy .npy (v1.0)", "NumPy .npz (ZIP)", "2D CSV Text"]
     sizes = [float(npyBytes), float(npzBytes), float(csvBytes)]
     sub = "4x4 float64 array | lossless roundtrip Frobenius err=" + formatFloat(err, 12)
@@ -45,8 +63,8 @@ func main() {
     if npzErr > maxErr { maxErr = npzErr }
     if csvErr > maxErr { maxErr = csvErr }
 
-    saveSvg("examples/06_numpy_interop/interop_dark.svg", buildInteropFigure(writtenNpy, writtenNpz, writtenCsv, maxErr, themeDark()))
-    saveSvg("examples/06_numpy_interop/interop_light.svg", buildInteropFigure(writtenNpy, writtenNpz, writtenCsv, maxErr, themeLight()))
+    saveSvg("examples/06_numpy_interop/interop_dark.svg", buildInteropFigure(writtenNpy, writtenNpz, writtenCsv, maxErr, monoTheme(true)))
+    saveSvg("examples/06_numpy_interop/interop_light.svg", buildInteropFigure(writtenNpy, writtenNpz, writtenCsv, maxErr, monoTheme(false)))
 
     print("npy_bytes =", writtenNpy, "rows =", loadedNpy.shape[0], "cols =", loadedNpy.shape[1], "err =", formatFloat(npyErr, 12))
     print("npz_bytes =", writtenNpz, "entries =", len(loadedArchive.names), "err =", formatFloat(npzErr, 12))

@@ -379,19 +379,19 @@
 .eco-chart-track {
     height: 14px;
     border-radius: 3px;
-    background: var(--bg-elevated);
+    background: var(--bar-track);
     overflow: hidden;
 }
 
 .eco-chart-fill {
     height: 100%;
     border-radius: 3px;
-    background: var(--text-tertiary);
+    background: var(--bar-secondary);
     transition: width 200ms ease;
 }
 
 .eco-chart-row.is-highlight .eco-chart-fill {
-    background: var(--accent);
+    background: var(--bar-primary);
 }
 
 .eco-chart-val {
