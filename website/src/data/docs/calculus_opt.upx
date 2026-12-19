@@ -1,0 +1,357 @@
+// Group 3: Calculus, ODEs & Optimization (5 single-concept chapters)
+
+export const CALCULUS_OPT_CHAPTERS = [
+    {
+        slug: "diff-integration",
+        group: "Calculus, ODEs & Optimization",
+        title: "Differentiation & Integration",
+        subtitle: "ndDiff, ndGradient, ndJacobian, trapz, Simpson, and adaptive quadrature",
+        description: "Compute discrete derivatives, multivariate gradients/Jacobians, sampled trapezoidal integrals, and tolerance-controlled adaptive Simpson quadrature.",
+        sections: [
+            {
+                id: "calc-math",
+                heading: "Truncation vs Roundoff Error in Numerical Calculus",
+                body: "Finite differences trade truncation error (shrinking as $h$ decreases) against float64 cancellation error (growing as $\\epsilon_{\\text{mach}} / h$). Central differences achieve $O(h^2)$ accuracy with optimal step $h \\approx \\epsilon_{\\text{mach}}^{1/3} \\approx 6 \\times 10^{-6}$, while adaptive Simpson quadrature subdivides intervals recursively until local error falls below `tol`.",
+                widget: {
+                    type: "math",
+                    title: "Central Differences & Adaptive Simpson Quadrature",
+                    complexity: "O(N) sampled, adaptive subintervals for quadAdaptive",
+                    formulas: [
+                        { label: "Central interior gradient (`ndGradient`)", latex: "f'(x_i) \\approx \\frac{f(x_{i+1}) - f(x_{i-1})}{2\\Delta x} + \\mathcal{O}(\\Delta x^2)" },
+                        { label: "Simpson's rule error bound (`quadAdaptive`)", latex: "\\left|S(a,m) + S(m,b) - S(a,b)\\right| \\le 15 \\cdot \\text{tol}" }
+                    ],
+                    caption: "Adaptive quadrature concentrates function evaluations around sharp peaks or boundary layers instead of wasting work on smooth regions."
+                },
+                demo: {
+                    light: "/assets/docs/diff_integration_light.svg",
+                    dark: "/assets/docs/diff_integration_dark.svg",
+                    alt: "Finite difference truncation vs floating-point roundoff error V-curve rendered with up.plot",
+                    caption: "Real output rendered by up.num + up.plot: error of forward O(h) vs central O(h^2) finite differences of sin(x) at x = 1 across step sizes h = 10^-1 to 10^-14."
+                }
+            },
+            {
+                id: "calc-code",
+                heading: "Gradients, Jacobians, Trapezoid, Simpson, and Adaptive Quad",
+                body: "Differentiate sampled arrays with `ndDiff` / `ndGradient`, compute a 2-D vector Jacobian with `ndJacobian`, and compare `trapz`, `simpson`, and `quadAdaptive` on $\\int_0^\\pi \\sin(x)\\,dx = 2$.",
+                widget: {
+                    type: "example",
+                    snippetId: "calc-code",
+                    codeTitle: "diff_and_quad.up",
+                    codeLang: "up",
+                    code: "import math\nimport { NUM_PI, ndDiff, ndGradVec, ndGradient, ndJacobian, ndLinspace, quadAdaptive, simpson, trapz } from up.num\n\nfunc main() {\n    # 1. Sampled differentiation of sin(x) on [0, pi]\n    xs = ndLinspace(0.0, NUM_PI, 101)\n    ys = xs.sin()\n    dx = xs.get1(1) - xs.get1(0)\n    dy = ndGradient(ys, dx)\n    # Compare interior derivative at x = pi/4 (index 25)\n    errGrad = abs(dy.get1(25) - math.cos(xs.get1(25)))\n    print(\"ndDiff len =\", ndDiff(ys).size, \"ndGradient err at pi/4 =\", formatFloat(errGrad, 8))\n\n    # 2. Multivariate gradient and Jacobian of vector map\n    g = ndGradVec((p: List<float>) => p[0] * p[0] + 3.0 * p[0] * p[1], [2.0, 5.0])\n    j = ndJacobian((p: List<float>) => [p[0] * p[1], p[0] + p[1] * p[1]], [2.0, 3.0])\n    print(\"grad f(2,5) = [\", formatFloat(g[0], 4), \",\", formatFloat(g[1], 4), \"]\")\n    print(\"Jacobian(2,3):\\n\" + j.toString())\n\n    # 3. Definite integration of sin(x) on [0, pi] (exact = 2.0)\n    areaTrapz = trapz(ys, xs)\n    areaSimp = simpson((x: float) => math.sin(x), 0.0, NUM_PI, 100)\n    areaQuad = quadAdaptive((x: float) => math.sin(x), 0.0, NUM_PI, 1e-12)\n    print(\"trapz err        =\", formatFloat(abs(areaTrapz - 2.0), 10))\n    print(\"simpson(100) err =\", formatFloat(abs(areaSimp - 2.0), 12))\n    print(\"quadAdaptive err =\", formatFloat(abs(areaQuad - 2.0), 12))\n}"
+                }
+            },
+            {
+                id: "calc-pitfalls",
+                heading: "Numerical Pitfalls to Watch",
+                callout: {
+                    tone: "warning",
+                    title: "Do not choose h too small in finite differences",
+                    body: "Setting `eps = 1e-14` in `ndGradVec` or `ndJacobian` destroys nearly all significant digits due to floating-point subtraction cancellation. The default `eps = 1e-6` sits near the central-difference optimum $\\epsilon_{\\text{mach}}^{1/3}$."
+                },
+                table: {
+                    headers: ["Function", "Input Type", "Order / Accuracy"],
+                    rows: [
+                        ["ndDiff(a)", "Sampled `NdArray`", "First backward difference ($N-1$ elements)"],
+                        ["ndGradient(y, dx)", "Uniformly sampled `NdArray`", "2nd-order central interior, 1st-order boundaries"],
+                        ["trapz(y, x)", "Arbitrarily spaced samples", "$O(h^2)$ piecewise linear"],
+                        ["simpson(f, a, b, n)", "Callable `(float) -> float`", "$O(h^4)$ composite quadratic (even `n`)"],
+                        ["quadAdaptive(f, a, b, tol)", "Callable `(float) -> float`", "Adaptive recursive Simpson to target `tol`"]
+                    ]
+                }
+            },
+            {
+                id: "calc-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "splines-interpolation", group: "Calculus, ODEs & Optimization", title: "Splines & Interpolation", reason: "Reconstruct smooth continuous curves between discrete sample points." },
+                        { slug: "ode-solvers", group: "Calculus, ODEs & Optimization", title: "Adaptive & Stiff ODE Solvers", reason: "Integrate differential equations dy/dt = f(t, y) forward in time." },
+                        { slug: "optimization", group: "Calculus, ODEs & Optimization", title: "Optimization (GD, NM, BFGS)", reason: "Use numerical gradients and Jacobians inside BFGS and Levenberg-Marquardt." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "splines-interpolation",
+        group: "Calculus, ODEs & Optimization",
+        title: "Splines & Interpolation",
+        subtitle: "interp1dLinear, natural CubicSpline, polyfit/polyval, and avoiding Runge oscillations",
+        description: "Interpolate tabulated measurements with piecewise linear lookup, C2-continuous natural cubic splines, or least-squares polynomial fits.",
+        sections: [
+            {
+                id: "spline-math",
+                heading: "Natural Cubic Splines vs High-Degree Polynomials",
+                body: "Fitting a single high-degree polynomial through $N$ equally spaced points causes wild boundary oscillations (Runge's phenomenon). A natural cubic spline pieces together local degree-3 polynomials $S_i(x)$ on each interval $[x_i, x_{i+1}]$ matching values, first derivatives, and second derivatives across every knot via an $O(N)$ tridiagonal solve.",
+                widget: {
+                    type: "math",
+                    title: "C2-Continuous Natural Cubic Spline",
+                    complexity: "O(N) tridiagonal fit, O(log N) query",
+                    formulas: [
+                        { label: "Piecewise cubic segment on $[x_i, x_{i+1}]$", latex: "S_i(x) = a_i + b_i(x - x_i) + c_i(x - x_i)^2 + d_i(x - x_i)^3" },
+                        { label: "Natural boundary conditions", latex: "S''(x_0) = 0, \\qquad S''(x_{N-1}) = 0" }
+                    ],
+                    caption: "`cubicSplineFit` solves the tridiagonal curvature system once; subsequent `.eval(xq)` calls locate the interval with binary search in $O(\\log N)$ time."
+                },
+                demo: {
+                    light: "/examples/04_splines_and_opt/spline_opt_light.svg",
+                    dark: "/examples/04_splines_and_opt/spline_opt_dark.svg",
+                    alt: "Natural cubic spline passing smoothly through 9 sampled knots rendered with up.plot",
+                    caption: "Real output rendered by up.num + up.plot: natural cubic spline fitted across 9 control knots of sin(x)*cos(0.35x) (`examples/04_splines_and_opt/main.up`)."
+                }
+            },
+            {
+                id: "spline-code",
+                heading: "Linear Lookup, Cubic Spline Fit, and Polynomial Regression",
+                body: "Compare piecewise linear `interp1dLinear`, smooth `cubicSplineFit`, vectorized `ndInterp`, and least-squares `polyfit` / `polyval`.",
+                widget: {
+                    type: "example",
+                    snippetId: "spline-code",
+                    codeTitle: "splines_and_poly.up",
+                    codeLang: "up",
+                    playgroundTab: "ode",
+                    code: "import math\nimport { cubicSplineFit, interp1dLinear, ndInterp, ndLinspace, ndVec, polyfit, polyval, toNdArray } from up.num\n\nfunc main() {\n    # Sample f(x) = sin(x) * cos(0.35 * x) at 9 knots on [0, 6]\n    kx = ndLinspace(0.0, 6.0, 9)\n    kyVals = listFill(9, 0.0)\n    for i in range(9) {\n        x = kx.get1(i)\n        kyVals[i] = math.sin(x) * math.cos(0.35 * x)\n    }\n    ky = kyVals.toNdArray()\n    exact25 = math.sin(2.5) * math.cos(0.35 * 2.5)\n\n    linVal = interp1dLinear(kx, ky, 2.5)\n    sp = cubicSplineFit(kx, ky)\n    spVal = sp.eval(2.5)\n    print(\"exact(2.5)        =\", formatFloat(exact25, 6))\n    print(\"linear err        =\", formatFloat(abs(linVal - exact25), 6))\n    print(\"cubic spline err  =\", formatFloat(abs(spVal - exact25), 6))\n\n    # Vectorized linear lookup + degree-4 least-squares polynomial fit\n    batch = ndInterp(ndVec([1.0, 2.5, 4.0]), kx, ky)\n    coeffs = polyfit(kx, ky, 4)\n    print(\"batch linear      =\", batch.toString())\n    print(\"polyfit(deg 4) at 2.5 =\", formatFloat(polyval(coeffs, 2.5), 6))\n}"
+                }
+            },
+            {
+                id: "spline-pitfalls",
+                heading: "Interpolation Pitfalls",
+                callout: {
+                    tone: "warning",
+                    title: "Keep knot x-coordinates strictly increasing & avoid extrapolation",
+                    body: "`cubicSplineFit` requires strictly increasing `xs` ($x_0 < x_1 < \\dots < x_{n-1}$). Evaluating a cubic spline or high-degree polynomial far outside $[x_0, x_{n-1}]$ diverges rapidly as $(x - x_{n-1})^3$."
+                }
+            },
+            {
+                id: "spline-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "diff-integration", group: "Calculus, ODEs & Optimization", title: "Differentiation & Integration", reason: "Differentiate and integrate smooth functions and sampled data." },
+                        { slug: "linear-systems", group: "Linear Algebra & Spectral", title: "Linear Systems & Least Squares", reason: "See how `polyfit` solves overdetermined Vandermonde systems." },
+                        { slug: "optimization", group: "Calculus, ODEs & Optimization", title: "Optimization (GD, NM, BFGS)", reason: "Fit nonlinear parametric curves with `leastSquaresLm`." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "ode-solvers",
+        group: "Calculus, ODEs & Optimization",
+        title: "Adaptive & Stiff ODE Solvers",
+        subtitle: "Fixed-step odeRk4, adaptive Dormand-Prince odeRk45, and stiff Implicit Euler / BDF-2",
+        description: "Integrate scalar and coupled vector initial-value problems with fixed-step RK4, adaptive Dormand-Prince RK45, or A-stable implicit solvers for stiff dynamics.",
+        sections: [
+            {
+                id: "ode-math",
+                heading: "Explicit RK4 / RK45 vs A-Stable Implicit BDF-2",
+                body: "Non-stiff problems (orbital mechanics, oscillators, predator-prey) run fastest with explicit 4th/5th-order Runge-Kutta (`odeRk4`, `odeRk45`). Stiff systems — where decay rates span orders of magnitude, such as chemical kinetics or RC networks — force explicit methods into tiny stability-limited steps; implicit solvers (`odeImplicitEuler`, `odeBdf`) solve a Newton-Raphson stage each step to stay A-stable at large step sizes.",
+                widget: {
+                    type: "math",
+                    title: "Initial Value Problem & Variable-Step BDF-2",
+                    complexity: "RK45: 6 evals/step, BDF-2: A-stable implicit Newton",
+                    formulas: [
+                        { label: "Coupled first-order ODE system", latex: "\\frac{dy}{dt} = f(t, y), \\qquad y(t_0) = y_0 \\in \\mathbb{R}^d" },
+                        { label: "Variable-step BDF-2 with ratio $r = h_n / h_{n-1}$", latex: "\\frac{1 + 2r}{1 + r} y_{n+1} - (1 + r) y_n + \\frac{r^2}{1 + r} y_{n-1} = h_n f(t_{n+1}, y_{n+1})" }
+                    ],
+                    caption: "`odeRk45` adapts step sizes automatically to meet `rtol` and `atol`; `odeBdf` and `odeImplicitEuler` remain stable even when eigenvalues satisfy $|h \\lambda| \\gg 1$."
+                },
+                demo: {
+                    light: "/examples/03_ode_dynamics/ode_trajectory_light.svg",
+                    dark: "/examples/03_ode_dynamics/ode_trajectory_dark.svg",
+                    alt: "RK4 damped harmonic oscillator trajectory and decay envelope rendered with up.plot",
+                    caption: "Real output rendered by up.num + up.plot: 200-step RK4 integration of a damped oscillator (`examples/03_ode_dynamics/main.up`)."
+                }
+            },
+            {
+                id: "ode-code",
+                heading: "Adaptive RK45 Oscillator and Stiff BDF-2 Decay",
+                body: "Integrate a 2-state harmonic oscillator $(x, v)$ with `odeRk45` checking energy conservation, then integrate a stiff decay system $y' = -25(y - \\cos t)$ with `odeBdf` and `odeImplicitEuler`.",
+                widget: {
+                    type: "example",
+                    snippetId: "ode-code",
+                    codeTitle: "ode_rk45_and_stiff.up",
+                    codeLang: "up",
+                    playgroundTab: "ode",
+                    code: "import math\nimport { NUM_PI, odeBdf, odeImplicitEuler, odeRk45 } from up.num\n\nfunc main() {\n    # 1. Undamped harmonic oscillator: x' = v, v' = -x on [0, 2*pi]\n    osc = odeRk45((t: float, y: List<float>) => [y[1], -y[0]], [1.0, 0.0], 0.0, 2.0 * NUM_PI, 1e-8, 1e-11, 2000)\n    lastIdx = osc.t.size - 1\n    xEnd = osc.y.get2(lastIdx, 0)\n    vEnd = osc.y.get2(lastIdx, 1)\n    energyErr = abs((xEnd * xEnd + vEnd * vEnd) - 1.0)\n    print(\"RK45 steps =\", osc.steps, \"x(2pi) =\", formatFloat(xEnd, 8), \"energy drift =\", formatFloat(energyErr, 10))\n\n    # 2. Stiff ODE: y' = -25*(y - cos(t)), y(0) = 0 on [0, 4]\n    stiffFn = (t: float, y: List<float>) => [-25.0 * (y[0] - math.cos(t))]\n    exact4 = (625.0 * math.cos(4.0) + 25.0 * math.sin(4.0) - 625.0 * math.exp(-100.0)) / 626.0\n    bdf = odeBdf(stiffFn, [0.0], 0.0, 4.0, 1e-5, 1e-8, 3000)\n    ie = odeImplicitEuler(stiffFn, [0.0], 0.0, 4.0, 200, 1e-11)\n    print(\"exact y(4)        =\", formatFloat(exact4, 8))\n    print(\"BDF-2 y(4) err    =\", formatFloat(abs(bdf.y.get2(bdf.t.size - 1, 0) - exact4), 8), \"steps =\", bdf.steps)\n    print(\"ImpEuler y(4) err =\", formatFloat(abs(ie.y.get2(ie.t.size - 1, 0) - exact4), 6), \"steps =\", ie.steps)\n}"
+                },
+                demo: {
+                    light: "/assets/docs/stiff_ode_light.svg",
+                    dark: "/assets/docs/stiff_ode_dark.svg",
+                    alt: "Stiff ODE analytical curve compared against BDF-2 and adaptive RK45 steps",
+                    caption: "Real output rendered by up.num + up.plot: stiff decay system y' = -25(y - cos t) tracking the exact analytical curve across BDF-2 and RK45."
+                }
+            },
+            {
+                id: "ode-table",
+                heading: "Choosing an ODE Solver",
+                table: {
+                    headers: ["Solver", "Order", "Best For"],
+                    rows: [
+                        ["`odeRk4(f, y0, t0, t1, steps)`", "4th (fixed scalar)", "Quick scalar ODEs on a uniform output grid"],
+                        ["`odeRk4System(f, y0, t0, t1, steps)`", "4th (fixed vector)", "Fixed-timestep physics / control loops"],
+                        ["`odeRk45(f, y0, t0, t1, rtol, atol)`", "4(5) adaptive", "Default choice for smooth non-stiff systems"],
+                        ["`odeImplicitEuler(f, y0, t0, t1, steps)`", "1st (L-stable)", "Heavily damped stiff systems where robustness beats order"],
+                        ["`odeBdf(f, y0, t0, t1, rtol, atol)`", "2nd (A-stable)", "Stiff chemical/circuit/PDE systems needing higher accuracy"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Watch for stiffness in explicit RK4",
+                    body: "For $y' = -\\lambda y$, fixed-step `odeRk4` blows up to `Inf`/`NaN` whenever $h \\lambda > 2.785$. If `odeRk45` takes thousands of tiny steps or `odeRk4` explodes, switch immediately to `odeBdf` or `odeImplicitEuler`."
+                }
+            },
+            {
+                id: "ode-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "diff-integration", group: "Calculus, ODEs & Optimization", title: "Differentiation & Integration", reason: "Compare quadrature against initial-value ODE integration." },
+                        { slug: "sparse-matrices", group: "Statistics, Sparse & Performance", title: "Sparse Matrices (CSR/CSC/COO)", reason: "Discretize spatial PDE operators alongside time integration." },
+                        { slug: "root-finding", group: "Calculus, ODEs & Optimization", title: "Root Finding", reason: "Understand the Newton-Raphson stage inside implicit ODE solvers." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "optimization",
+        group: "Calculus, ODEs & Optimization",
+        title: "Optimization (GD, NM, BFGS)",
+        subtitle: "Gradient descent, Nelder-Mead, BFGS, L-BFGS, Brent 1D, and Levenberg-Marquardt",
+        description: "Minimize smooth multivariate objectives, noisy derivative-free landscapes, and nonlinear least-squares residuals.",
+        sections: [
+            {
+                id: "opt-math",
+                heading: "Quasi-Newton Curvature vs Derivative-Free Simplex",
+                body: "First-order gradient descent zig-zags slowly in narrow curved valleys like Rosenbrock's banana function. Quasi-Newton methods (`minimizeBfgs`, `minimizeLbfgs`) build an inverse Hessian approximation from consecutive gradient differences, converging superlinearly; `leastSquaresLm` exploits the Gauss-Newton residual Jacobian $J^T J + \\lambda I$ for nonlinear curve fitting.",
+                widget: {
+                    type: "math",
+                    title: "BFGS Inverse-Hessian Update & Levenberg-Marquardt Step",
+                    complexity: "BFGS: O(d^2)/iter, L-BFGS: O(m*d)/iter",
+                    formulas: [
+                        { label: "BFGS secant update ($s_k = x_{k+1} - x_k$, $y_k = g_{k+1} - g_k$)", latex: "H_{k+1} = \\left(I - \\rho_k s_k y_k^T\\right) H_k \\left(I - \\rho_k y_k s_k^T\\right) + \\rho_k s_k s_k^T, \\qquad \\rho_k = \\frac{1}{y_k^T s_k}" },
+                        { label: "Levenberg-Marquardt damped normal equations (`leastSquaresLm`)", latex: "\\left(J^T J + \\lambda \\operatorname{diag}(J^T J)\\right) \\Delta x = -J^T r(x)" }
+                    ],
+                    caption: "L-BFGS stores only the last $m$ pairs $(s_k, y_k)$ (default `mHistory = 10`), scaling effortlessly to high-dimensional parameter vectors."
+                },
+                demo: {
+                    light: "/assets/docs/opt_rosenbrock_light.svg",
+                    dark: "/assets/docs/opt_rosenbrock_dark.svg",
+                    alt: "2D Rosenbrock precision digits achieved by L-BFGS, BFGS, Nelder-Mead, and Gradient Descent",
+                    caption: "Real output rendered by up.num + up.plot: objective precision (-log10 f(x*)) on 2D Rosenbrock starting from (-1.2, 1.0)."
+                }
+            },
+            {
+                id: "opt-code",
+                heading: "BFGS, L-BFGS, Nelder-Mead, and Nonlinear Levenberg-Marquardt",
+                body: "Minimize the 2-D Rosenbrock valley with three solvers and fit an exponential decay model $a e^{-b t} + c$ with `leastSquaresLm`.",
+                widget: {
+                    type: "example",
+                    snippetId: "opt-code",
+                    codeTitle: "optimization_suite.up",
+                    codeLang: "up",
+                    playgroundTab: "ode",
+                    code: "import math\nimport { leastSquaresLm, minimizeBfgs, minimizeLbfgs, minimizeNelderMead } from up.num\n\nfunc rosen(p: List<float>) -> float {\n    dx = 1.0 - p[0]\n    dy = p[1] - p[0] * p[0]\n    return dx * dx + 100.0 * dy * dy\n}\n\nfunc main() {\n    # 1. Minimize Rosenbrock f(x, y) = (1-x)^2 + 100*(y-x^2)^2 from (-1.2, 1.0)\n    nm = minimizeNelderMead(rosen, [-1.2, 1.0], 1e-10, 2000)\n    bf = minimizeBfgs(rosen, [-1.2, 1.0], 1e-8, 300)\n    lb = minimizeLbfgs(rosen, [-1.2, 1.0], 1e-8, 300, 10)\n    print(\"Nelder-Mead -> (\", formatFloat(nm[0], 6), \",\", formatFloat(nm[1], 6), \")\")\n    print(\"BFGS        -> (\", formatFloat(bf.x[0], 6), \",\", formatFloat(bf.x[1], 6), \") iters =\", bf.nit)\n    print(\"L-BFGS      -> (\", formatFloat(lb.x[0], 6), \",\", formatFloat(lb.x[1], 6), \") iters =\", lb.nit)\n\n    # 2. Nonlinear least squares: fit y(t) = a * exp(-b * t) + c (true: a=2.5, b=0.8, c=0.5)\n    ts = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0]\n    ys = listFill(len(ts), 0.0)\n    for i in range(len(ts)) {\n        ys[i] = 2.5 * math.exp(-0.8 * ts[i]) + 0.5\n    }\n    lm = leastSquaresLm((p: List<float>) => {\n        res = listFill(len(ts), 0.0)\n        for i in range(len(ts)) {\n            res[i] = (p[0] * math.exp(-p[1] * ts[i]) + p[2]) - ys[i]\n        }\n        return res\n    }, [1.0, 0.2, 0.0], 1e-12, 200)\n    print(\"LM fit (a,b,c) = (\", formatFloat(lm.x[0], 6), \",\", formatFloat(lm.x[1], 6), \",\", formatFloat(lm.x[2], 6), \") cost =\", formatFloat(lm.cost, 12))\n}"
+                }
+            },
+            {
+                id: "opt-table",
+                heading: "Optimizer Selection Guide",
+                table: {
+                    headers: ["Algorithm", "Uses Gradients?", "Best For"],
+                    rows: [
+                        ["`minimizeBrent(f, a, b)`", "No (1-D bracket)", "Bounded 1-D scalar minimization"],
+                        ["`minimizeNelderMead(f, x0)`", "No (simplex)", "Non-smooth, noisy, or discontinuous low-D (< 10D) objectives"],
+                        ["`minimizeBfgs(f, x0)`", "Yes (central FD)", "Smooth medium-D ($d \\le 100$) unconstrained objectives"],
+                        ["`minimizeLbfgs(f, x0)`", "Yes (limited-mem)", "High-D smooth objectives ($d > 100$) where $d \\times d$ Hessian is too large"],
+                        ["`leastSquaresLm(resFn, x0)`", "Yes (Jacobian)", "Nonlinear curve fitting and residual sum-of-squares"]
+                    ]
+                },
+                callout: {
+                    tone: "tip",
+                    title: "Scale your parameters to O(1)",
+                    body: "If parameter $x_0 \\sim 10^{-6}$ and $x_1 \\sim 10^{6}$, finite-difference gradients and Hessian updates become poorly scaled. Rescale variables to similar magnitudes before calling `minimizeBfgs` or `leastSquaresLm`."
+                }
+            },
+            {
+                id: "opt-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "root-finding", group: "Calculus, ODEs & Optimization", title: "Root Finding", reason: "Solve f(x) = 0 directly with bracketed Brentq or Newton-Raphson." },
+                        { slug: "linear-systems", group: "Linear Algebra & Spectral", title: "Linear Systems & Least Squares", reason: "Use closed-form `linalgLstsq` whenever the model is linear in parameters." },
+                        { slug: "diff-integration", group: "Calculus, ODEs & Optimization", title: "Differentiation & Integration", reason: "Inspect `ndGradVec` and `ndJacobian` step-size accuracy." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "root-finding",
+        group: "Calculus, ODEs & Optimization",
+        title: "Root Finding",
+        subtitle: "Bisection, Brentq hybrid bracketing, Newton-Raphson, and polynomial roots",
+        description: "Find roots of scalar nonlinear equations and polynomials with guaranteed bracket convergence or quadratic derivative convergence.",
+        sections: [
+            {
+                id: "root-math",
+                heading: "Guaranteed Bracketing vs Quadratic Newton Convergence",
+                body: "Bracketing methods (`rootBisect`, `rootBrentq`) require a sign change $f(a) \\cdot f(b) < 0$ and can NEVER diverge outside $[a, b]$. `rootBrentq` blends inverse quadratic interpolation, secant steps, and bisection fallback to reach machine precision in ~6-10 evaluations. When you know the analytical derivative $f'(x)$, `rootNewton` doubles accurate digits every iteration near a simple root.",
+                widget: {
+                    type: "math",
+                    title: "Newton-Raphson & Companion-Matrix Polynomial Roots",
+                    complexity: "Bisect: O(log(1/tol)), Brentq: superlinear, Newton: quadratic",
+                    formulas: [
+                        { label: "Newton-Raphson iteration (`rootNewton`)", latex: "x_{k+1} = x_k - \\frac{f(x_k)}{f'(x_k)}, \\qquad |e_{k+1}| \\approx \\left|\\frac{f''(r)}{2 f'(r)}\\right| |e_k|^2" },
+                        { label: "Bracketing invariant (`rootBisect` / `rootBrentq`)", latex: "f(a_k) \\cdot f(b_k) \\le 0 \\implies r \\in [a_k, b_k]" }
+                    ],
+                    caption: "For polynomials $p(x) = c_0 x^n + \\dots + c_n$, `polyroots` extracts all real roots cleanly via companion-matrix eigenvalue computation."
+                }
+            },
+            {
+                id: "root-code",
+                heading: "Bisect, Brentq, Newton-Raphson, and Polynomial Roots",
+                body: "Solve the transcendental fixed-point equation $\\cos(x) - x = 0$ (Dottie number $\\approx 0.7390851332$) with all three scalar solvers and find the roots of $x^3 - 6x^2 + 11x - 6 = (x-1)(x-2)(x-3)$.",
+                widget: {
+                    type: "example",
+                    snippetId: "root-code",
+                    codeTitle: "root_finding.up",
+                    codeLang: "up",
+                    code: "import math\nimport { ndVec, polyroots, rootBisect, rootBrentq, rootNewton } from up.num\n\nfunc main() {\n    f = (x: float) => math.cos(x) - x\n    df = (x: float) => -math.sin(x) - 1.0\n\n    rBisect = rootBisect(f, 0.0, 1.5, 1e-12, 100)\n    rBrent = rootBrentq(f, 0.0, 1.5, 1e-12, 100)\n    rNewt = rootNewton(f, df, 0.7, 1e-12, 50)\n    print(\"bisect =\", formatFloat(rBisect, 10))\n    print(\"brentq =\", formatFloat(rBrent, 10))\n    print(\"newton =\", formatFloat(rNewt, 10))\n    print(\"|f(brentq)| =\", formatFloat(abs(f(rBrent)), 14))\n\n    # Polynomial (x - 1)(x - 2)(x - 3) = x^3 - 6x^2 + 11x - 6\n    roots = polyroots(ndVec([1.0, -6.0, 11.0, -6.0]))\n    print(\"polyroots =\", roots.toString())\n}"
+                }
+            },
+            {
+                id: "root-pitfalls",
+                heading: "Root-Finding Pitfalls",
+                bullets: [
+                    "**Even-multiplicity roots**: $f(x) = (x - 2)^2$ never crosses zero, so `rootBisect` and `rootBrentq` cannot bracket it. Minimize $f(x)$ with `minimizeBrent` instead.",
+                    "**Newton overshoot**: Starting `rootNewton` near a flat inflection ($f'(x_0) \\approx 0$) can throw $x_1$ far away. Default to `rootBrentq` whenever you can bracket the root.",
+                    "**Multiple roots slow Newton to linear**: At a double root $f(r) = f'(r) = 0$, Newton converges linearly rather than quadratically."
+                ],
+                callout: {
+                    tone: "tip",
+                    title: "Default to `rootBrentq`",
+                    body: "Just like `scipy.optimize.brentq`, `rootBrentq` is the safest general-purpose 1-D root finder: it guarantees convergence inside `[a, b]` while matching secant/quadratic speed."
+                }
+            },
+            {
+                id: "root-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "optimization", group: "Calculus, ODEs & Optimization", title: "Optimization (GD, NM, BFGS)", reason: "Minimize scalar and multivariate objectives when roots do not cross zero." },
+                        { slug: "splines-interpolation", group: "Calculus, ODEs & Optimization", title: "Splines & Interpolation", reason: "Combine `cubicSplineFit` with `rootBrentq` to find zero crossings of tabulated data." },
+                        { slug: "decompositions", group: "Linear Algebra & Spectral", title: "Matrix Decompositions", reason: "See how companion-matrix eigenvalues power `polyroots`." }
+                    ]
+                }
+            }
+        ]
+    }
+]

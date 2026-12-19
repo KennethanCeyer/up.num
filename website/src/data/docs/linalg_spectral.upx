@@ -1,0 +1,359 @@
+// Group 2: Linear Algebra & Spectral (5 single-concept chapters)
+
+export const LINALG_SPECTRAL_CHAPTERS = [
+    {
+        slug: "basic-linalg",
+        group: "Linear Algebra & Spectral",
+        title: "Basic Linear Algebra & MatMul",
+        subtitle: "BLIS 4x8 SIMD GEMM, norms, determinants, condition numbers, and expm",
+        description: "Compute dot products, blocked SIMD matrix multiplications, matrix powers, norms, condition numbers, and Padé [13/13] matrix exponentials.",
+        sections: [
+            {
+                id: "blinalg-gemm",
+                heading: "BLIS 5-Loop SIMD Matrix Multiplication",
+                body: "Dense matrix multiplication (`ndMatmul`, `ndMatmulInto`, `ndMatmulPar`) packs $64 \\times 64$ cache tiles into $64 \\times 8$ micropanels that fit L1 cache and drives a 4x8 `<4 x double>` `Simd.fma` microkernel. When OpenBLAS or Apple Accelerate is detected at runtime, large GEMMs dispatch automatically with zero data copy.",
+                widget: {
+                    type: "math",
+                    title: "Dense GEMM & Padé [13/13] Matrix Exponential",
+                    complexity: "O(2mnk) FLOPs, L1/L2 cache-blocked",
+                    formulas: [
+                        { label: "Blocked GEMM", latex: "C_{ij} = \\sum_{p=0}^{k-1} A_{ip} B_{pj}, \\qquad 4 \\times 8 \\text{ register tile with } \\texttt{Simd.fma}" },
+                        { label: "Scaling-and-squaring matrix exponential (`linalgExpm`)", latex: "\\exp(A) = \\big(R_{13,13}(2^{-s} A)\\big)^{2^s}, \\qquad R_{13,13}(X) = D_{13}(X)^{-1} N_{13}(X)" }
+                    ],
+                    caption: "`linalgExpm` implements Higham (2005) scaling-and-squaring with Padé [13/13] rational approximants for machine-precision matrix exponentials."
+                }
+            },
+            {
+                id: "blinalg-code",
+                heading: "MatMul, Norms, Rank, Condition Number, and Expm",
+                body: "Combine `ndMatmul`, `ndMatmulInto` (zero-allocation reuse), `linalgDet`, `linalgCond`, `linalgMatrixRank`, and `linalgExpm`.",
+                widget: {
+                    type: "example",
+                    snippetId: "blinalg-code",
+                    codeTitle: "basic_linalg.up",
+                    codeLang: "up",
+                    playgroundTab: "matrix",
+                    code: "import math\nimport { linalgCond, linalgDet, linalgExpm, linalgMatrixRank, linalgNormOrder, ndMat, ndMatmul, ndMatmulInto, ndZeros } from up.num\n\nfunc main() {\n    a = ndMat(3, 3, [\n        4.0, 1.0, 0.5,\n        1.0, 3.0, 0.2,\n        0.5, 0.2, 2.0\n    ])\n    b = ndMat(3, 2, [1.0, 0.0, 0.0, 2.0, 1.0, 1.0])\n    c = ndMatmul(a, b)\n    out = ndZeros([3, 2])\n    ndMatmulInto(a, b, out)\n    print(\"C = A @ B:\\n\" + c.toString())\n    print(\"det =\", formatFloat(linalgDet(a), 6), \"cond =\", formatFloat(linalgCond(a), 4), \"rank =\", linalgMatrixRank(a, 1e-10))\n    print(\"||A||_fro =\", formatFloat(linalgNormOrder(a, \"fro\"), 6), \"||A||_inf =\", formatFloat(linalgNormOrder(a, \"inf\"), 6))\n\n    # Skew-symmetric generator -> exact 2D rotation matrix via expm\n    theta = 0.75\n    gen = ndMat(2, 2, [0.0, -theta, theta, 0.0])\n    rot = linalgExpm(gen)\n    print(\"expm(skew) cos err =\", formatFloat(abs(rot.get2(0, 0) - math.cos(theta)), 12))\n}"
+                }
+            },
+            {
+                id: "blinalg-pitfalls",
+                heading: "Numerical Stability & Zero-Alloc Tips",
+                bullets: [
+                    "**Prefer `slogdet` over `det` for large matrices**: Determinants of $100 \\times 100$ matrices easily overflow or underflow float64 (`1e308`). `linalgSlogdet(a)` computes `(sign, log|det(A)|)` stably.",
+                    "**Reuse buffers in tight loops**: Call `ndMatmulInto(a, b, out)` to write directly into a preallocated output matrix with zero heap allocation per iteration.",
+                    "**Chain ordering**: For 3+ matrices, `ndMultiDot([a, b, c])` or `ndEinsumList` parenthesizes multiplication to minimize FLOPs."
+                ],
+                callout: {
+                    tone: "tip",
+                    title: "Pure-up SIMD vs CBLAS",
+                    body: "On GCP n2-standard-8, pure-up BLIS 4x8 SIMD matches Rust `faer` (0.826 ms for 256x256 GEMM) with zero external libraries; enabling OpenBLAS/Accelerate drops 512x512 GEMM to 4.27 ms (and 0.45 ms on Apple M2 Pro AMX)."
+                }
+            },
+            {
+                id: "blinalg-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "decompositions", group: "Linear Algebra & Spectral", title: "Matrix Decompositions", reason: "Factor matrices with LU, QR, Cholesky, SVD, Schur, and Eigen." },
+                        { slug: "linear-systems", group: "Linear Algebra & Spectral", title: "Linear Systems & Least Squares", reason: "Solve Ax = b and ill-conditioned least-squares problems stably." },
+                        { slug: "einsum-tensors", group: "Core Arrays & Tensors", title: "Einstein Summation & Tensors", reason: "Generalize GEMM to batched 3-D/4-D tensor contractions." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "decompositions",
+        group: "Linear Algebra & Spectral",
+        title: "Matrix Decompositions",
+        subtitle: "LU, Householder QR, Cholesky, Thin/Jacobi SVD, Symmetric Eigh, Schur & Complex Eig",
+        description: "Decompose symmetric, rectangular, and general non-symmetric matrices with verified residual norms below 1e-11.",
+        sections: [
+            {
+                id: "decomp-math",
+                heading: "Core Matrix Factorizations & Invariants",
+                body: "Every decomposition in up.num is verified against exact mathematical reconstruction and orthogonality invariants across well-conditioned and ill-conditioned (Hilbert, rank-deficient) matrices.",
+                widget: {
+                    type: "math",
+                    title: "Exact Factorization Invariants",
+                    complexity: "O(n^3) blocked SIMD / LAPACK",
+                    formulas: [
+                        { label: "Partial-Pivot LU & SPD Cholesky", latex: "P A = L U, \\qquad A = L L^T \\;\\; (A = A^T \\succ 0)" },
+                        { label: "Householder QR & Thin / Jacobi SVD", latex: "A = Q R \\;\\; (Q^T Q = I), \\qquad A = U \\Sigma V^T \\;\\; (\\sigma_1 \\ge \\sigma_2 \\ge \\dots \\ge 0)" },
+                        { label: "Real Schur & General Complex Eigen", latex: "A = Q T Q^T, \\qquad A v_k = \\lambda_k v_k \\;\\; (\\lambda_k \\in \\mathbb{C})" }
+                    ],
+                    caption: "SVD automatically switches to one-sided Jacobi iterations on ill-conditioned or rank-deficient inputs to avoid squaring the condition number in $A^T A$."
+                }
+            },
+            {
+                id: "decomp-svd-code",
+                heading: "LU, Cholesky, QR, SVD, and General Complex Eigenvalues",
+                body: "Factor an SPD stiffness matrix with Cholesky, QR, and Thin SVD, then compute conjugate-pair complex eigenvalues of a non-symmetric matrix via Francis double-shift Real Schur (`linalgSchur` / `linalgEigComplex`).",
+                widget: {
+                    type: "example",
+                    snippetId: "decomp-svd-code",
+                    codeTitle: "decompositions_invariants.up",
+                    codeLang: "up",
+                    playgroundTab: "matrix",
+                    code: "import { cholesky, eigh, linalgEigComplex, linalgSchur, ndMat, qrDecomp, svd } from up.num\n\nfunc main() {\n    # 1. Symmetric Positive Definite (SPD) matrix\n    spd = ndMat(3, 3, [\n        6.0, 2.0, 1.0,\n        2.0, 5.0, 1.5,\n        1.0, 1.5, 4.0\n    ])\n    lMat = cholesky(spd)\n    qr = qrDecomp(spd)\n    sv = svd(spd)\n    eg = eigh(spd)\n    cholErr = lMat.matmul(lMat.transpose2D()).sub(spd).norm()\n    qrErr = qr.q.matmul(qr.r).sub(spd).norm()\n    print(\"||LL^T - A||_F =\", formatFloat(cholErr, 12))\n    print(\"||QR - A||_F   =\", formatFloat(qrErr, 12))\n    print(\"singular vals  =\", sv.s.toString())\n    print(\"eigh vals      =\", eg.values.toString())\n\n    # 2. Non-symmetric rotation-scaling matrix -> complex conjugate eigenvalues\n    rot = ndMat(2, 2, [1.0, -2.0, 2.0, 1.0])\n    sch = linalgSchur(rot)\n    ce = linalgEigComplex(rot)\n    schErr = sch.q.matmul(sch.t).matmul(sch.q.transpose2D()).sub(rot).norm()\n    print(\"||QTQ^T - A||  =\", formatFloat(schErr, 12))\n    print(\"complex eig re =\", ce.re.toString(), \"im =\", ce.im.toString())\n}"
+                },
+                demo: {
+                    light: "/examples/01_linear_algebra/svd_spectrum_light.svg",
+                    dark: "/examples/01_linear_algebra/svd_spectrum_dark.svg",
+                    alt: "Thin SVD singular value spectrum of a 6x6 SPD stiffness matrix rendered with up.plot",
+                    caption: "Real output rendered by up.num + up.plot: singular value spectrum of a 6x6 SPD coupled stiffness matrix (`examples/01_linear_algebra/main.up`)."
+                }
+            },
+            {
+                id: "decomp-choosing",
+                heading: "Choosing the Right Decomposition",
+                table: {
+                    headers: ["Matrix Structure", "Use", "Why"],
+                    rows: [
+                        ["Symmetric Positive Definite (SPD)", "`cholesky(a)`", "2x faster than LU, halves storage, detects non-SPD immediately"],
+                        ["General square invertible", "`luDecomp(a)` / `linalgSolve(a, b)`", "Partial pivoting bounds growth factor for general systems"],
+                        ["Rectangular / least squares", "`qrDecomp(a)`", "Orthogonal Householder reflectors avoid squaring $\\kappa(A)$"],
+                        ["Rank-deficient / ill-conditioned / PCA", "`svd(a)`", "Gold-standard stability with one-sided Jacobi fallback"],
+                        ["Symmetric / Hermitian eigenproblem", "`eigh(a)`", "Guaranteed real eigenvalues and orthogonal eigenvectors"],
+                        ["General non-symmetric eigenproblem", "`linalgSchur(a)` / `linalgEigComplex(a)`", "Handles complex conjugate eigenvalue pairs cleanly"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Reuse `LinalgWorkspace` inside iterative algorithms",
+                    body: "When factoring matrices in a loop (e.g. Kalman filters or Newton steps), preallocate `ws = LinalgWorkspace(n)` and call `choleskyInto`, `qrDecompInto`, `eighInto`, or `svdInto` to avoid per-step buffer churn."
+                }
+            },
+            {
+                id: "decomp-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "linear-systems", group: "Linear Algebra & Spectral", title: "Linear Systems & Least Squares", reason: "Apply LU, Cholesky, QR, and SVD to solve Ax = b and min ||Ax - b||." },
+                        { slug: "basic-linalg", group: "Linear Algebra & Spectral", title: "Basic Linear Algebra & MatMul", reason: "Check matrix norms, condition numbers, and matrix exponentials." },
+                        { slug: "sparse-matrices", group: "Statistics, Sparse & Performance", title: "Sparse Matrices (CSR/CSC/COO)", reason: "Switch to iterative CG/BiCGSTAB/GMRES when matrices exceed ~1,000x1,000 and are mostly zeros." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "linear-systems",
+        group: "Linear Algebra & Spectral",
+        title: "Linear Systems & Least Squares",
+        subtitle: "linalgSolve, multi-RHS, triangular/Cholesky solve, lstsq, and Moore-Penrose pinv",
+        description: "Solve square, triangular, SPD, overdetermined, and rank-deficient linear systems without explicitly inverting matrices.",
+        sections: [
+            {
+                id: "linsys-why-not-inv",
+                heading: "Why Solve Directly Instead of Computing A^-1?",
+                body: "Computing `linalgInv(a).matmul(b)` does 3x more work than `linalgSolve(a, b)` and amplifies floating-point rounding error by an extra factor of $\\kappa(A)$. Always use a specialized solver matching the matrix structure.",
+                widget: {
+                    type: "math",
+                    title: "Direct Systems, Least Squares & Pseudoinverse",
+                    complexity: "O(2/3 n^3) LU, O(1/3 n^3) Cholesky, O(2mn^2) QR",
+                    formulas: [
+                        { label: "Overdetermined & underdetermined least squares (`linalgLstsq`)", latex: "x^* = \\arg\\min_{x \\in \\mathbb{R}^n} \\|Ax - b\\|_2 = A^+ b" },
+                        { label: "Moore-Penrose pseudoinverse (`linalgPinv`)", latex: "A^+ = V \\Sigma^+ U^T, \\qquad \\Sigma^+_{ii} = \\begin{cases} 1/\\sigma_i & \\sigma_i > \\text{rcond} \\cdot \\sigma_1 \\\\ 0 & \\text{otherwise} \\end{cases}" }
+                    ],
+                    caption: "For full-rank tall matrices ($m \\ge n$), `linalgLstsq` uses Householder QR; for underdetermined ($m < n$) or rank-deficient systems, it automatically falls back to minimum-norm SVD."
+                }
+            },
+            {
+                id: "linsys-code",
+                heading: "Square, Multi-RHS, Overdetermined, and Rank-Deficient Solves",
+                body: "Solve a general linear system, a multiple-right-hand-side matrix equation $AX = B$, an overdetermined linear regression via `linalgLstsq`, and a rank-deficient minimum-norm system via `linalgPinv`.",
+                widget: {
+                    type: "example",
+                    snippetId: "linsys-code",
+                    codeTitle: "linear_systems.up",
+                    codeLang: "up",
+                    playgroundTab: "matrix",
+                    code: "import { cholesky, choleskySolve, linalgLstsq, linalgPinv, linalgSolve, linalgSolveMat, ndMat, ndMatvec, ndVec } from up.num\n\nfunc main() {\n    # 1. SPD system via Cholesky solve\n    a = ndMat(3, 3, [5.0, 1.0, 0.5, 1.0, 4.0, 0.2, 0.5, 0.2, 3.0])\n    b = ndVec([6.5, 5.2, 3.7])\n    xLu = linalgSolve(a, b)\n    l = cholesky(a)\n    xChol = choleskySolve(l, b)\n    print(\"LU vs Chol diff =\", formatFloat(xLu.sub(xChol).norm(), 12))\n\n    # 2. Multi-RHS AX = B\n    bMat = ndMat(3, 2, [6.5, 1.0, 5.2, 0.0, 3.7, 1.0])\n    xMat = linalgSolveMat(a, bMat)\n    print(\"multi-RHS residual =\", formatFloat(a.matmul(xMat).sub(bMat).norm(), 12))\n\n    # 3. Overdetermined least squares: fit y = c0 + c1*t\n    design = ndMat(4, 2, [1.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0, 3.0])\n    obs = ndVec([1.1, 2.9, 5.1, 6.9])\n    beta = linalgLstsq(design, obs)\n    print(\"OLS intercept, slope =\", beta.toString())\n\n    # 4. Underdetermined minimum-norm solution via lstsq & pinv\n    wide = ndMat(2, 3, [1.0, 1.0, 0.0, 0.0, 1.0, 1.0])\n    rhs = ndVec([2.0, 2.0])\n    xMin = linalgLstsq(wide, rhs)\n    xPinv = ndMatvec(linalgPinv(wide, 1e-12), rhs)\n    print(\"min-norm x =\", xMin.toString(), \"pinv diff =\", formatFloat(xMin.sub(xPinv).norm(), 12))\n}"
+                }
+            },
+            {
+                id: "linsys-pitfalls",
+                heading: "Conditioning & Singularity Pitfalls",
+                callout: {
+                    tone: "warning",
+                    title: "Watch the condition number before trusting digits",
+                    body: "In IEEE-754 float64 (~16 digits), a matrix with condition number $\\kappa(A) \\approx 10^k$ loses roughly $k$ digits of precision in $x$. A $7 \\times 7$ Hilbert matrix has $\\kappa \\approx 4.75 \\times 10^8$, leaving ~7 accurate digits; calling `linalgCond(a)` tells you immediately whether regularization or SVD truncation (`rcond`) is required."
+                },
+                table: {
+                    headers: ["Solver", "Requirement", "Behavior on Singular Input"],
+                    rows: [
+                        ["linalgSolve(a, b)", "Square invertible $n \\times n$", "Throws explicit singular pivot index error"],
+                        ["choleskySolve(l, b)", "Lower triangular Cholesky factor $L$", "Fast $O(n^2)$ forward/back substitution"],
+                        ["solveTriangular(a, b, lower)", "Triangular $n \\times n$", "Direct $O(n^2)$ substitution without factoring"],
+                        ["linalgLstsq(a, b)", "Any $m \\times n$ (full or rank-deficient)", "Returns minimum-norm least-squares solution via QR or SVD"],
+                        ["linalgPinv(a, rcond)", "Any $m \\times n$", "Zeros singular values below `rcond * sigma_max`"]
+                    ]
+                }
+            },
+            {
+                id: "linsys-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "decompositions", group: "Linear Algebra & Spectral", title: "Matrix Decompositions", reason: "Inspect LU, Cholesky, QR, and SVD internals." },
+                        { slug: "sparse-matrices", group: "Statistics, Sparse & Performance", title: "Sparse Matrices (CSR/CSC/COO)", reason: "Solve large sparse PDE systems with CG, PCG-IC(0), BiCGSTAB, and GMRES." },
+                        { slug: "optimization", group: "Calculus, ODEs & Optimization", title: "Optimization (GD, NM, BFGS)", reason: "Move from linear least squares to nonlinear Levenberg-Marquardt (`leastSquaresLm`)." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "fft",
+        group: "Linear Algebra & Spectral",
+        title: "Fast Fourier Transform (FFT)",
+        subtitle: "Radix-2, Bluestein arbitrary/prime-length FFT, RFFT, 2D/N-D FFT, DCT/DST, and FftPlan",
+        description: "Transform 1-D, 2-D, and N-D signals in O(n log n) time for both powers of two and arbitrary prime lengths, with zero-copy FFTW3 acceleration.",
+        sections: [
+            {
+                id: "fft-math",
+                heading: "DFT, Bluestein Chirp-Z, and Parseval's Theorem",
+                body: "up.num dispatches power-of-two lengths to an iterative radix-2 Cooley-Tukey kernel (or zero-copy `libfftw3` when present) and automatically routes arbitrary or prime lengths (such as $N = 17, 97, 1009$) through $O(n \\log n)$ Bluestein Chirp-Z convolution.",
+                widget: {
+                    type: "math",
+                    title: "Discrete Fourier Transform & Energy Conservation",
+                    complexity: "O(N log N) for all N (power-of-2 & prime)",
+                    formulas: [
+                        { label: "Forward & Inverse DFT", latex: "X_k = \\sum_{n=0}^{N-1} x_n e^{-2\\pi i k n / N}, \\qquad x_n = \\frac{1}{N} \\sum_{k=0}^{N-1} X_k e^{+2\\pi i k n / N}" },
+                        { label: "Parseval's Energy Identity", latex: "\\sum_{n=0}^{N-1} |x_n|^2 = \\frac{1}{N} \\sum_{k=0}^{N-1} |X_k|^2" }
+                    ],
+                    caption: "For real-valued inputs, `rfft` exploits Hermitian symmetry ($X_{N-k} = \\overline{X_k}$) to compute only the $N/2 + 1$ non-negative frequency bins at 2x speed."
+                }
+            },
+            {
+                id: "fft-code",
+                heading: "1-D RFFT, Prime-Length Bluestein FFT, 2-D FFT, and DCT-II",
+                body: "Verify Parseval energy conservation on a prime-length signal ($N = 97$), run a 2-D `fft2` / `ifft2` roundtrip, and reuse an `FftPlan` across repeated frames.",
+                widget: {
+                    type: "example",
+                    snippetId: "fft-code",
+                    codeTitle: "fft_and_dct.up",
+                    codeLang: "up",
+                    playgroundTab: "fft",
+                    code: "import math\nimport { FftPlan, NUM_PI, dct, fft, fft2, idct, ifft, ifft2, irfft, ndArange, ndLinspace, rfft, toNdArray } from up.num\n\nfunc main() {\n    # 1. Prime-length N=97 Bluestein FFT + Parseval energy check\n    nPrime = 97\n    sigVals = listFill(nPrime, 0.0)\n    for i in range(nPrime) {\n        t = float(i) / float(nPrime)\n        sigVals[i] = math.sin(2.0 * NUM_PI * 7.0 * t) + 0.4 * math.cos(2.0 * NUM_PI * 19.0 * t)\n    }\n    sig = sigVals.toNdArray()\n    spec = fft(sig)\n    back = ifft(spec)\n    timeEnergy = sig.mul(sig).sum()\n    specRe = spec.re.toNdArray()\n    specIm = spec.im.toNdArray()\n    freqEnergy = specRe.mul(specRe).add(specIm.mul(specIm)).sum() / float(nPrime)\n    print(\"prime N=97 roundtrip err =\", formatFloat(sig.sub(back.re.toNdArray()).norm(), 12))\n    print(\"Parseval energy diff     =\", formatFloat(abs(timeEnergy - freqEnergy), 12))\n\n    # 2. Reusable FftPlan on N=256 real signal + irfft roundtrip\n    plan = FftPlan(256)\n    t256 = ndLinspace(0.0, 1.0, 256)\n    wave = t256.mulScalar(2.0 * NUM_PI * 12.0).sin()\n    rSpec = plan.rfft(wave)\n    rebuilt = irfft(rSpec, 256)\n    plan.destroy()\n    print(\"FftPlan rfft bins =\", len(rSpec.re), \"irfft err =\", formatFloat(wave.sub(rebuilt).norm(), 12))\n\n    # 3. 2D FFT and orthogonal DCT-II roundtrips\n    img = ndArange(1.0, 17.0, 1.0).reshape([4, 4])\n    imgBack = ifft2(fft2(img))\n    c = dct(sig, true)\n    cBack = idct(c, true)\n    print(\"2D fft2 roundtrip err    =\", formatFloat(img.sub(imgBack.re).norm(), 12))\n    print(\"ortho DCT-II err         =\", formatFloat(sig.sub(cBack).norm(), 12))\n}"
+                },
+                demo: {
+                    light: "/examples/02_spectral_fft/fft_spectrum_light.svg",
+                    dark: "/examples/02_spectral_fft/fft_spectrum_dark.svg",
+                    alt: "Windowed 1024-sample RFFT power spectrum recovering 18 Hz, 47 Hz, and 92 Hz tones",
+                    caption: "Real output rendered by up.num + up.plot: Hann-windowed 1024-point RFFT spectrum identifying 18 Hz, 47 Hz, and 92 Hz tones (`examples/02_spectral_fft/main.up`)."
+                }
+            },
+            {
+                id: "fft-pitfalls",
+                heading: "FFT Usage Notes & Pitfalls",
+                bullets: [
+                    "**Always pass original length `n` to `irfft(spec, n)`**: Both even $2k$ and odd $2k+1$ signals share the same `rfft` bin count $k+1$, so `irfft` needs `n` to reconstruct the exact length.",
+                    "**Destroy plans when done**: `FftPlan` and `Fft2Plan` cache FFTW plans or precomputed twiddle tables; call `.destroy()` after your loop completes to keep allocations at 0 bytes.",
+                    "**Frequency axis helpers**: Pair `fft` with `fftFreq(n, 1.0 / fs)` + `fftShift`, and pair `rfft` with `rfftfreq(n, 1.0 / fs)`."
+                ],
+                callout: {
+                    tone: "warning",
+                    title: "Spectral leakage on non-integer cycles",
+                    body: "Running raw `rfft` on a signal whose frequency does not land on an exact integer bin smears energy across the entire spectrum. Multiply by a window (`windowHann`, `windowBlackman`) or use `welchPsd` first."
+                }
+            },
+            {
+                id: "fft-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "windowing-psd", group: "Linear Algebra & Spectral", title: "Window Functions & Welch PSD", reason: "Suppress spectral leakage and estimate smooth noise-robust PSDs." },
+                        { slug: "simd-performance", group: "Statistics, Sparse & Performance", title: "SIMD, Parallelism & @device", reason: "Run multi-row batch FFTs in parallel with `fftBatchParallel`." },
+                        { slug: "file-io", group: "Statistics, Sparse & Performance", title: "NumPy .npy/.npz & CSV I/O", reason: "Exchange spectra and audio frames with SciPy/Python via .npy." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "windowing-psd",
+        group: "Linear Algebra & Spectral",
+        title: "Window Functions & Welch PSD",
+        subtitle: "Hann, Hamming, Blackman windows, leakage suppression, and Welch periodograms",
+        description: "Control main-lobe width vs sidelobe roll-off with spectral windows and compute low-variance power spectral densities via Welch's method.",
+        sections: [
+            {
+                id: "win-mental-model",
+                heading: "Why Windowing Matters: Main-Lobe vs Sidelobe Trade-off",
+                body: "A finite signal of $N$ samples implicitly multiplies an infinite signal by a rectangular boxcar window whose Fourier transform is a $\\text{sinc}$ kernel with high $-13.3\\text{ dB}$ sidelobes. Smoothly tapering the edges to zero suppresses sidelobe leakage at the cost of a slightly wider main lobe.",
+                widget: {
+                    type: "math",
+                    title: "Cosine-Sum Spectral Windows & Welch Estimator",
+                    complexity: "O(K * M log M) across K overlapping segments",
+                    formulas: [
+                        { label: "Generalized cosine window", latex: "w[n] = a_0 - a_1 \\cos\\!\\left(\\frac{2\\pi n}{N-1}\\right) + a_2 \\cos\\!\\left(\\frac{4\\pi n}{N-1}\\right)" },
+                        { label: "Welch averaged periodogram", latex: "\\hat{P}_{\\text{Welch}}(f_k) = \\frac{1}{K \\cdot f_s \\sum w[n]^2} \\sum_{m=0}^{K-1} \\left|\\text{RFFT}\\big(w \\odot x^{(m)}\\big)_k\\right|^2" }
+                    ],
+                    caption: "Averaging $K$ overlapping 50%-hopped Hann segments reduces PSD variance by roughly a factor of $K$ compared to a single raw periodogram."
+                },
+                demo: {
+                    light: "/assets/docs/window_response_light.svg",
+                    dark: "/assets/docs/window_response_dark.svg",
+                    alt: "Hann, Hamming, and Blackman window shapes rendered with up.num and up.plot",
+                    caption: "Real output rendered by up.num + up.plot: Hann, Hamming, and Blackman tapers over N = 128 samples."
+                }
+            },
+            {
+                id: "win-welch-code",
+                heading: "Comparing Windows and Computing Welch PSD",
+                body: "Compare window energy normalization factors and estimate clean spectral peaks from a noisy 4096-sample two-tone recording with `welchPsd`.",
+                widget: {
+                    type: "example",
+                    snippetId: "win-welch-code",
+                    codeTitle: "window_and_welch.up",
+                    codeLang: "up",
+                    playgroundTab: "fft",
+                    code: "import math\nimport { NUM_PI, NumRng, toNdArray, welchPsd, windowBlackman, windowHamming, windowHann } from up.num\n\nfunc main() {\n    # 1. Window coherent gain (mean) for N=128\n    print(\"Hann mean     =\", formatFloat(windowHann(128).mean(), 4))\n    print(\"Hamming mean  =\", formatFloat(windowHamming(128).mean(), 4))\n    print(\"Blackman mean =\", formatFloat(windowBlackman(128).mean(), 4))\n\n    # 2. Noisy two-tone signal: 120 Hz + 260 Hz sampled at fs=1000 Hz\n    n = 4096\n    fs = 1000.0\n    rng = NumRng(7)\n    vals = listFill(n, 0.0)\n    for i in range(n) {\n        t = float(i) / fs\n        vals[i] = 1.0 * math.sin(2.0 * NUM_PI * 120.0 * t) + 0.55 * math.sin(2.0 * NUM_PI * 260.0 * t) + rng.normal(0.0, 0.35)\n    }\n    res = welchPsd(vals.toNdArray(), fs, 256)\n    p1 = 10\n    for i in range(10, 45) {\n        if res.psd.get1(i) > res.psd.get1(p1) { p1 = i }\n    }\n    p2 = 45\n    for i in range(45, 95) {\n        if res.psd.get1(i) > res.psd.get1(p2) { p2 = i }\n    }\n    print(\"Welch bins =\", res.freqs.size, \"df =\", formatFloat(res.freqs.get1(1), 3), \"Hz\")\n    print(\"peak 1 =\", formatFloat(res.freqs.get1(p1), 1), \"Hz  PSD =\", formatFloat(res.psd.get1(p1), 4))\n    print(\"peak 2 =\", formatFloat(res.freqs.get1(p2), 1), \"Hz  PSD =\", formatFloat(res.psd.get1(p2), 4))\n}"
+                },
+                demo: {
+                    light: "/assets/docs/welch_psd_light.svg",
+                    dark: "/assets/docs/welch_psd_dark.svg",
+                    alt: "Welch averaged Power Spectral Density showing 120 Hz and 260 Hz peaks in dB",
+                    caption: "Real output rendered by up.num + up.plot: Welch PSD (nperseg = 256, fs = 1000 Hz) recovering 120 Hz and 260 Hz peaks above white Gaussian noise."
+                }
+            },
+            {
+                id: "win-table",
+                heading: "Window Selection Guide",
+                table: {
+                    headers: ["Window", "Peak Sidelobe", "Best For"],
+                    rows: [
+                        ["Rectangular (`ndOnes`)", "-13.3 dB", "Signals strictly periodic inside the FFT frame (exact integer cycles)"],
+                        ["`windowHann(n)`", "-31.5 dB", "General-purpose spectral analysis, audio STFT, Welch PSD default"],
+                        ["`windowHamming(n)`", "-42.7 dB", "Speech / narrowband tones needing strong first-sidelobe attenuation"],
+                        ["`windowBlackman(n)`", "-58.1 dB", "High dynamic range measurements detecting weak harmonics beside a strong carrier"]
+                    ]
+                },
+                callout: {
+                    tone: "tip",
+                    title: "Choosing `nperseg` in `welchPsd`",
+                    body: "Larger `nperseg` sharpens frequency resolution ($\\Delta f = f_s / \\text{nperseg}$) but produces fewer segments and noisier power estimates. For a 4096-sample signal, `nperseg = 256` or `512` balances resolution and variance cleanly."
+                }
+            },
+            {
+                id: "win-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "fft", group: "Linear Algebra & Spectral", title: "Fast Fourier Transform (FFT)", reason: "Review 1-D/2-D FFT, Bluestein arbitrary lengths, and Parseval's theorem." },
+                        { slug: "rng", group: "Statistics, Sparse & Performance", title: "Random Number Generators", reason: "Synthesize reproducible Gaussian test noise with `NumRng(seed)`." },
+                        { slug: "statistics", group: "Statistics, Sparse & Performance", title: "Probability & Statistics", reason: "Compute summary statistics, quantiles, and hypothesis tests on spectra." }
+                    ]
+                }
+            }
+        ]
+    }
+]

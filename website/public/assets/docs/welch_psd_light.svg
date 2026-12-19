@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="380" viewBox="0 0 680 380" role="img" aria-label="Welch Averaged Power Spectral Density (nperseg = 256)">
+  <title>Welch Averaged Power Spectral Density (nperseg = 256)</title>
+  <desc>fs = 1000 Hz | 4096 samples | variance reduction over overlapping Hann segments. Vector chart with 1 series: Welch PSD (dB).</desc>
+  <style>
+    .up-mark { transition: opacity 140ms ease; cursor: pointer; }
+    .up-mark:hover { opacity: 0.86; }
+    .up-legend-item { cursor: pointer; transition: opacity 150ms ease; }
+  </style>
+  <rect x="0" y="0" width="680.0" height="380.0" fill="#ffffff"/>
+  <text x="24" y="30" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="700" letter-spacing="-0.015em" fill="#101216">Welch Averaged Power Spectral Density (nperseg = 256)</text>
+  <text x="24" y="48" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#6b7280">fs = 1000 Hz | 4096 samples | variance reduction over overlapping Hann segments</text>
+  <rect class="up-plot-area" data-ml="65.8" data-mt="76.0" data-pw="588.2" data-ph="244.0" x="65.8" y="76.0" width="588.2" height="244.0" fill="#f6f7f9"/>
+  <line x1="61.8" y1="320.0" x2="65.8" y2="320.0" stroke="#101216" stroke-width="1"/>
+  <text x="57.8" y="323.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">-50</text>
+  <line x1="65.8" y1="259.0" x2="654.0" y2="259.0" stroke="#e7ebf1" stroke-width="1"/>
+  <line x1="61.8" y1="259.0" x2="65.8" y2="259.0" stroke="#101216" stroke-width="1"/>
+  <text x="57.8" y="262.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">-40</text>
+  <line x1="65.8" y1="198.0" x2="654.0" y2="198.0" stroke="#e7ebf1" stroke-width="1"/>
+  <line x1="61.8" y1="198.0" x2="65.8" y2="198.0" stroke="#101216" stroke-width="1"/>
+  <text x="57.8" y="201.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">-30</text>
+  <line x1="65.8" y1="137.0" x2="654.0" y2="137.0" stroke="#e7ebf1" stroke-width="1"/>
+  <line x1="61.8" y1="137.0" x2="65.8" y2="137.0" stroke="#101216" stroke-width="1"/>
+  <text x="57.8" y="140.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">-20</text>
+  <line x1="61.8" y1="76.0" x2="65.8" y2="76.0" stroke="#101216" stroke-width="1"/>
+  <text x="57.8" y="79.5" text-anchor="end" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">-10</text>
+  <line x1="65.8" y1="76.0" x2="65.8" y2="320.0" stroke="#101216" stroke-width="1"/>
+  <line x1="65.8" y1="320.0" x2="654.0" y2="320.0" stroke="#101216" stroke-width="1.2"/>
+  <line x1="65.8" y1="320.0" x2="65.8" y2="324.0" stroke="#101216" stroke-width="1"/>
+  <text x="65.8" y="338.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">0</text>
+  <line x1="183.4" y1="76.0" x2="183.4" y2="320.0" stroke="#e7ebf1" stroke-width="1"/>
+  <line x1="183.4" y1="320.0" x2="183.4" y2="324.0" stroke="#101216" stroke-width="1"/>
+  <text x="183.4" y="338.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">100</text>
+  <line x1="301.1" y1="76.0" x2="301.1" y2="320.0" stroke="#e7ebf1" stroke-width="1"/>
+  <line x1="301.1" y1="320.0" x2="301.1" y2="324.0" stroke="#101216" stroke-width="1"/>
+  <text x="301.1" y="338.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">200</text>
+  <line x1="418.7" y1="76.0" x2="418.7" y2="320.0" stroke="#e7ebf1" stroke-width="1"/>
+  <line x1="418.7" y1="320.0" x2="418.7" y2="324.0" stroke="#101216" stroke-width="1"/>
+  <text x="418.7" y="338.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">300</text>
+  <line x1="536.4" y1="76.0" x2="536.4" y2="320.0" stroke="#e7ebf1" stroke-width="1"/>
+  <line x1="536.4" y1="320.0" x2="536.4" y2="324.0" stroke="#101216" stroke-width="1"/>
+  <text x="536.4" y="338.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">400</text>
+  <line x1="654.0" y1="320.0" x2="654.0" y2="324.0" stroke="#101216" stroke-width="1"/>
+  <text x="654.0" y="338.0" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#6b7280">500</text>
+  <text x="359.9" y="370.0" text-anchor="middle" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#6b7280">Frequency (Hz)</text>
+  <text x="16" y="198.0" text-anchor="middle" transform="rotate(-90 16 198.0)" font-family="'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#6b7280">PSD (dB)</text>
+  <g data-series-group="0">
+  <path class="up-area-fill" d="M 65.8,271.7 L 70.4,238.4 L 75.0,236.5 L 79.6,235.3 L 84.2,233.3 L 88.8,231.4 L 93.4,236.5 L 98.0,230.8 L 102.6,227.6 L 107.2,233.7 L 111.8,231.4 L 116.3,234.6 L 120.9,233.1 L 125.5,234.6 L 130.1,236.8 L 134.7,238.3 L 139.3,230.4 L 143.9,234.2 L 148.5,241.1 L 153.1,234.2 L 157.7,231.2 L 162.3,234.0 L 166.9,232.6 L 171.5,232.2 L 176.1,235.2 L 180.7,238.4 L 185.3,231.7 L 189.9,229.9 L 194.5,233.6 L 199.1,205.5 L 203.7,98.1 L 208.3,82.6 L 212.9,143.5 L 217.4,230.1 L 222.0,236.5 L 226.6,235.4 L 231.2,239.3 L 235.8,239.9 L 240.4,236.0 L 245.0,230.9 L 249.6,229.2 L 254.2,232.9 L 258.8,240.1 L 263.4,250.9 L 268.0,242.1 L 272.6,237.5 L 277.2,242.6 L 281.8,239.1 L 286.4,242.2 L 291.0,248.5 L 295.6,240.1 L 300.2,233.9 L 304.8,228.2 L 309.4,232.2 L 313.9,237.8 L 318.5,239.2 L 323.1,241.2 L 327.7,232.5 L 332.3,232.0 L 336.9,234.0 L 341.5,236.6 L 346.1,238.3 L 350.7,247.4 L 355.3,244.0 L 359.9,232.1 L 364.5,207.2 L 369.1,121.0 L 373.7,116.7 L 378.3,191.6 L 382.9,232.7 L 387.5,240.3 L 392.1,233.6 L 396.7,230.2 L 401.3,231.3 L 405.9,232.4 L 410.4,239.9 L 415.0,233.2 L 419.6,234.7 L 424.2,243.5 L 428.8,240.1 L 433.4,231.0 L 438.0,230.8 L 442.6,240.1 L 447.2,240.7 L 451.8,237.9 L 456.4,248.7 L 461.0,235.1 L 465.6,235.8 L 470.2,234.3 L 474.8,230.3 L 479.4,231.5 L 484.0,243.2 L 488.6,236.9 L 493.2,235.4 L 497.8,237.2 L 502.4,229.4 L 507.0,227.5 L 511.5,236.1 L 516.1,239.3 L 520.7,241.4 L 525.3,245.7 L 529.9,249.9 L 534.5,238.7 L 539.1,240.7 L 543.7,240.4 L 548.3,230.5 L 552.9,226.8 L 557.5,230.4 L 562.1,235.2 L 566.7,233.7 L 571.3,237.5 L 575.9,238.3 L 580.5,236.2 L 585.1,238.4 L 589.7,237.3 L 594.3,242.4 L 598.9,236.1 L 603.5,235.6 L 608.0,241.6 L 612.6,239.4 L 617.2,235.8 L 621.8,233.5 L 626.4,231.8 L 631.0,236.9 L 635.6,242.2 L 640.2,244.5 L 644.8,241.8 L 649.4,241.3 L 654.0,258.5 L 654.0,320.0 L 65.8,320.0 Z" fill="#101216" fill-opacity="0.05"/>
+  <path class="up-line-path" data-series="Welch PSD (dB)" d="M 65.8,271.7 L 70.4,238.4 L 75.0,236.5 L 79.6,235.3 L 84.2,233.3 L 88.8,231.4 L 93.4,236.5 L 98.0,230.8 L 102.6,227.6 L 107.2,233.7 L 111.8,231.4 L 116.3,234.6 L 120.9,233.1 L 125.5,234.6 L 130.1,236.8 L 134.7,238.3 L 139.3,230.4 L 143.9,234.2 L 148.5,241.1 L 153.1,234.2 L 157.7,231.2 L 162.3,234.0 L 166.9,232.6 L 171.5,232.2 L 176.1,235.2 L 180.7,238.4 L 185.3,231.7 L 189.9,229.9 L 194.5,233.6 L 199.1,205.5 L 203.7,98.1 L 208.3,82.6 L 212.9,143.5 L 217.4,230.1 L 222.0,236.5 L 226.6,235.4 L 231.2,239.3 L 235.8,239.9 L 240.4,236.0 L 245.0,230.9 L 249.6,229.2 L 254.2,232.9 L 258.8,240.1 L 263.4,250.9 L 268.0,242.1 L 272.6,237.5 L 277.2,242.6 L 281.8,239.1 L 286.4,242.2 L 291.0,248.5 L 295.6,240.1 L 300.2,233.9 L 304.8,228.2 L 309.4,232.2 L 313.9,237.8 L 318.5,239.2 L 323.1,241.2 L 327.7,232.5 L 332.3,232.0 L 336.9,234.0 L 341.5,236.6 L 346.1,238.3 L 350.7,247.4 L 355.3,244.0 L 359.9,232.1 L 364.5,207.2 L 369.1,121.0 L 373.7,116.7 L 378.3,191.6 L 382.9,232.7 L 387.5,240.3 L 392.1,233.6 L 396.7,230.2 L 401.3,231.3 L 405.9,232.4 L 410.4,239.9 L 415.0,233.2 L 419.6,234.7 L 424.2,243.5 L 428.8,240.1 L 433.4,231.0 L 438.0,230.8 L 442.6,240.1 L 447.2,240.7 L 451.8,237.9 L 456.4,248.7 L 461.0,235.1 L 465.6,235.8 L 470.2,234.3 L 474.8,230.3 L 479.4,231.5 L 484.0,243.2 L 488.6,236.9 L 493.2,235.4 L 497.8,237.2 L 502.4,229.4 L 507.0,227.5 L 511.5,236.1 L 516.1,239.3 L 520.7,241.4 L 525.3,245.7 L 529.9,249.9 L 534.5,238.7 L 539.1,240.7 L 543.7,240.4 L 548.3,230.5 L 552.9,226.8 L 557.5,230.4 L 562.1,235.2 L 566.7,233.7 L 571.3,237.5 L 575.9,238.3 L 580.5,236.2 L 585.1,238.4 L 589.7,237.3 L 594.3,242.4 L 598.9,236.1 L 603.5,235.6 L 608.0,241.6 L 612.6,239.4 L 617.2,235.8 L 621.8,233.5 L 626.4,231.8 L 631.0,236.9 L 635.6,242.2 L 640.2,244.5 L 644.8,241.8 L 649.4,241.3 L 654.0,258.5" fill="none" stroke="#101216" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <circle cx="208.3" cy="82.6" r="7.5" fill="none" stroke="#101216" stroke-width="1.1" opacity="0.35"/>
+  <circle cx="208.3" cy="82.6" r="3.5" fill="#101216" stroke="#ffffff" stroke-width="1.5"/>
+  <rect class="up-annotation-box" x="182.1" y="54.6" width="52.4" height="20.0" rx="4" fill="#ffffff" stroke="#e5e7eb" stroke-width="1"/>
+  <text x="208.3" y="68.1" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#101216">121 Hz</text>
+  <circle cx="373.7" cy="116.7" r="7.5" fill="none" stroke="#101216" stroke-width="1.1" opacity="0.35"/>
+  <circle cx="373.7" cy="116.7" r="3.5" fill="#101216" stroke="#ffffff" stroke-width="1.5"/>
+  <rect class="up-annotation-box" x="347.5" y="88.7" width="52.4" height="20.0" rx="4" fill="#ffffff" stroke="#e5e7eb" stroke-width="1"/>
+  <text x="373.7" y="102.2" text-anchor="middle" font-family="'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#101216">262 Hz</text>
+</svg>

@@ -1,0 +1,29 @@
+// Related documentation cards rendered inside each DocsLayout chapter.
+
+export func RelatedDocs({ items, navigate }) {
+    const list = items || []
+    if list.length === 0 { return null }
+
+    const handleNav = (slug) => (e) => {
+        if navigate {
+            e.preventDefault()
+            navigate("/docs/" + slug)
+        }
+    }
+
+    return <nav className="num-related-grid" aria-label="Related documentation guides">
+        {list.map((item) => <a
+            key={item.slug}
+            href={"/docs/" + item.slug}
+            className="num-related-card"
+            onClick={handleNav(item.slug)}
+        >
+            <div className="num-related-top">
+                <span className="num-related-group">{item.group || "Guide"}</span>
+                <i className="ri-arrow-right-line num-related-arrow" aria-hidden="true" />
+            </div>
+            <strong className="num-related-title">{item.title}</strong>
+            {item.reason && <span className="num-related-desc">{item.reason}</span>}
+        </a>)}
+    </nav>
+}

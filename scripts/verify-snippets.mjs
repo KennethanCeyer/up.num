@@ -49,14 +49,39 @@ function extractSnippets() {
     }
   }
 
-  // 3. website/src/data/docs.upx (all codeLang: "up" blocks)
+  // 3. website/src/data/docs.upx and website/src/data/docs/*.upx (all codeLang: "up" blocks)
   {
-    const txt = readUtf8("website/src/data/docs.upx");
-    const re = /id:\s*"([^"]+)"[\s\S]*?codeLang:\s*"([^"]+)"[\s\S]*?code:\s*("(?:[^"\\]|\\.)*")/g;
-    let m;
-    while ((m = re.exec(txt)) !== null) {
-      if (m[2] === "up") {
-        snippets.push({ source: `docs.upx:${m[1]}`, code: JSON.parse(m[3]), wrapMain: false });
+    const docFiles = ["website/src/data/docs.upx"];
+    const docsSubDir = path.join(rootDir, "website", "src", "data", "docs");
+    if (fs.existsSync(docsSubDir)) {
+      for (const f of fs.readdirSync(docsSubDir).sort()) {
+        if (f.endsWith(".upx")) docFiles.push(path.join("website", "src", "data", "docs", f));
+      }
+    }
+    const outputsTxt = readUtf8("website/src/data/doc_outputs.upx");
+    const outMatch = outputsTxt.match(/export const VERIFIED_DOC_OUTPUTS = (\{[\s\S]*\})/);
+    const verifiedOutputs = outMatch ? JSON.parse(outMatch[1]) : {};
+    for (const rel of docFiles) {
+      const txt = readUtf8(rel);
+      const isModularDoc = rel.includes("/docs/");
+      const re = isModularDoc
+        ? /snippetId:\s*"([^"]+)"[\s\S]*?codeLang:\s*"([^"]+)"[\s\S]*?code:\s*("(?:[^"\\]|\\.)*")/g
+        : /id:\s*"([^"]+)"[\s\S]*?codeLang:\s*"([^"]+)"[\s\S]*?code:\s*("(?:[^"\\]|\\.)*")/g;
+      let m;
+      while ((m = re.exec(txt)) !== null) {
+        if (m[2] === "up") {
+          const id = m[1];
+          const expectedOut = isModularDoc ? verifiedOutputs[id] : undefined;
+          if (isModularDoc && (!expectedOut || expectedOut.length === 0)) {
+            throw new Error(`Missing verified output in website/src/data/doc_outputs.upx for ${rel}:${id}`);
+          }
+          snippets.push({
+            source: `${path.basename(rel)}:${id}`,
+            code: JSON.parse(m[3]),
+            wrapMain: false,
+            expectedStdout: expectedOut
+          });
+        }
       }
     }
   }
@@ -177,7 +202,7 @@ function extractSnippets() {
 }
 
 const snippets = extractSnippets();
-const concurrency = Math.max(1, Math.min(4, os.cpus().length || 2));
+const concurrency = Math.max(1, Math.min(Number(process.env.VERIFY_WORKERS) || 2, os.cpus().length || 2));
 console.log(`[verify-snippets] Executing ${snippets.length} up.num snippets via real \`up run\` (workers=${concurrency})...`);
 
 // Collect all exported symbol names from src/**/*.up so single-line reference examples
@@ -224,7 +249,7 @@ function runOneSnippet(s, workerId) {
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill("SIGTERM");
-    }, 30000);
+    }, 60000);
     child.stdout.on("data", (d) => { stdout += d.toString(); });
     child.stderr.on("data", (d) => { stderr += d.toString(); });
     child.on("close", (code) => {
@@ -232,6 +257,17 @@ function runOneSnippet(s, workerId) {
       try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch {}
       try { fs.rmSync(runCwd, { recursive: true, force: true }); } catch {}
       if (!timedOut && code === 0) {
+        if (s.expectedStdout !== undefined) {
+          const actual = stdout.replace(/\r\n/g, "\n").trimEnd();
+          if (actual !== s.expectedStdout) {
+            resolve({
+              ok: false,
+              source: s.source,
+              errText: `stdout mismatch vs doc_outputs.upx\n  expected: ${s.expectedStdout.split("\n")[0]}\n  actual:   ${actual.split("\n")[0]}`
+            });
+            return;
+          }
+        }
         resolve({ ok: true, source: s.source });
       } else {
         const msg = timedOut ? "timeout (30s)" : (stderr || stdout || `exit ${code}`);

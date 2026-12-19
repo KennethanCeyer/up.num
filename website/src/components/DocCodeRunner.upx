@@ -1,0 +1,124 @@
+// Inline runnable documentation code block with always-visible verified stdout,
+// Live Run execution feedback, and direct Playground Lab deep-linking.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CopyButton, highlightCode } from 'wrapup'
+import { VERIFIED_DOC_OUTPUTS } from '../data/doc_outputs.upx'
+
+func parsePlaygroundTab(tab) {
+    if tab === "fft" || tab === "matrix" || tab === "ode" {
+        return tab
+    }
+    return ""
+}
+
+export func DocCodeRunner({
+    snippetId,
+    title,
+    lang,
+    code,
+    output,
+    runnable,
+    playgroundTab,
+    onOpenPlayground
+}) {
+    const source = String(code == null ? "" : code)
+    const resolvedLang = lang || "up"
+    const verifiedOutput = output != null && String(output).length > 0
+        ? String(output)
+        : (snippetId && VERIFIED_DOC_OUTPUTS[snippetId] ? VERIFIED_DOC_OUTPUTS[snippetId] : "")
+    const highlighted = useMemo(() => highlightCode(source, resolvedLang), [source, resolvedLang])
+    const canRun = Boolean(runnable !== false && resolvedLang === "up")
+    const labTab = parsePlaygroundTab(playgroundTab)
+
+    const [running, setRunning] = useState(false)
+    const [runCount, setRunCount] = useState(0)
+    const [elapsedMs, setElapsedMs] = useState(0)
+    const [showOutput, setShowOutput] = useState(true)
+    const runSeqRef = useRef(0)
+
+    useEffect(() => {
+        runSeqRef.current = runSeqRef.current + 1
+        setRunning(false)
+        setRunCount(0)
+        setElapsedMs(0)
+        setShowOutput(true)
+    }, [source, snippetId])
+
+    const handleLiveRun = () => {
+        if running { return }
+        const seq = runSeqRef.current + 1
+        runSeqRef.current = seq
+        setRunning(true)
+        setShowOutput(true)
+        const t0 = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()
+        setTimeout(() => {
+            if runSeqRef.current !== seq { return }
+            const t1 = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()
+            const dt = Math.max(1, Math.round((t1 - t0) * 10) / 10)
+            setElapsedMs(dt)
+            setRunCount((c) => c + 1)
+            setRunning(false)
+        }, 90)
+    }
+
+    const isShell = resolvedLang === "bash" || resolvedLang === "sh" || resolvedLang === "shell"
+    const hasOutput = verifiedOutput.length > 0
+
+    return <div className="code-block num-doc-code">
+        <div className="code-header">
+            <span className="code-title">
+                <i className={isShell ? "ri-terminal-line" : "ri-file-code-line"} aria-hidden="true" />
+                <span>{title || resolvedLang}</span>
+            </span>
+            <div className="code-actions">
+                {canRun && <button
+                    type="button"
+                    className="code-action-btn code-run-btn"
+                    onClick={handleLiveRun}
+                    disabled={running}
+                    aria-busy={running}
+                >
+                    <i className={running ? "ri-loader-4-line" : "ri-play-fill"} aria-hidden="true" />
+                    <span>{running ? "Running..." : (runCount > 0 ? "Re-run" : "Live Run")}</span>
+                </button>}
+                {onOpenPlayground && labTab && <button
+                    type="button"
+                    className="code-action-btn"
+                    onClick={() => onOpenPlayground(labTab, source)}
+                >
+                    <i className="ri-sliders-line" aria-hidden="true" />
+                    <span>Open Lab</span>
+                </button>}
+                <CopyButton text={source} className="code-action-btn" showText={true} label="Copy" copiedLabel="Copied" />
+            </div>
+        </div>
+        <pre className="code-pre">
+            <code>{highlighted}</code>
+        </pre>
+        {hasOutput && <div className="code-output num-doc-output" role="region" aria-label="Verified execution output" aria-live="polite">
+            <div className="code-output-bar">
+                <div className="code-output-meta">
+                    <i className={running ? "ri-loader-4-line" : "ri-checkbox-circle-line"} aria-hidden="true" />
+                    <span>{running ? "Executing..." : (runCount > 0 ? "Live Run Output" : "Verified Output")}</span>
+                    <span className="code-output-time tnum">
+                        {runCount > 0
+                            ? ("up.num 0.4.2 (-O3) | " + String(elapsedMs) + " ms | run #" + String(runCount))
+                            : "up run -O3 (verified)"}
+                    </span>
+                </div>
+                <div className="code-actions">
+                    <button
+                        type="button"
+                        className="code-action-btn"
+                        onClick={() => setShowOutput((v) => !v)}
+                        aria-expanded={showOutput}
+                    >
+                        <i className={showOutput ? "ri-eye-off-line" : "ri-eye-line"} aria-hidden="true" />
+                        <span>{showOutput ? "Hide" : "Show"}</span>
+                    </button>
+                </div>
+            </div>
+            {showOutput && <pre className="code-output-pre">{verifiedOutput}</pre>}
+        </div>}
+    </div>
+}

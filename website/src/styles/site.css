@@ -757,6 +757,110 @@ textarea:focus-visible,
   color: var(--text-primary);
 }
 
+/* Docs v2: Inline Code Runner, Embedded Diagrams, and Related Guides */
+.num-doc-example-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.num-doc-code {
+  margin: 0;
+}
+
+.num-doc-output .code-output-pre {
+  white-space: pre;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.num-doc-diagram {
+  margin: 16px 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.num-doc-diagram-frame {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+}
+
+.num-related-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.num-related-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  text-decoration: none;
+  min-width: 0;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.num-related-card:hover {
+  border-color: var(--text-primary);
+  background: var(--bg-canvas);
+}
+
+.num-related-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.num-related-group {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.num-related-arrow {
+  font-size: 15px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.num-related-card:hover .num-related-arrow {
+  color: var(--text-primary);
+}
+
+.num-related-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.num-related-desc {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
 /* Docs and Home Adaptive SVG Diagrams */
 .num-docs-diagrams {
   max-width: 1120px;
@@ -816,6 +920,10 @@ textarea:focus-visible,
 }
 
 @media (max-width: 600px) {
+  .num-related-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .num-page {
     padding: 24px 16px 56px;
   }

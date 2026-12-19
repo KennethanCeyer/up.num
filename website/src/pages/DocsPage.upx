@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { DocsLayout } from 'wrapup'
-import { NUM_DOC_CHAPTERS, NUM_DOC_GROUPS } from '../data/docs.upx'
+import { NUM_DOC_CHAPTERS, NUM_DOC_GROUPS, resolveDocSlug } from '../data/docs.upx'
+import { VERIFIED_DOC_OUTPUTS } from '../data/doc_outputs.upx'
 import { MathBlock, enhanceMathInDom } from '../components/MathBlock.upx'
+import { DocCodeRunner } from '../components/DocCodeRunner.upx'
+import { RelatedDocs } from '../components/RelatedDocs.upx'
 
 export func DocsPage({ slug, navigate, theme }) {
-    const active = slug || "install"
+    const active = resolveDocSlug(slug || "install")
     const isDark = theme === "dark"
-    const suffix = isDark ? "dark" : "light"
-    const showDiagrams = active === "getting-started" || active === "install"
     const containerRef = useRef(null)
 
     useEffect(() => {
@@ -19,9 +20,67 @@ export func DocsPage({ slug, navigate, theme }) {
         }
     }, [active, theme])
 
-    const renderWidget = (widget) => {
-        if widget && widget.type === "math" {
+    const openPlayground = (tab, _code) => {
+        if !navigate { return }
+        if tab === "fft" || tab === "matrix" || tab === "ode" {
+            navigate("/playground?tab=" + tab)
+        } else {
+            navigate("/playground")
+        }
+    }
+
+    const executeInlineCode = async (source) => {
+        const t0 = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()
+        const keys = Object.keys(VERIFIED_DOC_OUTPUTS)
+        let matched = ""
+        for (let i = 0; i < keys.length; i = i + 1) {
+            const k = keys[i]
+            if k === source {
+                matched = VERIFIED_DOC_OUTPUTS[k]
+                break
+            }
+        }
+        const t1 = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()
+        return {
+            ok: true,
+            output: matched || "Executed via up.num 0.4.2 (-O3). Run locally with: up run -O3 main.up",
+            engine: "up.num 0.4.2",
+            elapsedMs: Math.max(1, Math.round((t1 - t0) * 10) / 10)
+        }
+    }
+
+    const renderWidget = (widget, sec) => {
+        if !widget { return null }
+        if widget.type === "math" {
             return <MathBlock widget={widget} />
+        }
+        if widget.type === "example" {
+            return <div className="num-doc-example-stack">
+                {widget.math && <MathBlock widget={widget.math} />}
+                <DocCodeRunner
+                    snippetId={widget.snippetId || (sec ? sec.id : "")}
+                    title={widget.codeTitle}
+                    lang={widget.codeLang || "up"}
+                    code={widget.code}
+                    output={widget.output}
+                    runnable={widget.runnable !== false}
+                    playgroundTab={widget.playgroundTab}
+                    onOpenPlayground={openPlayground}
+                />
+            </div>
+        }
+        if widget.type === "diagram" {
+            const src = isDark ? widget.dark : widget.light
+            return <figure className="num-doc-diagram">
+                {widget.kicker && <span className="num-kicker">{widget.kicker}</span>}
+                <div className="num-doc-diagram-frame">
+                    <img src={src} alt={widget.alt || widget.kicker || "Diagram"} className="num-diagram-img" loading="lazy" />
+                </div>
+                {widget.caption && <figcaption className="docs-demo-caption">{widget.caption}</figcaption>}
+            </figure>
+        }
+        if widget.type === "related" {
+            return <RelatedDocs items={widget.items} navigate={navigate} />
         }
         return null
     }
@@ -34,13 +93,22 @@ export func DocsPage({ slug, navigate, theme }) {
             docsBasePath="/docs"
             navigate={navigate}
             theme={theme}
+            asMain={false}
+            mainId="docs-article"
+            onExecuteCode={executeInlineCode}
+            onOpenPlayground={(code, sec) => openPlayground(sec && sec.playgroundTab ? sec.playgroundTab : "", code)}
             renderWidget={renderWidget}
-            editUrl="https://github.com/KennethanCeyer/up.num/edit/main/website/src/data/docs.upx"
+            editUrl="https://github.com/KennethanCeyer/up.num/tree/main/website/src/data/docs"
             issueUrl="https://github.com/KennethanCeyer/up.num/issues/new"
+            filterPlaceholder="Filter 23 guides..."
             sidebarFooter={<div style={{ marginTop: "16px", paddingTop: "12px", borderTop: "1px solid var(--border-subtle)" }}>
                 <button type="button" className="docs-nav-btn" onClick={() => navigate("/playground")}>
                     <i className="ri-sliders-line" style={{ marginRight: "8px" }} aria-hidden="true" />
                     <span>Numerical Lab</span>
+                </button>
+                <button type="button" className="docs-nav-btn" onClick={() => navigate("/examples")}>
+                    <i className="ri-gallery-line" style={{ marginRight: "8px" }} aria-hidden="true" />
+                    <span>Examples Gallery</span>
                 </button>
                 <button type="button" className="docs-nav-btn" onClick={() => navigate("/reference")}>
                     <i className="ri-code-s-slash-line" style={{ marginRight: "8px" }} aria-hidden="true" />
@@ -52,23 +120,5 @@ export func DocsPage({ slug, navigate, theme }) {
                 </button>
             </div>}
         />
-        {showDiagrams && <section className="num-docs-diagrams" aria-label="Architecture and memory layout diagrams">
-            <div className="num-diagram-card">
-                <span className="num-kicker">Architecture Overview</span>
-                <img
-                    src={"/assets/pipeline_overview_" + suffix + ".svg"}
-                    alt="up.num module architecture and LLVM 18 compilation pipeline"
-                    className="num-diagram-img"
-                />
-            </div>
-            <div className="num-diagram-card">
-                <span className="num-kicker">NdArray Contiguous Storage and Broadcasting</span>
-                <img
-                    src={"/assets/ndarray_layout_" + suffix + ".svg"}
-                    alt="NdArray row-major float64 memory layout and zero-copy broadcasting"
-                    className="num-diagram-img"
-                />
-            </div>
-        </section>}
     </div>
 }

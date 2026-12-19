@@ -85,11 +85,26 @@ export func getRouteMeta(route) {
     }
 }
 
+func extractTabParam(queryStr) {
+    const q = String(queryStr || "")
+    if q.indexOf("tab=matrix") >= 0 { return "matrix" }
+    if q.indexOf("tab=ode") >= 0 { return "ode" }
+    if q.indexOf("tab=fft") >= 0 { return "fft" }
+    return ""
+}
+
 export func App({ initialPath }) {
     const [route, setRoute] = useState(() => {
         if initialPath { return normalizePath(initialPath) }
         if typeof window !== "undefined" { return normalizePath(window.location.pathname) }
         return "/"
+    })
+    const [playgroundTab, setPlaygroundTab] = useState(() => {
+        if typeof window !== "undefined" && window.location && window.location.search {
+            const t = extractTabParam(window.location.search)
+            if t { return t }
+        }
+        return "fft"
     })
     const [theme, setTheme] = useState("light")
     const [searchOpen, setSearchOpen] = useState(false)
@@ -158,11 +173,19 @@ export func App({ initialPath }) {
     }
 
     const navigate = (nextPath, hash) => {
-        const resolvedHash = parseRouteHash(nextPath, hash)
-        const target = normalizePath(nextPath)
+        const rawNext = String(nextPath || "/")
+        const qIdx = rawNext.indexOf("?")
+        const hIdx = rawNext.indexOf("#")
+        const queryPart = qIdx >= 0 ? rawNext.slice(qIdx, hIdx >= 0 && hIdx > qIdx ? hIdx : rawNext.length) : ""
+        if queryPart {
+            const t = extractTabParam(queryPart)
+            if t { setPlaygroundTab(t) }
+        }
+        const resolvedHash = parseRouteHash(rawNext, hash)
+        const target = normalizePath(rawNext)
         if typeof window !== "undefined" {
-            const fullUrl = resolvedHash ? (target + "#" + resolvedHash) : target
-            if window.location.pathname !== target || (resolvedHash && window.location.hash !== "#" + resolvedHash) {
+            const fullUrl = target + queryPart + (resolvedHash ? ("#" + resolvedHash) : "")
+            if window.location.pathname !== target || window.location.search !== queryPart || (resolvedHash && window.location.hash !== "#" + resolvedHash) {
                 window.history.pushState({}, "", fullUrl)
             }
             if !resolvedHash {
@@ -185,7 +208,7 @@ export func App({ initialPath }) {
     } else if route === "/examples" {
         page = <ExamplesPage theme={theme} />
     } else if route === "/playground" {
-        page = <PlaygroundPage />
+        page = <PlaygroundPage initialTab={playgroundTab} />
     } else if route === "/reference" {
         page = <ReferencePage />
     } else if route === "/benchmarks" {

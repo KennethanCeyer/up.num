@@ -1,0 +1,265 @@
+# Generate real up.num + up.plot SVG figures (light and dark) for documentation pages.
+# Install deps once: (cd examples && up pkg install)
+# Run from repo root: up run -O3 examples/gen_doc_figures.up
+
+import math
+import {
+    NUM_PI,
+    NumRng,
+    minimizeBfgs,
+    minimizeGradDescent,
+    minimizeLbfgs,
+    minimizeNelderMead,
+    ndHistogram,
+    ndLinspace,
+    normCdf,
+    normPdf,
+    odeBdf,
+    odeImplicitEuler,
+    odeRk45,
+    toNdArray,
+    welchPsd,
+    windowBlackman,
+    windowHamming,
+    windowHann
+} from up.num
+import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
+
+## Configure shared Gilroy typography on a plot theme.
+func withDocFont(th: PlotTheme) -> PlotTheme {
+    th.fontFamily = "'Gilroy', -apple-system, BlinkMacSystemFont, sans-serif"
+    return th
+}
+
+## Build the window functions and Welch PSD comparison figure.
+func buildWindowFigure(xs: List<float>, hann: List<float>, hamming: List<float>, blackman: List<float>, th: PlotTheme) -> Figure {
+    return figureSize(680, 380)
+        .setTheme(withDocFont(th))
+        .setTitle("Spectral Window Functions (N = 128)")
+        .setSubtitle("Hann (-31.5 dB sidelobe) | Hamming (-42.7 dB) | Blackman (-58.1 dB)")
+        .setXLabel("Sample Index n")
+        .setYLabel("Amplitude w[n]")
+        .addLine("Hann", xs, hann, "")
+        .addDashedLine("Hamming", xs, hamming, "")
+        .addArea("Blackman", xs, blackman, "")
+}
+
+## Build the Welch PSD figure for a noisy two-tone signal.
+func buildWelchFigure(freqs: List<float>, psdDb: List<float>, p1Hz: float, p1Db: float, p2Hz: float, p2Db: float, th: PlotTheme) -> Figure {
+    return figureSize(680, 380)
+        .setTheme(withDocFont(th))
+        .setTitle("Welch Averaged Power Spectral Density (nperseg = 256)")
+        .setSubtitle("fs = 1000 Hz | 4096 samples | variance reduction over overlapping Hann segments")
+        .setXLabel("Frequency (Hz)")
+        .setYLabel("PSD (dB)")
+        .addArea("Welch PSD (dB)", freqs, psdDb, "")
+        .addAnnotation(p1Hz, p1Db, formatFloat(p1Hz, 0) + " Hz")
+        .addAnnotation(p2Hz, p2Db, formatFloat(p2Hz, 0) + " Hz")
+}
+
+## Build the Normal PDF family and CDF comparison figure.
+func buildDistFigure(xs: List<float>, pdfNarrow: List<float>, pdfStd: List<float>, pdfWide: List<float>, cdfStd: List<float>, th: PlotTheme) -> Figure {
+    return figureSize(680, 380)
+        .setTheme(withDocFont(th))
+        .setTitle("Normal Probability Density & Cumulative Distribution")
+        .setSubtitle("Computed with normPdf(x, 0, sigma) and normCdf(x, 0, 1)")
+        .setXLabel("x")
+        .setYLabel("Density / Probability")
+        .addLine("PDF sigma=0.6", xs, pdfNarrow, "")
+        .addArea("PDF sigma=1.0", xs, pdfStd, "")
+        .addDashedLine("PDF sigma=1.6", xs, pdfWide, "")
+        .addDashedLine("CDF sigma=1.0", xs, cdfStd, "")
+}
+
+## Build the RNG histogram vs theoretical standard normal density figure.
+func buildRngHistFigure(centers: List<float>, histDens: List<float>, exactPdf: List<float>, sub: str, th: PlotTheme) -> Figure {
+    return figureSize(680, 380)
+        .setTheme(withDocFont(th))
+        .setTitle("NumRng(42) Standard Normal Samples vs Exact PDF")
+        .setSubtitle(sub)
+        .setXLabel("z-score")
+        .setYLabel("Probability Density")
+        .addArea("Empirical Density (N=10000)", centers, histDens, "")
+        .addLine("Exact N(0,1) PDF", centers, exactPdf, "")
+}
+
+## Build the stiff ODE comparison figure (Implicit Euler, BDF-2, RK45).
+func buildStiffOdeFigure(tRef: List<float>, yExact: List<float>, tBdf: List<float>, yBdf: List<float>, tRk: List<float>, yRk: List<float>, sub: str, th: PlotTheme) -> Figure {
+    return figureSize(680, 380)
+        .setTheme(withDocFont(th))
+        .setTitle("Stiff Decay System: y' = -25(y - cos t)")
+        .setSubtitle(sub)
+        .setXLabel("Time t")
+        .setYLabel("y(t)")
+        .addLine("Analytical Solution", tRef, yExact, "")
+        .addDashedLine("BDF-2 (odeBdf)", tBdf, yBdf, "")
+        .addScatter("Adaptive RK45 steps", tRk, yRk, "")
+}
+
+## Build the optimization algorithm final objective comparison figure.
+func buildOptFigure(labels: List<str>, logLoss: List<float>, sub: str, th: PlotTheme) -> Figure {
+    return figureSize(680, 360)
+        .setTheme(withDocFont(th))
+        .setTitle("2D Rosenbrock Accuracy by Optimizer (-log10 f(x*))")
+        .setSubtitle(sub)
+        .setXLabel("Precision Digits Achieved (-log10 objective, higher is better)")
+        .addHorizontalBar("Digits", labels, logLoss, "")
+}
+
+## Build the finite-difference step-size truncation vs roundoff error figure.
+func buildDiffFigure(logH: List<float>, fwdErr: List<float>, ctrErr: List<float>, th: PlotTheme) -> Figure {
+    return figureSize(680, 380)
+        .setTheme(withDocFont(th))
+        .setTitle("Finite-Difference Error vs Step Size h (d/dx sin(1.0))")
+        .setSubtitle("Central O(h^2) reaches ~1e-11 at h=1e-5 before float64 roundoff dominates")
+        .setXLabel("log10(step size h)")
+        .setYLabel("log10(|approx - cos(1.0)|)")
+        .addLine("Central Difference O(h^2)", logH, ctrErr, "")
+        .addDashedLine("Forward Difference O(h)", logH, fwdErr, "")
+}
+
+## Evaluate the 2D Rosenbrock test function.
+func rosenbrock(p: List<float>) -> float {
+    dx = 1.0 - p[0]
+    dy = p[1] - p[0] * p[0]
+    return dx * dx + 100.0 * dy * dy
+}
+
+## Main entry point that computes and writes all 14 light/dark SVG figures.
+func main() {
+    outDir = "website/public/assets/docs/"
+
+    # 1. Window functions
+    wn = 128
+    wXs = ndLinspace(0.0, 127.0, wn).data
+    wHann = windowHann(wn).data
+    wHamm = windowHamming(wn).data
+    wBlkm = windowBlackman(wn).data
+    saveSvg(outDir + "window_response_dark.svg", buildWindowFigure(wXs, wHann, wHamm, wBlkm, themeDark()))
+    saveSvg(outDir + "window_response_light.svg", buildWindowFigure(wXs, wHann, wHamm, wBlkm, themeLight()))
+
+    # 2. Welch PSD
+    nSig = 4096
+    fs = 1000.0
+    rngW = NumRng(7)
+    sigVals = listFill(nSig, 0.0)
+    for i in range(nSig) {
+        t = float(i) / fs
+        sigVals[i] = 1.0 * math.sin(2.0 * NUM_PI * 120.0 * t) + 0.55 * math.sin(2.0 * NUM_PI * 260.0 * t) + rngW.normal(0.0, 0.35)
+    }
+    wr = welchPsd(sigVals.toNdArray(), fs, 256)
+    nBins = wr.freqs.size
+    psdDb = listFill(nBins, 0.0)
+    p1Idx = 1
+    p2Idx = 40
+    for i in range(nBins) {
+        v = wr.psd.get1(i)
+        if v < 1e-12 { v = 1e-12 }
+        psdDb[i] = 10.0 * math.log10(v)
+        if i >= 10 && i < 45 && psdDb[i] > psdDb[p1Idx] { p1Idx = i }
+        if i >= 45 && i < 95 && psdDb[i] > psdDb[p2Idx] { p2Idx = i }
+    }
+    saveSvg(outDir + "welch_psd_dark.svg", buildWelchFigure(wr.freqs.data, psdDb, wr.freqs.get1(p1Idx), psdDb[p1Idx], wr.freqs.get1(p2Idx), psdDb[p2Idx], themeDark()))
+    saveSvg(outDir + "welch_psd_light.svg", buildWelchFigure(wr.freqs.data, psdDb, wr.freqs.get1(p1Idx), psdDb[p1Idx], wr.freqs.get1(p2Idx), psdDb[p2Idx], themeLight()))
+
+    # 3. Normal PDF & CDF
+    dXs = ndLinspace(-4.0, 4.0, 161)
+    pNarrow = listFill(161, 0.0)
+    pStd = listFill(161, 0.0)
+    pWide = listFill(161, 0.0)
+    cStd = listFill(161, 0.0)
+    for i in range(161) {
+        x = dXs.get1(i)
+        pNarrow[i] = normPdf(x, 0.0, 0.6)
+        pStd[i] = normPdf(x, 0.0, 1.0)
+        pWide[i] = normPdf(x, 0.0, 1.6)
+        cStd[i] = normCdf(x, 0.0, 1.0)
+    }
+    saveSvg(outDir + "prob_distributions_dark.svg", buildDistFigure(dXs.data, pNarrow, pStd, pWide, cStd, themeDark()))
+    saveSvg(outDir + "prob_distributions_light.svg", buildDistFigure(dXs.data, pNarrow, pStd, pWide, cStd, themeLight()))
+
+    # 4. RNG Histogram vs Exact Normal PDF
+    rngH = NumRng(42)
+    samples = rngH.standardNormal([10000])
+    hist = ndHistogram(samples, 36)
+    bins = len(hist.counts)
+    centers = listFill(bins, 0.0)
+    dens = listFill(bins, 0.0)
+    exactD = listFill(bins, 0.0)
+    for i in range(bins) {
+        e0 = hist.edges[i]
+        e1 = hist.edges[i + 1]
+        c = 0.5 * (e0 + e1)
+        w = e1 - e0
+        centers[i] = c
+        dens[i] = float(hist.counts[i]) / (10000.0 * w)
+        exactD[i] = normPdf(c, 0.0, 1.0)
+    }
+    rngSub = "N=10,000 samples | mean=" + formatFloat(samples.mean(), 4) + " | std=" + formatFloat(samples.std(0), 4)
+    saveSvg(outDir + "rng_histogram_dark.svg", buildRngHistFigure(centers, dens, exactD, rngSub, themeDark()))
+    saveSvg(outDir + "rng_histogram_light.svg", buildRngHistFigure(centers, dens, exactD, rngSub, themeLight()))
+
+    # 5. Stiff ODE (y' = -25*(y - cos(t)), y(0) = 0)
+    stiffFn = (t: float, y: List<float>) => [-25.0 * (y[0] - math.cos(t))]
+    bdfRes = odeBdf(stiffFn, [0.0], 0.0, 4.0, 1e-5, 1e-8, 2000)
+    rkRes = odeRk45(stiffFn, [0.0], 0.0, 4.0, 1e-5, 1e-8, 2000)
+    ieRes = odeImplicitEuler(stiffFn, [0.0], 0.0, 4.0, 160, 1e-11)
+    # Analytical: y(t) = (625*cos(t) + 25*sin(t) - 625*exp(-25*t)) / 626
+    tRef = ndLinspace(0.0, 4.0, 161)
+    yEx = listFill(161, 0.0)
+    for i in range(161) {
+        t = tRef.get1(i)
+        yEx[i] = (625.0 * math.cos(t) + 25.0 * math.sin(t) - 625.0 * math.exp(-25.0 * t)) / 626.0
+    }
+    yBdfList = listFill(bdfRes.t.size, 0.0)
+    for i in range(bdfRes.t.size) { yBdfList[i] = bdfRes.y.get2(i, 0) }
+    yRkList = listFill(rkRes.t.size, 0.0)
+    for i in range(rkRes.t.size) { yRkList[i] = rkRes.y.get2(i, 0) }
+    stiffSub = "BDF-2: " + str(bdfRes.steps) + " steps | RK45: " + str(rkRes.steps) + " steps | Implicit Euler: " + str(ieRes.steps) + " steps"
+    saveSvg(outDir + "stiff_ode_dark.svg", buildStiffOdeFigure(tRef.data, yEx, bdfRes.t.data, yBdfList, rkRes.t.data, yRkList, stiffSub, themeDark()))
+    saveSvg(outDir + "stiff_ode_light.svg", buildStiffOdeFigure(tRef.data, yEx, bdfRes.t.data, yBdfList, rkRes.t.data, yRkList, stiffSub, themeLight()))
+
+    # 6. Optimization comparison on 2D Rosenbrock from (-1.2, 1.0)
+    gdX = minimizeGradDescent(rosenbrock, [-1.2, 1.0], 0.001, 4000)
+    nmX = minimizeNelderMead(rosenbrock, [-1.2, 1.0], 1e-10, 2000)
+    bfgsR = minimizeBfgs(rosenbrock, [-1.2, 1.0], 1e-8, 300)
+    lbfgsR = minimizeLbfgs(rosenbrock, [-1.2, 1.0], 1e-8, 300, 10)
+    fGd = rosenbrock(gdX)
+    fNm = rosenbrock(nmX)
+    fBfgs = bfgsR.fun
+    fLbfgs = lbfgsR.fun
+    if fGd < 1e-16 { fGd = 1e-16 }
+    if fNm < 1e-16 { fNm = 1e-16 }
+    if fBfgs < 1e-16 { fBfgs = 1e-16 }
+    if fLbfgs < 1e-16 { fLbfgs = 1e-16 }
+    optLabels = ["L-BFGS (" + str(lbfgsR.nit) + " it)", "BFGS (" + str(bfgsR.nit) + " it)", "Nelder-Mead", "Grad Descent"]
+    optDigits = [-math.log10(fLbfgs), -math.log10(fBfgs), -math.log10(fNm), -math.log10(fGd)]
+    optSub = "Start x0=(-1.2, 1.0) -> global min (1, 1) | L-BFGS & BFGS reach machine precision"
+    saveSvg(outDir + "opt_rosenbrock_dark.svg", buildOptFigure(optLabels, optDigits, optSub, themeDark()))
+    saveSvg(outDir + "opt_rosenbrock_light.svg", buildOptFigure(optLabels, optDigits, optSub, themeLight()))
+
+    # 7. Finite-difference truncation vs roundoff error V-curve
+    logHs = listFill(14, 0.0)
+    fwdErrs = listFill(14, 0.0)
+    ctrErrs = listFill(14, 0.0)
+    x0 = 1.0
+    exactD1 = math.cos(x0)
+    for k in range(14) {
+        p = -1.0 - float(k)
+        h = math.pow(10.0, p)
+        logHs[k] = p
+        ef = abs((math.sin(x0 + h) - math.sin(x0)) / h - exactD1)
+        ec = abs((math.sin(x0 + h) - math.sin(x0 - h)) / (2.0 * h) - exactD1)
+        if ef < 1e-16 { ef = 1e-16 }
+        if ec < 1e-16 { ec = 1e-16 }
+        fwdErrs[k] = math.log10(ef)
+        ctrErrs[k] = math.log10(ec)
+    }
+    saveSvg(outDir + "diff_integration_dark.svg", buildDiffFigure(logHs, fwdErrs, ctrErrs, themeDark()))
+    saveSvg(outDir + "diff_integration_light.svg", buildDiffFigure(logHs, fwdErrs, ctrErrs, themeLight()))
+
+    print("generated 14 doc SVGs in", outDir)
+    print("welch peaks:", formatFloat(wr.freqs.get1(p1Idx), 1), "Hz and", formatFloat(wr.freqs.get1(p2Idx), 1), "Hz")
+    print("stiff:", stiffSub)
+    print("opt f(x*): lbfgs=", formatFloat(fLbfgs, 12), "bfgs=", formatFloat(fBfgs, 12), "nm=", formatFloat(fNm, 12), "gd=", formatFloat(fGd, 6))
+}

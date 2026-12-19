@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CodeBlock, SegmentedControl, StepSlider, Tabs } from 'wrapup'
 
 const LAB_TABS = [
@@ -297,8 +297,14 @@ func computePolyFitLab(deg) {
     return { xs, ys, curvePts, rmse, coeffsAsc }
 }
 
-export func PlaygroundPage() {
-    const [tab, setTab] = useState("fft")
+export func PlaygroundPage({ initialTab }) {
+    const [tab, setTab] = useState(initialTab === "matrix" || initialTab === "ode" ? initialTab : "fft")
+
+    useEffect(() => {
+        if initialTab === "fft" || initialTab === "matrix" || initialTab === "ode" {
+            setTab(initialTab)
+        }
+    }, [initialTab])
 
     // FFT & Windowing state
     const [f1Str, setF1Str] = useState("6")

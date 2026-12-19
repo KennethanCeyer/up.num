@@ -1,0 +1,475 @@
+// Group 1: Core Arrays & Tensors (7 single-concept chapters)
+
+export const CORE_DOC_CHAPTERS = [
+    {
+        slug: "install",
+        group: "Core Arrays & Tensors",
+        title: "Installation",
+        subtitle: "upkg setup, LLVM -O3 flags, and optional BLAS/FFTW bindings",
+        description: "Add up.num to your up project, compile with LLVM 18 -O3 vectorization, and understand optional zero-copy native acceleration.",
+        sections: [
+            {
+                id: "install-upkg",
+                heading: "Add up.num with upkg",
+                body: "Install up.num directly through the built-in package manager. up.num is a pure-up library with zero required C, Fortran, or Python dependencies, so it compiles out of the box on Linux (glibc and musl), macOS (Apple Silicon), and Windows.",
+                codeTitle: "Shell",
+                codeLang: "bash",
+                code: "up pkg add up.num\n# Or pin from GitHub directly in upkg.toml:\n# [dependencies]\n# \"up.num\" = { git = \"https://github.com/KennethanCeyer/up.num\", rev = \"main\" }"
+            },
+            {
+                id: "install-verify",
+                heading: "Verify Your Installation",
+                body: "Create a small script that checks the installed package version, verifies the active BLAS/FFTW backend, and runs a quick dot product.",
+                widget: {
+                    type: "example",
+                    snippetId: "install-verify",
+                    codeTitle: "verify_install.up",
+                    codeLang: "up",
+                    playgroundTab: "matrix",
+                    code: "import { blasBackend, fftwBackend, ndDot, ndVec, upNumVersion } from up.num\n\nfunc main() {\n    u = ndVec([1.0, 2.0, 3.0, 4.0])\n    v = ndVec([0.5, 1.0, 1.5, 2.0])\n    print(\"up.num version =\", upNumVersion())\n    print(\"dot(u, v) =\", formatFloat(ndDot(u, v), 4))\n    print(\"backends probed =\", len(blasBackend()) > 0 && len(fftwBackend()) > 0)\n}"
+                }
+            },
+            {
+                id: "install-build-flags",
+                heading: "Build Flags and Optional Native Libraries",
+                body: "Debug builds (`up run`) prioritize instant compile turnaround. For production workloads and benchmarks, pass `-O3` to enable LLVM auto-vectorization and BLIS 4x8 FMA microkernels. Add `--fp-contract` when fused multiply-add contraction is acceptable.",
+                table: {
+                    headers: ["Mode / Env Var", "Effect", "When to Use"],
+                    rows: [
+                        ["up build -O3 main.up", "Full LLVM 18 optimization and SIMD FMA kernels, strict IEEE-754", "Default release builds and reproducible numerical pipelines"],
+                        ["up build -O3 --fp-contract main.up", "Allows LLVM FMA contraction across scalar expressions", "Maximum throughput when 1-ULP FMA rounding is acceptable"],
+                        ["UP_NUM_NO_BLAS=1", "Forces pure-up BLIS 4x8 SIMD kernels even if OpenBLAS/Accelerate exists", "Bit-reproducible cross-machine CI or zero-dependency static builds"],
+                        ["UP_NUM_NO_FFTW=1", "Forces pure-up Radix-2 / Bluestein FFT instead of system libfftw3", "Deterministic portable FFT execution without system libraries"]
+                    ]
+                },
+                callout: {
+                    tone: "tip",
+                    title: "Zero-setup native acceleration",
+                    body: "At runtime, up.num automatically probes Apple Accelerate (macOS), OpenBLAS/BLIS (Linux/Windows), and FFTW3 via dynamic symbols without link-time dependencies. If none are present, pure-up SIMD kernels run silently with identical APIs."
+                }
+            },
+            {
+                id: "install-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "getting-started", group: "Core Arrays & Tensors", title: "Quick Start & Mental Model", reason: "Run your first end-to-end linear algebra and FFT workflow." },
+                        { slug: "simd-performance", group: "Statistics, Sparse & Performance", title: "SIMD, Parallelism & @device", reason: "Tune BLIS SIMD, LazyArray fusion, and Apple/CUDA hardware dispatch." },
+                        { slug: "numpy-migration", group: "Statistics, Sparse & Performance", title: "NumPy / SciPy Migration Guide", reason: "Map familiar Python scientific idioms directly to up.num." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "getting-started",
+        group: "Core Arrays & Tensors",
+        title: "Quick Start & Mental Model",
+        subtitle: "Value-typed float64 arrays, zero-GC ownership, and compilation pipeline",
+        description: "Understand how up.num compiles scientific code directly to native LLVM 18 machine code with deterministic memory lifetimes and zero interpreter overhead.",
+        sections: [
+            {
+                id: "qs-mental-model",
+                heading: "The up.num Mental Model",
+                body: "Unlike Python/NumPy where every operation crosses an interpreter boundary and allocates boxed PyObject wrappers, up.num stores every NdArray as a flat, row-major IEEE-754 float64 buffer paired with integer shape and stride descriptors. Loops, reductions, decompositions, and callbacks compile into one native binary.",
+                bullets: [
+                    "**Flat float64 backing store**: 8 bytes per element, cache-line friendly for AVX2 / NEON `<4 x double>` SIMD loads.",
+                    "**Explicit copies vs zero-copy views**: `viewSliceAxis`, `viewTranspose`, `viewBroadcastTo`, and `sliceSpec` share the backing buffer without copying; `toContiguous()` and `clone()` materialize independent memory.",
+                    "**Deterministic ownership (zero GC)**: Buffers are freed immediately when values go out of scope, keeping RSS flat (~18 MB on 1M-element workloads).",
+                    "**Composable method & function styles**: Call `a.matmul(b)` or `ndMatmul(a, b)`, `a.solve(b)` or `linalgSolve(a, b)` interchangeably."
+                ],
+                widget: {
+                    type: "diagram",
+                    kicker: "Module Map and LLVM 18 Pipeline",
+                    light: "/assets/pipeline_overview_light.svg",
+                    dark: "/assets/pipeline_overview_dark.svg",
+                    alt: "up.num module architecture and LLVM 18 compilation pipeline",
+                    caption: "All 14 up.num modules compile natively through LLVM 18 into a single dependency-free executable."
+                }
+            },
+            {
+                id: "qs-first-program",
+                heading: "First End-to-End Numerical Program",
+                body: "This 15-line program creates a 3x3 linear system, solves Ax = b via partial-pivot LU, computes the singular values via thin SVD, and checks the residual norm.",
+                widget: {
+                    type: "example",
+                    snippetId: "qs-first-program",
+                    codeTitle: "quickstart.up",
+                    codeLang: "up",
+                    playgroundTab: "matrix",
+                    code: "import { ndMat, ndMatvec, ndVec } from up.num\n\nfunc main() {\n    a = ndMat(3, 3, [\n        4.0, 1.0, 2.0,\n        1.0, 5.0, 1.0,\n        2.0, 1.0, 6.0\n    ])\n    b = ndVec([7.0, 8.0, 11.0])\n    x = a.solve(b)\n    res = ndMatvec(a, x).sub(b).norm()\n    sv = a.svd()\n    print(\"x =\", x.toString())\n    print(\"||Ax - b||_2 =\", formatFloat(res, 12))\n    print(\"singular values =\", sv.s.toString())\n}"
+                }
+            },
+            {
+                id: "qs-numpy-diff",
+                heading: "How It Differs from NumPy & SciPy",
+                table: {
+                    headers: ["Dimension", "NumPy / SciPy (Python)", "up.num (LLVM 18 Native)"],
+                    rows: [
+                        ["Scalar loops & callbacks", "Python bytecode overhead unless rewritten in Cython/Numba", "User closures (ODE RHS, objectives, filters) inline into native machine code"],
+                        ["Chained ufuncs", "Allocates one temporary array per operator", "`LazyArray` fuses chains into a single pass with zero intermediate arrays"],
+                        ["Distribution", "Requires Python runtime + wheel binary ecosystem (~80-200 MB)", "Single compiled native binary, ~18 MB peak RSS"],
+                        ["Error reporting", "Runtime ValueError with axis/shape message", "Immediate structured shape/axis error messages with expected vs actual dimensions"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Compile with -O3 before benchmarking",
+                    body: "Running `up run file.up` defaults to `-O0` for sub-second iteration. Always use `up run -O3` or `up build -O3` when measuring performance or running large matrices."
+                }
+            },
+            {
+                id: "qs-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "ndarray-creation", group: "Core Arrays & Tensors", title: "NdArray Creation & DTypes", reason: "Learn all constructors, grid builders, and float64 formatting." },
+                        { slug: "memory-strides-views", group: "Core Arrays & Tensors", title: "Memory Layout, Strides & Views", reason: "Master row-major offsets and zero-copy strided views." },
+                        { slug: "basic-linalg", group: "Linear Algebra & Spectral", title: "Basic Linear Algebra & MatMul", reason: "Dive into GEMM, norms, determinants, and matrix exponential." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "ndarray-creation",
+        group: "Core Arrays & Tensors",
+        title: "NdArray Creation & DTypes",
+        subtitle: "Constructors, grids, scalars, pretty-printing, and IEEE-754 semantics",
+        description: "Construct 0-D scalars, 1-D vectors, 2-D matrices, and N-D tensors cleanly with explicit shape validation and readable summary formatting.",
+        sections: [
+            {
+                id: "create-constructors",
+                heading: "Array Constructors and Grid Builders",
+                body: "up.num provides direct constructors mirroring NumPy (`ndZeros`, `ndOnes`, `ndFull`, `ndArange`, `ndLinspace`, `ndLogspace`, `ndEye`, `ndDiag`, `ndScalar`, `ndMeshgrid`) plus literal conversions via `.toNdArray()`.",
+                widget: {
+                    type: "example",
+                    snippetId: "create-constructors",
+                    codeTitle: "array_creation.up",
+                    codeLang: "up",
+                    code: "import { ndArange, ndDiag, ndEye, ndLinspace, ndMat, ndOnes, ndScalar, ndZeros } from up.num\n\nfunc main() {\n    z = ndZeros([2, 3])\n    o = ndOnes([3])\n    lin = ndLinspace(0.0, 1.0, 5)\n    rng = ndArange(0.0, 10.0, 2.5)\n    eye = ndEye(3)\n    d = ndDiag([2.0, 4.0, 6.0])\n    s = ndScalar(3.14159)\n    m = ndMat(2, 2, [1.0, 2.0, 3.0, 4.0])\n    print(\"zeros:\", z.toString())\n    print(\"ones:\", o.toString())\n    print(\"linspace:\", lin.toString())\n    print(\"arange:\", rng.toString())\n    print(\"eye trace:\", formatFloat(eye.trace(), 1), \"diag trace:\", formatFloat(d.trace(), 1))\n    print(\"scalar item():\", formatFloat(s.item(), 5), \"ndim:\", s.ndim())\n    print(\"mat:\\n\" + m.toString())\n}"
+                }
+            },
+            {
+                id: "create-dtypes",
+                heading: "IEEE-754 Float64 Semantics and Pretty-Printing",
+                body: "Every `NdArray` uses 64-bit IEEE-754 floating-point storage (`float64`, 53 bits of significand, ~15.95 decimal digits). Special values (`NaN`, `+Inf`, `-Inf`, subnormals) follow IEEE-754 propagation rules, and `toString()` automatically summarizes large arrays with `...` ellipsis so printing a million-element array never floods your terminal.",
+                widget: {
+                    type: "example",
+                    snippetId: "create-dtypes",
+                    codeTitle: "pretty_print_nan.up",
+                    codeLang: "up",
+                    code: "import { ndArange, ndIsfinite, ndNanmean, ndNansum, ndNanToNum, ndVec } from up.num\n\nfunc main() {\n    big = ndArange(0.0, 100.0, 1.0)\n    print(\"large 1D summary:\", big.toString())\n    nanVal = 0.0 / 0.0\n    dirty = ndVec([1.0, nanVal, 3.0, 5.0])\n    print(\"dirty:\", dirty.toString())\n    print(\"nansum =\", formatFloat(ndNansum(dirty), 2), \"nanmean =\", formatFloat(ndNanmean(dirty), 2))\n    clean = ndNanToNum(dirty, 0.0)\n    print(\"cleaned:\", clean.toString(), \"all finite:\", ndIsfinite(clean).sum() == 4.0)\n}"
+                }
+            },
+            {
+                id: "create-table",
+                heading: "Constructor Reference and NumPy Equivalents",
+                table: {
+                    headers: ["up.num", "NumPy Equivalent", "Notes"],
+                    rows: [
+                        ["ndZeros([m, n]) / ndZerosLike(a)", "np.zeros((m, n)) / np.zeros_like(a)", "Zero-initialized contiguous float64 buffer"],
+                        ["ndOnes([m, n]) / ndFull([m, n], v)", "np.ones((m, n)) / np.full((m, n), v)", "Constant-filled contiguous buffer"],
+                        ["ndLinspace(a, b, n)", "np.linspace(a, b, n)", "Includes both endpoints exactly (`x[n-1] == b`)"],
+                        ["ndArange(start, stop, step)", "np.arange(start, stop, step)", "Half-open `[start, stop)`"],
+                        ["ndScalar(v) / a.item()", "np.array(v) / a.item()", "0-D scalar (`ndim == 0`, `size == 1`)"],
+                        ["ndMeshgrid(x, y)", "np.meshgrid(x, y)", "Returns `Meshgrid2D { x, y }` 2-D coordinate grids"],
+                        ["ndTril(a, k) / ndTriu(a, k)", "np.tril(a, k) / np.triu(a, k)", "Lower/upper triangular extraction with diagonal offset `k`"]
+                    ]
+                },
+                callout: {
+                    tone: "warning",
+                    title: "Avoid `ndArange` with non-dyadic float steps",
+                    body: "Just like NumPy, `ndArange(0.0, 1.0, 0.1)` can suffer floating-point accumulation at the endpoint. Prefer `ndLinspace(0.0, 1.0, 11)` whenever you know the exact sample count."
+                }
+            },
+            {
+                id: "create-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "memory-strides-views", group: "Core Arrays & Tensors", title: "Memory Layout, Strides & Views", reason: "See how shapes and strides map logical indices onto flat memory." },
+                        { slug: "indexing-slicing-masking", group: "Core Arrays & Tensors", title: "Indexing, Slicing & Boolean Masking", reason: "Extract slices, fancy indices, and masked elements." },
+                        { slug: "file-io", group: "Statistics, Sparse & Performance", title: "NumPy .npy/.npz & CSV I/O", reason: "Load and save float64 arrays directly with Python NumPy." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "memory-strides-views",
+        group: "Core Arrays & Tensors",
+        title: "Memory Layout, Strides & Views",
+        subtitle: "Row-major offsets, zero-copy strided views, and contiguity checks",
+        description: "Understand how NdArray maps arbitrary N-D indices to a single flat float64 buffer and how zero-copy views avoid allocations.",
+        sections: [
+            {
+                id: "layout-formula",
+                heading: "Row-Major Stride Address Formula",
+                body: "Every `NdArray` stores four fields: a flat `List<float>` buffer (`data`), an integer `offset`, a `shape` vector, and a `strides` vector. Changing shape, reversing an axis, transposing, or slicing only rewrites metadata (`offset`, `shape`, `strides`) without touching element memory.",
+                widget: {
+                    type: "math",
+                    title: "N-D Strided Address Mapping",
+                    complexity: "O(ndim) index, O(1) view creation",
+                    formulas: [
+                        { label: "General strided element offset", latex: "\\text{idx}(i_0, i_1, \\dots, i_{d-1}) = \\text{offset} + \\sum_{k=0}^{d-1} i_k \\cdot s_k" },
+                        { label: "C-contiguous (row-major) strides", latex: "s_{d-1} = 1, \\qquad s_k = \\prod_{j=k+1}^{d-1} N_j" }
+                    ],
+                    caption: "Negative strides reverse traversal in O(1); zero strides replicate a dimension along an axis during broadcasting without allocating memory."
+                }
+            },
+            {
+                id: "layout-diagram",
+                heading: "Visualizing Flat Storage and Stride-0 Views",
+                widget: {
+                    type: "diagram",
+                    kicker: "Contiguous Memory and Zero-Copy Strided Views",
+                    light: "/assets/ndarray_layout_light.svg",
+                    dark: "/assets/ndarray_layout_dark.svg",
+                    alt: "NdArray row-major float64 memory layout and zero-copy stride-0 broadcasting",
+                    caption: "A 2x3 matrix occupies 6 consecutive 8-byte float64 slots; broadcasting a 1x1000 bias sets stride[0] = 0 with zero copy."
+                }
+            },
+            {
+                id: "layout-views-code",
+                heading: "Zero-Copy Views vs Contiguous Copies",
+                body: "Use `viewTranspose()`, `viewPermute(axes)`, `viewSliceAxis(axis, start, stop, step)`, and `viewBroadcastTo(shape)` to construct O(1) views sharing memory (`sharesMemory` returns `true`). Call `asContiguous()` when a kernel needs a contiguous layout: it returns the array unchanged if already contiguous, and only copies when strided.",
+                widget: {
+                    type: "example",
+                    snippetId: "layout-views-code",
+                    codeTitle: "strided_views.up",
+                    codeLang: "up",
+                    code: "import { ndArange } from up.num\n\nfunc main() {\n    a = ndArange(0.0, 12.0, 1.0).reshape([3, 4])\n    vt = a.viewTranspose()\n    rev = a.sliceSpec(\":, ::-1\")\n    print(\"a contiguous =\", a.isContiguous(), \"vt contiguous =\", vt.isContiguous())\n    print(\"vt sharesMemory(a) =\", vt.sharesMemory(a))\n    print(\"rev sharesMemory(a) =\", rev.sharesMemory(a))\n    print(\"vt[2, 1] =\", formatFloat(vt.get2(2, 1), 1), \"(equals a[1, 2] =\", formatFloat(a.get2(1, 2), 1), \")\")\n    print(\"row 0 reversed =\", rev.sliceSpec(\"0, :\").toString())\n    mat = vt.asContiguous()\n    print(\"asContiguous(vt) contiguous =\", mat.isContiguous(), \"sharesMemory =\", mat.sharesMemory(a))\n}"
+                }
+            },
+            {
+                id: "layout-pitfalls",
+                heading: "View Aliasing and Contiguity Pitfalls",
+                callout: {
+                    tone: "warning",
+                    title: "Mutating a view mutates the underlying buffer",
+                    body: "Because `viewTranspose()`, `viewSliceAxis()`, and `sliceSpec()` share `data` with the parent array, calling `.set2(...)` on a view modifies the parent too. Call `.clone()` or `.toContiguous()` first whenever you need an independent mutable copy."
+                },
+                table: {
+                    headers: ["Method", "Allocates Data?", "When to Choose"],
+                    rows: [
+                        ["viewTranspose() / viewPermute()", "No (O(1) metadata)", "Read-only layout flips, einsum/broadcast inputs"],
+                        ["asContiguous()", "Only if non-contiguous", "Read-only fast paths before BLAS / SIMD kernels"],
+                        ["toContiguous()", "Always allocates", "When you need a fresh contiguous copy you intend to mutate"],
+                        ["clone()", "Always allocates", "Full deep copy preserving shape"]
+                    ]
+                }
+            },
+            {
+                id: "layout-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "broadcasting", group: "Core Arrays & Tensors", title: "Broadcasting Rules", reason: "See how stride-0 views power general N-D elementwise arithmetic." },
+                        { slug: "indexing-slicing-masking", group: "Core Arrays & Tensors", title: "Indexing, Slicing & Boolean Masking", reason: "Combine zero-copy sliceSpec strings with fancy indexing and masks." },
+                        { slug: "simd-performance", group: "Statistics, Sparse & Performance", title: "SIMD, Parallelism & @device", reason: "Learn why contiguity unlocks <4 x double> SIMD vectorization." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "broadcasting",
+        group: "Core Arrays & Tensors",
+        title: "Broadcasting Rules",
+        subtitle: "Right-aligned N-D broadcasting, stride-0 fast paths, and shape diagnostics",
+        description: "Perform arithmetic across mismatched shapes without duplicating data using NumPy-compatible right-aligned N-D broadcasting.",
+        sections: [
+            {
+                id: "bcast-rules",
+                heading: "Right-Aligned N-D Broadcasting Rules",
+                body: "When two arrays of different shapes enter an elementwise operation (`ndAdd`, `ndSub`, `ndMul`, `ndDiv`, `ndPow`, comparisons, `ndWhere`), up.num aligns their shapes from the trailing (rightmost) dimension.",
+                widget: {
+                    type: "math",
+                    title: "Dimension Compatibility Rule",
+                    complexity: "Zero-copy stride-0 broadcast",
+                    formulas: [
+                        { label: "Trailing axis compatibility", latex: "\\forall k \\in \\{1, \\dots, \\max(d_A, d_B)\\}: \\quad a_k = b_k \\;\\lor\\; a_k = 1 \\;\\lor\\; b_k = 1" },
+                        { label: "Output shape", latex: "\\text{out}_k = \\max(a_k, b_k) \\qquad (\\text{missing leading axes treated as } 1)" }
+                    ],
+                    caption: "Axes of size 1 receive stride 0 during traversal so the smaller operand is read directly from cache with zero heap replication."
+                }
+            },
+            {
+                id: "bcast-example",
+                heading: "1-D, 2-D, and 3-D Broadcasting in Practice",
+                body: "Standardize features across rows of a 2-D batch or apply per-channel gains across a 3-D `[batch, channels, time]` tensor using pure broadcasting.",
+                widget: {
+                    type: "example",
+                    snippetId: "bcast-example",
+                    codeTitle: "broadcasting_nd.up",
+                    codeLang: "up",
+                    code: "import { ndAdd, ndArange, ndMeanAxisKeepdims, ndMul, ndShapeStr, ndSub, ndVec } from up.num\n\nfunc main() {\n    # 2D row bias: [3, 4] + [4]\n    x = ndArange(1.0, 13.0, 1.0).reshape([3, 4])\n    bias = ndVec([10.0, 20.0, 30.0, 40.0])\n    shifted = ndAdd(x, bias)\n    print(\"row 0 shifted:\", shifted.sliceAxis(0, 0, 1).flatten().toString())\n\n    # Zero-mean each column via keepdims: [3, 4] - [1, 4]\n    colMean = ndMeanAxisKeepdims(x, 0, true)\n    centered = ndSub(x, colMean)\n    print(\"centered col sums:\", centered.sumAxis(0).toString())\n\n    # 3D broadcasting: [2, 1, 3] * [1, 4, 1] -> [2, 4, 3]\n    a3 = ndArange(1.0, 7.0, 1.0).reshape([2, 1, 3])\n    b3 = ndVec([1.0, 2.0, 3.0, 4.0]).reshape([1, 4, 1])\n    prod3 = ndMul(a3, b3)\n    print(\"3D output shape:\", ndShapeStr(prod3.shape), \"sum =\", formatFloat(prod3.sum(), 1))\n}"
+                }
+            },
+            {
+                id: "bcast-pitfalls",
+                heading: "Common Shape Mismatch Pitfalls",
+                bullets: [
+                    "**Missing `keepdims = true`**: Reducing `[m, n]` along axis 1 gives `[m]`, which does NOT broadcast cleanly against `[m, n]` because trailing dimensions `m` vs `n` clash. Use `ndMeanAxisKeepdims(x, 1, true)` to get `[m, 1]`.",
+                    "**Accidental outer broadcast**: Combining `[n, 1]` and `[1, n]` produces an `[n, n]` matrix of $n^2$ elements. Verify shapes explicitly with `ndBroadcastShape(a.shape, b.shape)` when dimensions come from dynamic inputs.",
+                    "**Fast row-broadcast path**: `[m, n] op [n]` and `[m, n] op [1, n]` hit a dedicated SIMD row-broadcast kernel (`ndRowBroadcastPair`) that matches C++ Eigen throughput."
+                ],
+                callout: {
+                    tone: "warning",
+                    title: "Explicit shape diagnostics on mismatch",
+                    body: "Incompatible shapes fail immediately with both shapes printed (for example: `Cannot broadcast shapes [3, 4] and [3] at trailing axis`). Never silently truncate."
+                }
+            },
+            {
+                id: "bcast-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "memory-strides-views", group: "Core Arrays & Tensors", title: "Memory Layout, Strides & Views", reason: "Understand how stride-0 views implement broadcasting." },
+                        { slug: "einsum-tensors", group: "Core Arrays & Tensors", title: "Einstein Summation & Tensors", reason: "Express multi-axis contractions and batched outer products cleanly." },
+                        { slug: "simd-performance", group: "Statistics, Sparse & Performance", title: "SIMD, Parallelism & @device", reason: "Fuse broadcast chains with LazyArray to avoid temporary allocations." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "indexing-slicing-masking",
+        group: "Core Arrays & Tensors",
+        title: "Indexing, Slicing & Boolean Masking",
+        subtitle: "Zero-copy sliceSpec with Ellipsis/negative steps, fancy indexing, and masks",
+        description: "Slice along arbitrary axes with NumPy string syntax, gather rows/columns with integer index lists, and filter or update values with boolean masks.",
+        sections: [
+            {
+                id: "idx-slicespec",
+                heading: "NumPy-Style Slicing with Ellipsis & Negative Steps",
+                body: "`NdArray.sliceSpec(spec)` parses comma-separated slice expressions (`start:stop:step`, single integer index removal, `...` Ellipsis, `newaxis` / `None`, and negative steps like `::-1`) and returns a zero-copy strided view.",
+                widget: {
+                    type: "example",
+                    snippetId: "idx-slicespec",
+                    codeTitle: "slicing_views.up",
+                    codeLang: "up",
+                    code: "import { ndArange, ndShapeStr } from up.num\n\nfunc main() {\n    # 3D tensor [2, 3, 4]\n    t = ndArange(0.0, 24.0, 1.0).reshape([2, 3, 4])\n    # Ellipsis picks last column across all leading axes -> shape [2, 3]\n    lastCol = t.sliceSpec(\"..., -1\")\n    # Reverse every row with step -1\n    revRows = t.sliceSpec(\"0, :, ::-1\")\n    # Insert a singleton axis with newaxis\n    expanded = lastCol.sliceSpec(\":, newaxis, :\")\n    print(\"lastCol shape:\", ndShapeStr(lastCol.shape), \"sharesMemory:\", lastCol.sharesMemory(t))\n    print(\"lastCol[1, :]:\", lastCol.sliceSpec(\"1, :\").toString())\n    print(\"revRows row 0:\", revRows.sliceSpec(\"0, :\").toString())\n    print(\"expanded shape:\", ndShapeStr(expanded.shape))\n}"
+                }
+            },
+            {
+                id: "idx-fancy-mask",
+                heading: "Fancy Indexing, Boolean Masks, and Conditional Selection",
+                body: "Unlike basic slicing (which returns a zero-copy view), fancy integer indexing (`fancyIndex`, `ndFancyIndex2D`) and boolean masking (`maskGet`, `maskSet`, `maskFill`, `ndWhere`, `ndSelect`) materialize new arrays just like NumPy.",
+                widget: {
+                    type: "example",
+                    snippetId: "idx-fancy-mask",
+                    codeTitle: "fancy_and_masking.up",
+                    codeLang: "up",
+                    code: "import { ndArange, ndFancyIndex2D, ndGt, ndFullLike, ndWhere } from up.num\n\nfunc main() {\n    m = ndArange(0.0, 16.0, 1.0).reshape([4, 4])\n    # Gather rows [3, 0, 2]\n    rows = m.fancyIndex(0, [3, 0, 2])\n    # Gather diagonal entries via paired 2D indices\n    diag = ndFancyIndex2D(m, [0, 1, 2, 3], [0, 1, 2, 3])\n    # Boolean mask: elements strictly greater than 9.0\n    mask = ndGt(m, ndFullLike(m, 9.0))\n    picked = m.maskGet(mask)\n    capped = m.maskFill(mask, 9.0)\n    signed = ndWhere(mask, ndFullLike(m, 1.0), ndFullLike(m, -1.0))\n    print(\"gathered row 0 (orig row 3):\", rows.sliceSpec(\"0, :\").toString())\n    print(\"2D fancy diag:\", diag.toString())\n    print(\"maskGet (>9):\", picked.toString())\n    print(\"capped max:\", formatFloat(capped.max(), 1), \"where sum:\", formatFloat(signed.sum(), 1))\n}"
+                }
+            },
+            {
+                id: "idx-copy-vs-view",
+                heading: "View vs Copy Quick Reference",
+                table: {
+                    headers: ["Operation", "Returns", "Complexity"],
+                    rows: [
+                        ["sliceSpec(\"..., 1:5:2\")", "Zero-copy view (`sharesMemory == true`)", "O(ndim)"],
+                        ["viewSliceAxis(axis, a, b, step)", "Zero-copy view", "O(ndim)"],
+                        ["fancyIndex(axis, indices)", "New contiguous NdArray copy", "O(output size)"],
+                        ["maskGet(mask) / maskFill(mask, v)", "New contiguous NdArray copy", "O(input size)"],
+                        ["ndWhere(cond, a, b)", "New broadcast NdArray", "O(broadcast size)"]
+                    ]
+                },
+                callout: {
+                    tone: "tip",
+                    title: "Use `get1(i)` and `get2(r, c)` inside inner loops",
+                    body: "For scalar reads inside tight 1-D or 2-D loops, `a.get1(i)` and `a.get2(r, c)` avoid allocating a `List<int>` index vector that `a.at([r, c])` requires."
+                }
+            },
+            {
+                id: "idx-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "memory-strides-views", group: "Core Arrays & Tensors", title: "Memory Layout, Strides & Views", reason: "Understand negative strides and view aliasing guarantees." },
+                        { slug: "broadcasting", group: "Core Arrays & Tensors", title: "Broadcasting Rules", reason: "Combine `ndWhere` masks with mismatched-shape operands." },
+                        { slug: "einsum-tensors", group: "Core Arrays & Tensors", title: "Einstein Summation & Tensors", reason: "Replace nested slicing loops with declarative index contractions." }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        slug: "einsum-tensors",
+        group: "Core Arrays & Tensors",
+        title: "Einstein Summation & Tensors",
+        subtitle: "ndEinsum, greedy FLOP path planning, Ellipsis batching, tensordot, and Kronecker",
+        description: "Express traces, diagonals, batched matmuls, bilinear forms, and multi-operand tensor contractions with automatic optimal contraction order.",
+        sections: [
+            {
+                id: "einsum-mental-model",
+                heading: "Einstein Summation Convention",
+                body: "In `ndEinsum(subscripts, a, b)` and `ndEinsumList(subscripts, operands)`, indices appearing on the left of `->` but absent on the right are summed (contracted). Repeated indices inside a single operand extract diagonals or traces, and `...` preserves arbitrary leading batch dimensions.",
+                widget: {
+                    type: "math",
+                    title: "Batched Contraction and Optimal Path Planning",
+                    complexity: "BLIS SIMD GEMM lowering",
+                    formulas: [
+                        { label: "Bilinear attention / batched matmul (`...ik,...kj->...ij`)", latex: "C_{b,i,j} = \\sum_{k} A_{b,i,k} B_{b,k,j}" },
+                        { label: "3-operand chain (`ij,jk,kl->il`)", latex: "\\min_{\\text{order}} \\; \\text{FLOPs}\\big((AB)C\\big) \\;\\text{vs}\\; \\text{FLOPs}\\big(A(BC)\\big)" }
+                    ],
+                    caption: "`ndEinsumPath` uses a greedy minimum-FLOP planner before lowering binary contractions onto the BLIS 4x8 SIMD GEMM microkernel."
+                }
+            },
+            {
+                id: "einsum-code",
+                heading: "Multi-Operand Contractions, Path Planning, and Tensor Products",
+                body: "Compare contraction order planning on a 3-matrix chain `[4, 20] x [20, 3] x [3, 5]` and combine `ndEinsum`, `ndTensordot`, and `ndKron`.",
+                widget: {
+                    type: "example",
+                    snippetId: "einsum-code",
+                    codeTitle: "einsum_tensors.up",
+                    codeLang: "up",
+                    playgroundTab: "matrix",
+                    code: "import { ndArange, ndEinsum, ndEinsumList, ndEinsumPath, ndEye, ndKron, ndMat, ndShapeStr, ndTensordot } from up.num\n\nfunc main() {\n    # Batched 3D matmul with Ellipsis: [2, 2, 3] @ [2, 3, 2] -> [2, 2, 2]\n    a = ndArange(1.0, 13.0, 1.0).reshape([2, 2, 3])\n    b = ndArange(1.0, 13.0, 1.0).reshape([2, 3, 2])\n    batched = ndEinsum(\"...ik,...kj->...ij\", a, b)\n    print(\"batched shape:\", ndShapeStr(batched.shape), \"batch 0:\\n\" + batched.sliceSpec(\"0, :, :\").toString())\n\n    # Multi-operand chain with optimal contraction path\n    m1 = ndArange(1.0, 25.0, 1.0).reshape([4, 6])\n    m2 = ndArange(1.0, 13.0, 1.0).reshape([6, 2])\n    m3 = ndArange(1.0, 11.0, 1.0).reshape([2, 5])\n    path = ndEinsumPath(\"ij,jk,kl->il\", [m1, m2, m3])\n    chain = ndEinsumList(\"ij,jk,kl->il\", [m1, m2, m3])\n    print(\"contraction steps =\", len(path), \"first pair =\", ndShapeStr(path[0]), \"result shape =\", ndShapeStr(chain.shape), \"sum =\", formatFloat(chain.sum(), 1))\n\n    # Tensordot & Kronecker product\n    td = ndTensordot(m1, m2, 1)\n    k = ndKron(ndEye(2), ndMat(2, 2, [1.0, 2.0, 3.0, 4.0]))\n    print(\"tensordot shape:\", ndShapeStr(td.shape), \"kron shape:\", ndShapeStr(k.shape), \"kron trace =\", formatFloat(k.trace(), 1))\n}"
+                }
+            },
+            {
+                id: "einsum-table",
+                heading: "Common Einsum Idioms",
+                table: {
+                    headers: ["Subscript", "Meaning", "Direct Equivalent"],
+                    rows: [
+                        ["\"ii->\"", "Matrix trace", "`a.trace()`"],
+                        ["\"ii->i\"", "Main diagonal extraction", "`a.diag()`"],
+                        ["\"ij,jk->ik\"", "2-D matrix multiplication", "`ndMatmul(a, b)`"],
+                        ["\"...ik,...kj->...ij\"", "Arbitrary-batch matrix multiplication", "`ndBmm(a, b)`"],
+                        ["\"i,j->ij\"", "Vector outer product", "`ndOuter(a, b)`"],
+                        ["\"ij,ij->\"", "Frobenius inner product", "`ndDot(a.flatten(), b.flatten())`"]
+                    ]
+                },
+                callout: {
+                    tone: "tip",
+                    title: "Always prefer explicit `->` outputs for readability",
+                    body: "While implicit output (sorting unique non-repeated letters alphabetically) works like NumPy, writing explicit `->` notation prevents subtle axis-order bugs when refactoring subscripts."
+                }
+            },
+            {
+                id: "einsum-related",
+                heading: "Related Guides",
+                widget: {
+                    type: "related",
+                    items: [
+                        { slug: "basic-linalg", group: "Linear Algebra & Spectral", title: "Basic Linear Algebra & MatMul", reason: "Explore the BLIS 4x8 SIMD GEMM kernel powering einsum contractions." },
+                        { slug: "broadcasting", group: "Core Arrays & Tensors", title: "Broadcasting Rules", reason: "Compare elementwise broadcasting against index summation." },
+                        { slug: "simd-performance", group: "Statistics, Sparse & Performance", title: "SIMD, Parallelism & @device", reason: "Accelerate large contractions with multi-threading and @device." }
+                    ]
+                }
+            }
+        ]
+    }
+]
