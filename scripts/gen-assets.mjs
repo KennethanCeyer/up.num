@@ -63,12 +63,12 @@ fs.writeFileSync(
   "utf8"
 );
 
-// Render pure-CSS animated SVGs via termrec
+// Render pure-CSS animated SVGs via termrec (UpLight Dark/Light themes)
 const termrecBin = process.env.TERMREC_BIN || path.join(process.env.HOME || "", ".local/bin/termrec");
-execFileSync(termrecBin, ["render", castPath, path.join(assetsDir, "demo_dark.svg"), "--theme", "minimal-dark", "--title", "up.num"], {
+execFileSync(termrecBin, ["render", castPath, path.join(assetsDir, "demo_dark.svg"), "--theme", "uplight-dark", "--title", "up.num"], {
   stdio: "inherit"
 });
-execFileSync(termrecBin, ["render", castPath, path.join(assetsDir, "demo_light.svg"), "--theme", "minimal-light", "--title", "up.num"], {
+execFileSync(termrecBin, ["render", castPath, path.join(assetsDir, "demo_light.svg"), "--theme", "uplight-light", "--title", "up.num"], {
   stdio: "inherit"
 });
 

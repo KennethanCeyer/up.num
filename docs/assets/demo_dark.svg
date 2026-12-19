@@ -78,265 +78,265 @@ text { font-family: Roboto Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, 
 @keyframes k36 { 0%, 68.911% { opacity: 0; } 68.912%, 100% { opacity: 1; } }
 #f36 { animation: k36 5.790s linear infinite; }
 </style>
-<rect x="0.5" y="0.5" width="700" height="446" rx="10" fill="#000000" stroke="#262626" stroke-width="1"/>
-<path d="M 1 10.5 Q 1 1 10.5 1 L 690 1 Q 700 1 700 10.5 L 700 38 L 1 38 Z" fill="#111111"/>
-<line x1="1" y1="38" x2="700" y2="38" stroke="#262626" stroke-width="1"/>
-<circle cx="20" cy="19" r="4.5" fill="#ffffff" opacity="0.22"/>
-<circle cx="35" cy="19" r="4.5" fill="#ffffff" opacity="0.22"/>
-<circle cx="50" cy="19" r="4.5" fill="#ffffff" opacity="0.22"/>
-<text x="350" y="23" text-anchor="middle" fill="#ffffff" opacity="0.62" font-size="12">up.num</text>
+<rect x="0.5" y="0.5" width="700" height="446" rx="10" fill="#0A0C10" stroke="#1C2028" stroke-width="1"/>
+<path d="M 1 10.5 Q 1 1 10.5 1 L 690 1 Q 700 1 700 10.5 L 700 38 L 1 38 Z" fill="#101217"/>
+<line x1="1" y1="38" x2="700" y2="38" stroke="#1C2028" stroke-width="1"/>
+<circle cx="20" cy="19" r="4.5" fill="#F2F5FA" opacity="0.22"/>
+<circle cx="35" cy="19" r="4.5" fill="#F2F5FA" opacity="0.22"/>
+<circle cx="50" cy="19" r="4.5" fill="#F2F5FA" opacity="0.22"/>
+<text x="350" y="23" text-anchor="middle" fill="#F2F5FA" opacity="0.62" font-size="12">up.num</text>
 <g id="f0" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text>
-<rect x="38.9" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text>
+<rect x="38.9" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f1" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up</text>
-<rect x="55.7" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up</text>
+<rect x="55.7" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f2" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up p</text>
-<rect x="72.6" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up p</text>
+<rect x="72.6" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f3" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg</text>
-<rect x="89.4" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg</text>
+<rect x="89.4" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f4" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg a</text>
-<rect x="106.3" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg a</text>
+<rect x="106.3" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f5" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add</text>
-<rect x="123.1" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add</text>
+<rect x="123.1" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f6" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add u</text>
-<rect x="140.0" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add u</text>
+<rect x="140.0" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f7" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.</text>
-<rect x="156.8" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.</text>
+<rect x="156.8" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f8" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.nu</text>
-<rect x="173.7" y="58.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.nu</text>
+<rect x="173.7" y="58.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f9" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<rect x="22.0" y="78.7" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<rect x="22.0" y="78.7" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f10" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<rect x="22.0" y="99.4" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<rect x="22.0" y="99.4" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f11" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<rect x="22.0" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<rect x="22.0" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f12" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text>
-<rect x="38.9" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text>
+<rect x="38.9" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f13" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up</text>
-<rect x="55.7" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up</text>
+<rect x="55.7" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f14" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up r</text>
-<rect x="72.6" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up r</text>
+<rect x="72.6" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f15" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run</text>
-<rect x="89.4" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run</text>
+<rect x="89.4" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f16" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -</text>
-<rect x="106.3" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -</text>
+<rect x="106.3" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f17" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3</text>
-<rect x="123.1" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3</text>
+<rect x="123.1" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f18" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 e</text>
-<rect x="140.0" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 e</text>
+<rect x="140.0" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f19" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 exa</text>
-<rect x="156.8" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 exa</text>
+<rect x="156.8" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f20" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examp</text>
-<rect x="173.7" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examp</text>
+<rect x="173.7" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f21" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 example</text>
-<rect x="190.6" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 example</text>
+<rect x="190.6" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f22" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/</text>
-<rect x="207.4" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/</text>
+<rect x="207.4" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f23" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/qu</text>
-<rect x="224.3" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/qu</text>
+<rect x="224.3" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f24" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quic</text>
-<rect x="241.1" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quic</text>
+<rect x="241.1" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f25" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quicks</text>
-<rect x="258.0" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quicks</text>
+<rect x="258.0" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f26" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quicksta</text>
-<rect x="274.8" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quicksta</text>
+<rect x="274.8" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f27" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart</text>
-<rect x="291.7" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart</text>
+<rect x="291.7" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f28" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.u</text>
-<rect x="308.6" y="140.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.u</text>
+<rect x="308.6" y="140.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f29" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<rect x="22.0" y="161.6" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<rect x="22.0" y="161.6" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f30" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#ffffff" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#ffffff">       x = [1.0000, 1.0000, 2.0000]</text>
-<rect x="22.0" y="182.3" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#F2F5FA" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#F2F5FA">       x = [1.0000, 1.0000, 2.0000]</text>
+<rect x="22.0" y="182.3" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f31" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#ffffff" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#ffffff">       x = [1.0000, 1.0000, 2.0000]</text>
-<text x="22.0" y="194.3" fill="#ffffff" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#ffffff">       s = [9.5208, 4.4991, 1.6815]</text>
-<rect x="22.0" y="203.0" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#F2F5FA" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#F2F5FA">       x = [1.0000, 1.0000, 2.0000]</text>
+<text x="22.0" y="194.3" fill="#F2F5FA" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#F2F5FA">       s = [9.5208, 4.4991, 1.6815]</text>
+<rect x="22.0" y="203.0" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f32" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#ffffff" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#ffffff">       x = [1.0000, 1.0000, 2.0000]</text>
-<text x="22.0" y="194.3" fill="#ffffff" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#ffffff">       s = [9.5208, 4.4991, 1.6815]</text>
-<text x="22.0" y="215.0" fill="#ffffff" class="b">1D FFT [16384 pts]</text><text x="173.7" y="215.0" fill="#ffffff">   peak bin 64         </text><text x="367.5" y="215.0" fill="#22d3ee">0.510 ms</text><text x="435.0" y="215.0" fill="#ffffff">  (32.125 Mpts/s)</text>
-<rect x="22.0" y="223.8" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#F2F5FA" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#F2F5FA">       x = [1.0000, 1.0000, 2.0000]</text>
+<text x="22.0" y="194.3" fill="#F2F5FA" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#F2F5FA">       s = [9.5208, 4.4991, 1.6815]</text>
+<text x="22.0" y="215.0" fill="#F2F5FA" class="b">1D FFT [16384 pts]</text><text x="173.7" y="215.0" fill="#F2F5FA">   peak bin 64         </text><text x="367.5" y="215.0" fill="#7FE5F2">0.510 ms</text><text x="435.0" y="215.0" fill="#F2F5FA">  (32.125 Mpts/s)</text>
+<rect x="22.0" y="223.8" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f33" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#ffffff" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#ffffff">       x = [1.0000, 1.0000, 2.0000]</text>
-<text x="22.0" y="194.3" fill="#ffffff" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#ffffff">       s = [9.5208, 4.4991, 1.6815]</text>
-<text x="22.0" y="215.0" fill="#ffffff" class="b">1D FFT [16384 pts]</text><text x="173.7" y="215.0" fill="#ffffff">   peak bin 64         </text><text x="367.5" y="215.0" fill="#22d3ee">0.510 ms</text><text x="435.0" y="215.0" fill="#ffffff">  (32.125 Mpts/s)</text>
-<text x="22.0" y="235.8" fill="#ffffff" class="b">Dense GEMM [256x256]</text><text x="190.6" y="235.8" fill="#ffffff"> median              </text><text x="367.5" y="235.8" fill="#22d3ee">4.202 ms</text><text x="435.0" y="235.8" fill="#ffffff">  (7.985 GFLOP/s)</text>
-<rect x="22.0" y="244.5" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#F2F5FA" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#F2F5FA">       x = [1.0000, 1.0000, 2.0000]</text>
+<text x="22.0" y="194.3" fill="#F2F5FA" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#F2F5FA">       s = [9.5208, 4.4991, 1.6815]</text>
+<text x="22.0" y="215.0" fill="#F2F5FA" class="b">1D FFT [16384 pts]</text><text x="173.7" y="215.0" fill="#F2F5FA">   peak bin 64         </text><text x="367.5" y="215.0" fill="#7FE5F2">0.510 ms</text><text x="435.0" y="215.0" fill="#F2F5FA">  (32.125 Mpts/s)</text>
+<text x="22.0" y="235.8" fill="#F2F5FA" class="b">Dense GEMM [256x256]</text><text x="190.6" y="235.8" fill="#F2F5FA"> median              </text><text x="367.5" y="235.8" fill="#7FE5F2">4.202 ms</text><text x="435.0" y="235.8" fill="#F2F5FA">  (7.985 GFLOP/s)</text>
+<rect x="22.0" y="244.5" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f34" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#ffffff" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#ffffff">       x = [1.0000, 1.0000, 2.0000]</text>
-<text x="22.0" y="194.3" fill="#ffffff" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#ffffff">       s = [9.5208, 4.4991, 1.6815]</text>
-<text x="22.0" y="215.0" fill="#ffffff" class="b">1D FFT [16384 pts]</text><text x="173.7" y="215.0" fill="#ffffff">   peak bin 64         </text><text x="367.5" y="215.0" fill="#22d3ee">0.510 ms</text><text x="435.0" y="215.0" fill="#ffffff">  (32.125 Mpts/s)</text>
-<text x="22.0" y="235.8" fill="#ffffff" class="b">Dense GEMM [256x256]</text><text x="190.6" y="235.8" fill="#ffffff"> median              </text><text x="367.5" y="235.8" fill="#22d3ee">4.202 ms</text><text x="435.0" y="235.8" fill="#ffffff">  (7.985 GFLOP/s)</text>
-<text x="22.0" y="256.5" fill="#ffffff" class="b">CSR CG [4096 unk]</text><text x="165.3" y="256.5" fill="#ffffff">    converged tol 1e-10 </text><text x="367.5" y="256.5" fill="#22d3ee">1.207 ms</text><text x="435.0" y="256.5" fill="#ffffff">  (12286 nnz)</text>
-<rect x="22.0" y="265.2" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#F2F5FA" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#F2F5FA">       x = [1.0000, 1.0000, 2.0000]</text>
+<text x="22.0" y="194.3" fill="#F2F5FA" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#F2F5FA">       s = [9.5208, 4.4991, 1.6815]</text>
+<text x="22.0" y="215.0" fill="#F2F5FA" class="b">1D FFT [16384 pts]</text><text x="173.7" y="215.0" fill="#F2F5FA">   peak bin 64         </text><text x="367.5" y="215.0" fill="#7FE5F2">0.510 ms</text><text x="435.0" y="215.0" fill="#F2F5FA">  (32.125 Mpts/s)</text>
+<text x="22.0" y="235.8" fill="#F2F5FA" class="b">Dense GEMM [256x256]</text><text x="190.6" y="235.8" fill="#F2F5FA"> median              </text><text x="367.5" y="235.8" fill="#7FE5F2">4.202 ms</text><text x="435.0" y="235.8" fill="#F2F5FA">  (7.985 GFLOP/s)</text>
+<text x="22.0" y="256.5" fill="#F2F5FA" class="b">CSR CG [4096 unk]</text><text x="165.3" y="256.5" fill="#F2F5FA">    converged tol 1e-10 </text><text x="367.5" y="256.5" fill="#7FE5F2">1.207 ms</text><text x="435.0" y="256.5" fill="#F2F5FA">  (12286 nnz)</text>
+<rect x="22.0" y="265.2" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f35" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#ffffff" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#ffffff">       x = [1.0000, 1.0000, 2.0000]</text>
-<text x="22.0" y="194.3" fill="#ffffff" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#ffffff">       s = [9.5208, 4.4991, 1.6815]</text>
-<text x="22.0" y="215.0" fill="#ffffff" class="b">1D FFT [16384 pts]</text><text x="173.7" y="215.0" fill="#ffffff">   peak bin 64         </text><text x="367.5" y="215.0" fill="#22d3ee">0.510 ms</text><text x="435.0" y="215.0" fill="#ffffff">  (32.125 Mpts/s)</text>
-<text x="22.0" y="235.8" fill="#ffffff" class="b">Dense GEMM [256x256]</text><text x="190.6" y="235.8" fill="#ffffff"> median              </text><text x="367.5" y="235.8" fill="#22d3ee">4.202 ms</text><text x="435.0" y="235.8" fill="#ffffff">  (7.985 GFLOP/s)</text>
-<text x="22.0" y="256.5" fill="#ffffff" class="b">CSR CG [4096 unk]</text><text x="165.3" y="256.5" fill="#ffffff">    converged tol 1e-10 </text><text x="367.5" y="256.5" fill="#22d3ee">1.207 ms</text><text x="435.0" y="256.5" fill="#ffffff">  (12286 nnz)</text>
-<text x="22.0" y="277.2" fill="#ffffff" class="b">RK4 ODE [y&#39;=-0.5y]</text><text x="173.7" y="277.2" fill="#ffffff">   y(4.0) = 0.135335</text>
-<rect x="22.0" y="285.9" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#F2F5FA" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#F2F5FA">       x = [1.0000, 1.0000, 2.0000]</text>
+<text x="22.0" y="194.3" fill="#F2F5FA" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#F2F5FA">       s = [9.5208, 4.4991, 1.6815]</text>
+<text x="22.0" y="215.0" fill="#F2F5FA" class="b">1D FFT [16384 pts]</text><text x="173.7" y="215.0" fill="#F2F5FA">   peak bin 64         </text><text x="367.5" y="215.0" fill="#7FE5F2">0.510 ms</text><text x="435.0" y="215.0" fill="#F2F5FA">  (32.125 Mpts/s)</text>
+<text x="22.0" y="235.8" fill="#F2F5FA" class="b">Dense GEMM [256x256]</text><text x="190.6" y="235.8" fill="#F2F5FA"> median              </text><text x="367.5" y="235.8" fill="#7FE5F2">4.202 ms</text><text x="435.0" y="235.8" fill="#F2F5FA">  (7.985 GFLOP/s)</text>
+<text x="22.0" y="256.5" fill="#F2F5FA" class="b">CSR CG [4096 unk]</text><text x="165.3" y="256.5" fill="#F2F5FA">    converged tol 1e-10 </text><text x="367.5" y="256.5" fill="#7FE5F2">1.207 ms</text><text x="435.0" y="256.5" fill="#F2F5FA">  (12286 nnz)</text>
+<text x="22.0" y="277.2" fill="#F2F5FA" class="b">RK4 ODE [y&#39;=-0.5y]</text><text x="173.7" y="277.2" fill="#F2F5FA">   y(4.0) = 0.135335</text>
+<rect x="22.0" y="285.9" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 <g id="f36" class="fr">
-<text x="22.0" y="70.0" fill="#22d3ee">$</text><text x="30.4" y="70.0" fill="#ffffff"> up pkg add up.num</text>
-<text x="22.0" y="90.7" fill="#22c55e">ok</text><text x="38.9" y="90.7" fill="#ffffff"> resolved up.num 0.1.0 from upkg</text>
-<text x="22.0" y="111.4" fill="#6b7280">updated upkg.toml and up.lock</text>
-<text x="22.0" y="152.9" fill="#22d3ee">$</text><text x="30.4" y="152.9" fill="#ffffff"> up run -O3 examples/quickstart.up</text>
-<text x="22.0" y="173.6" fill="#ffffff" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#ffffff">       x = [1.0000, 1.0000, 2.0000]</text>
-<text x="22.0" y="194.3" fill="#ffffff" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#ffffff">       s = [9.5208, 4.4991, 1.6815]</text>
-<text x="22.0" y="215.0" fill="#ffffff" class="b">1D FFT [16384 pts]</text><text x="173.7" y="215.0" fill="#ffffff">   peak bin 64         </text><text x="367.5" y="215.0" fill="#22d3ee">0.510 ms</text><text x="435.0" y="215.0" fill="#ffffff">  (32.125 Mpts/s)</text>
-<text x="22.0" y="235.8" fill="#ffffff" class="b">Dense GEMM [256x256]</text><text x="190.6" y="235.8" fill="#ffffff"> median              </text><text x="367.5" y="235.8" fill="#22d3ee">4.202 ms</text><text x="435.0" y="235.8" fill="#ffffff">  (7.985 GFLOP/s)</text>
-<text x="22.0" y="256.5" fill="#ffffff" class="b">CSR CG [4096 unk]</text><text x="165.3" y="256.5" fill="#ffffff">    converged tol 1e-10 </text><text x="367.5" y="256.5" fill="#22d3ee">1.207 ms</text><text x="435.0" y="256.5" fill="#ffffff">  (12286 nnz)</text>
-<text x="22.0" y="277.2" fill="#ffffff" class="b">RK4 ODE [y&#39;=-0.5y]</text><text x="173.7" y="277.2" fill="#ffffff">   y(4.0) = 0.135335</text>
-<text x="22.0" y="297.9" fill="#22c55e">ready</text><text x="64.1" y="297.9" fill="#ffffff"> saved results.npy (IEEE 754 float64)</text>
-<rect x="22.0" y="306.6" width="8.4" height="16.7" fill="#ffffff" opacity="0.78"/>
+<text x="22.0" y="70.0" fill="#7FE5F2">$</text><text x="30.4" y="70.0" fill="#F2F5FA"> up pkg add up.num</text>
+<text x="22.0" y="90.7" fill="#A6E89F">ok</text><text x="38.9" y="90.7" fill="#F2F5FA"> resolved up.num 0.1.0 from upkg</text>
+<text x="22.0" y="111.4" fill="#768092">updated upkg.toml and up.lock</text>
+<text x="22.0" y="152.9" fill="#7FE5F2">$</text><text x="30.4" y="152.9" fill="#F2F5FA"> up run -O3 examples/quickstart.up</text>
+<text x="22.0" y="173.6" fill="#F2F5FA" class="b">LU solve [3x3]</text><text x="140.0" y="173.6" fill="#F2F5FA">       x = [1.0000, 1.0000, 2.0000]</text>
+<text x="22.0" y="194.3" fill="#F2F5FA" class="b">Thin SVD [3x3]</text><text x="140.0" y="194.3" fill="#F2F5FA">       s = [9.5208, 4.4991, 1.6815]</text>
+<text x="22.0" y="215.0" fill="#F2F5FA" class="b">1D FFT [16384 pts]</text><text x="173.7" y="215.0" fill="#F2F5FA">   peak bin 64         </text><text x="367.5" y="215.0" fill="#7FE5F2">0.510 ms</text><text x="435.0" y="215.0" fill="#F2F5FA">  (32.125 Mpts/s)</text>
+<text x="22.0" y="235.8" fill="#F2F5FA" class="b">Dense GEMM [256x256]</text><text x="190.6" y="235.8" fill="#F2F5FA"> median              </text><text x="367.5" y="235.8" fill="#7FE5F2">4.202 ms</text><text x="435.0" y="235.8" fill="#F2F5FA">  (7.985 GFLOP/s)</text>
+<text x="22.0" y="256.5" fill="#F2F5FA" class="b">CSR CG [4096 unk]</text><text x="165.3" y="256.5" fill="#F2F5FA">    converged tol 1e-10 </text><text x="367.5" y="256.5" fill="#7FE5F2">1.207 ms</text><text x="435.0" y="256.5" fill="#F2F5FA">  (12286 nnz)</text>
+<text x="22.0" y="277.2" fill="#F2F5FA" class="b">RK4 ODE [y&#39;=-0.5y]</text><text x="173.7" y="277.2" fill="#F2F5FA">   y(4.0) = 0.135335</text>
+<text x="22.0" y="297.9" fill="#A6E89F">ready</text><text x="64.1" y="297.9" fill="#F2F5FA"> saved results.npy (IEEE 754 float64)</text>
+<rect x="22.0" y="306.6" width="8.4" height="16.7" fill="#6EB8FF" opacity="0.78"/>
 </g>
 </svg>
