@@ -164,7 +164,10 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $env:UP_BACKEND = "embedded"
-          & up.exe test --coverage --min-coverage 95 --no-cache tests/
+          # Pre-warm shared Windows compat_*.o once sequentially to avoid parallel lld-link race on cold cache
+          & up.exe test --no-cache tests/einsum_test.up
+          if ($LASTEXITCODE -ne 0) { throw "up.num Windows warmup test failed (exit $LASTEXITCODE)" }
+          & up.exe test --coverage --min-coverage 95 tests/
           if ($LASTEXITCODE -ne 0) { throw "up.num test suite failed on Windows (exit $LASTEXITCODE)" }
 
       - name: Build native musl up v0.4.2 compiler artifact for Alpine Linux CI
