@@ -179,6 +179,8 @@ export func HomePage({ navigate, theme }) {
                                 navigate(tab ? ("/playground?tab=" + tab) : "/playground")
                             }) : null}
                             className="num-example-code"
+                            gaSurface="home_showcase"
+                            gaPreset={activeEx.id}
                         />
                     </div>
                 </div>

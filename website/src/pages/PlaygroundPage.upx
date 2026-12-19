@@ -456,6 +456,10 @@ export func PlaygroundPage({ initialTab }) {
     const matrixOutput = useMemo(() => runUpNumInBrowser(matrixCode).output, [matrixCode])
     const simOutput = useMemo(() => runUpNumInBrowser(simCode).output, [simCode])
 
+    const fftModified = f1Str !== "6" || f2Str !== "16" || noiseStr !== "0.15" || winKind !== "hann"
+    const matrixModified = a00Str !== "3.5" || a01Str !== "1.0" || a10Str !== "0.5" || a11Str !== "2.0"
+    const simModified = simMode !== "oscillator" || dampStr !== "0.25" || polyDegStr !== "3"
+
     return <div className="num-page">
         <div className="num-section-head">
             <span className="num-kicker">Interactive Numerical Lab</span>
@@ -533,7 +537,7 @@ export func PlaygroundPage({ initialTab }) {
                         <text x="444" y="186" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">32 Hz</text>
                     </svg>
                 </div>
-                <CodeBlock code={fftCode} title="Matching up.num snippet" lang="up" runnable={true} output={fftOutput} outputMeta="verified with up.num 0.4.2" />
+                <CodeBlock code={fftCode} title="Matching up.num snippet" lang="up" runnable={true} output={fftOutput} outputMeta="verified with up.num 0.4.2" gaSurface="playground" gaPreset={"fft_" + winKind} gaModified={fftModified} />
             </div>
         </div>}
 
@@ -569,7 +573,7 @@ export func PlaygroundPage({ initialTab }) {
                         <text x="16" y="44" fill="var(--text-primary)" fontSize="11" fontFamily="var(--font-mono)">solid: A*u and basis</text>
                     </svg>
                 </div>
-                <CodeBlock code={matrixCode} title="Matching up.num snippet" lang="up" runnable={true} output={matrixOutput} outputMeta="verified with up.num 0.4.2" />
+                <CodeBlock code={matrixCode} title="Matching up.num snippet" lang="up" runnable={true} output={matrixOutput} outputMeta="verified with up.num 0.4.2" gaSurface="playground" gaPreset="matrix_svd" gaModified={matrixModified} />
             </div>
         </div>}
 
@@ -643,7 +647,7 @@ export func PlaygroundPage({ initialTab }) {
                         </g>}
                     </svg>
                 </div>
-                <CodeBlock code={simCode} title="Matching up.num snippet" lang="up" runnable={true} output={simOutput} outputMeta="verified with up.num 0.4.2" />
+                <CodeBlock code={simCode} title="Matching up.num snippet" lang="up" runnable={true} output={simOutput} outputMeta="verified with up.num 0.4.2" gaSurface="playground" gaPreset={"ode_" + simMode} gaModified={simModified} />
             </div>
         </div>}
     </div>

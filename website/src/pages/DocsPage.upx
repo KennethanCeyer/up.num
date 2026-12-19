@@ -6,6 +6,7 @@ import { MathBlock, enhanceMathInDom } from '../components/MathBlock.upx'
 import { DocCodeRunner } from '../components/DocCodeRunner.upx'
 import { RelatedDocs } from '../components/RelatedDocs.upx'
 import { runUpNum } from '../lib/numRunner.upx'
+import { trackCodeRun } from '../lib/analytics.upx'
 
 export func DocsPage({ slug, navigate, theme }) {
     const active = resolveDocSlug(slug || "install")
@@ -33,7 +34,44 @@ export func DocsPage({ slug, navigate, theme }) {
     const executeInlineCode = async (source, sec) => {
         const sid = sec && sec.id ? sec.id : ""
         const verified = sid && VERIFIED_DOC_OUTPUTS[sid] ? VERIFIED_DOC_OUTPUTS[sid] : ""
-        return await runUpNum(source, verified)
+        const startedAt = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()
+        let res = null
+        try {
+            res = await runUpNum(source, verified)
+        } catch (err) {
+            const finishedAt = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()
+            res = {
+                ok: false,
+                output: "",
+                elapsedMs: Math.max(0.01, Math.round((finishedAt - startedAt) * 100) / 100),
+                engine: "up.num browser VM",
+                error: err && err.message ? err.message : String(err)
+            }
+        }
+        if !res {
+            res = {
+                ok: false,
+                output: "",
+                elapsedMs: 0,
+                engine: "up.num browser VM",
+                error: "Empty execution result"
+            }
+        }
+        trackCodeRun({
+            site: "up.num",
+            surface: "doc_runner",
+            preset: sid || active || "doc_inline",
+            modified: false,
+            code: source,
+            ok: res.ok,
+            engine: res.engine,
+            elapsedMs: res.elapsedMs,
+            error: res.error,
+            fallbackReason: res.fallbackReason,
+            blockedCapability: res.blockedCapability,
+            errorLine: res.errorLine
+        })
+        return res
     }
 
     const renderWidget = (widget, sec) => {

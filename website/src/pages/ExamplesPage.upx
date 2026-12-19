@@ -117,6 +117,8 @@ export func ExamplesPage({ theme, navigate }) {
                         output={ex.output}
                         onRun={navigate ? (() => navigate(labTab ? ("/playground?tab=" + labTab) : "/playground")) : null}
                         className={isExpanded ? "num-example-code is-expanded" : "num-example-code"}
+                        gaSurface="examples"
+                        gaPreset={ex.id}
                     />
                 </article>
             })}

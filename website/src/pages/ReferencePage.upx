@@ -241,6 +241,8 @@ export func ReferencePage() {
                         lang="up"
                         runnable={true}
                         output={VERIFIED_REF_OUTPUTS && VERIFIED_REF_OUTPUTS[item.name] ? VERIFIED_REF_OUTPUTS[item.name] : ""}
+                        gaSurface="reference"
+                        gaPreset={item.name}
                     />}
                 </article>
             ))}

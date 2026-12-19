@@ -21,6 +21,7 @@ import { BenchmarksPage } from './pages/BenchmarksPage.upx'
 import { NUM_DOC_CHAPTERS, NUM_DOC_GROUPS, findNumDocChapter } from './data/docs.upx'
 import { REFERENCE_ITEMS, REFERENCE_STATS } from './data/reference.upx'
 import { BrandMark } from './components/BrandMark.upx'
+import { trackPageView } from './lib/analytics.upx'
 
 const ECOSYSTEM_SITES = [
     { label: "up", href: "https://uplang.dev" },
@@ -164,7 +165,9 @@ export func App({ initialPath }) {
 
     useEffect(() => {
         if typeof document === "undefined" { return }
-        document.title = getRouteMeta(route).title
+        const meta = getRouteMeta(route)
+        document.title = meta.title
+        trackPageView(route, meta)
     }, [route])
 
     const toggleTheme = () => {

@@ -36,5 +36,7 @@ export func DocCodeRunner({
         playgroundLabel={labTab ? "Open Lab" : "Playground"}
         onRun={onOpenPlayground && labTab ? ((src) => onOpenPlayground(labTab, src)) : null}
         className="num-doc-code"
+        gaSurface="doc_runner"
+        gaPreset={snippetId || title || resolvedLang || "doc_snippet"}
     />
 }
