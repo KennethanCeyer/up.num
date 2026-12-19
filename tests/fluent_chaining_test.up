@@ -2,6 +2,7 @@
 
 import file
 import math
+import os
 import { CgWorkspace, CooMatrix, LinalgWorkspace, NUM_PI, NdArray, NumRng, choose, concat, einsum, einsumPath, fOneWay, leastSquares, loadtxt, multiDot, ndArange, ndEye, ndLinspace, ndMat, ndOnes, ndShapeStr, ndVec, ndZeros, normCdf, npyDecode, npzArchive, npzDecode, npzLoad, ode, odeScalar, optimize, poly, scalarFn, select, stack, toNdArray, watchArray, watchValue, windowHann } from mod
 
 ## Assert that two float64 values are within tol of each other.
@@ -370,8 +371,9 @@ test "up.num: fluent calculus builders (Polynomial, ScalarProblem, Optimizer, Le
     arc = npzDecode(npzArchive().add("a", arr).add("a", arr.scale(2.0)).add("b", rhs).encode())
     assertTrue(arc.get("a").allclose(arr.scale(2.0)))
     assertTrue(arc.get("b").allclose(rhs))
-    tmpTxt = "/tmp/upnum_fluent_test.txt"
-    tmpNpz = "/tmp/upnum_fluent_test.npz"
+    tmpBase = file.tempDir() + "/upnum_fluent_" + str(os.pid())
+    tmpTxt = tmpBase + ".txt"
+    tmpNpz = tmpBase + ".npz"
     _ = arr.saveTxt(tmpTxt, ",", 4)
     assertTrue(loadtxt(tmpTxt, ",").allclose(arr))
     _ = npzArchive().add("m", arr).save(tmpNpz)
