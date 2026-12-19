@@ -100,44 +100,42 @@ function extractSnippets() {
       {
         name: "fft-2tone-hann",
         code: [
-          "import { NUM_PI, ndAdd, ndArgmax, ndLinspace, ndMul, ndMulScalar, ndSin, rfftPower, windowHann } from up.num",
+          "import { NUM_PI, ndLinspace, windowHann } from up.num",
           "",
           "func main() {",
           "    n = 64",
           "    t = ndLinspace(0.0, 1.0, n)",
-          "    sig = ndAdd(ndSin(ndMulScalar(t, 2.0 * NUM_PI * 5.0)), ndMulScalar(ndSin(ndMulScalar(t, 2.0 * NUM_PI * 14.0)), 0.55))",
-          "    win = windowHann(64)",
-          "    psd = rfftPower(ndMul(sig, win))",
-          '    print("peak bin =", ndArgmax(psd))',
+          "    sig = t.scale(2.0 * NUM_PI * 5.0).sin().add(t.scale(2.0 * NUM_PI * 14.0).sin().scale(0.55))",
+          "    psd = sig.mul(windowHann(64)).rfftPower()",
+          '    print("peak bin =", psd.argmax())',
           "}"
         ].join("\n")
       },
       {
         name: "fft-1tone-blackman",
         code: [
-          "import { NUM_PI, ndArgmax, ndLinspace, ndMul, ndMulScalar, ndSin, rfftPower, windowBlackman } from up.num",
+          "import { NUM_PI, ndLinspace, windowBlackman } from up.num",
           "",
           "func main() {",
           "    n = 64",
           "    t = ndLinspace(0.0, 1.0, n)",
-          "    sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 5.0))",
-          "    win = windowBlackman(64)",
-          "    psd = rfftPower(ndMul(sig, win))",
-          '    print("peak bin =", ndArgmax(psd))',
+          "    sig = t.scale(2.0 * NUM_PI * 5.0).sin()",
+          "    psd = sig.mul(windowBlackman(64)).rfftPower()",
+          '    print("peak bin =", psd.argmax())',
           "}"
         ].join("\n")
       },
       {
         name: "matrix-2x2",
         code: [
-          "import { linalgCond, linalgDet, linalgSolve, ndMat, ndVec, svd } from up.num",
+          "import { ndMat, ndVec } from up.num",
           "",
           "func main() {",
           "    a = ndMat(2, 2, [2.0, 0.5, 0.3, 1.4])",
           "    b = ndVec([1.0, 1.0])",
-          "    x = linalgSolve(a, b)",
-          "    res = svd(a)",
-          '    print("det =", linalgDet(a), "cond =", linalgCond(a))',
+          "    x = a.solve(b)",
+          "    res = a.svd()",
+          '    print("det =", a.det(), "cond =", a.cond())',
           '    print("singular values =", res.s.toStr(), "x =", x.toStr())',
           "}"
         ].join("\n")
@@ -145,24 +143,24 @@ function extractSnippets() {
       {
         name: "sim-polyfit",
         code: [
-          "import { ndAdd, ndLinspace, ndMul, ndMulScalar, ndSin, polyfit, polyval } from up.num",
+          "import { ndLinspace } from up.num",
           "",
           "func main() {",
           "    xs = ndLinspace(-1.0, 1.0, 18)",
-          "    ys = ndAdd(ndSin(ndMulScalar(xs, 2.4)), ndMulScalar(ndMul(xs, xs), 0.25))",
-          "    coeffs = polyfit(xs, ys, 4)",
-          '    print("p(0.5) =", formatFloat(polyval(coeffs, 0.5), 5))',
+          "    ys = xs.scale(2.4).sin().add(xs.mul(xs).scale(0.25))",
+          "    p = xs.fitPoly(ys, 4)",
+          '    print("p(0.5) =", formatFloat(p.eval(0.5), 5))',
           "}"
         ].join("\n")
       },
       {
         name: "sim-lotka",
         code: [
-          "import { odeRk4 } from up.num",
+          "import { odeScalar } from up.num",
           "",
           "func main() {",
-          "    # Coupled RK4 Lotka-Volterra predator-prey update",
-          "    prey = odeRk4((t: float, y: float) => 1.1 * y - 0.30 * y * 0.8, 1.6, 0.0, 12.0, 100)",
+          "    # Fluent RK4 Lotka-Volterra predator-prey update",
+          "    prey = odeScalar((t: float, y: float) => 1.1 * y - 0.30 * y * 0.8, 1.6).span(0.0, 12.0).steps(100).solveRk4()",
           '    print("prey(12.0) =", formatFloat(prey.get1(100), 4))',
           "}"
         ].join("\n")
@@ -170,11 +168,11 @@ function extractSnippets() {
       {
         name: "sim-oscillator",
         code: [
-          "import { odeRk4 } from up.num",
+          "import { odeScalar } from up.num",
           "",
           "func main() {",
-          "    # Damped harmonic envelope via odeRk4 (zeta = 0.25)",
-          "    env = odeRk4((t: float, y: float) => -0.60 * y, 1.0, 0.0, 10.0, 80)",
+          "    # Damped harmonic envelope via fluent odeScalar (zeta = 0.25)",
+          "    env = odeScalar((t: float, y: float) => -0.60 * y, 1.0).span(0.0, 10.0).steps(80).solveRk4()",
           '    print("envelope(10.0) =", formatFloat(env.get1(80), 5))',
           "}"
         ].join("\n")

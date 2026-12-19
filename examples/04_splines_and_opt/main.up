@@ -3,7 +3,7 @@
 # Run from repo root: up run -O3 examples/04_splines_and_opt/main.up
 
 import math
-import { cubicSplineFit, minimizeNelderMead, ndLinspace, rootBrentq, toNdArray } from up.num
+import { ndLinspace, optimize, scalarFn } from up.num
 import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
 
 func buildSplineFigure(kx: List<float>, ky: List<float>, qx: List<float>, qy: List<float>, subtitle: str, th: PlotTheme) -> Figure {
@@ -21,30 +21,28 @@ func buildSplineFigure(kx: List<float>, ky: List<float>, qx: List<float>, qy: Li
 func main() {
     # 1. Natural cubic spline over 9 sampled sine/cosine knots
     kx = ndLinspace(0.0, 6.0, 9)
-    kyVals = listFill(9, 0.0)
-    for i in range(9) {
-        x = kx.get1(i)
-        kyVals[i] = math.sin(x) * math.cos(0.35 * x)
-    }
-    ky = kyVals.toNdArray()
-    sp = cubicSplineFit(kx, ky)
+    ky = kx.sin().mul(kx.scale(0.35).cos())
+    sp = kx.cubicSpline(ky)
 
     qx = ndLinspace(0.0, 6.0, 120)
-    qyVals = listFill(120, 0.0)
-    for i in range(120) {
-        qyVals[i] = sp.eval(qx.get1(i))
-    }
-    qy = qyVals.toNdArray()
+    qy = sp.evalArray(qx)
 
     # 2. Brentq root finder: cos(x) - x = 0 (Dottie number ~ 0.739085)
-    dottie = rootBrentq((x: float) => math.cos(x) - x, 0.0, 1.5, 1e-12, 100)
+    dottie = scalarFn((x: float) => math.cos(x) - x)
+        .bracket(0.0, 1.5)
+        .tol(1e-12)
+        .maxIter(100)
+        .brentq()
 
     # 3. Nelder-Mead 2D Rosenbrock minimization: f(x,y) = (1-x)^2 + 100*(y-x^2)^2
-    opt = minimizeNelderMead((p: List<float>) => {
+    opt = optimize((p: List<float>) => {
         dx = 1.0 - p[0]
         dy = p[1] - p[0] * p[0]
         return dx * dx + 100.0 * dy * dy
-    }, [-1.2, 1.0], 1e-10, 2000)
+    }, [-1.2, 1.0])
+        .tol(1e-10)
+        .maxIter(2000)
+        .nelderMead()
 
     sub = "9 knots | Brentq cos(x)=x -> " + formatFloat(dottie, 6) + " | Rosenbrock=(" + formatFloat(opt[0], 4) + ", " + formatFloat(opt[1], 4) + ")"
     saveSvg("examples/04_splines_and_opt/spline_opt_dark.svg", buildSplineFigure(kx.data, ky.data, qx.data, qy.data, sub, themeDark()))

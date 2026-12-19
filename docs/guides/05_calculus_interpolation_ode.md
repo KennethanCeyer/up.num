@@ -54,11 +54,11 @@ Compute the Jacobian of a nonlinear map and verify adaptive quadrature on $\int_
 
 ```up
 import math
-import { NUM_PI, ndJacobian, quadAdaptive } from up.num
+import { NUM_PI, ndJacobian, scalarFn } from up.num
 
 func main() {
     jac = ndJacobian((p: List<float>) -> List<float> => [p[0] * p[1], p[0] * p[0] + math.sin(p[1])], [2.0, 0.0])
-    area = quadAdaptive((x: float) -> float => math.sin(x), 0.0, NUM_PI, 1e-10)
+    area = scalarFn((x: float) -> float => math.sin(x)).interval(0.0, NUM_PI).tol(1e-10).quad()
     print("J(2,0):", jac.toStr())
     print("integral sin(x) on [0, pi]:", formatFloat(area, 10))
 }
@@ -66,37 +66,37 @@ func main() {
 
 ### Step 2: Fit and Evaluate a Natural Cubic Spline
 
-Compare linear interpolation (`interp1dLinear`) against $C^2$-smooth natural cubic spline interpolation (`cubicSplineFit`) on $\sin(x)$.
+Compare linear interpolation (`xs.interp1dLinear(ys, xq)`) against $C^2$-smooth natural cubic spline interpolation (`xs.cubicSpline(ys)`) on $\sin(x)$.
 
 ```up
 import math
-import { NUM_PI, cubicSplineFit, interp1dLinear, ndLinspace, ndSin } from up.num
+import { NUM_PI, ndLinspace } from up.num
 
 func main() {
     xs = ndLinspace(0.0, NUM_PI, 9)
-    ys = ndSin(xs)
-    sp = cubicSplineFit(xs, ys)
+    ys = xs.sin()
+    sp = xs.cubicSpline(ys)
     xq = 1.0
     exact = math.sin(xq)
-    linVal = interp1dLinear(xs, ys, xq)
+    linVal = xs.interp1dLinear(ys, xq)
     cubVal = sp.eval(xq)
     print("linear err:", formatFloat(abs(linVal - exact), 7))
     print("cubic spline err:", formatFloat(abs(cubVal - exact), 7))
 }
 ```
 
-### Step 3: Solve a Coupled 2D Harmonic Oscillator with `odeRk4System` and `odeRk45`
+### Step 3: Solve a Coupled 2D Harmonic Oscillator with Fluent `ode(...)`
 
 Rewrite $x'' + x = 0$ as the first-order system $y_0' = y_1$, $y_1' = -y_0$ with $y(0) = [1, 0]$ (exact solution $[\cos t, -\sin t]$).
 
 ```up
 import math
-import { NUM_PI, odeRk45, odeRk4System } from up.num
+import { NUM_PI, ode } from up.num
 
 func main() {
     rhs = (t: float, y: List<float>) -> List<float> => [y[1], -y[0]]
-    fixed = odeRk4System(rhs, [1.0, 0.0], 0.0, 2.0 * NUM_PI, 100)
-    adapt = odeRk45(rhs, [1.0, 0.0], 0.0, 2.0 * NUM_PI, rtol = 1e-7, atol = 1e-10)
+    fixed = ode(rhs, [1.0, 0.0]).span(0.0, 2.0 * NUM_PI).steps(100).solveRk4()
+    adapt = ode(rhs, [1.0, 0.0]).span(0.0, 2.0 * NUM_PI).tol(rtol = 1e-7, atol = 1e-10).solveRk45()
     lastA = adapt.steps
     print("RK4 fixed end x(2pi):", formatFloat(fixed.get2(100, 0), 7))
     print("RK45 adaptive steps:", adapt.steps, "nfev:", adapt.nfev, "x(2pi):", formatFloat(adapt.y.get2(lastA, 0), 7))
@@ -108,10 +108,13 @@ func main() {
 In an undamped harmonic oscillator, total mechanical energy $E(t) = \frac{1}{2}(x^2 + v^2)$ must remain constant at $0.5$. Check drift across the adaptive trajectory:
 
 ```up
-import { odeRk45 } from up.num
+import { ode } from up.num
 
 func main() {
-    sol = odeRk45((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0], 0.0, 10.0, rtol = 1e-8, atol = 1e-11)
+    sol = ode((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0])
+        .span(0.0, 10.0)
+        .tol(rtol = 1e-8, atol = 1e-11)
+        .solveRk45()
     k = sol.steps
     xEnd = sol.y.get2(k, 0)
     vEnd = sol.y.get2(k, 1)

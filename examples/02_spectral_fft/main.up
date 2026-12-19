@@ -3,7 +3,7 @@
 # Run from repo root: up run -O3 examples/02_spectral_fft/main.up
 
 import math
-import { NUM_PI, NumRng, irfft, rfftPower, toNdArray, windowHann } from up.num
+import { NUM_PI, NumRng, toNdArray, windowHann } from up.num
 import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
 
 func buildSpectrumFigure(freqs: List<float>, powers: List<float>, p1: int, p2: int, p3: int, subtitle: str, th: PlotTheme) -> Figure {
@@ -36,9 +36,8 @@ func main() {
 
     sig = raw.toNdArray()
     windowed = sig.mul(windowHann(n))
-    psd = rfftPower(windowed)
-    spec = windowed.rfft()
-    rebuilt = irfft(spec, n)
+    psd = windowed.rfftPower()
+    rebuilt = windowed.rfft().irfft(n)
     reconErr = windowed.sub(rebuilt).norm()
 
     # Locate top 3 spectral peaks in bins 1..127

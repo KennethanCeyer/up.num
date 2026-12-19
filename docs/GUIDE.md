@@ -25,15 +25,15 @@ Every topic from the official NumPy, SciPy, and PyTorch Tensor User Guides maps 
 
 | User Guide Domain | NumPy / SciPy | PyTorch Tensor | `up.num` APIs | Step-by-Step Guide |
 | --- | --- | --- | --- | --- |
-| Strided Layout, Views vs Copies | `ndarray.strides`, slicing, `ascontiguousarray` | `Tensor.stride()`, `.view()`, `.contiguous()` | `NdArray`, `sliceAxis0`, `sliceAxis`, `sliceND`, `reshape`, `toContiguous`, `asContiguous` | [01. Layout & Broadcasting](./guides/01_ndarray_layout_broadcasting.md) |
-| Broadcasting & Advanced Masking | `np.broadcast_arrays`, `np.where`, `np.argwhere` | `torch.broadcast_tensors`, `torch.where`, `masked_select` | `ndBroadcastArrays`, `ndWhere`, `ndSelect`, `ndMaskSelect`, `ndArgwhere`, `.filter { ... }` | [01. Layout & Broadcasting](./guides/01_ndarray_layout_broadcasting.md) |
-| Einsum & Tensor Contractions | `np.einsum`, `np.tensordot`, `np.kron`, `np.outer` | `torch.einsum`, `torch.tensordot`, `torch.bmm`, `torch.kron` | `ndEinsum`, `ndTensordot`, `ndBmm`, `ndKron`, `ndOuter`, `ndInner`, `ndMultiDot` | [02. Einsum & Tensors](./guides/02_einsum_tensor_contractions.md) |
-| Linear Algebra & Conditioning | `np.linalg.{solve,lu,qr,cholesky,svd,eigh,lstsq,cond}`, `scipy.linalg.{solve_triangular,cho_solve}` | `torch.linalg.{solve,lu,qr,cholesky,svd,eigh,lstsq,cond}` | `a.solve`, `a.lu`, `a.qr`, `a.cholesky`, `l.choleskySolve`, `solveTriangular`, `a.svd`, `a.eigh`, `a.lstsq`, `a.cond` | [03. Linear Algebra](./guides/03_linear_algebra_decompositions.md) |
-| FFT & Spectral Analysis | `np.fft.{fft,rfft,fft2,fftn}`, `scipy.signal.welch` | `torch.fft.{fft,rfft,fft2,fftn}` | `a.fft`, `a.rfft`, `a.fft2`, `fftn`, `windowHann`, `welchPsd`, `mat.parallel(w).fftRows()` | [04. FFT & Spectral](./guides/04_fft_spectral_analysis.md) |
-| Differentiation, Quadrature, Splines, ODE | `np.gradient`, `scipy.integrate.{quad,solve_ivp(RK45)}`, `scipy.interpolate.CubicSpline` | `torch.autograd.functional.jacobian` | `ndGradient`, `ndJacobian`, `trapz`, `simpson`, `quadAdaptive`, `cubicSplineFit`, `odeRk4`, `odeRk4System`, `odeRk45` | [05. Calculus, Splines & ODE](./guides/05_calculus_interpolation_ode.md) |
-| Optimization & Root Finding | `scipy.optimize.{brentq,newton,minimize_scalar,minimize(BFGS/CG/Nelder-Mead)}` | `torch.optim` / L-BFGS | `rootBisect`, `rootBrentq`, `rootNewton`, `minimizeBrent`, `minimizeBfgs`, `minimizeCg`, `minimizeNelderMead` | [06. Optimization & Roots](./guides/06_optimization_root_finding.md) |
-| Distributions, Stats Tests & RNG | `np.random.default_rng` (PCG64), `scipy.stats.{norm,t,chi2,ttest_ind,chisquare,spearmanr}` | `torch.distributions`, `torch.Generator` | `defaultRng` (Xoshiro256** + Ziggurat), `pcgRng` (PCG64), `normPdf/Cdf/Ppf`, `tCdf`, `chi2Cdf`, `ttest1Samp`, `ttestInd`, `chi2GoodnessOfFit`, `spearmanr` | [07. Stats & RNG](./guides/07_probability_stats_rng.md) |
-| Sparse Matrices (COO/CSR/PCG) | `scipy.sparse.{coo_matrix,csr_matrix}`, `scipy.sparse.linalg.cg` | `torch.sparse_coo_tensor`, `torch.sparse_csr_tensor` | `CooMatrix`, `CsrMatrix`, `coo.toCsr()`, `csr.toCoo()`, `csrCgSolve`, `csrPcgSolve` | [08. Sparse & Performance](./guides/08_sparse_and_performance.md) |
+| Strided Layout, Views vs Copies | `ndarray.strides`, slicing, `ascontiguousarray` | `Tensor.stride()`, `.view()`, `.contiguous()` | `NdArray`, `.sliceAxis0`, `.sliceAxis`, `.sliceND`, `.reshape`, `.toContiguous`, `.asContiguous` | [01. Layout & Broadcasting](./guides/01_ndarray_layout_broadcasting.md) |
+| Broadcasting & Advanced Masking | `np.broadcast_arrays`, `np.where`, `np.argwhere` | `torch.broadcast_tensors`, `torch.where`, `masked_select` | `.broadcastWith`, `.gtScalar`, `.selectWhere`, `.maskSelect`, `.argwhere`, `.filter { ... }` | [01. Layout & Broadcasting](./guides/01_ndarray_layout_broadcasting.md) |
+| Einsum & Tensor Contractions | `np.einsum`, `np.tensordot`, `np.kron`, `np.outer` | `torch.einsum`, `torch.tensordot`, `torch.bmm`, `torch.kron` | `.einsum`, `.einsumSelf`, `.tensordot`, `.bmm`, `.kron`, `.outer`, `.inner`, `[a, b, c].multiDot()` | [02. Einsum & Tensors](./guides/02_einsum_tensor_contractions.md) |
+| Linear Algebra & Conditioning | `np.linalg.{solve,lu,qr,cholesky,svd,eigh,lstsq,cond}`, `scipy.linalg.{solve_triangular,cho_solve}` | `torch.linalg.{solve,lu,qr,cholesky,svd,eigh,lstsq,cond}` | `.solve`, `.matvec`, `.lu`, `.qr`, `.cholesky`, `.choleskySolve`, `.solveTriangular`, `.svd`, `.eigh`, `.schur`, `.expm`, `.lstsq`, `.cond` | [03. Linear Algebra](./guides/03_linear_algebra_decompositions.md) |
+| FFT & Spectral Analysis | `np.fft.{fft,rfft,fft2,fftn}`, `scipy.signal.welch` | `torch.fft.{fft,rfft,fft2,fftn}` | `.fft`, `.rfft`, `.rfftPower`, `.fft2`, `.rfft2`, `.fftn`, `.dct`, `.idct`, `.welchPsd`, `.parallel(w).fftRows()` | [04. FFT & Spectral](./guides/04_fft_spectral_analysis.md) |
+| Differentiation, Quadrature, Splines, ODE | `np.gradient`, `scipy.integrate.{quad,solve_ivp(RK45)}`, `scipy.interpolate.CubicSpline` | `torch.autograd.functional.jacobian` | `.gradient`, `.trapz`, `.cubicSpline`, `poly(...).deriv()`, `scalarFn(...).quad()`, `ode(...).span(...).solveRk45()` / `.solveBdf()` | [05. Calculus, Splines & ODE](./guides/05_calculus_interpolation_ode.md) |
+| Optimization & Root Finding | `scipy.optimize.{brentq,newton,minimize_scalar,minimize(BFGS/CG/Nelder-Mead)}` | `torch.optim` / L-BFGS | `scalarFn(...).bracket(...).brentq()` / `.minimizeBrent()`, `optimize(...).tol(...).bfgs()` / `.lbfgs()` / `.cg()`, `leastSquares(...).solveLm()` | [06. Optimization & Roots](./guides/06_optimization_root_finding.md) |
+| Distributions, Stats Tests & RNG | `np.random.default_rng` (PCG64), `scipy.stats.{norm,t,chi2,ttest_ind,chisquare,spearmanr}` | `torch.distributions`, `torch.Generator` | `defaultRng`, `pcgRng`, `normPdf/Cdf/Ppf`, `.zscore`, `.ttest1Samp`, `.ttestInd`, `.chi2GoodnessOfFit`, `.pearsonr`, `.spearmanr`, `.kendalltau`, `[g1, g2].fOneWay()` | [07. Stats & RNG](./guides/07_probability_stats_rng.md) |
+| Sparse Matrices (COO/CSR/PCG) | `scipy.sparse.{coo_matrix,csr_matrix}`, `scipy.sparse.linalg.cg` | `torch.sparse_coo_tensor`, `torch.sparse_csr_tensor` | `CooMatrix.withEntry`, `.toCsr()`, `.toCsc()`, `.toCoo()`, `.matmul()`, `.solveCg()`, `.solvePcg()`, `.solvePcgIc0()`, `.solveBicgstab()`, `.solveGmres()` | [08. Sparse & Performance](./guides/08_sparse_and_performance.md) |
 | Fusion, SIMD & Hardware Devices | NumExpr / Numba / BLAS threads | `torch.compile`, `.to("mps" / "cuda")` | `.lazy()` fusion, `.parallel(w)`, `@device("mps" / "gpu" / "tpu" / "npu")`, `.onDevice(...)`, BLIS 4x8 SIMD GEMM, runtime BLAS | [08. Sparse & Performance](./guides/08_sparse_and_performance.md) |
 
 ## Learning Roadmap
@@ -100,17 +100,21 @@ Solve $Ax = b$ via Cholesky ($A = L L^T$), integrate $x'' + x = 0$ via Dormand-P
 
 ```up
 import math
-import { NUM_PI, minimizeBfgs, odeRk45, toNdArray, ttestInd } from up.num
+import { NUM_PI, ode, optimize, toNdArray } from up.num
 
 func main() {
     a = [[9.0, 3.0, 1.0], [3.0, 8.0, 2.0], [1.0, 2.0, 7.0]].toNdArray()
     x = a.cholesky().choleskySolve([13.0, 13.0, 10.0].toNdArray())
-    ode = odeRk45((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0], 0.0, NUM_PI, rtol = 1e-7, atol = 1e-10)
-    opt = minimizeBfgs((p: List<float>) -> float => (p[0] - 2.0) * (p[0] - 2.0) + 4.0 * (p[1] + 1.0) * (p[1] + 1.0), [0.0, 0.0])
-    tt = ttestInd([11.5, 11.8, 11.2, 11.9].toNdArray(), [10.1, 9.8, 10.4, 10.0].toNdArray())
-    print("x:", x.toStr(), "cos(pi):", formatFloat(ode.y.get2(ode.steps, 0), 6))
+    sol = ode((t: float, y: List<float>) -> List<float> => [y[1], -y[0]], [1.0, 0.0])
+        .span(0.0, NUM_PI)
+        .tol(rtol = 1e-7, atol = 1e-10)
+        .solveRk45()
+    opt = optimize((p: List<float>) -> float => (p[0] - 2.0) * (p[0] - 2.0) + 4.0 * (p[1] + 1.0) * (p[1] + 1.0), [0.0, 0.0])
+        .bfgs()
+    tt = [11.5, 11.8, 11.2, 11.9].toNdArray().ttestInd([10.1, 9.8, 10.4, 10.0].toNdArray())
+    print("x:", x.toStr(), "cos(pi):", formatFloat(sol.y.get2(sol.steps, 0), 6))
     print("BFGS x*:", formatFloat(opt.x[0], 4), formatFloat(opt.x[1], 4), "Welch p:", formatFloat(tt.pvalue, 6))
 }
 ```
 
-See [docs/REFERENCE.md](./REFERENCE.md) for all 833 exported symbols across 14 modules, [docs/numpy_parity.md](./numpy_parity.md) for the NumPy 1:1 migration table, and [docs/PERFORMANCE.md](./PERFORMANCE.md) for GCP `n2-standard-8` peer benchmarks and kernel details.
+See [docs/REFERENCE.md](./REFERENCE.md) for all 1,173 exported symbols across 14 modules, [docs/numpy_parity.md](./numpy_parity.md) for the NumPy 1:1 migration table, and [docs/PERFORMANCE.md](./PERFORMANCE.md) for GCP `n2-standard-8` peer benchmarks and kernel details.

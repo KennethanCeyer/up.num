@@ -46,14 +46,14 @@ func main() {
     coo = cooFromTriplets(n, n, List<int>(), List<int>(), List<float>())
     for i in range(n) {
         stiff = 2.0 + float(i) * 0.5
-        coo.addEntry(i, i, stiff)
-        if i > 0 { coo.addEntry(i, i - 1, -0.5) }
-        if i + 1 < n { coo.addEntry(i, i + 1, -0.5) }
+        _ = coo.withEntry(i, i, stiff)
+        if i > 0 { _ = coo.withEntry(i, i - 1, -0.5) }
+        if i + 1 < n { _ = coo.withEntry(i, i + 1, -0.5) }
     }
     csr = coo.toCsr()
     rhs = ndOnes([n])
     x = csr.solvePcg(rhs, tol = 1e-10, maxIter = 500)
-    res = csr.spmv(x).sub(rhs).norm()
+    res = csr.matvec(x).sub(rhs).norm()
     print("nnz:", csr.nnz(), "density:", formatFloat(csr.density(), 4), "PCG residual:", formatFloat(res, 10))
 }
 ```

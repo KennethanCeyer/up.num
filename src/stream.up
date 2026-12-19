@@ -217,10 +217,11 @@ class WatchValue {
         return this.val
     }
 
-    ## Update the watched value and notify all change subscribers and downstream .stream() pipelines.
+    ## Update the watched value, notify all subscribers and downstream .stream() pipelines, and return this WatchValue.
     ##
     ## @param nextVal New float64 value.
-    func set(nextVal: float) {
+    ## @return This WatchValue for chaining.
+    func set(nextVal: float) -> WatchValue {
         oldVal = this.val
         this.val = nextVal
         for i in range(len(this.changeSubs)) {
@@ -228,21 +229,26 @@ class WatchValue {
             cb(oldVal, nextVal)
         }
         this.outStream.emit(nextVal)
+        return this
     }
 
-    ## Push a sequence of values from an NdArray into this reactive signal in order.
+    ## Push a sequence of values from an NdArray into this reactive signal in order and return this WatchValue.
     ##
     ## @param samples NdArray of observations to feed through the reactive pipeline.
-    func feed(samples: NdArray) {
+    ## @return This WatchValue for chaining.
+    func feed(samples: NdArray) -> WatchValue {
         c = samples.flatten()
-        for i in range(c.size) { this.set(c.data[i]) }
+        for i in range(c.size) { _ = this.set(c.data[i]) }
+        return this
     }
 
-    ## Subscribe to (oldVal, newVal) transitions on this watched signal.
+    ## Subscribe to (oldVal, newVal) transitions on this watched signal and return this WatchValue.
     ##
     ## @param cb Callback receiving (oldValue, newValue).
-    func subscribe(cb: (float, float) -> nil) {
+    ## @return This WatchValue for chaining.
+    func subscribe(cb: (float, float) -> nil) -> WatchValue {
         this.changeSubs.push(cb)
+        return this
     }
 
     ## Return the number of direct change subscribers attached to this watched signal.
@@ -252,9 +258,12 @@ class WatchValue {
         return len(this.changeSubs)
     }
 
-    ## Remove all direct change subscribers from this watched signal.
-    func unsubscribeAll() {
+    ## Remove all direct change subscribers from this watched signal and return this WatchValue.
+    ##
+    ## @return This WatchValue for chaining.
+    func unsubscribeAll() -> WatchValue {
         this.changeSubs = List<(float, float) -> nil>()
+        return this
     }
 
     ## Access the composable NumStream fed by every update to this watched signal.
@@ -337,12 +346,14 @@ class WatchArray {
         return this.current
     }
 
-    ## Replace the current NdArray snapshot and emit it downstream.
+    ## Replace the current NdArray snapshot, emit it downstream, and return this WatchArray for chaining.
     ##
     ## @param nextArr Updated NdArray.
-    func set(nextArr: NdArray) {
+    ## @return This WatchArray for chaining.
+    func set(nextArr: NdArray) -> WatchArray {
         this.current = nextArr
         this.outStream.emit(nextArr)
+        return this
     }
 
     ## Access the composable ArrayStream fed by updates to this WatchArray.

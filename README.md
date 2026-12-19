@@ -21,7 +21,7 @@
   <img src="./docs/assets/demo_light.svg#gh-light-mode-only" width="680" alt="up.num demo" />
 </p>
 
-`up.num` compiles straight to native code via LLVM 18 with no required Python, BLAS, or LAPACK installation, and picks up system CBLAS/LAPACK, FFTW3, Apple Accelerate/Metal, or NVIDIA cuBLAS/CUDA automatically at runtime when present. Full docs, interactive demos, and the 833-symbol API reference live at [num.uplang.dev](https://num.uplang.dev).
+`up.num` compiles straight to native code via LLVM 18 with no required Python, BLAS, or LAPACK installation, and picks up system CBLAS/LAPACK, FFTW3, Apple Accelerate/Metal, or NVIDIA cuBLAS/CUDA automatically at runtime when present. Every subsystem—arrays, linear algebra, FFT, statistics, calculus/ODE/optimization builders, sparse matrices, lazy fusion, streams, and `.npy`/`.npz` I/O—uses a unified fluent chaining API. Full docs, interactive demos, and the 1,173-symbol API reference live at [num.uplang.dev](https://num.uplang.dev).
 
 ## Installation
 
@@ -40,25 +40,39 @@ Or in `upkg.toml` followed by `up pkg install`:
 
 ```up
 import math
-import { ndLinspace, toNdArray, watchValue } from up.num
+import { ndLinspace, ode, optimize, toNdArray, watchValue } from up.num
 
 func main() {
-    # Solve Ax = b from standard lists
+    # 1. Fluent linear algebra chaining from standard lists
     a = [[4.0, 1.0, 0.0], [1.0, 3.0, 1.0], [0.0, 1.0, 2.0]].toNdArray()
     b = [1.0, 2.0, 3.0].toNdArray()
     x = a.solve(b)
+    res = a.matvec(x).sub(b).norm()
 
-    # Zero-allocation fused lazy pipeline
-    signal = ndLinspace(-2.0, 2.0, 64)
-    fusedSum = signal.lazy().mulScalar(1.5).addScalar(0.5).clip(-1.0, 2.0).relu().sum()
+    # 2. Zero-allocation fused lazy pipeline
+    fusedSum = ndLinspace(-2.0, 2.0, 64)
+        .lazy()
+        .scale(1.5)
+        .addScalar(0.5)
+        .clip(-1.0, 2.0)
+        .relu()
+        .sum()
 
-    # Reactive numeric stream with EMA and threshold alerts
+    # 3. Fluent ODE & optimization builders
+    sol = ode((t: float, y: List<float>) -> List<float> => [-0.5 * y[0]], [1.0])
+        .span(0.0, 2.0)
+        .solveRk45()
+    opt = optimize((p: List<float>) -> float => (p[0] - 2.0) * (p[0] - 2.0), [0.0])
+        .tol(1e-7)
+        .lbfgs()
+
+    # 4. Reactive numeric stream with EMA and threshold alerts
     sensor = watchValue(0.0)
     alerts = sensor.stream().ema(0.5).threshold(2.0).collect()
     sensor.feed([1.0, 2.0, 5.0].toNdArray())
 
-    print("solve x =", x.toStr())
-    print("fusedSum =", formatFloat(fusedSum, 4), "alerts =", alerts.count())
+    print("solve x =", x.toStr(), "res =", formatFloat(res, 10))
+    print("fusedSum =", formatFloat(fusedSum, 4), "ode =", formatFloat(sol.y.get2(sol.steps, 0), 4), "opt =", formatFloat(opt.x[0], 4), "alerts =", alerts.count())
 }
 ```
 
@@ -67,8 +81,8 @@ up run -O3 main.up
 ```
 
 ```text
-solve x = NdArray(shape=[3], data=[0.2222, 0.1111, 1.4444])
-fusedSum = 49.0000 alerts = 1
+solve x = NdArray(shape=[3], dtype=float64, [0.2222, 0.1111, 1.4444]) res = 0.0000000000
+fusedSum = 49.0000 ode = 0.3679 opt = 2.0000 alerts = 1
 ```
 
 ## Hardware Acceleration (`@device`)
@@ -93,7 +107,7 @@ func main() {
 
 ## Capabilities
 
-- **Strided `NdArray` & Fluent Receivers**: Convert `[float]`, `[[float]]`, and `[int]` via `.toNdArray()`, slice with zero-copy views, and chain operations with named/default parameters and trailing lambdas (`.map { ... }`, `.filter { ... }`).
+- **Unified Fluent Chaining API**: Chain operations end-to-end across `NdArray` (`.toNdArray()`, `.reshape()`, `.gtScalar()`, `.selectWhere()`, `.einsum()`, `.solve()`, `.svd()`, `.rfft()`, `.zscore()`, `.ttestInd()`, `.saveNpy()`), `ComplexVec`/`ComplexMat`, `CsrMatrix`/`CooMatrix`, and fluent builders (`ode(...).span(...).solveRk45()`, `optimize(...).tol(...).lbfgs()`, `scalarFn(...).bracket(...).brentq()`, `poly(...).deriv().eval()`, `npzArchive().add(...).save(...)`).
 - **SIMD & Hardware Backends**: Pure-`up` BLIS-tiled 4x8 `<4 x double>` FMA GEMM and `accel_simd` vector ops, with zero-copy runtime dispatch to CBLAS/LAPACK, FFTW3, Apple Accelerate (AMX/vDSP), Metal/MPS, and CUDA.
 - **Lazy Fusion & `upflow` Parallelism**: `.lazy()` collapses chained elementwise and broadcast stages into a single allocation-free pass; `.parallel(workers)` spreads GEMM, FFT rows, reductions, and RNG across OS threads.
 - **Reactive Streams & Scientific Suite**: Rolling EMA/z-score streams (`watchValue`), LU/Cholesky/QR/Eigh/SVD, 1D/2D/N-D FFT & Welch PSD, RK45 ODEs, BFGS/CG/Brent optimization, hypothesis tests, COO/CSR/PCG sparse solvers, and `.npy`/`.npz`/CSV I/O.
@@ -162,7 +176,7 @@ Benchmarked on an isolated GCP `n2-standard-8` VM (Intel Ice Lake @ 2.60 GHz, Ub
 | [Algorithm Guides](./docs/guides/01_ndarray_layout_broadcasting.md) | 8 LaTeX guides with runnable snippets: [Layout](./docs/guides/01_ndarray_layout_broadcasting.md), [Einsum](./docs/guides/02_einsum_tensor_contractions.md), [Linalg](./docs/guides/03_linear_algebra_decompositions.md), [FFT](./docs/guides/04_fft_spectral_analysis.md), [Calculus & ODE](./docs/guides/05_calculus_interpolation_ode.md), [Optimization](./docs/guides/06_optimization_root_finding.md), [Stats & RNG](./docs/guides/07_probability_stats_rng.md), [Sparse & Perf](./docs/guides/08_sparse_and_performance.md) |
 | [NumPy Parity Matrix](./docs/numpy_parity.md) | 1:1 mapping from NumPy/SciPy functions to `up.num` |
 | [Performance & Benchmarks](./docs/PERFORMANCE.md) | GCP `n2-standard-8` methodology, Apple Silicon / CUDA hardware timings, and kernel notes |
-| [API Reference (833 Symbols)](./docs/REFERENCE.md) | Signatures across all 14 modules |
+| [API Reference (1,173 Symbols)](./docs/REFERENCE.md) | Signatures across all 14 modules |
 | [Examples](./examples/README.md) | 6 self-contained numerical programs with `up.plot` charts |
 | [Website](https://num.uplang.dev) | Browser playground, KaTeX docs, interactive charts, and API search |
 

@@ -311,6 +311,28 @@ class CooMatrix {
         this.values.push(v)
     }
 
+    ## Fluent chainable triplet appender calling addEntry(r, c, v) and returning this CooMatrix.
+    ##
+    ## @param r Row index in [0, rows).
+    ## @param c Column index in [0, cols).
+    ## @param v Entry value.
+    ## @return This CooMatrix for chaining.
+    func withEntry(r: int, c: int, v: float) -> CooMatrix {
+        this.addEntry(r, c, v)
+        return this
+    }
+
+    ## Fluent matrix-vector product alias calling this.spmv(x).
+    ##
+    ## @param x Input 1D vector NdArray.
+    ## @return Product vector NdArray.
+    func matvec(x: NdArray) -> NdArray => this.spmv(x)
+
+    ## Return the exact transpose of this COO matrix by swapping row and column index lists.
+    ##
+    ## @return Transposed CooMatrix of shape [cols, rows].
+    func transpose() -> CooMatrix => CooMatrix(this.cols, this.rows, this.colIdx.clone(), this.rowIdx.clone(), this.values.clone())
+
     ## Multiply this COO matrix by a dense vector (y = A * x) in O(nnz) time.
     ##
     ## @param x Input vector NdArray of length cols.
@@ -557,6 +579,17 @@ class CscMatrix {
         }
         return CooMatrix(this.rows, this.cols, this.rowIdx.clone(), cidx, this.values.clone())
     }
+
+    ## Fluent matrix-vector product alias calling this.spmv(x).
+    ##
+    ## @param x Input 1D vector NdArray.
+    ## @return Product vector NdArray.
+    func matvec(x: NdArray) -> NdArray => this.spmv(x)
+
+    ## Return the exact transpose of this CSC matrix in O(nnz + rows + cols) time.
+    ##
+    ## @return Transposed CscMatrix of shape [cols, rows].
+    func transpose() -> CscMatrix => this.toCsr().transpose().toCsc()
 }
 
 ## Convert this CsrMatrix into Compressed Sparse Column (CSC) format in O(nnz + rows + cols) time.

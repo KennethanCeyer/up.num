@@ -2,6 +2,7 @@
 
 import c
 import NdArray, ndZeros, ndShapeStr from ndarray
+import ndMulScalar from ops.arith
 import ndMatmulPar from linalg.blas_kernels
 import ComplexMat from fft.core
 import fftBatchParallel from fft.nd
@@ -227,6 +228,17 @@ class ParallelArray {
         for i in range(n) { out[i] = pOut.readF64(i * 8) }
         return NdArray(this.arr.shape.clone(), out)
     }
+
+    ## Subtract 2 equal-size NdArrays elementwise across parallel workers.
+    ##
+    ## @param other Right NdArray operand matching this.arr.size.
+    ## @return Difference NdArray.
+    func sub(other: NdArray) -> NdArray => this.add(ndMulScalar(other, -1.0))
+
+    ## Compute the Euclidean L2 norm across this parallel array.
+    ##
+    ## @return Scalar L2 norm.
+    func norm() -> float => sqrt(this.mul(this.arr).parallel(this.workers).sum())
 }
 
 

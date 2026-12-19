@@ -389,6 +389,12 @@ class LazyArray {
     ## @return Extended LazyArray.
     func mulScalar(s: float) -> LazyArray => this.pushStage(LazyStage(3, s, 0.0, List<float>(), false, false, lazyIdentity))
 
+    ## Fluent scalar scaling alias matching NdArray.scale(s).
+    ##
+    ## @param s Scalar multiplier.
+    ## @return Extended LazyArray.
+    func scale(s: float) -> LazyArray => this.mulScalar(s)
+
     ## Fuse scalar division x / s.
     ##
     ## @param s Scalar divisor.
@@ -947,6 +953,28 @@ class LazyArray {
         if this.base.size == 0 { return 0.0 }
         return this.sum() / float(this.base.size)
     }
+
+    ## Compute the variance of the fused pipeline with zero intermediate NdArray allocations.
+    ##
+    ## @param ddof Delta degrees of freedom (default 0).
+    ## @return Scalar variance.
+    func var(ddof: int = 0) -> float {
+        n = this.base.size
+        if n - ddof <= 0 { throw Error("LazyArray.var requires size > ddof") }
+        m = this.mean()
+        ss = 0.0
+        for i in range(n) {
+            d = this.evalAt(i) - m
+            ss += d * d
+        }
+        return ss / float(n - ddof)
+    }
+
+    ## Compute the standard deviation of the fused pipeline with zero intermediate NdArray allocations.
+    ##
+    ## @param ddof Delta degrees of freedom (default 0).
+    ## @return Scalar standard deviation.
+    func std(ddof: int = 0) -> float => sqrt(this.var(ddof))
 
     ## Compute the minimum value of the fused pipeline with zero NdArray allocations.
     ##

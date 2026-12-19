@@ -3,7 +3,7 @@
 # Run from repo root: up run -O3 examples/03_ode_dynamics/main.up
 
 import math
-import { NUM_PI, ndLinspace, odeRk4, quadAdaptive, toNdArray } from up.num
+import { NUM_PI, ndLinspace, odeScalar, scalarFn } from up.num
 import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
 
 func buildTrajectoryFigure(ts: List<float>, osc: List<float>, env: List<float>, subtitle: str, th: PlotTheme) -> Figure {
@@ -23,22 +23,26 @@ func main() {
     tMax = 8.0
     ts = ndLinspace(0.0, tMax, steps + 1)
 
-    # 1. Decay envelope via RK4: dy/dt = -0.35 * y, y(0) = 1.0
-    env = odeRk4((t: float, y: float) => -0.35 * y, 1.0, 0.0, tMax, steps)
+    # 1. Decay envelope via fluent RK4 builder: dy/dt = -0.35 * y, y(0) = 1.0
+    env = odeScalar((t: float, y: float) => -0.35 * y, 1.0)
+        .span(0.0, tMax)
+        .steps(steps)
+        .solveRk4()
 
-    # 2. Modulated damped harmonic wave using RK4 envelope
-    oscVals = listFill(steps + 1, 0.0)
-    for i in range(steps + 1) {
-        t = ts.get1(i)
-        oscVals[i] = env.get1(i) * math.cos(2.4 * t)
-    }
-    osc = oscVals.toNdArray()
+    # 2. Modulated damped harmonic wave via chained NdArray ops
+    osc = env.mul(ts.scale(2.4).cos())
 
     # 3. Logistic growth ODE: dy/dt = 1.2 * y * (1 - y), y(0) = 0.05
-    logis = odeRk4((t: float, y: float) => 1.2 * y * (1.0 - y), 0.05, 0.0, 6.0, 120)
+    logis = odeScalar((t: float, y: float) => 1.2 * y * (1.0 - y), 0.05)
+        .span(0.0, 6.0)
+        .steps(120)
+        .solveRk4()
 
     # 4. Adaptive Simpson quadrature of sin(x) on [0, pi]
-    area = quadAdaptive((x: float) => math.sin(x), 0.0, NUM_PI, 1e-11)
+    area = scalarFn((x: float) => math.sin(x))
+        .interval(0.0, NUM_PI)
+        .tol(1e-11)
+        .quad()
     exactEnd = math.exp(-0.35 * tMax)
     rk4Err = abs(env.get1(steps) - exactEnd)
 

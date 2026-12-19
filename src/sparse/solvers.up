@@ -755,3 +755,38 @@ func CsrMatrix.solveBicgstab(b: NdArray, tol: float = 1e-10, maxIter: int = 500,
 ## @param useIlu0 Enable ILU(0) right preconditioning (default false).
 ## @return Solution vector NdArray.
 func CsrMatrix.solveGmres(b: NdArray, tol: float = 1e-10, restart: int = 30, maxRestarts: int = 50, useIlu0: bool = false) -> NdArray => csrGmresSolve(this, b, tol, restart, maxRestarts, useIlu0)
+
+## Fluent zero-allocation CG solver writing into pre-allocated out and returning out for chaining.
+##
+## @param b Right-hand side vector NdArray.
+## @param out Pre-allocated contiguous solution vector NdArray.
+## @param tol Residual tolerance (default 1e-10).
+## @param maxIter Maximum iterations (default 500).
+## @param ws Reusable CgWorkspace.
+## @return Populated out NdArray.
+func CsrMatrix.solveCgInto(b: NdArray, out: NdArray, tol: float = 1e-10, maxIter: int = 500, ws: CgWorkspace = CgWorkspace(4096)) -> NdArray {
+    csrCgSolveInto(this, b, out, tol, maxIter, ws)
+    return out
+}
+
+## Fluent incomplete Cholesky IC(0) factorization wrapper calling csrIc0Factor(this).
+##
+## @return Ic0Factor preconditioner.
+func CsrMatrix.ic0Factor() -> Ic0Factor => csrIc0Factor(this)
+
+## Fluent incomplete LU ILU(0) factorization wrapper calling csrIlu0Factor(this).
+##
+## @return Ilu0Factor preconditioner.
+func CsrMatrix.ilu0Factor() -> Ilu0Factor => csrIlu0Factor(this)
+
+## Apply this IC(0) preconditioner to residual vector r, solving (L L^T) z = r.
+##
+## @param r Residual float list.
+## @return Preconditioned vector z.
+func Ic0Factor.apply(r: List<float>) -> List<float> => csrIc0Apply(this, r)
+
+## Apply this ILU(0) preconditioner to residual vector r, solving (L U) z = r.
+##
+## @param r Residual float list.
+## @return Preconditioned vector z.
+func Ilu0Factor.apply(r: List<float>) -> List<float> => csrIlu0Apply(this, r)

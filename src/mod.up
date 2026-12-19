@@ -3,6 +3,7 @@
 import ndarray
 import ndarray.create
 import ndarray.shape
+import ndarray.fluent
 import ops.arith
 import ops.reduce
 import ops.sort_stats
@@ -21,8 +22,10 @@ import fft.backend
 import fft
 import random
 import stats
+import stats.fluent
 import calculus
 import calculus.opt_ode
+import calculus.fluent
 import sparse
 import sparse.solvers
 import io

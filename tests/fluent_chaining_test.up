@@ -1,0 +1,406 @@
+# Comprehensive fluent chaining API test suite across all up.num modules
+
+import file
+import math
+import { CgWorkspace, CooMatrix, LinalgWorkspace, NUM_PI, NdArray, NumRng, choose, concat, einsum, einsumPath, fOneWay, leastSquares, loadtxt, multiDot, ndArange, ndEye, ndLinspace, ndMat, ndOnes, ndShapeStr, ndVec, ndZeros, normCdf, npyDecode, npzArchive, npzDecode, npzLoad, ode, odeScalar, optimize, poly, scalarFn, select, stack, toNdArray, watchArray, watchValue, windowHann } from mod
+
+## Assert that two float64 values are within tol of each other.
+##
+## @param a Actual float64 value.
+## @param b Expected float64 value.
+## @param tol Maximum allowed absolute difference.
+func assertNear(a: float, b: float, tol: float) -> nil {
+    if abs(a - b) > tol {
+        assertEq(formatFloat(a, 6), formatFloat(b, 6))
+    }
+}
+
+test "up.num: fluent NdArray mutators, creation-like, shape, stacking, and indexing chains" {
+    # Fluent mutators returning this
+    v = ndZeros([4]).set1(0, 1.0).set1(1, 2.0).set1(2, 3.0).set1(3, 4.0)
+    assertNear(v.sum(), 10.0, 1e-12)
+    m = ndZeros([2, 2]).set2(0, 0, 5.0).set2(1, 1, 7.0).set([0, 1], 2.0)
+    assertNear(m.get2(0, 1), 2.0, 1e-12)
+    assertNear(m.trace(), 12.0, 1e-12)
+
+    # Creation-like chains
+    assertNear(m.zerosLike().sum(), 0.0, 1e-12)
+    assertNear(m.onesLike().sum(), 4.0, 1e-12)
+    assertNear(m.fullLike(3.0).sum(), 12.0, 1e-12)
+
+    # Broadcast, concat, stack, vstack, hstack, dstack, columnStack
+    row = [1.0, 2.0, 3.0].toNdArray()
+    bcast = row.broadcastTo([2, 3])
+    assertEq(ndShapeStr(bcast.shape), "[2, 3]")
+    pair = [[1.0], [2.0]].toNdArray().broadcastWith([[10.0, 20.0]].toNdArray())
+    assertEq(ndShapeStr(pair[0].shape), "[2, 2]")
+    assertNear(pair[0].add(pair[1]).get2(1, 1), 22.0, 1e-12)
+
+    c1 = [1.0, 2.0].toNdArray().concat([3.0, 4.0].toNdArray(), 0)
+    assertEq(c1.size, 4)
+    vs = [[1.0, 2.0]].toNdArray().vstack([[3.0, 4.0]].toNdArray())
+    assertEq(ndShapeStr(vs.shape), "[2, 2]")
+    hs = [1.0, 2.0].toNdArray().hstack([3.0, 4.0].toNdArray())
+    assertEq(ndShapeStr(hs.shape), "[4]")
+    ds = [1.0, 2.0].toNdArray().dstack([3.0, 4.0].toNdArray())
+    assertEq(ndShapeStr(ds.shape), "[1, 2, 2]")
+    cs = [1.0, 2.0].toNdArray().columnStack([3.0, 4.0].toNdArray())
+    assertEq(ndShapeStr(cs.shape), "[2, 2]")
+    assertNear(cs.get2(1, 1), 4.0, 1e-12)
+
+    # take, tile, repeat, pad1D, pad2D, selectWhere, maskSelect
+    assertNear(v.take([0, 3]).sum(), 5.0, 1e-12)
+    assertEq(v.tile(2).size, 8)
+    assertEq(v.repeat(2).size, 8)
+    assertNear(v.pad1D(1, 1, 9.0).get1(0), 9.0, 1e-12)
+    assertEq(ndShapeStr(m.pad2D(1, 1, 1, 1, 0.0).shape), "[4, 4]")
+
+    clipped = v.gtScalar(2.0).selectWhere(v.fullLike(2.0), v)
+    assertNear(clipped.max(), 2.0, 1e-12)
+    sel = v.maskSelect(v.gtScalar(2.0))
+    assertEq(sel.size, 2)
+
+    # split, arraySplit, hsplit, vsplit, flatnonzero, argwhere, nonzero, put, fancyIndex2D, meshgrid
+    parts = v.split(2, 0)
+    assertEq(len(parts), 2)
+    aparts = [1.0, 2.0, 3.0, 4.0, 5.0].toNdArray().arraySplit(2, 0)
+    assertEq(len(aparts), 2)
+    hp = ndArange(0.0, 8.0, 1.0).reshape([2, 4]).hsplit(2)
+    assertEq(len(hp), 2)
+    vp = ndArange(0.0, 8.0, 1.0).reshape([4, 2]).vsplit(2)
+    assertEq(len(vp), 2)
+
+    nzArr = [0.0, 2.0, 0.0, 5.0].toNdArray()
+    assertEq(len(nzArr.flatnonzero()), 2)
+    assertEq(len(nzArr.argwhere()), 2)
+    assertEq(len(nzArr.nonzero()[0]), 2)
+    updated = v.put([0, 3], [10.0, 40.0])
+    assertNear(updated.get1(0) + updated.get1(3), 50.0, 1e-12)
+    diagPick = m.fancyIndex2D([0, 1], [0, 1])
+    assertNear(diagPick.sum(), 12.0, 1e-12)
+    grid = [0.0, 1.0].toNdArray().meshgrid([10.0, 20.0, 30.0].toNdArray())
+    assertEq(ndShapeStr(grid.x.shape), "[3, 2]")
+
+    # [NdArray] collection chaining
+    arrList = [[1.0, 2.0].toNdArray(), [3.0, 4.0].toNdArray()]
+    assertEq(arrList.concat(0).size, 4)
+    assertEq(ndShapeStr(arrList.stack().shape), "[2, 2]")
+    chosen = arrList.choose([0, 1])
+    assertNear(chosen.get1(0) + chosen.get1(1), 5.0, 1e-12)
+    conds = [v.ltScalar(2.0), v.gtScalar(3.0)]
+    choices = [v.fullLike(-1.0), v.fullLike(9.0)]
+    selected = conds.select(choices, 0.0)
+    assertNear(selected.get1(0), -1.0, 1e-12)
+    assertNear(selected.get1(3), 9.0, 1e-12)
+}
+
+test "up.num: fluent ops, comparisons, NaN, sorting, sets, histograms, and einsum chains" {
+    a = [1.0, 2.0, 3.0, 4.0].toNdArray()
+    b = [2.0, 2.0, 1.0, 5.0].toNdArray()
+    c = [0.5, 0.5, 0.5, 0.5].toNdArray()
+
+    # FMA and array/scalar comparisons
+    assertNear(a.fma(b, c).sum(), 31.0, 1e-12)
+    assertNear(a.eq(b).sum(), 1.0, 1e-12)
+    assertNear(a.gt(b).sum(), 1.0, 1e-12)
+    assertNear(a.ge(b).sum(), 2.0, 1e-12)
+    assertNear(a.lt(b).sum(), 2.0, 1e-12)
+    assertNear(a.le(b).sum(), 3.0, 1e-12)
+    assertNear(a.eqScalar(2.0).sum(), 1.0, 1e-12)
+    assertNear(a.gtScalar(2.0).sum(), 2.0, 1e-12)
+    assertNear(a.geScalar(2.0).sum(), 3.0, 1e-12)
+    assertNear(a.ltScalar(3.0).sum(), 2.0, 1e-12)
+    assertNear(a.leScalar(3.0).sum(), 3.0, 1e-12)
+
+    # average, diff, ediff1d
+    assertNear(a.average([1.0, 1.0, 1.0, 1.0].toNdArray()), 2.5, 1e-12)
+    assertNear(a.diff(1).sum(), 3.0, 1e-12)
+    assertNear(a.ediff1d().sum(), 3.0, 1e-12)
+
+    # NaN / Inf fluent ops
+    nanVal = 0.0 / 0.0
+    infVal = 1.0 / 0.0
+    dirty = [1.0, nanVal, 3.0, infVal].toNdArray()
+    assertNear(dirty.isnan().sum(), 1.0, 1e-12)
+    assertNear(dirty.isinf().sum(), 1.0, 1e-12)
+    assertNear(dirty.isfinite().sum(), 2.0, 1e-12)
+    clean = dirty.nanToNum(0.0, 10.0, -10.0)
+    assertNear(clean.sum(), 14.0, 1e-12)
+    withNan = [2.0, nanVal, 4.0, 6.0].toNdArray()
+    assertNear(withNan.nansum(), 12.0, 1e-12)
+    assertNear(withNan.nanmean(), 4.0, 1e-12)
+    assertNear(withNan.nanvar(0), 8.0 / 3.0, 1e-9)
+    assertNear(withNan.nanstd(0), sqrt(8.0 / 3.0), 1e-9)
+    assertNear(withNan.nanmin(), 2.0, 1e-12)
+    assertNear(withNan.nanmax(), 6.0, 1e-12)
+    assertNear(withNan.nanmedian(), 4.0, 1e-12)
+
+    # Quantiles, covariance, correlation, histograms, partition, searchsorted, unique, sets
+    vals = [10.0, 20.0, 30.0, 40.0, 50.0].toNdArray()
+    assertNear(vals.quantile(0.5), 30.0, 1e-12)
+    assertNear(vals.percentile(75.0), 40.0, 1e-12)
+    assertNear(vals.median(), 30.0, 1e-12)
+    yVals = [2.0, 4.0, 6.0, 8.0, 10.0].toNdArray()
+    assertNear(vals.cov(yVals), 50.0, 1e-12)
+    assertNear(vals.corrcoef(yVals), 1.0, 1e-12)
+    obs = [[1.0, 2.0, 3.0], [2.0, 4.0, 6.0]].toNdArray()
+    assertEq(ndShapeStr(obs.covMatrix(1).shape), "[2, 2]")
+    assertNear(obs.corrcoefMatrix().get2(0, 1), 1.0, 1e-12)
+    h1 = vals.histogram(5)
+    assertEq(len(h1.counts), 5)
+    h2 = vals.histogram2d(yVals, 2, 2)
+    assertEq(ndShapeStr(h2.counts.shape), "[2, 2]")
+
+    unsorted = [5.0, 1.0, 4.0, 2.0, 3.0].toNdArray()
+    assertNear(unsorted.partition(2).get1(2), 3.0, 1e-12)
+    assertEq(len(unsorted.argpartition(2)), 5)
+    idx = vals.searchsorted([15.0, 35.0].toNdArray(), "left")
+    assertEq(ndShapeStr(idx), "[1, 3]")
+
+    dups = [3.0, 1.0, 2.0, 1.0, 3.0].toNdArray()
+    assertEq(dups.unique().size, 3)
+    uc = dups.uniqueCounts()
+    assertEq(uc.values.size, 3)
+    bc = [0.0, 1.0, 1.0, 3.0].toNdArray().bincount(4)
+    assertEq(bc[1], 2)
+    dig = [0.5, 1.5, 2.5].toNdArray().digitize([1.0, 2.0].toNdArray(), false)
+    assertEq(ndShapeStr(dig), "[0, 1, 2]")
+
+    s1 = [1.0, 2.0, 3.0].toNdArray()
+    s2 = [2.0, 3.0, 4.0].toNdArray()
+    assertEq(s1.intersect1d(s2).size, 2)
+    assertEq(s1.union1d(s2).size, 4)
+    assertEq(s1.setdiff1d(s2).size, 1)
+    assertNear(s1.isin(s2).sum(), 2.0, 1e-12)
+
+    # Einsum chaining (binary, unary, multi-operand, path)
+    m1 = [[1.0, 2.0], [3.0, 4.0]].toNdArray()
+    m2 = [[2.0, 0.0], [1.0, 2.0]].toNdArray()
+    assertTrue(m1.einsum("ij,jk->ik", m2).allclose(m1.matmul(m2)))
+    assertNear(m1.einsumSelf("ii->").item(), 5.0, 1e-12)
+    chain = [m1, m2, ndEye(2)]
+    assertTrue(chain.einsum("ij,jk,kl->il").allclose(m1.matmul(m2)))
+    path = chain.einsumPath("ij,jk,kl->il")
+    assertEq(len(path), 2)
+}
+
+test "up.num: fluent linalg, FFT, and stats chaining" {
+    # Linalg chains
+    a = [[4.0, 1.0], [1.0, 3.0]].toNdArray()
+    b = [1.0, 2.0].toNdArray()
+    x = a.solve(b)
+    assertNear(a.matvec(x).sub(b).norm(), 0.0, 1e-12)
+
+    bm1 = ndOnes([2, 2, 3])
+    bm2 = ndOnes([2, 3, 2])
+    assertEq(ndShapeStr(bm1.bmm(bm2).shape), "[2, 2, 2]")
+    assertNear(b.vdot(b), 5.0, 1e-12)
+    assertTrue(a.tensordot(a, 1).allclose(a.matmul(a)))
+
+    rhs2 = [[1.0, 0.0], [2.0, 1.0]].toNdArray()
+    sol2 = a.solveMat(rhs2)
+    assertNear(a.matmul(sol2).sub(rhs2).norm(), 0.0, 1e-12)
+
+    ws = LinalgWorkspace(8)
+    outVec = ndZeros([2])
+    assertNear(a.solveInto(b, outVec, ws).sub(x).norm(), 0.0, 1e-12)
+    outChol = ndZeros([2, 2])
+    assertNear(a.choleskyInto(outChol, ws).sub(a.cholesky()).norm(), 0.0, 1e-12)
+    outMm = ndZeros([2, 2])
+    assertNear(a.matmulInto(a, outMm).sub(a.matmul(a)).norm(), 0.0, 1e-12)
+
+    dom = a.powerIteration(1e-12, 200)
+    assertTrue(dom.eigenvalue > 4.0)
+    hess = a.hessenberg()
+    assertNear(hess.reconstruct().sub(a).norm(), 0.0, 1e-10)
+    assertNear(a.normFrob(), sqrt(27.0), 1e-12)
+    assertTrue([a, a, ndEye(2)].multiDot().allclose(a.matmul(a)))
+    assertNear(a.qr().reconstruct().sub(a).norm(), 0.0, 1e-11)
+    assertNear(a.svd().reconstruct().sub(a).norm(), 0.0, 1e-11)
+    assertNear(a.schur().reconstruct().sub(a).norm(), 0.0, 1e-11)
+
+    # FFT, DCT/DST, ComplexVec, ComplexMat chaining
+    sig = ndLinspace(0.0, 1.0, 32).scale(2.0 * NUM_PI * 4.0).sin()
+    psd = sig.mul(windowHann(32)).rfftPower()
+    assertTrue(psd.max() > 0.0)
+    spec = sig.fft()
+    assertNear(spec.sub(spec).power().sum(), 0.0, 1e-12)
+    assertNear(spec.scale(2.0).realNd().sub(spec.realNd().scale(2.0)).norm(), 0.0, 1e-12)
+    assertEq(spec.imagNd().size, 32)
+    assertNear(sig.dct(true).idct(true).sub(sig).norm(), 0.0, 1e-10)
+    assertNear(sig.dst(true).idst(true).sub(sig).norm(), 0.0, 1e-10)
+    assertNear(sig.fftShift().ifftShift().sub(sig).norm(), 0.0, 1e-12)
+    wp = sig.welchPsd(32.0, 16)
+    assertTrue(wp.psd.size > 0)
+    interpOut = [0.5, 1.5].toNdArray().interp([0.0, 1.0, 2.0].toNdArray(), [0.0, 2.0, 4.0].toNdArray())
+    assertNear(interpOut.get1(0), 1.0, 1e-12)
+
+    img = ndArange(0.0, 16.0, 1.0).reshape([4, 4])
+    f2 = img.fft2()
+    assertNear(f2.ifft2().realNd().sub(img).norm(), 0.0, 1e-10)
+    assertEq(ndShapeStr(f2.imagNd().shape), "[4, 4]")
+    assertNear(img.rfft2().irfft2(4).sub(img).norm(), 0.0, 1e-10)
+    assertNear(img.fftn().ifftn([4, 4]).realNd().reshape([4, 4]).sub(img).norm(), 0.0, 1e-10)
+    assertEq(img.fftBatchParallel(2).rows, 4)
+
+    # Stats fluent chaining
+    g1 = [10.0, 12.0, 11.0, 13.0, 12.0].toNdArray()
+    g2 = [20.0, 22.0, 21.0, 23.0, 22.0].toNdArray()
+    g3 = [30.0, 31.0, 32.0, 29.0, 30.0].toNdArray()
+    assertEq(g1.rankData().size, 5)
+    assertTrue(abs(g1.skew()) < 1.0)
+    assertTrue(abs(g1.kurtosis()) < 5.0)
+    assertNear(g1.zscore(0).mean(), 0.0, 1e-12)
+    assertTrue(g1.ttest1Samp(0.0).pvalue < 0.001)
+    assertTrue(g1.ttestInd(g2, false).pvalue < 0.001)
+    assertTrue([20.0, 20.0, 20.0].toNdArray().chi2GoodnessOfFit([20.0, 20.0, 20.0].toNdArray()).pvalue > 0.99)
+    assertNear(g1.pearsonr(g2, 0.05).r, 1.0, 1e-9)
+    assertNear(g1.spearmanr(g2).statistic, 1.0, 1e-9)
+    assertNear(g1.spearmanrCi(g2, 0.05).r, 1.0, 1e-9)
+    assertNear(g1.kendalltau(g2).statistic, 1.0, 1e-9)
+    assertTrue(g1.mannwhitneyu(g2).pvalue < 0.05)
+    assertTrue(g1.ks1Samp((v: float) => normCdf(v, 11.6, 1.0)).pvalue > 0.1)
+    assertTrue(g1.ks2Samp(g2).pvalue < 0.05)
+    ci = g1.meanCi(0.05)
+    assertTrue(ci.low < ci.estimate && ci.estimate < ci.high)
+    assertTrue([g1, g2, g3].fOneWay().pvalue < 0.001)
+
+    rng = NumRng(42)
+    mu = [0.0, 0.0].toNdArray()
+    cov = ndEye(2)
+    samples = rng.multivariateNormal(mu, cov, 10)
+    assertEq(ndShapeStr(samples.shape), "[10, 2]")
+    assertTrue(mu.mvNormPdf(mu, cov) > 0.1)
+    assertNear(math.exp(mu.mvNormLogpdf(mu, cov)), mu.mvNormPdf(mu, cov), 1e-12)
+}
+
+test "up.num: fluent calculus builders (Polynomial, ScalarProblem, Optimizer, LeastSquares, OdeProblem), sparse, IO, lazy, parallel, device, stream" {
+    # Polynomial & NdArray calculus receivers
+    p = poly([1.0, 0.0, -4.0])
+    assertEq(p.degree(), 2)
+    assertNear(p.eval(2.0), 0.0, 1e-12)
+    assertNear(p.deriv().eval(3.0), 6.0, 1e-12)
+    assertNear(p.deriv().integ(-4.0).eval(2.0), 0.0, 1e-12)
+    assertEq(p.roots().size, 2)
+    assertEq(p.toNdArray().size, 3)
+    assertNear(p.evalArray([-2.0, 2.0].toNdArray()).norm(), 0.0, 1e-12)
+
+    xs = ndLinspace(0.0, 4.0, 9)
+    ys = xs.mul(xs)
+    assertNear(ys.gradient(0.5).get1(4), 4.0, 1e-9)
+    assertNear(ys.trapz(xs), 64.0 / 3.0, 0.2)
+    assertNear(ys.trapezoid(xs), 64.0 / 3.0, 0.2)
+    assertEq(len(xs.polyfit(ys, 2)), 3)
+    fitP = xs.fitPoly(ys, 2)
+    assertNear(fitP.eval(3.0), 9.0, 1e-9)
+    sp = xs.cubicSpline(ys)
+    assertNear(sp.evalArray([1.5, 2.5].toNdArray()).get1(0), 2.25, 0.05)
+    assertNear(xs.interp1dLinear(ys, 1.0), 1.0, 1e-12)
+    assertNear(xs.interp1dCubic(ys, 2.0), 4.0, 1e-9)
+    assertEq([1.0, 0.0, -4.0].toNdArray().polyroots().size, 2)
+
+    # ScalarProblem builder
+    rBis = scalarFn((x: float) => x * x - 2.0).bracket(1.0, 2.0).tol(1e-10).maxIter(100).bisect()
+    rBrq = scalarFn((x: float) => x * x - 2.0).bracket(1.0, 2.0).tol(1e-12).maxIter(100).brentq()
+    rNew = scalarFn((x: float) => x * x - 2.0).tol(1e-12).maxIter(50).newton((x: float) => 2.0 * x, 1.5)
+    assertNear(rBis, sqrt(2.0), 1e-8)
+    assertNear(rBrq, sqrt(2.0), 1e-10)
+    assertNear(rNew, sqrt(2.0), 1e-10)
+    xm = scalarFn((x: float) => (x - 3.0) * (x - 3.0)).bracket(0.0, 5.0).tol(1e-9).minimizeBrent()
+    assertNear(xm, 3.0, 1e-7)
+    sArea = scalarFn((x: float) => math.sin(x)).interval(0.0, NUM_PI).simpson(100)
+    qArea = scalarFn((x: float) => math.sin(x)).interval(0.0, NUM_PI).tol(1e-10).quad()
+    assertNear(sArea, 2.0, 1e-6)
+    assertNear(qArea, 2.0, 1e-9)
+
+    # Optimizer & LeastSquaresProblem builders
+    quadObj = (pt: List<float>) -> float => (pt[0] - 2.0) * (pt[0] - 2.0) + 4.0 * (pt[1] + 1.0) * (pt[1] + 1.0)
+    oBfgs = optimize(quadObj, [0.0, 0.0]).tol(1e-7).maxIter(200).bfgs()
+    oLbfgs = optimize(quadObj, [0.0, 0.0]).tol(1e-7).maxIter(200).history(8).lbfgs()
+    oCg = optimize(quadObj, [0.0, 0.0]).tol(1e-7).maxIter(300).cg()
+    oNm = optimize(quadObj, [0.0, 0.0]).tol(1e-8).maxIter(500).nelderMead()
+    oGd = optimize(quadObj, [0.0, 0.0]).lr(0.1).maxIter(300).gradDescent()
+    assertNear(oBfgs.x[0], 2.0, 1e-4)
+    assertNear(oLbfgs.x[0], 2.0, 1e-4)
+    assertNear(oCg.x[0], 2.0, 1e-4)
+    assertNear(oNm[0], 2.0, 1e-4)
+    assertNear(oGd[0], 2.0, 1e-3)
+
+    lm = leastSquares((pt: List<float>) -> List<float> => [pt[0] - 3.0, pt[1] + 2.0], [0.0, 0.0]).tol(1e-10).maxIter(100).solveLm()
+    assertNear(lm.x[0], 3.0, 1e-6)
+    assertNear(lm.x[1], -2.0, 1e-6)
+
+    # OdeProblem & ScalarOdeProblem builders
+    sTraj = odeScalar((t: float, y: float) => -0.5 * y, 1.0).span(0.0, 2.0).steps(100).solveRk4()
+    assertNear(sTraj.get1(100), math.exp(-1.0), 1e-6)
+    harm = (t: float, y: List<float>) -> List<float> => [y[1], -y[0]]
+    rk4 = ode(harm, [1.0, 0.0]).span(0.0, NUM_PI).steps(200).solveRk4()
+    rk45 = ode(harm, [1.0, 0.0]).span(0.0, NUM_PI).tol(1e-7, 1e-10).maxSteps(2000).solveRk45()
+    ie = ode((t: float, y: List<float>) -> List<float> => [-10.0 * y[0]], [1.0]).span(0.0, 0.5).steps(200).newtonTol(1e-11).solveImplicitEuler()
+    bdf = ode((t: float, y: List<float>) -> List<float> => [-10.0 * y[0]], [1.0]).span(0.0, 0.5).tol(1e-5, 1e-8).maxSteps(2000).solveBdf()
+    assertNear(rk4.get2(200, 0), -1.0, 1e-5)
+    assertNear(rk45.y.get2(rk45.steps, 0), -1.0, 1e-5)
+    assertNear(ie.y.get2(ie.steps, 0), math.exp(-5.0), 0.02)
+    assertNear(bdf.y.get2(bdf.steps, 0), math.exp(-5.0), 1e-3)
+
+    # Sparse fluent chaining
+    coo = CooMatrix(2, 2, List<int>(), List<int>(), List<float>())
+        .withEntry(0, 0, 4.0)
+        .withEntry(0, 1, 1.0)
+        .withEntry(1, 0, 1.0)
+        .withEntry(1, 1, 3.0)
+    rhs = [1.0, 2.0].toNdArray()
+    assertNear(coo.matvec(rhs).get1(0), 6.0, 1e-12)
+    assertEq(coo.transpose().nnz(), 4)
+    csr = coo.toCsr()
+    csc = csr.toCsc()
+    assertNear(csc.matvec(rhs).get1(0), 6.0, 1e-12)
+    assertEq(csc.transpose().nnz(), 4)
+    cgOut = ndZeros([2])
+    solSp = csr.solveCgInto(rhs, cgOut, 1e-12, 100, CgWorkspace(16))
+    assertNear(csr.matvec(solSp).sub(rhs).norm(), 0.0, 1e-10)
+    ic0 = csr.ic0Factor()
+    assertEq(len(ic0.apply([1.0, 2.0])), 2)
+    ilu0 = csr.ilu0Factor()
+    assertEq(len(ilu0.apply([1.0, 2.0])), 2)
+
+    # IO fluent chaining
+    arr = [[1.0, 2.0], [3.0, 4.0]].toNdArray()
+    assertTrue(npyDecode(arr.encodeNpy()).allclose(arr))
+    arc = npzDecode(npzArchive().add("a", arr).add("a", arr.scale(2.0)).add("b", rhs).encode())
+    assertTrue(arc.get("a").allclose(arr.scale(2.0)))
+    assertTrue(arc.get("b").allclose(rhs))
+    tmpTxt = "/tmp/upnum_fluent_test.txt"
+    tmpNpz = "/tmp/upnum_fluent_test.npz"
+    _ = arr.saveTxt(tmpTxt, ",", 4)
+    assertTrue(loadtxt(tmpTxt, ",").allclose(arr))
+    _ = npzArchive().add("m", arr).save(tmpNpz)
+    assertTrue(npzLoad(tmpNpz).get("m").allclose(arr))
+    _ = file.remove(tmpTxt)
+    _ = file.remove(tmpNpz)
+
+    # LazyArray, ParallelArray, DeviceArray, WatchValue/WatchArray chaining
+    lv = [1.0, 2.0, 3.0, 4.0].toNdArray().lazy().scale(2.0)
+    assertNear(lv.var(0), 5.0, 1e-12)
+    assertNear(lv.std(0), sqrt(5.0), 1e-12)
+
+    pv = [3.0, 4.0].toNdArray().parallel(2)
+    assertNear(pv.sub([3.0, 4.0].toNdArray()).norm(), 0.0, 1e-12)
+    assertNear(pv.norm(), 5.0, 1e-12)
+
+    dv = [1.0, 2.0, 3.0, 4.0].toNdArray().onDevice("simd")
+        .scale(2.0)
+        .addScalar(1.0)
+        .neg()
+        .neg()
+        .reshape([2, 2])
+        .transpose()
+    assertNear(dv.mean(), 6.0, 1e-12)
+    assertTrue(dv.norm() > 10.0)
+
+    wv = watchValue(0.0).subscribe((o: float, n: float) => { _ = o + n }).set(2.0).feed([3.0, 4.0].toNdArray())
+    assertNear(wv.get(), 4.0, 1e-12)
+    assertEq(wv.unsubscribeAll().subscriberCount(), 0)
+    wa = watchArray(rhs).set(rhs.scale(3.0))
+    assertNear(wa.get().sum(), 9.0, 1e-12)
+}

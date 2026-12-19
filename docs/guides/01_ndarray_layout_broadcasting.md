@@ -79,19 +79,19 @@ func main() {
 
 ### Step 3: Advanced Slicing, Boolean Masking, and Conditional Selection
 
-Use negative indices and strides with `sliceAxis`, filter entries with boolean masks or block lambdas (`whereMask`, `filter`), and branch elementwise with `ndWhere` or `ndSelect`.
+Use negative indices and strides with `sliceAxis`, filter entries with boolean masks or block lambdas (`whereMask`, `filter`), and branch elementwise with chained `.gtScalar(...)`, `.selectWhere(...)`, and `.argwhere()`.
 
 ```up
-import { ndArange, ndArgwhere, ndFull, ndGt, ndWhere } from up.num
+import { ndArange } from up.num
 
 func main() {
     m = ndArange(0.0, 12.0, 1.0).reshape([3, 4])
     # Reverse columns with step -1 and take every 2nd row
     revCols = m.sliceAxis(1, 3, -1, -1)
-    # Boolean masking and conditional replacement
-    clipped = ndWhere(ndGt(m, ndFull([3, 4], 5.0)), ndFull([3, 4], 5.0), m)
+    # Boolean masking and conditional replacement via fluent chaining
+    clipped = m.gtScalar(5.0).selectWhere(m.fullLike(5.0), m)
     positives = m.filter { it > 7.0 }
-    coords = ndArgwhere(ndGt(m, ndFull([3, 4], 9.0)))
+    coords = m.gtScalar(9.0).argwhere()
     print("revCols row 0:", revCols.sliceAxis0(0, 1).toStr())
     print("positives:", positives.toStr())
     print("argwhere > 9 count:", len(coords), "clipped max:", formatFloat(clipped.max(), 2))
@@ -100,15 +100,15 @@ func main() {
 
 ### Step 4: Verify Broadcast and View Invariants
 
-Verify that `ndBroadcastArrays` produces identical shapes and that `toContiguous()` preserves every value after transposition and slicing.
+Verify that `col.broadcastWith(row)` produces identical shapes and that `toContiguous()` preserves every value after transposition and slicing.
 
 ```up
-import { ndBroadcastArrays, toNdArray } from up.num
+import { toNdArray } from up.num
 
 func main() {
     col = [[1.0], [2.0], [3.0]].toNdArray()
     row = [[10.0, 20.0, 30.0]].toNdArray()
-    pair = ndBroadcastArrays(col, row)
+    pair = col.broadcastWith(row)
     sumGrid = pair[0].add(pair[1])
     transposed = sumGrid.transpose().toContiguous()
     print("broadcast shape:", pair[0].shape, "sumGrid[2,1]:", formatFloat(sumGrid.get2(2, 1), 1))

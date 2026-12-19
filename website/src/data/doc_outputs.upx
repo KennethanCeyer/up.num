@@ -2,7 +2,7 @@
 // Every output string below is verified against the live up.num runtime.
 
 export const VERIFIED_DOC_OUTPUTS = {
-    "calc-code": "ndDiff len = 100 ndGradient err at pi/4 = 0.00011631\ngrad f(2,5) = [ 19.0000 , 6.0000 ]\nJacobian(2,3):\nNdArray(shape=[2, 2], dtype=float64, \n  [[3.0000, 2.0000],\n   [1.0000, 6.0000]])\ntrapz err        = 0.0001644961\nsimpson(100) err = 0.000000010825\nquadAdaptive err = 0.000000000000",
+    "calc-code": "diff len = 100 gradient err at pi/4 = 0.00011631\ngrad f(2,5) = [ 19.0000 , 6.0000 ]\nJacobian(2,3):\nNdArray(shape=[2, 2], dtype=float64, \n  [[3.0000, 2.0000],\n   [1.0000, 6.0000]])\ntrapz err        = 0.0001644961\nsimpson(100) err = 0.000000010825\nquadAdaptive err = 0.000000000000",
     "spline-code": "exact(2.5)        = 0.383619\nlinear err        = 0.005802\ncubic spline err  = 0.000584\nbatch linear      = NdArray(shape=[3], dtype=float64, [0.7266, 0.3894, -0.0960])\npolyfit(deg 4) at 2.5 = 0.327662",
     "ode-code": "RK45 steps = 79 x(2pi) = 0.99999999 energy drift = 0.0000000155\nexact y(4)        = -0.68282320\nBDF-2 y(4) err    = 0.00000016 steps = 1642\nImpEuler y(4) err = 0.000286 steps = 200",
     "opt-code": "Nelder-Mead -> ( 0.999996 , 0.999992 )\nBFGS        -> ( 1.000000 , 1.000000 ) iters = 35\nL-BFGS      -> ( 1.000000 , 1.000000 ) iters = 41\nLM fit (a,b,c) = ( 2.500000 , 0.800000 , 0.500000 ) cost = 0.000000000000",

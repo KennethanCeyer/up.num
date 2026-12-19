@@ -1,8 +1,8 @@
-# up.num: Fluent NdArray and ComplexVec FFT, DCT, DST, and convolution methods
+# up.num: Fluent NdArray, ComplexVec, and ComplexMat FFT, DCT, DST, and spectral methods
 
 import NdArray from ndarray
-import ComplexVec, ComplexMat, fft, ifft, rfft, irfft, dct, idct, dst, idst, ndConvolve1D, ndCorrelate1D, correlate1d from fft.core
-import fft2 from fft.nd
+import ComplexVec, ComplexMat, WelchResult, fft, ifft, rfft, irfft, rfftPower, fftShift, ifftshift, dct, idct, dst, idst, ndConvolve1D, ndCorrelate1D, correlate1d, ndInterp, welchPsd from fft.core
+import fft2, ifft2, rfft2, irfft2, fftn, ifftn, fftBatchParallel from fft.nd
 
 
 ## Fluent 1D FFT receiver calling fft(this).
@@ -92,8 +92,145 @@ func ComplexVec.mul(other: ComplexVec) -> ComplexVec {
 ## @return 1D DCT-II NdArray.
 func NdArray.dct(ortho: bool = false) -> NdArray => dct(this, ortho)
 
+## Fluent 1D Type-III inverse DCT wrapper calling idct(this, ortho).
+##
+## @param ortho Apply orthonormal scaling when true (default false).
+## @return Reconstructed 1D NdArray.
+func NdArray.idct(ortho: bool = false) -> NdArray => idct(this, ortho)
+
 ## Fluent 1D Type-II DST wrapper calling dst(this, ortho).
 ##
 ## @param ortho Apply orthonormal scaling when true (default false).
 ## @return 1D DST-II NdArray.
 func NdArray.dst(ortho: bool = false) -> NdArray => dst(this, ortho)
+
+## Fluent 1D Type-III inverse DST wrapper calling idst(this, ortho).
+##
+## @param ortho Apply orthonormal scaling when true (default false).
+## @return Reconstructed 1D NdArray.
+func NdArray.idst(ortho: bool = false) -> NdArray => idst(this, ortho)
+
+## Fluent real FFT power spectrum calling rfftPower(this).
+##
+## @return 1D NdArray of squared spectral magnitudes.
+func NdArray.rfftPower() -> NdArray => rfftPower(this)
+
+## Fluent 2D real FFT calling rfft2(this).
+##
+## @return Half-width 2D ComplexMat spectrum.
+func NdArray.rfft2() -> ComplexMat => rfft2(this)
+
+## Fluent N-dimensional FFT calling fftn(this).
+##
+## @return Flattened ComplexVec N-D spectrum.
+func NdArray.fftn() -> ComplexVec => fftn(this)
+
+## Fluent zero-frequency centering shift calling fftShift(this).
+##
+## @return Shifted 1D NdArray.
+func NdArray.fftShift() -> NdArray => fftShift(this)
+
+## Fluent inverse zero-frequency shift calling ifftshift(this).
+##
+## @return Unshifted 1D NdArray.
+func NdArray.ifftShift() -> NdArray => ifftshift(this)
+
+## Fluent Welch power spectral density estimation calling welchPsd(this, fs, nperseg).
+##
+## @param fs Sampling frequency in Hz (default 1.0).
+## @param nperseg Segment length (default 256).
+## @return WelchResult holding frequencies and PSD estimates.
+func NdArray.welchPsd(fs: float = 1.0, nperseg: int = 256) -> WelchResult => welchPsd(this, fs, nperseg)
+
+## Fluent 1D piecewise-linear interpolation at query points this over sorted knots (xp, fp).
+##
+## @param xp Monotonically increasing knot x-coordinates.
+## @param fp Knot y-values matching xp.
+## @return Interpolated 1D NdArray.
+func NdArray.interp(xp: NdArray, fp: NdArray) -> NdArray => ndInterp(this, xp, fp)
+
+## Fluent parallel row-wise 1D FFT across a 2D signal batch calling fftBatchParallel(this, workers).
+##
+## @param workers Number of upflow parallel workers (default 4).
+## @return 2D ComplexMat of row spectra.
+func NdArray.fftBatchParallel(workers: int = 4) -> ComplexMat => fftBatchParallel(this, workers)
+
+## Fluent inverse N-dimensional FFT calling ifftn(this, shape).
+##
+## @param shape Target N-D array shape.
+## @return Reconstructed ComplexVec.
+func ComplexVec.ifftn(shape: List<int>) -> ComplexVec => ifftn(this, shape)
+
+## Subtract another equal-length ComplexVec elementwise.
+##
+## @param other Right ComplexVec operand.
+## @return Difference ComplexVec.
+func ComplexVec.sub(other: ComplexVec) -> ComplexVec {
+    n = len(this.re)
+    if len(other.re) != n { throw Error("ComplexVec.sub length mismatch") }
+    r = listFill(n, 0.0)
+    im = listFill(n, 0.0)
+    for i in range(n) {
+        r[i] = this.re[i] - other.re[i]
+        im[i] = this.im[i] - other.im[i]
+    }
+    return ComplexVec(r, im)
+}
+
+## Scale both real and imaginary parts of this ComplexVec by scalar s.
+##
+## @param s Real scalar multiplier.
+## @return Scaled ComplexVec.
+func ComplexVec.scale(s: float) -> ComplexVec {
+    n = len(this.re)
+    r = listFill(n, 0.0)
+    im = listFill(n, 0.0)
+    for i in range(n) {
+        r[i] = this.re[i] * s
+        im[i] = this.im[i] * s
+    }
+    return ComplexVec(r, im)
+}
+
+## Extract the real component of this ComplexVec as a 1D NdArray.
+##
+## @return 1D NdArray of real components.
+func ComplexVec.realNd() -> NdArray => NdArray([len(this.re)], this.re.clone())
+
+## Extract the imaginary component of this ComplexVec as a 1D NdArray.
+##
+## @return 1D NdArray of imaginary components.
+func ComplexVec.imagNd() -> NdArray => NdArray([len(this.im)], this.im.clone())
+
+## Compute the squared power spectrum re^2 + im^2 of this ComplexVec as a 1D NdArray.
+##
+## @return 1D NdArray of spectral powers.
+func ComplexVec.power() -> NdArray {
+    n = len(this.re)
+    out = listFill(n, 0.0)
+    for i in range(n) {
+        out[i] = this.re[i] * this.re[i] + this.im[i] * this.im[i]
+    }
+    return NdArray([n], out)
+}
+
+## Fluent 2D inverse FFT calling ifft2(this).
+##
+## @return Reconstructed 2D ComplexMat.
+func ComplexMat.ifft2() -> ComplexMat => ifft2(this)
+
+## Fluent 2D inverse real FFT calling irfft2(this, origCols).
+##
+## @param origCols Original column count (default -1 infers 2 * (cols - 1)).
+## @return Reconstructed real 2D NdArray.
+func ComplexMat.irfft2(origCols: int = -1) -> NdArray => irfft2(this, origCols)
+
+## Extract the real component of this ComplexMat as a 2D NdArray.
+##
+## @return 2D NdArray of real entries.
+func ComplexMat.realNd() -> NdArray => this.re.clone()
+
+## Extract the imaginary component of this ComplexMat as a 2D NdArray.
+##
+## @return 2D NdArray of imaginary entries.
+func ComplexMat.imagNd() -> NdArray => this.im.clone()

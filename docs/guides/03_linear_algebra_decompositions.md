@@ -62,7 +62,7 @@ $$
 Factor once with `a.cholesky()` and solve multiple right-hand sides in $O(n^2)$ with `l.choleskySolve(b)`.
 
 ```up
-import { ndMatvec, toNdArray } from up.num
+import { toNdArray } from up.num
 
 func main() {
     a = [[9.0, 3.0, 1.0], [3.0, 8.0, 2.0], [1.0, 2.0, 7.0]].toNdArray()
@@ -74,7 +74,7 @@ func main() {
     x2 = l.choleskySolve(b2)
     xLu = a.solve(b1)
     print("x1:", x1.toStr(), "diff vs LU:", formatFloat(x1.sub(xLu).norm(), 10))
-    print("residual b2:", formatFloat(ndMatvec(a, x2).sub(b2).norm(), 10))
+    print("residual b2:", formatFloat(a.matvec(x2).sub(b2).norm(), 10))
 }
 ```
 
@@ -108,13 +108,13 @@ func main() {
 Compute symmetric eigenvalues and thin SVD, check the numerical rank, and measure $\kappa_2(A)$.
 
 ```up
-import { ndDiag, toNdArray } from up.num
+import { toNdArray } from up.num
 
 func main() {
     sym = [[4.0, 1.0, 0.5], [1.0, 3.0, 0.2], [0.5, 0.2, 2.0]].toNdArray()
     eig = sym.eigh()
     sv = sym.svd()
-    rebuilt = sv.u.matmul(ndDiag(sv.s.data)).matmul(sv.vt)
+    rebuilt = sv.reconstruct()
     print("eigenvalues (asc):", eig.values.toStr())
     print("singular values (desc):", sv.s.toStr())
     print("rank:", sym.rank(1e-10), "cond:", formatFloat(sym.cond(), 4))

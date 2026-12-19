@@ -340,9 +340,7 @@ export func PlaygroundPage({ initialTab }) {
     }).join(" ")
     const winFnName = winKind === "hann" ? "windowHann(64)" : winKind === "hamming" ? "windowHamming(64)" : winKind === "blackman" ? "windowBlackman(64)" : "ndOnes([64])"
     const winSym = winKind === "hann" ? "windowHann" : winKind === "hamming" ? "windowHamming" : winKind === "blackman" ? "windowBlackman" : "ndOnes"
-    const fftSyms = (f2 > 0
-        ? ["NUM_PI", "ndAdd", "ndArgmax", "ndLinspace", "ndMul", "ndMulScalar", "ndSin", "rfftPower", winSym]
-        : ["NUM_PI", "ndArgmax", "ndLinspace", "ndMul", "ndMulScalar", "ndSin", "rfftPower", winSym]).sort().join(", ")
+    const fftSyms = ["NUM_PI", "ndLinspace", winSym].sort().join(", ")
     const fftCode = [
         `import { ${fftSyms} } from up.num`,
         "",
@@ -350,11 +348,10 @@ export func PlaygroundPage({ initialTab }) {
         "    n = 64",
         "    t = ndLinspace(0.0, 1.0, n)",
         f2 > 0
-            ? "    sig = ndAdd(ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f1.toFixed(1) + ")), ndMulScalar(ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f2.toFixed(1) + ")), 0.55))"
-            : "    sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * " + f1.toFixed(1) + "))",
-        "    win = " + winFnName,
-        "    psd = rfftPower(ndMul(sig, win))",
-        "    print(\"peak bin =\", ndArgmax(psd))",
+            ? "    sig = t.scale(2.0 * NUM_PI * " + f1.toFixed(1) + ").sin().add(t.scale(2.0 * NUM_PI * " + f2.toFixed(1) + ").sin().scale(0.55))"
+            : "    sig = t.scale(2.0 * NUM_PI * " + f1.toFixed(1) + ").sin()",
+        "    psd = sig.mul(" + winFnName + ").rfftPower()",
+        "    print(\"peak bin =\", psd.argmax())",
         "}"
     ].join("\n")
 
@@ -379,14 +376,14 @@ export func PlaygroundPage({ initialTab }) {
     const e2x = 160 + (a01 / scaleNorm) * 92
     const e2y = 115 - (a11 / scaleNorm) * 82
     const matrixCode = [
-        "import { linalgCond, linalgDet, linalgSolve, ndMat, ndVec, svd } from up.num",
+        "import { ndMat, ndVec } from up.num",
         "",
         "func main() {",
         "    a = ndMat(2, 2, [" + a00.toFixed(1) + ", " + a01.toFixed(1) + ", " + a10.toFixed(1) + ", " + a11.toFixed(1) + "])",
         "    b = ndVec([1.0, 1.0])",
-        "    x = linalgSolve(a, b)",
-        "    res = svd(a)",
-        "    print(\"det =\", linalgDet(a), \"cond =\", linalgCond(a))",
+        "    x = a.solve(b)",
+        "    res = a.svd()",
+        "    print(\"det =\", a.det(), \"cond =\", a.cond())",
         "    print(\"singular values =\", res.s.toStr(), \"x =\", x.toStr())",
         "}"
     ].join("\n")
@@ -424,31 +421,31 @@ export func PlaygroundPage({ initialTab }) {
 
     const simCode = simMode === "polyfit"
         ? [
-            "import { ndAdd, ndLinspace, ndMul, ndMulScalar, ndSin, polyfit, polyval } from up.num",
+            "import { ndLinspace } from up.num",
             "",
             "func main() {",
             "    xs = ndLinspace(-1.0, 1.0, 18)",
-            "    ys = ndAdd(ndSin(ndMulScalar(xs, 2.4)), ndMulScalar(ndMul(xs, xs), 0.25))",
-            "    coeffs = polyfit(xs, ys, " + polyDeg + ")",
-            "    print(\"p(0.5) =\", formatFloat(polyval(coeffs, 0.5), 5))",
+            "    ys = xs.scale(2.4).sin().add(xs.mul(xs).scale(0.25))",
+            "    p = xs.fitPoly(ys, " + polyDeg + ")",
+            "    print(\"p(0.5) =\", formatFloat(p.eval(0.5), 5))",
             "}"
         ].join("\n")
         : simMode === "lotka"
             ? [
-                "import { odeRk4 } from up.num",
+                "import { odeScalar } from up.num",
                 "",
                 "func main() {",
-                "    # Coupled RK4 Lotka-Volterra predator-prey update",
-                "    prey = odeRk4((t: float, y: float) => 1.1 * y - " + Math.max(0.2, dampVal).toFixed(2) + " * y * 0.8, 1.6, 0.0, 12.0, 100)",
+                "    # Fluent RK4 Lotka-Volterra predator-prey update",
+                "    prey = odeScalar((t: float, y: float) => 1.1 * y - " + Math.max(0.2, dampVal).toFixed(2) + " * y * 0.8, 1.6).span(0.0, 12.0).steps(100).solveRk4()",
                 "    print(\"prey(12.0) =\", formatFloat(prey.get1(100), 4))",
                 "}"
             ].join("\n")
             : [
-                "import { odeRk4 } from up.num",
+                "import { odeScalar } from up.num",
                 "",
                 "func main() {",
-                "    # Damped harmonic envelope via odeRk4 (zeta = " + dampVal.toFixed(2) + ")",
-                "    env = odeRk4((t: float, y: float) => -" + (dampVal * 2.4).toFixed(2) + " * y, 1.0, 0.0, 10.0, 80)",
+                "    # Damped harmonic envelope via fluent odeScalar (zeta = " + dampVal.toFixed(2) + ")",
+                "    env = odeScalar((t: float, y: float) => -" + (dampVal * 2.4).toFixed(2) + " * y, 1.0).span(0.0, 10.0).steps(80).solveRk4()",
                 "    print(\"envelope(10.0) =\", formatFloat(env.get1(80), 5))",
                 "}"
             ].join("\n")

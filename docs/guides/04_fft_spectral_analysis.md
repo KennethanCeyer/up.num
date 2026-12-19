@@ -47,47 +47,44 @@ averaging $K$ segments cuts estimator variance by a factor of roughly $K$.
 Apply `windowHann` before `rfft` and map bins to physical Hz with `rfftfreq`.
 
 ```up
-import { NUM_PI, ndArgmax, ndLinspace, ndMulScalar, ndSin, rfftfreq, windowHann } from up.num
+import { NUM_PI, ndLinspace, rfftfreq, windowHann } from up.num
 
 func main() {
     fs = 256.0
     n = 256
     t = ndLinspace(0.0, 1.0, n)
-    sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0)).add(
-        ndSin(ndMulScalar(t, 2.0 * NUM_PI * 48.0)).mulScalar(0.5)
+    sig = t.scale(2.0 * NUM_PI * 16.0).sin().add(
+        t.scale(2.0 * NUM_PI * 48.0).sin().scale(0.5)
     )
-    win = windowHann(n)
-    spec = sig.mul(win).rfft()
+    mag = sig.mul(windowHann(n)).rfft().magnitude()
     freqs = rfftfreq(n, 1.0 / fs)
-    mag = spec.magnitude()
-    peakBin = ndArgmax(mag)
+    peakBin = mag.argmax()
     print("peak bin:", peakBin, "peak freq (Hz):", formatFloat(freqs.get1(peakBin), 2))
 }
 ```
 
 ### Step 2: Estimate Noisy Power Spectral Density with Welch's Method
 
-Use `welchPsd` to suppress broadband Gaussian noise and isolate a buried periodic component.
+Use `.welchPsd(...)` directly on an `NdArray` to suppress broadband Gaussian noise and isolate a buried periodic component.
 
 ```up
-import { NUM_PI, defaultRng, ndArgmax, ndLinspace, ndMulScalar, ndSin, welchPsd } from up.num
+import { NUM_PI, defaultRng, ndLinspace } from up.num
 
 func main() {
     rng = defaultRng(7)
     fs = 256.0
     n = 512
     t = ndLinspace(0.0, 2.0, n)
-    tone = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 24.0)).mulScalar(2.0)
-    noisy = tone.add(rng.ndRandn([n]).mulScalar(0.5))
-    w = welchPsd(noisy, fs = fs, nperseg = 128)
-    best = ndArgmax(w.psd)
+    noisy = t.scale(2.0 * NUM_PI * 24.0).sin().scale(2.0).add(rng.ndRandn([n]).scale(0.5))
+    w = noisy.welchPsd(fs = fs, nperseg = 128)
+    best = w.psd.argmax()
     print("Welch bins:", w.freqs.size, "peak Hz:", formatFloat(w.freqs.get1(best), 2))
 }
 ```
 
 ### Step 3: Verify Parseval's Energy Conservation and Exact Round-Trip
 
-Verify that time-domain energy equals scaled frequency-domain energy ($\sum |x_n|^2 = \frac{1}{N} \sum |X_k|^2$) and that `irfft(rfft(x), n)` recovers `x` to machine precision.
+Verify that time-domain energy equals scaled frequency-domain energy ($\sum |x_n|^2 = \frac{1}{N} \sum |X_k|^2$) and that `x.rfft().irfft(n)` recovers `x` to machine precision.
 
 ```up
 import { defaultRng } from up.num
@@ -97,8 +94,7 @@ func main() {
     x = rng.ndRandn([64])
     spec = x.fft()
     timeEnergy = x.mul(x).sum()
-    mag = spec.magnitude()
-    freqEnergy = mag.mul(mag).sum() / 64.0
+    freqEnergy = spec.power().sum() / 64.0
     rebuilt = x.rfft().irfft(64)
     print("Parseval diff:", formatFloat(abs(timeEnergy - freqEnergy), 12))
     print("RFFT round-trip err:", formatFloat(x.sub(rebuilt).norm(), 12))
@@ -107,15 +103,15 @@ func main() {
 
 ### Step 4: 2D Spectral Transform and Parallel Row FFTs
 
-Use `fft2` / `ifft2` for 2D spatial filtering and `mat.parallel(workers).fftRows()` for batched multi-channel spectrograms.
+Use `.fft2().ifft2()` for 2D spatial filtering and `mat.parallel(workers).fftRows()` for batched multi-channel spectrograms.
 
 ```up
-import { ifft2, ndOnes } from up.num
+import { ndOnes } from up.num
 
 func main() {
     img = ndOnes([16, 16])
     sp2 = img.fft2()
-    back = ifft2(sp2)
+    back = sp2.ifft2()
     # DC bin equals sum of all entries (16 * 16 = 256)
     print("DC bin re:", formatFloat(sp2.re.get2(0, 0), 2))
     print("2D round-trip err:", formatFloat(img.sub(back.re).norm(), 12))

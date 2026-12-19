@@ -1,11 +1,11 @@
 # up.num: Fluent NdArray linear algebra receiver methods
 
 import NdArray from ndarray
-import LinalgWorkspace, ndMatmul, ndMatmulPar, ndMatmulInto, ndDot, ndOuter, ndInner, ndCross, ndKron from linalg.blas_kernels
-import LuResult, QrResult, luDecomp, qrDecomp, cholesky from linalg.decompositions
+import LinalgWorkspace, ndMatmul, ndMatmulPar, ndMatmulInto, ndDot, ndOuter, ndInner, ndCross, ndKron, ndMatvec, ndBmm, ndVdot, ndTensordot, ndMultiDot from linalg.blas_kernels
+import LuResult, QrResult, luDecomp, qrDecomp, cholesky, choleskyInto from linalg.decompositions
 import EighResult, SvdResult, eigh, svd from linalg.svd
-import SchurResult, ComplexEigResult, linalgSchur, linalgEigComplex, linalgEig, linalgEigvals from linalg.eig
-import SlogdetResult, linalgSolve, linalgInv, linalgPinv, linalgDet, linalgSlogdet, linalgMatrixRank, linalgCond, linalgLstsq, ndMatrixPower, linalgNormOrder, solveTriangular, choleskySolve, linalgExpm from linalg.solve
+import SchurResult, ComplexEigResult, linalgHessenberg, linalgSchur, linalgEigComplex, linalgEig, linalgEigvals from linalg.eig
+import PowerIterResult, SlogdetResult, linalgSolve, linalgSolveInto, linalgSolveMat, linalgInv, linalgPinv, linalgDet, linalgSlogdet, linalgMatrixRank, linalgCond, linalgNormFrob, linalgLstsq, ndMatrixPower, linalgNormOrder, solveTriangular, choleskySolve, powerIteration, linalgExpm from linalg.solve
 
 ## Fluent matrix multiplication wrapper calling ndMatmul(this, other).
 ##
@@ -160,8 +160,10 @@ func NdArray.choleskySolve(b: NdArray) -> NdArray => choleskySolve(this, b)
 ##
 ## @param other Right 2D matrix NdArray [k, n].
 ## @param out Pre-allocated contiguous 2D output matrix [m, n].
-func NdArray.matmulInto(other: NdArray, out: NdArray) {
+## @return The populated output NdArray for chaining.
+func NdArray.matmulInto(other: NdArray, out: NdArray) -> NdArray {
     ndMatmulInto(this, other, out)
+    return out
 }
 
 
@@ -179,3 +181,92 @@ func NdArray.eigComplex() -> ComplexEigResult => linalgEigComplex(this)
 ##
 ## @return Matrix exponential exp(A).
 func NdArray.expm() -> NdArray => linalgExpm(this)
+
+## Fluent matrix-vector product calling ndMatvec(this, x).
+##
+## @param x Input 1D vector NdArray.
+## @return Product vector NdArray.
+func NdArray.matvec(x: NdArray) -> NdArray => ndMatvec(this, x)
+
+## Fluent batched 3D matrix multiplication calling ndBmm(this, other).
+##
+## @param other Right 3D NdArray of shape [b, k, n].
+## @return Batched product NdArray of shape [b, m, n].
+func NdArray.bmm(other: NdArray) -> NdArray => ndBmm(this, other)
+
+## Fluent flattened vector dot product calling ndVdot(this, other).
+##
+## @param other Right NdArray operand.
+## @return Scalar inner product.
+func NdArray.vdot(other: NdArray) -> float => ndVdot(this, other)
+
+## Fluent tensor contraction along trailing/leading axes calling ndTensordot(this, other, axes).
+##
+## @param other Right tensor NdArray.
+## @param axes Number of trailing axes of this and leading axes of other to contract (default 1).
+## @return Contracted tensor NdArray.
+func NdArray.tensordot(other: NdArray, axes: int = 1) -> NdArray => ndTensordot(this, other, axes)
+
+## Fluent multi-RHS linear system solver calling linalgSolveMat(this, b).
+##
+## @param b Right-hand side 2D matrix [n, nrhs].
+## @return Solution matrix X [n, nrhs] satisfying A X = B.
+func NdArray.solveMat(b: NdArray) -> NdArray => linalgSolveMat(this, b)
+
+## Fluent zero-allocation LU solve writing into pre-allocated out using ws.
+##
+## @param b Right-hand side vector NdArray.
+## @param out Pre-allocated contiguous solution NdArray.
+## @param ws Reusable LinalgWorkspace.
+## @return Populated out NdArray for chaining.
+func NdArray.solveInto(b: NdArray, out: NdArray, ws: LinalgWorkspace) -> NdArray {
+    linalgSolveInto(this, b, out, ws)
+    return out
+}
+
+## Fluent zero-allocation Cholesky factorization writing into pre-allocated out using ws.
+##
+## @param out Pre-allocated contiguous lower-triangular NdArray.
+## @param ws Reusable LinalgWorkspace.
+## @return Populated out NdArray for chaining.
+func NdArray.choleskyInto(out: NdArray, ws: LinalgWorkspace) -> NdArray {
+    choleskyInto(this, out, ws)
+    return out
+}
+
+## Fluent dominant eigenpair solver calling powerIteration(this, tol, maxIter).
+##
+## @param tol Convergence tolerance (default 1e-10).
+## @param maxIter Maximum iterations (default 200).
+## @return PowerIterResult holding dominant eigenvalue and eigenvector.
+func NdArray.powerIteration(tol: float = 1e-10, maxIter: int = 200) -> PowerIterResult => powerIteration(this, tol, maxIter)
+
+## Fluent upper Hessenberg reduction calling linalgHessenberg(this).
+##
+## @return SchurResult holding upper Hessenberg H in t and orthogonal Q in q.
+func NdArray.hessenberg() -> SchurResult => linalgHessenberg(this)
+
+## Fluent Frobenius norm calling linalgNormFrob(this).
+##
+## @return Scalar Frobenius norm.
+func NdArray.normFrob() -> float => linalgNormFrob(this)
+
+## Multiply a chain of 2D matrices using optimal DP parenthesization (ndMultiDot).
+##
+## @return Product 2D NdArray.
+func [NdArray].multiDot() -> NdArray => ndMultiDot(this)
+
+## Reconstruct A = Q * R from a QrResult for residual verification and chaining.
+##
+## @return Reconstructed 2D NdArray Q * R.
+func QrResult.reconstruct() -> NdArray => this.q.matmul(this.r)
+
+## Reconstruct A = U * diag(s) * V^T from an SvdResult for low-rank approximation and chaining.
+##
+## @return Reconstructed 2D NdArray.
+func SvdResult.reconstruct() -> NdArray => this.u.matmul(this.s.diag()).matmul(this.vt)
+
+## Reconstruct A = Q * T * Q^T from a SchurResult for residual verification and chaining.
+##
+## @return Reconstructed 2D NdArray.
+func SchurResult.reconstruct() -> NdArray => this.q.matmul(this.t).matmul(this.q.transpose2D())

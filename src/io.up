@@ -270,7 +270,43 @@ class NpzArchive {
         }
         return false
     }
+
+    ## Append or replace a named NdArray in this archive and return this archive for fluent chaining.
+    ##
+    ## @param name Array key name (without .npy suffix).
+    ## @param arr NdArray to store under name.
+    ## @return This NpzArchive for chaining.
+    func add(name: str, arr: NdArray) -> NpzArchive {
+        for i in range(len(this.names)) {
+            if this.names[i] == name {
+                this.arrays[i] = arr
+                return this
+            }
+        }
+        this.names.push(name)
+        this.arrays.push(arr)
+        return this
+    }
+
+    ## Encode all named arrays in this archive into a NumPy-compatible .npz ZIP Bytes buffer.
+    ##
+    ## @return Raw .npz ZIP Bytes.
+    func encode() -> Bytes => npzEncode(this.names, this.arrays)
+
+    ## Save all named arrays in this archive to a NumPy-compatible .npz file on disk.
+    ##
+    ## @param path Destination .npz file path.
+    ## @return Number of bytes written.
+    func save(path: str) -> int => npzSave(path, this.names, this.arrays)
 }
+
+## Create an empty mutable NpzArchive builder for fluent chaining via .add(name, arr).save(path).
+##
+## @return Empty NpzArchive.
+##
+## Example:
+##   raw = npzArchive().add("x", [1.0, 2.0].toNdArray()).encode()
+func npzArchive() -> NpzArchive => NpzArchive(List<str>(), List<NdArray>())
 
 ## Encode multiple named NdArrays into a standard uncompressed NumPy .npz ZIP archive Bytes buffer.
 ##
@@ -461,3 +497,16 @@ func NdArray.saveNpy(path: str) -> int => npySave(path, this)
 ## @param path Destination .csv file path.
 ## @return Number of bytes written.
 func NdArray.saveCsv(path: str) -> int => csvSave(path, this)
+
+## Fluent binary .npy encoder calling npyEncode(this).
+##
+## @return Encoded NumPy .npy Bytes buffer.
+func NdArray.encodeNpy() -> Bytes => npyEncode(this)
+
+## Fluent delimited text writer calling savetxt(path, this, delimiter, precision).
+##
+## @param path Destination text file path.
+## @param delimiter Column separator (default ",").
+## @param precision Decimal digits per entry (default 6).
+## @return Number of bytes written.
+func NdArray.saveTxt(path: str, delimiter: str = ",", precision: int = 6) -> int => savetxt(path, this, delimiter, precision)

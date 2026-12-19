@@ -53,43 +53,43 @@ Solve $\cos(x) - x = 0$ (the Dottie number $x^* \approx 0.739085$) with both `ro
 
 ```up
 import math
-import { rootBrentq, rootNewton } from up.num
+import { scalarFn } from up.num
 
 func main() {
-    rBrent = rootBrentq((x: float) -> float => math.cos(x) - x, 0.0, 1.0, 1e-12, 100)
-    rNewt = rootNewton(
-        (x: float) -> float => math.cos(x) - x,
-        (x: float) -> float => -math.sin(x) - 1.0,
-        0.5, 1e-12, 50
-    )
+    prob = scalarFn((x: float) -> float => math.cos(x) - x).bracket(0.0, 1.0).tol(1e-12)
+    rBrent = prob.maxIter(100).brentq()
+    rNewt = prob.maxIter(50).newton((x: float) -> float => -math.sin(x) - 1.0, 0.5)
     print("Brentq:", formatFloat(rBrent, 10), "Newton:", formatFloat(rNewt, 10))
 }
 ```
 
-### Step 2: Minimize a 1D Curve with `minimizeBrent`
+### Step 2: Minimize a 1D Curve with Fluent `scalarFn(...).minimizeBrent()`
 
 Find the minimum of $f(x) = x^4 - 3x^3 + 2$ on $[0, 4]$ (analytic minimizer $x^* = \frac{9}{4} = 2.25$).
 
 ```up
-import { minimizeBrent } from up.num
+import { scalarFn } from up.num
 
 func main() {
-    xm = minimizeBrent((x: float) -> float => x * x * x * x - 3.0 * x * x * x + 2.0, 0.0, 4.0, tol = 1e-9)
+    xm = scalarFn((x: float) -> float => x * x * x * x - 3.0 * x * x * x + 2.0)
+        .bracket(0.0, 4.0)
+        .tol(1e-9)
+        .minimizeBrent()
     print("minimizer x*:", formatFloat(xm, 8), "err vs 2.25:", formatFloat(abs(xm - 2.25), 8))
 }
 ```
 
-### Step 3: Solve a Curved 2D Valley with BFGS and Compare Against Nonlinear CG
+### Step 3: Solve a Curved 2D Valley with Fluent `optimize(...)` (BFGS vs Nonlinear CG)
 
-Minimize an anisotropic coupled quadratic bowl $f(x, y) = (x - 2)^2 + 12(y + 1)^2 + 2xy$ using both `minimizeBfgs` and `minimizeCg`.
+Minimize an anisotropic coupled quadratic bowl $f(x, y) = (x - 2)^2 + 12(y + 1)^2 + 2xy$ using both `.bfgs()` and `.cg()`.
 
 ```up
-import { minimizeBfgs, minimizeCg } from up.num
+import { optimize } from up.num
 
 func main() {
     obj = (p: List<float>) -> float => (p[0] - 2.0) * (p[0] - 2.0) + 12.0 * (p[1] + 1.0) * (p[1] + 1.0) + 2.0 * p[0] * p[1]
-    resBfgs = minimizeBfgs(obj, [-3.0, 4.0], tol = 1e-7, maxIter = 200)
-    resCg = minimizeCg(obj, [-3.0, 4.0], tol = 1e-7, maxIter = 200)
+    resBfgs = optimize(obj, [-3.0, 4.0]).tol(1e-7).maxIter(200).bfgs()
+    resCg = optimize(obj, [-3.0, 4.0]).tol(1e-7).maxIter(200).cg()
     print("BFGS nit:", resBfgs.nit, "x:", formatFloat(resBfgs.x[0], 5), formatFloat(resBfgs.x[1], 5), "fun:", formatFloat(resBfgs.fun, 6))
     print("CG   nit:", resCg.nit, "x:", formatFloat(resCg.x[0], 5), formatFloat(resCg.x[1], 5), "fun:", formatFloat(resCg.fun, 6))
 }
@@ -100,11 +100,11 @@ func main() {
 Always verify that the returned parameter vector satisfies the necessary stationarity condition $\nabla f(x^*) = 0$.
 
 ```up
-import { minimizeBfgs, ndGradVec } from up.num
+import { ndGradVec, optimize } from up.num
 
 func main() {
     obj = (p: List<float>) -> float => (1.0 - p[0]) * (1.0 - p[0]) + 10.0 * (p[1] - p[0] * p[0]) * (p[1] - p[0] * p[0])
-    res = minimizeBfgs(obj, [-1.2, 1.0], tol = 1e-6, maxIter = 300)
+    res = optimize(obj, [-1.2, 1.0]).tol(1e-6).maxIter(300).bfgs()
     g = ndGradVec(obj, res.x, 1e-6)
     gNorm = sqrt(g[0] * g[0] + g[1] * g[1])
     print("Rosenbrock-10 x*:", formatFloat(res.x[0], 5), formatFloat(res.x[1], 5), "||grad||:", formatFloat(gNorm, 8))

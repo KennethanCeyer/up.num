@@ -39,49 +39,49 @@ $$
 
 ## Step-by-Step Implementation Guide
 
-### Step 1: Express Matrix Products, Traces, and Batch Contractions with `ndEinsum`
+### Step 1: Express Matrix Products, Traces, and Batch Contractions with `.einsum()`
 
-Use explicit subscript strings so dimension roles remain self-documenting and immune to axis-ordering mistakes.
+Use explicit subscript strings directly on `NdArray` via `.einsum(...)` and `.einsumSelf(...)` so dimension roles remain self-documenting and immune to axis-ordering mistakes.
 
 ```up
-import { ndEinsum, toNdArray } from up.num
+import { toNdArray } from up.num
 
 func main() {
     a = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]].toNdArray()
     b = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]].toNdArray()
-    c = ndEinsum("ij,jk->ik", a, b)
+    c = a.einsum("ij,jk->ik", b)
     sq = [[2.0, 1.0], [3.0, 5.0]].toNdArray()
-    tr = ndEinsum("ii->", sq, sq)
-    frobSq = ndEinsum("ij,ij->", sq, sq)
+    tr = sq.einsumSelf("ii->")
+    frobSq = sq.einsum("ij,ij->", sq)
     print("c:", c.toStr())
-    print("trace:", formatFloat(tr.get1(0), 2), "frob^2:", formatFloat(frobSq.get1(0), 2))
+    print("trace:", formatFloat(tr.item(), 2), "frob^2:", formatFloat(frobSq.item(), 2))
 }
 ```
 
-### Step 2: Batched Matrix Multiplication (`ndBmm`) for Mini-Batches and Attention
+### Step 2: Batched Matrix Multiplication (`.bmm()`) for Mini-Batches and Attention
 
-When contracting 3D tensors of shape `[B, M, K]` and `[B, K, N]`, `ndBmm` dispatches directly to the cache-blocked GEMM kernel per batch slice, matching PyTorch `torch.bmm`.
+When contracting 3D tensors of shape `[B, M, K]` and `[B, K, N]`, `q.bmm(kT)` dispatches directly to the cache-blocked GEMM kernel per batch slice, matching PyTorch `torch.bmm`.
 
 ```up
-import { ndArange, ndBmm, ndEinsum } from up.num
+import { ndArange } from up.num
 
 func main() {
     # 2 attention heads, 3 tokens, 4 features per head
     q = ndArange(1.0, 25.0, 1.0).reshape([2, 3, 4])
     kT = ndArange(1.0, 25.0, 1.0).reshape([2, 4, 3])
-    scores = ndBmm(q, kT)
-    eScores = ndEinsum("bij,bjk->bik", q, kT)
+    scores = q.bmm(kT)
+    eScores = q.einsum("bij,bjk->bik", kT)
     diff = scores.sub(eScores).norm()
     print("scores shape:", scores.shape, "max diff vs einsum:", formatFloat(diff, 8))
 }
 ```
 
-### Step 3: General Tensor Contractions (`ndTensordot`) and Kronecker Products
+### Step 3: General Tensor Contractions (`.tensordot()`) and Kronecker Products
 
-Build a 2D discrete Laplacian $L_{2D} = I_n \otimes L_{1D} + L_{1D} \otimes I_n$ cleanly using `ndKron`, and contract multi-index tensors with `ndTensordot`.
+Build a 2D discrete Laplacian $L_{2D} = I_n \otimes L_{1D} + L_{1D} \otimes I_n$ cleanly using `.kron()`, and contract multi-index tensors with `.tensordot()`.
 
 ```up
-import { ndArange, ndEye, ndTensordot, toNdArray } from up.num
+import { ndArange, ndEye, toNdArray } from up.num
 
 func main() {
     l1d = [[2.0, -1.0, 0.0], [-1.0, 2.0, -1.0], [0.0, -1.0, 2.0]].toNdArray()
@@ -90,7 +90,7 @@ func main() {
 
     tA = ndArange(1.0, 9.0, 1.0).reshape([2, 2, 2])
     tB = ndArange(1.0, 9.0, 1.0).reshape([2, 2, 2])
-    contracted = ndTensordot(tA, tB, 2)
+    contracted = tA.tensordot(tB, 2)
     print("L2D shape:", l2d.shape, "L2D[4,4]:", formatFloat(l2d.get2(4, 4), 1))
     print("tensordot shape:", contracted.shape, "values:", contracted.toStr())
 }
@@ -101,7 +101,7 @@ func main() {
 Check the mixed-product identity $(A \otimes B)(C \otimes D) = (AC) \otimes (BD)$ and trace multiplicativity $\operatorname{tr}(A \otimes B) = \operatorname{tr}(A)\operatorname{tr}(B)$.
 
 ```up
-import { linalgTrace, toNdArray } from up.num
+import { toNdArray } from up.num
 
 func main() {
     a = [[1.0, 2.0], [3.0, 4.0]].toNdArray()
@@ -111,12 +111,12 @@ func main() {
     lhs = a.kron(b).matmul(c.kron(d))
     rhs = a.matmul(c).kron(b.matmul(d))
     err = lhs.sub(rhs).norm()
-    trErr = abs(linalgTrace(a.kron(b)) - linalgTrace(a) * linalgTrace(b))
+    trErr = abs(a.kron(b).trace() - a.trace() * b.trace())
     print("mixed-product err:", formatFloat(err, 10), "trace err:", formatFloat(trErr, 10))
 }
 ```
 
 ## Numerical & Performance Notes
 
-- For dense 2D products (`ij,jk->ik`), prefer `a.matmul(b)` or `a.parallel(workers).matmul(b)` over `ndEinsum` to engage 32x32 cache blocking and optional runtime BLAS acceleration.
-- Use `ndMultiDot([A, B, C])` when multiplying a chain of rectangular matrices to minimize intermediate matrix dimensions.
+- For dense 2D products (`ij,jk->ik`), prefer `a.matmul(b)` or `a.parallel(workers).matmul(b)` over `.einsum(...)` to engage BLIS 4x8 SIMD tiling and optional runtime BLAS acceleration.
+- Use `[a, b, c].multiDot()` when multiplying a chain of rectangular matrices to minimize intermediate matrix dimensions.

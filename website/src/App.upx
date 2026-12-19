@@ -266,8 +266,8 @@ export func App({ initialPath }) {
             onClose={() => setSearchOpen(false)}
             items={searchItems}
             navigate={navigate}
-            placeholder="Search guides, NdArray, linalgSolve, fft, odeRk4, CsrMatrix..."
-            emptyHint="Try searching for ndMatmul, linalgSolve, rfft, odeRk4, csrCgSolve, or npySave."
+            placeholder="Search guides, NdArray, .solve(), .rfft(), ode(), optimize(), CsrMatrix..."
+            emptyHint="Try searching for NdArray.matmul, NdArray.solve, NdArray.rfft, ode, optimize, or CsrMatrix.solvePcg."
         />
     </div>
 }

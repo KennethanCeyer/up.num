@@ -1,9 +1,11 @@
 # up.num: Fluent NdArray receiver methods for arithmetic, ufuncs, reductions, and sorting
 
 import NdArray, ndShapeStr from ndarray
-import ndAdd, ndSub, ndMul, ndDiv, ndPow, ndAddScalar, ndSubScalar, ndMulScalar, ndDivScalar, ndPowScalar, ndNeg, ndAbs, ndClip, ndExp, ndLog, ndLog2, ndLog10, ndSqrt, ndSin, ndCos, ndTan, ndSinh, ndCosh, ndTanh, ndErf, ndFloor, ndCeil, ndRound, ndSign, ndRelu, ndSigmoid, ndSoftplus, ndSoftmax from ops.arith
-import ndSum, ndMean, ndStd, ndNorm, ndVar, ndMin, ndMax, ndArgmin, ndArgmax, ndProd, ndAll, ndAny, ndAllClose, ndCumsum, ndCumprod, ndSumAxisKeepdims, ndMeanAxisKeepdims from ops.reduce
-import ndSort, ndArgsort from ops.sort_stats
+import ndFullLike from ndarray.create
+import ndAdd, ndSub, ndMul, ndDiv, ndPow, ndFma, ndAddScalar, ndSubScalar, ndMulScalar, ndDivScalar, ndPowScalar, ndNeg, ndAbs, ndClip, ndExp, ndLog, ndLog2, ndLog10, ndSqrt, ndSin, ndCos, ndTan, ndSinh, ndCosh, ndTanh, ndErf, ndFloor, ndCeil, ndRound, ndSign, ndRelu, ndSigmoid, ndSoftplus, ndSoftmax from ops.arith
+import ndEq, ndGt, ndGe, ndLt, ndLe, ndSum, ndMean, ndStd, ndNorm, ndVar, ndMin, ndMax, ndArgmin, ndArgmax, ndProd, ndAll, ndAny, ndAllClose, ndCumsum, ndCumprod, ndSumAxisKeepdims, ndMeanAxisKeepdims, ndAverage, ndDiffN, ndEdiff1d, ndIsnan, ndIsinf, ndIsfinite, ndNanToNum, ndNansum, ndNanmean, ndNanvar, ndNanstd, ndNanmin, ndNanmax from ops.reduce
+import HistogramResult, UniqueResult, Histogram2DResult, ndSort, ndArgsort, ndQuantile, ndPercentile, ndMedian, ndCov, ndCorrcoef, ndHistogram, ndPartition, ndArgpartition, ndSearchsorted, ndUnique, ndUniqueCounts, ndBincount, ndDigitize, ndHistogram2d, ndCovMatrix, ndCorrcoefMatrix, ndNanmedian, ndIntersect1d, ndUnion1d, ndSetdiff1d, ndIsin from ops.sort_stats
+import ndEinsum, ndEinsumList, ndEinsumPath from ops.einsum
 
 # Fluent receiver methods on NdArray for expressive chaining
 
@@ -351,3 +353,298 @@ func NdArray.sort() -> NdArray => ndSort(this)
 ##
 ## @return List of 0 based sorting indices.
 func NdArray.argsort() -> List<int> => ndArgsort(this)
+
+## Fluent fused multiply-add computing this * b + c elementwise.
+##
+## @param b Multiplicand NdArray.
+## @param c Addend NdArray.
+## @return Broadcasted fused multiply-add NdArray.
+func NdArray.fma(b: NdArray, c: NdArray) -> NdArray => ndFma(this, b, c)
+
+## Fluent elementwise equality mask (1.0 where this == other, 0.0 otherwise).
+##
+## @param other Right operand NdArray.
+## @return Mask NdArray.
+func NdArray.eq(other: NdArray) -> NdArray => ndEq(this, other)
+
+## Fluent elementwise greater-than mask (1.0 where this > other, 0.0 otherwise).
+##
+## @param other Right operand NdArray.
+## @return Mask NdArray.
+func NdArray.gt(other: NdArray) -> NdArray => ndGt(this, other)
+
+## Fluent elementwise greater-or-equal mask (1.0 where this >= other, 0.0 otherwise).
+##
+## @param other Right operand NdArray.
+## @return Mask NdArray.
+func NdArray.ge(other: NdArray) -> NdArray => ndGe(this, other)
+
+## Fluent elementwise less-than mask (1.0 where this < other, 0.0 otherwise).
+##
+## @param other Right operand NdArray.
+## @return Mask NdArray.
+func NdArray.lt(other: NdArray) -> NdArray => ndLt(this, other)
+
+## Fluent elementwise less-or-equal mask (1.0 where this <= other, 0.0 otherwise).
+##
+## @param other Right operand NdArray.
+## @return Mask NdArray.
+func NdArray.le(other: NdArray) -> NdArray => ndLe(this, other)
+
+## Fluent elementwise scalar equality mask (1.0 where this == s, 0.0 otherwise).
+##
+## @param s Scalar comparison value.
+## @return Mask NdArray.
+func NdArray.eqScalar(s: float) -> NdArray => ndEq(this, ndFullLike(this, s))
+
+## Fluent elementwise scalar greater-than mask (1.0 where this > s, 0.0 otherwise).
+##
+## @param s Scalar threshold.
+## @return Mask NdArray.
+func NdArray.gtScalar(s: float) -> NdArray => ndGt(this, ndFullLike(this, s))
+
+## Fluent elementwise scalar greater-or-equal mask (1.0 where this >= s, 0.0 otherwise).
+##
+## @param s Scalar threshold.
+## @return Mask NdArray.
+func NdArray.geScalar(s: float) -> NdArray => ndGe(this, ndFullLike(this, s))
+
+## Fluent elementwise scalar less-than mask (1.0 where this < s, 0.0 otherwise).
+##
+## @param s Scalar threshold.
+## @return Mask NdArray.
+func NdArray.ltScalar(s: float) -> NdArray => ndLt(this, ndFullLike(this, s))
+
+## Fluent elementwise scalar less-or-equal mask (1.0 where this <= s, 0.0 otherwise).
+##
+## @param s Scalar threshold.
+## @return Mask NdArray.
+func NdArray.leScalar(s: float) -> NdArray => ndLe(this, ndFullLike(this, s))
+
+## Compute the weighted arithmetic average using matching weights.
+##
+## @param weights Non-negative weight NdArray.
+## @return Weighted average scalar.
+func NdArray.average(weights: NdArray) -> float => ndAverage(this, weights)
+
+## Compute the n-th order discrete forward difference along the flattened 1D sequence.
+##
+## @param n Difference order (default 1).
+## @return 1D NdArray of n-th differences.
+func NdArray.diff(n: int = 1) -> NdArray => ndDiffN(this, n)
+
+## Compute first-order consecutive differences of the flattened array.
+##
+## @return 1D NdArray of consecutive differences.
+func NdArray.ediff1d() -> NdArray => ndEdiff1d(this)
+
+## Return a 0.0/1.0 mask identifying NaN elements.
+##
+## @return Mask NdArray with 1.0 at NaN entries.
+func NdArray.isnan() -> NdArray => ndIsnan(this)
+
+## Return a 0.0/1.0 mask identifying +Inf and -Inf elements.
+##
+## @return Mask NdArray with 1.0 at infinite entries.
+func NdArray.isinf() -> NdArray => ndIsinf(this)
+
+## Return a 0.0/1.0 mask identifying finite elements.
+##
+## @return Mask NdArray with 1.0 at finite entries.
+func NdArray.isfinite() -> NdArray => ndIsfinite(this)
+
+## Replace NaN, +Inf, and -Inf entries with finite replacement scalars.
+##
+## @param nan Replacement for NaN (default 0.0).
+## @param posinf Replacement for +Inf (default 1e308).
+## @param neginf Replacement for -Inf (default -1e308).
+## @return Sanitized NdArray.
+func NdArray.nanToNum(nan: float = 0.0, posinf: float = 1e308, neginf: float = -1e308) -> NdArray => ndNanToNum(this, nan, posinf, neginf)
+
+## Sum all non-NaN elements of this array.
+##
+## @return Scalar NaN-ignoring sum.
+func NdArray.nansum() -> float => ndNansum(this)
+
+## Compute the arithmetic mean of all non-NaN elements.
+##
+## @return Scalar NaN-ignoring mean.
+func NdArray.nanmean() -> float => ndNanmean(this)
+
+## Compute the variance of all non-NaN elements.
+##
+## @param ddof Delta degrees of freedom (default 0).
+## @return Scalar NaN-ignoring variance.
+func NdArray.nanvar(ddof: int = 0) -> float => ndNanvar(this, ddof)
+
+## Compute the standard deviation of all non-NaN elements.
+##
+## @param ddof Delta degrees of freedom (default 0).
+## @return Scalar NaN-ignoring standard deviation.
+func NdArray.nanstd(ddof: int = 0) -> float => ndNanstd(this, ddof)
+
+## Return the minimum non-NaN element.
+##
+## @return Scalar NaN-ignoring minimum.
+func NdArray.nanmin() -> float => ndNanmin(this)
+
+## Return the maximum non-NaN element.
+##
+## @return Scalar NaN-ignoring maximum.
+func NdArray.nanmax() -> float => ndNanmax(this)
+
+## Compute the median of all non-NaN elements.
+##
+## @return Scalar NaN-ignoring median.
+func NdArray.nanmedian() -> float => ndNanmedian(this)
+
+## Compute the q-th quantile in [0.0, 1.0] via linear interpolation.
+##
+## @param q Quantile level in [0.0, 1.0].
+## @return Interpolated quantile scalar.
+func NdArray.quantile(q: float) -> float => ndQuantile(this, q)
+
+## Compute the p-th percentile in [0.0, 100.0] via linear interpolation.
+##
+## @param p Percentile level in [0.0, 100.0].
+## @return Interpolated percentile scalar.
+func NdArray.percentile(p: float) -> float => ndPercentile(this, p)
+
+## Compute the median of all elements.
+##
+## @return Scalar median.
+func NdArray.median() -> float => ndMedian(this)
+
+## Compute the sample covariance between this 1D array and other.
+##
+## @param other Second 1D NdArray.
+## @return Scalar sample covariance.
+func NdArray.cov(other: NdArray) -> float => ndCov(this, other)
+
+## Compute the Pearson correlation coefficient between this 1D array and other.
+##
+## @param other Second 1D NdArray.
+## @return Scalar correlation coefficient in [-1.0, 1.0].
+func NdArray.corrcoef(other: NdArray) -> float => ndCorrcoef(this, other)
+
+## Compute the covariance matrix across rows (variables) of this 2D observation matrix.
+##
+## @param ddof Delta degrees of freedom (default 1).
+## @return Symmetric 2D covariance NdArray.
+func NdArray.covMatrix(ddof: int = 1) -> NdArray => ndCovMatrix(this, ddof)
+
+## Compute the Pearson correlation matrix across rows of this 2D observation matrix.
+##
+## @return Symmetric 2D correlation NdArray.
+func NdArray.corrcoefMatrix() -> NdArray => ndCorrcoefMatrix(this)
+
+## Compute a 1D histogram with the given number of equal-width bins.
+##
+## @param bins Positive bin count.
+## @return HistogramResult holding counts and bin edges.
+func NdArray.histogram(bins: int) -> HistogramResult => ndHistogram(this, bins)
+
+## Compute a 2D joint histogram of this x-array and other y-array.
+##
+## @param other Matching y-coordinate NdArray.
+## @param binsX Number of x bins.
+## @param binsY Number of y bins.
+## @return Histogram2DResult holding 2D counts and x/y edges.
+func NdArray.histogram2d(other: NdArray, binsX: int, binsY: int) -> Histogram2DResult => ndHistogram2d(this, other, binsX, binsY)
+
+## Partially partition this array around the kth smallest element.
+##
+## @param kth Pivot rank index.
+## @return Partitioned 1D NdArray.
+func NdArray.partition(kth: int) -> NdArray => ndPartition(this, kth)
+
+## Return indices that partially partition this array around the kth smallest element.
+##
+## @param kth Pivot rank index.
+## @return List of partitioned 0-based indices.
+func NdArray.argpartition(kth: int) -> List<int> => ndArgpartition(this, kth)
+
+## Find insertion indices for values into this sorted 1D array.
+##
+## @param values Query values NdArray.
+## @param searchSide Tie-breaking side ("left" or "right", default "left").
+## @return List of insertion indices.
+func NdArray.searchsorted(values: NdArray, searchSide: str = "left") -> List<int> => ndSearchsorted(this, values, searchSide)
+
+## Return the sorted 1D array of unique elements.
+##
+## @return Sorted 1D NdArray of distinct values.
+func NdArray.unique() -> NdArray => ndUnique(this)
+
+## Return sorted unique elements along with their occurrence counts.
+##
+## @return UniqueResult holding values and counts.
+func NdArray.uniqueCounts() -> UniqueResult => ndUniqueCounts(this)
+
+## Count occurrences of each non-negative integer value in this array.
+##
+## @param minlength Minimum output bin length (default 0).
+## @return List of per-integer counts.
+func NdArray.bincount(minlength: int = 0) -> List<int> => ndBincount(this, minlength)
+
+## Assign each element to its 1-based bin index relative to monotonically ordered bins.
+##
+## @param bins Monotonic 1D bin edge array.
+## @param right Use right-closed intervals when true (default false).
+## @return List of bin indices.
+func NdArray.digitize(bins: NdArray, right: bool = false) -> List<int> => ndDigitize(this, bins, right)
+
+## Return the sorted set intersection of this array and other.
+##
+## @param other Second NdArray.
+## @return Sorted 1D NdArray of common elements.
+func NdArray.intersect1d(other: NdArray) -> NdArray => ndIntersect1d(this, other)
+
+## Return the sorted set union of this array and other.
+##
+## @param other Second NdArray.
+## @return Sorted 1D NdArray of combined distinct elements.
+func NdArray.union1d(other: NdArray) -> NdArray => ndUnion1d(this, other)
+
+## Return sorted unique elements present in this array but not in other.
+##
+## @param other Exclusion NdArray.
+## @return Sorted 1D NdArray of remaining elements.
+func NdArray.setdiff1d(other: NdArray) -> NdArray => ndSetdiff1d(this, other)
+
+## Return a 0.0/1.0 mask indicating which elements of this array belong to testElements.
+##
+## @param testElements Membership set NdArray.
+## @return Mask NdArray matching this array's shape.
+func NdArray.isin(testElements: NdArray) -> NdArray => ndIsin(this, testElements)
+
+## Evaluate a 2-operand Einstein summation contraction between this array and other.
+##
+## @param subscripts Einstein notation string (e.g. "ij,jk->ik", "bij,bjk->bik").
+## @param other Right operand NdArray.
+## @return Contracted NdArray.
+##
+## Example:
+##   c = ndEye(3).einsum("ij,jk->ik", ndOnes([3, 3]))
+func NdArray.einsum(subscripts: str, other: NdArray) -> NdArray => ndEinsum(subscripts, this, other)
+
+## Evaluate a single-operand Einstein summation (trace, diagonal, transpose, axis sum).
+##
+## @param subscripts Unary Einstein notation string (e.g. "ii->", "ij->ji", "ij->i").
+## @return Resulting NdArray.
+##
+## Example:
+##   tr = ndEye(4).einsumSelf("ii->")
+func NdArray.einsumSelf(subscripts: str) -> NdArray => ndEinsumList(subscripts, [this])
+
+## Evaluate a multi-operand Einstein summation across this list of NdArrays with greedy contraction planning.
+##
+## @param subscripts Einstein notation string (e.g. "ij,jk,kl->il").
+## @return Contracted NdArray.
+func [NdArray].einsum(subscripts: str) -> NdArray => ndEinsumList(subscripts, this)
+
+## Compute the greedy pairwise contraction order for this list of NdArrays under subscripts.
+##
+## @param subscripts Einstein notation string.
+## @return List of [i, j] contraction pairs.
+func [NdArray].einsumPath(subscripts: str) -> List<List<int>> => ndEinsumPath(subscripts, this)

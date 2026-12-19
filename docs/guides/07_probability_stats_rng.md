@@ -75,21 +75,21 @@ func main() {
 
 ### Step 3: Run Hypothesis Tests and Rank Correlation
 
-Compare two experimental groups with Welch's $t$-test, verify fair-die counts with $\chi^2$ goodness-of-fit, and measure monotone correlation with `spearmanr`.
+Compare two experimental groups with chained `.ttestInd(...)`, verify fair-die counts with `.chi2GoodnessOfFit(...)`, and measure monotone correlation with `.spearmanr(...)`.
 
 ```up
-import { chi2GoodnessOfFit, spearmanr, toNdArray, ttestInd } from up.num
+import { toNdArray } from up.num
 
 func main() {
     ctrl = [10.1, 9.8, 10.4, 10.0, 10.2, 9.9].toNdArray()
     trt = [11.5, 11.8, 11.2, 11.9, 11.6, 11.4].toNdArray()
-    tt = ttestInd(trt, ctrl, equalVar = false)
+    tt = trt.ttestInd(ctrl, equalVar = false)
 
     dieObs = [18.0, 22.0, 19.0, 21.0, 20.0, 20.0].toNdArray()
     dieExp = [20.0, 20.0, 20.0, 20.0, 20.0, 20.0].toNdArray()
-    chi = chi2GoodnessOfFit(dieObs, dieExp)
+    chi = dieObs.chi2GoodnessOfFit(dieExp)
 
-    sp = spearmanr([1.0, 2.0, 3.0, 4.0, 5.0].toNdArray(), [2.0, 5.0, 11.0, 20.0, 35.0].toNdArray())
+    sp = [1.0, 2.0, 3.0, 4.0, 5.0].toNdArray().spearmanr([2.0, 5.0, 11.0, 20.0, 35.0].toNdArray())
     print("Welch t:", formatFloat(tt.statistic, 3), "p:", formatFloat(tt.pvalue, 6))
     print("Chi2:", formatFloat(chi.statistic, 3), "p:", formatFloat(chi.pvalue, 4))
     print("Spearman rho:", formatFloat(sp.statistic, 4), "p:", formatFloat(sp.pvalue, 6))
@@ -98,16 +98,15 @@ func main() {
 
 ### Step 4: Inspect Moments and Standardize Features
 
-Compute skewness, excess Fisher kurtosis, and standardized z-scores on a simulated sample.
+Compute skewness, excess Fisher kurtosis, and standardized z-scores via fluent `NdArray` methods.
 
 ```up
-import { defaultRng, ndKurtosis, ndSkew, ndZscore } from up.num
+import { defaultRng } from up.num
 
 func main() {
-    rng = defaultRng(99)
-    s = rng.ndRandn([2000])
-    zs = ndZscore(s)
-    print("skew:", formatFloat(ndSkew(s), 3), "excess kurtosis:", formatFloat(ndKurtosis(s), 3))
+    s = defaultRng(99).ndRandn([2000])
+    zs = s.zscore()
+    print("skew:", formatFloat(s.skew(), 3), "excess kurtosis:", formatFloat(s.kurtosis(), 3))
     print("zscore mean:", formatFloat(zs.mean(), 6), "std:", formatFloat(zs.std(), 6))
 }
 ```

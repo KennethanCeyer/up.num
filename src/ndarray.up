@@ -180,13 +180,14 @@ class NdArray {
         return this.data[this.flatIndex(indices)]
     }
 
-    ## Write a value at the given multi-axis index.
+    ## Write a value at the given multi-axis index and return this array for fluent chaining.
     ##
     ## @param indices Per-axis integer coordinates.
     ## @param v Replacement float64 value.
-    ## @return Nil.
-    func set(indices: List<int>, v: float) -> nil {
+    ## @return This NdArray for chaining.
+    func set(indices: List<int>, v: float) -> NdArray {
         this.data[this.flatIndex(indices)] = v
+        return this
     }
 
     ## Fast 1D indexed read supporting negative wrap-around indices.
@@ -199,15 +200,16 @@ class NdArray {
         return this.data[this.offset + k * this.strides[0]]
     }
 
-    ## Fast 1D indexed write supporting negative wrap-around indices.
+    ## Fast 1D indexed write supporting negative wrap-around indices, returning this array for chaining.
     ##
     ## @param i Element index along axis 0.
     ## @param v Replacement float64 value.
-    ## @return Nil.
-    func set1(i: int, v: float) -> nil {
+    ## @return This NdArray for chaining.
+    func set1(i: int, v: float) -> NdArray {
         k = i
         if k < 0 { k += this.size }
         this.data[this.offset + k * this.strides[0]] = v
+        return this
     }
 
     ## Fast 2D indexed read at row r and column c.
@@ -219,14 +221,15 @@ class NdArray {
         return this.data[this.offset + r * this.strides[0] + c * this.strides[1]]
     }
 
-    ## Fast 2D indexed write at row r and column c.
+    ## Fast 2D indexed write at row r and column c, returning this array for chaining.
     ##
     ## @param r Row index.
     ## @param c Column index.
     ## @param v Replacement float64 value.
-    ## @return Nil.
-    func set2(r: int, c: int, v: float) -> nil {
+    ## @return This NdArray for chaining.
+    func set2(r: int, c: int, v: float) -> NdArray {
         this.data[this.offset + r * this.strides[0] + c * this.strides[1]] = v
+        return this
     }
 
     ## Report whether this array has zero offset and tightly packed C-order strides.

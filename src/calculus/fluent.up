@@ -1,0 +1,549 @@
+# up.num: Fluent chaining builders and NdArray receivers for polynomials, quadrature, roots, optimization, and ODEs
+
+import NdArray from ndarray
+import CubicSpline, OptResult, polyval, polyfit, polyder, polyint, ndGradient, trapz, trapezoid, simpson, quadAdaptive, odeRk4, rootBisect, rootNewton, rootBrentq, minimizeGradDescent, minimizeNelderMead, minimizeBrent, minimizeBfgs, minimizeCg, interp1dLinear, interp1dCubic, cubicSplineFit, polyroots from calculus
+import OdeResult, LmResult, odeRk4System, odeRk45, minimizeLbfgs, leastSquaresLm, odeImplicitEuler, odeBdf from calculus.opt_ode
+
+## Chainable polynomial wrapper storing descending-degree coefficients [c_n, ..., c_0].
+class Polynomial {
+    coeffs: List<float>
+
+    ## Initialize a Polynomial from descending-degree coefficients.
+    ##
+    ## @param coeffs Coefficient list [c_n, ..., c_0].
+    func init(coeffs: List<float>) {
+        this.coeffs = coeffs.clone()
+    }
+
+    ## Return the algebraic degree of this polynomial.
+    ##
+    ## @return Degree integer (0 for constant or empty).
+    func degree() -> int {
+        if len(this.coeffs) <= 1 { return 0 }
+        return len(this.coeffs) - 1
+    }
+
+    ## Evaluate this polynomial at scalar x via Horner's method.
+    ##
+    ## @param x Query point.
+    ## @return Scalar value p(x).
+    func eval(x: float) -> float => polyval(this.coeffs, x)
+
+    ## Evaluate this polynomial elementwise across every entry of xs.
+    ##
+    ## @param xs Query NdArray.
+    ## @return NdArray of matching shape holding p(xs).
+    func evalArray(xs: NdArray) -> NdArray {
+        c = xs.asContiguous()
+        out = listFill(c.size, 0.0)
+        for i in range(c.size) { out[i] = polyval(this.coeffs, c.data[i]) }
+        return NdArray(c.shape.clone(), out)
+    }
+
+    ## Differentiate this polynomial analytically to produce p'(x).
+    ##
+    ## @return Derivative Polynomial.
+    func deriv() -> Polynomial => Polynomial(polyder(this.coeffs))
+
+    ## Integrate this polynomial analytically with constant of integration c0.
+    ##
+    ## @param c0 Integration constant (default 0.0).
+    ## @return Antiderivative Polynomial.
+    func integ(c0: float = 0.0) -> Polynomial => Polynomial(polyint(this.coeffs, c0))
+
+    ## Find the real roots of this polynomial via its companion matrix.
+    ##
+    ## @return 1D NdArray of roots.
+    func roots() -> NdArray => polyroots(NdArray([len(this.coeffs)], this.coeffs.clone()))
+
+    ## Convert polynomial coefficients into a 1D NdArray.
+    ##
+    ## @return 1D NdArray of coefficients.
+    func toNdArray() -> NdArray => NdArray([len(this.coeffs)], this.coeffs.clone())
+}
+
+## Construct a fluent chainable Polynomial from descending-degree coefficients.
+##
+## @param coeffs Coefficient list [c_n, ..., c_0].
+## @return Polynomial instance.
+##
+## Example:
+##   val = poly([1.0, 0.0, -4.0]).deriv().eval(3.0)
+func poly(coeffs: List<float>) -> Polynomial => Polynomial(coeffs)
+
+## Evaluate a fitted CubicSpline across every element of query array xs.
+##
+## @param xs Query coordinate NdArray.
+## @return Evaluated NdArray matching xs.shape.
+func CubicSpline.evalArray(xs: NdArray) -> NdArray {
+    c = xs.asContiguous()
+    out = listFill(c.size, 0.0)
+    for i in range(c.size) { out[i] = this.eval(c.data[i]) }
+    return NdArray(c.shape.clone(), out)
+}
+
+## Fluent central-difference numerical gradient calling ndGradient(this, dx).
+##
+## @param dx Uniform grid spacing (default 1.0).
+## @return 1D NdArray of first derivatives.
+func NdArray.gradient(dx: float = 1.0) -> NdArray => ndGradient(this, dx)
+
+## Fluent trapezoidal definite integral of y = this with respect to x.
+##
+## @param x Monotonic 1D coordinate NdArray.
+## @return Scalar definite integral.
+func NdArray.trapz(x: NdArray) -> float => trapz(this, x)
+
+## Fluent trapezoidal definite integral alias matching NumPy 2 trapezoid(y, x).
+##
+## @param x Monotonic 1D coordinate NdArray.
+## @return Scalar definite integral.
+func NdArray.trapezoid(x: NdArray) -> float => trapezoid(this, x)
+
+## Fit a least-squares polynomial of degree deg to (this, y) returning raw coefficients.
+##
+## @param y Dependent variable 1D NdArray.
+## @param deg Polynomial degree.
+## @return Descending-degree coefficient list.
+func NdArray.polyfit(y: NdArray, deg: int) -> List<float> => polyfit(this, y, deg)
+
+## Fit a least-squares polynomial of degree deg to (this, y) returning a fluent Polynomial.
+##
+## @param y Dependent variable 1D NdArray.
+## @param deg Polynomial degree.
+## @return Chainable Polynomial instance.
+func NdArray.fitPoly(y: NdArray, deg: int) -> Polynomial => Polynomial(polyfit(this, y, deg))
+
+## Fit a natural cubic spline through knots (this, y) for fluent evaluation.
+##
+## @param y Dependent knot values NdArray.
+## @return Fitted CubicSpline instance.
+func NdArray.cubicSpline(y: NdArray) -> CubicSpline => cubicSplineFit(this, y)
+
+## Perform 1D linear interpolation at xq over sorted knots (this, y).
+##
+## @param y Dependent knot values NdArray.
+## @param xq Scalar query coordinate.
+## @return Interpolated float64 value.
+func NdArray.interp1dLinear(y: NdArray, xq: float) -> float => interp1dLinear(this, y, xq)
+
+## Perform 1D natural cubic spline interpolation at xq over sorted knots (this, y).
+##
+## @param y Dependent knot values NdArray.
+## @param xq Scalar query coordinate.
+## @return Interpolated float64 value.
+func NdArray.interp1dCubic(y: NdArray, xq: float) -> float => interp1dCubic(this, y, xq)
+
+## Compute polynomial roots from descending coefficients stored in this 1D NdArray.
+##
+## @return 1D NdArray of roots.
+func NdArray.polyroots() -> NdArray => polyroots(this)
+
+## Fluent builder for 1D scalar root finding, quadrature, and scalar minimization.
+class ScalarProblem {
+    fn: (float) -> float
+    a: float
+    b: float
+    tolVal: float
+    maxIterVal: int
+
+    ## Initialize a ScalarProblem wrapping scalar objective or integrand f(x).
+    ##
+    ## @param f Scalar function (float) -> float.
+    func init(f: (float) -> float) {
+        this.fn = f
+        this.a = 0.0
+        this.b = 1.0
+        this.tolVal = 1e-10
+        this.maxIterVal = 200
+    }
+
+    ## Set the search bracket [a, b] for root finding or minimization.
+    ##
+    ## @param a Lower endpoint.
+    ## @param b Upper endpoint.
+    ## @return This ScalarProblem for chaining.
+    func bracket(a: float, b: float) -> ScalarProblem {
+        this.a = a
+        this.b = b
+        return this
+    }
+
+    ## Set the definite integration interval [a, b].
+    ##
+    ## @param a Lower integration bound.
+    ## @param b Upper integration bound.
+    ## @return This ScalarProblem for chaining.
+    func interval(a: float, b: float) -> ScalarProblem {
+        this.a = a
+        this.b = b
+        return this
+    }
+
+    ## Configure convergence tolerance for root finding, minimization, or quadrature.
+    ##
+    ## @param tol Positive convergence tolerance.
+    ## @return This ScalarProblem for chaining.
+    func tol(tol: float) -> ScalarProblem {
+        this.tolVal = tol
+        return this
+    }
+
+    ## Configure maximum iteration count.
+    ##
+    ## @param n Maximum iterations.
+    ## @return This ScalarProblem for chaining.
+    func maxIter(n: int) -> ScalarProblem {
+        this.maxIterVal = n
+        return this
+    }
+
+    ## Solve f(x) = 0 on [a, b] via bisection.
+    ##
+    ## @return Root estimate.
+    func bisect() -> float => rootBisect(this.fn, this.a, this.b, this.tolVal, this.maxIterVal)
+
+    ## Solve f(x) = 0 on [a, b] via Brent's superlinear method.
+    ##
+    ## @return Root estimate.
+    func brentq() -> float => rootBrentq(this.fn, this.a, this.b, this.tolVal, this.maxIterVal)
+
+    ## Solve f(x) = 0 starting at x0 via Newton-Raphson using analytic derivative df.
+    ##
+    ## @param df Derivative function (float) -> float.
+    ## @param x0 Initial guess.
+    ## @return Root estimate.
+    func newton(df: (float) -> float, x0: float) -> float => rootNewton(this.fn, df, x0, this.tolVal, this.maxIterVal)
+
+    ## Minimize f(x) on [a, b] via Brent's parabolic-golden section search.
+    ##
+    ## @return Minimizer x*.
+    func minimizeBrent() -> float => minimizeBrent(this.fn, this.a, this.b, this.tolVal, this.maxIterVal)
+
+    ## Integrate f(x) over [a, b] using composite Simpson's rule with n subintervals.
+    ##
+    ## @param n Even positive subinterval count (default 100).
+    ## @return Scalar definite integral.
+    func simpson(n: int = 100) -> float => simpson(this.fn, this.a, this.b, n)
+
+    ## Integrate f(x) over [a, b] using adaptive Simpson quadrature to configured tolerance.
+    ##
+    ## @return Scalar definite integral.
+    func quad() -> float => quadAdaptive(this.fn, this.a, this.b, this.tolVal)
+}
+
+## Create a fluent ScalarProblem builder for 1D root finding, integration, or minimization.
+##
+## @param f Scalar function (float) -> float.
+## @return ScalarProblem builder.
+##
+## Example:
+##   r = scalarFn((x: float) => x * x - 2.0).bracket(1.0, 2.0).tol(1e-12).brentq()
+func scalarFn(f: (float) -> float) -> ScalarProblem => ScalarProblem(f)
+
+## Fluent builder for unconstrained multivariate optimization (BFGS, L-BFGS, CG, Nelder-Mead, GD).
+class Optimizer {
+    fn: (List<float>) -> float
+    x0: List<float>
+    tolVal: float
+    maxIterVal: int
+    mHistoryVal: int
+    lrVal: float
+
+    ## Initialize an Optimizer from objective f and starting point x0.
+    ##
+    ## @param f Objective function (List<float>) -> float.
+    ## @param x0 Initial parameter vector.
+    func init(f: (List<float>) -> float, x0: List<float>) {
+        this.fn = f
+        this.x0 = x0.clone()
+        this.tolVal = 1e-6
+        this.maxIterVal = 300
+        this.mHistoryVal = 10
+        this.lrVal = 0.01
+    }
+
+    ## Set the gradient/simplex convergence tolerance.
+    ##
+    ## @param tol Positive tolerance.
+    ## @return This Optimizer for chaining.
+    func tol(tol: float) -> Optimizer {
+        this.tolVal = tol
+        return this
+    }
+
+    ## Set the maximum optimization iterations.
+    ##
+    ## @param n Positive iteration cap.
+    ## @return This Optimizer for chaining.
+    func maxIter(n: int) -> Optimizer {
+        this.maxIterVal = n
+        return this
+    }
+
+    ## Set the limited-memory history size m for L-BFGS.
+    ##
+    ## @param m Number of recent curvature pairs to retain.
+    ## @return This Optimizer for chaining.
+    func history(m: int) -> Optimizer {
+        this.mHistoryVal = m
+        return this
+    }
+
+    ## Set the fixed step size (learning rate) for gradient descent.
+    ##
+    ## @param rate Positive learning rate.
+    ## @return This Optimizer for chaining.
+    func lr(rate: float) -> Optimizer {
+        this.lrVal = rate
+        return this
+    }
+
+    ## Run dense BFGS quasi-Newton minimization.
+    ##
+    ## @return OptResult holding minimizer x, fval, iterations, and convergence flag.
+    func bfgs() -> OptResult => minimizeBfgs(this.fn, this.x0, this.tolVal, this.maxIterVal)
+
+    ## Run limited-memory L-BFGS minimization.
+    ##
+    ## @return OptResult holding minimizer x, fval, iterations, and convergence flag.
+    func lbfgs() -> OptResult => minimizeLbfgs(this.fn, this.x0, this.tolVal, this.maxIterVal, this.mHistoryVal)
+
+    ## Run Polak-Ribiere nonlinear Conjugate Gradient minimization.
+    ##
+    ## @return OptResult holding minimizer x, fval, iterations, and convergence flag.
+    func cg() -> OptResult => minimizeCg(this.fn, this.x0, this.tolVal, this.maxIterVal)
+
+    ## Run derivative-free Nelder-Mead simplex minimization.
+    ##
+    ## @return Minimizer parameter list.
+    func nelderMead() -> List<float> => minimizeNelderMead(this.fn, this.x0, this.tolVal, this.maxIterVal)
+
+    ## Run fixed-step gradient descent minimization.
+    ##
+    ## @return Minimizer parameter list.
+    func gradDescent() -> List<float> => minimizeGradDescent(this.fn, this.x0, this.lrVal, this.maxIterVal)
+}
+
+## Create a fluent multivariate Optimizer builder for objective f starting at x0.
+##
+## @param f Objective function (List<float>) -> float.
+## @param x0 Initial parameter vector.
+## @return Optimizer builder.
+##
+## Example:
+##   opt = optimize((p: List<float>) -> float => (p[0] - 2.0) * (p[0] - 2.0), [0.0]).tol(1e-7).lbfgs()
+func optimize(f: (List<float>) -> float, x0: List<float>) -> Optimizer => Optimizer(f, x0)
+
+## Fluent builder for nonlinear least-squares regression via Levenberg-Marquardt.
+class LeastSquaresProblem {
+    resFn: (List<float>) -> List<float>
+    x0: List<float>
+    tolVal: float
+    maxIterVal: int
+
+    ## Initialize a LeastSquaresProblem from residual vector function and initial parameters.
+    ##
+    ## @param resFn Residual function (List<float>) -> List<float>.
+    ## @param x0 Initial parameter vector.
+    func init(resFn: (List<float>) -> List<float>, x0: List<float>) {
+        this.resFn = resFn
+        this.x0 = x0.clone()
+        this.tolVal = 1e-10
+        this.maxIterVal = 200
+    }
+
+    ## Set convergence tolerance for step and residual norm.
+    ##
+    ## @param tol Positive tolerance.
+    ## @return This LeastSquaresProblem for chaining.
+    func tol(tol: float) -> LeastSquaresProblem {
+        this.tolVal = tol
+        return this
+    }
+
+    ## Set maximum Levenberg-Marquardt iterations.
+    ##
+    ## @param n Iteration limit.
+    ## @return This LeastSquaresProblem for chaining.
+    func maxIter(n: int) -> LeastSquaresProblem {
+        this.maxIterVal = n
+        return this
+    }
+
+    ## Solve the nonlinear least-squares problem with damped Levenberg-Marquardt.
+    ##
+    ## @return LmResult holding fitted parameters, cost, and convergence metadata.
+    func solveLm() -> LmResult => leastSquaresLm(this.resFn, this.x0, this.tolVal, this.maxIterVal)
+}
+
+## Create a fluent nonlinear least-squares builder for residual function resFn and initial parameters x0.
+##
+## @param resFn Residual function (List<float>) -> List<float>.
+## @param x0 Initial parameter guess.
+## @return LeastSquaresProblem builder.
+func leastSquares(resFn: (List<float>) -> List<float>, x0: List<float>) -> LeastSquaresProblem => LeastSquaresProblem(resFn, x0)
+
+## Fluent builder for vector initial-value ODE systems y'(t) = f(t, y) supporting RK4, RK45, Implicit Euler, and BDF.
+class OdeProblem {
+    rhs: (float, List<float>) -> List<float>
+    y0: List<float>
+    t0: float
+    t1: float
+    rtolVal: float
+    atolVal: float
+    maxStepsVal: int
+    stepsVal: int
+    newtonTolVal: float
+
+    ## Initialize an OdeProblem with vector RHS f(t, y) and initial state y0.
+    ##
+    ## @param rhs Derivative function (float, List<float>) -> List<float>.
+    ## @param y0 Initial state vector at t0.
+    func init(rhs: (float, List<float>) -> List<float>, y0: List<float>) {
+        this.rhs = rhs
+        this.y0 = y0.clone()
+        this.t0 = 0.0
+        this.t1 = 1.0
+        this.rtolVal = 1e-6
+        this.atolVal = 1e-9
+        this.maxStepsVal = 2000
+        this.stepsVal = 200
+        this.newtonTolVal = 1e-11
+    }
+
+    ## Set the integration time interval [t0, t1].
+    ##
+    ## @param t0 Initial time.
+    ## @param t1 Final time.
+    ## @return This OdeProblem for chaining.
+    func span(t0: float, t1: float) -> OdeProblem {
+        this.t0 = t0
+        this.t1 = t1
+        return this
+    }
+
+    ## Configure relative and absolute error tolerances for adaptive RK45 / BDF solvers.
+    ##
+    ## @param rtol Relative tolerance (default 1e-6).
+    ## @param atol Absolute tolerance (default 1e-9).
+    ## @return This OdeProblem for chaining.
+    func tol(rtol: float = 1e-6, atol: float = 1e-9) -> OdeProblem {
+        this.rtolVal = rtol
+        this.atolVal = atol
+        return this
+    }
+
+    ## Configure maximum adaptive steps for RK45 or BDF.
+    ##
+    ## @param n Maximum step count.
+    ## @return This OdeProblem for chaining.
+    func maxSteps(n: int) -> OdeProblem {
+        this.maxStepsVal = n
+        return this
+    }
+
+    ## Configure fixed step count for RK4 or Implicit Euler.
+    ##
+    ## @param n Number of uniform steps.
+    ## @return This OdeProblem for chaining.
+    func steps(n: int) -> OdeProblem {
+        this.stepsVal = n
+        return this
+    }
+
+    ## Configure inner Newton-Raphson tolerance for Implicit Euler stages.
+    ##
+    ## @param tol Newton convergence tolerance.
+    ## @return This OdeProblem for chaining.
+    func newtonTol(tol: float) -> OdeProblem {
+        this.newtonTolVal = tol
+        return this
+    }
+
+    ## Integrate the ODE system using fixed-step classic 4th-order Runge-Kutta.
+    ##
+    ## @return 2D NdArray of shape [steps + 1, dim].
+    func solveRk4() -> NdArray => odeRk4System(this.rhs, this.y0, this.t0, this.t1, this.stepsVal)
+
+    ## Integrate the ODE system using adaptive Dormand-Prince RK4(5).
+    ##
+    ## @return OdeResult holding adaptive time grid t and state matrix y.
+    func solveRk45() -> OdeResult => odeRk45(this.rhs, this.y0, this.t0, this.t1, this.rtolVal, this.atolVal, this.maxStepsVal)
+
+    ## Integrate a stiff ODE system using fixed-step A-stable Implicit Euler.
+    ##
+    ## @return OdeResult holding time grid t and state matrix y.
+    func solveImplicitEuler() -> OdeResult => odeImplicitEuler(this.rhs, this.y0, this.t0, this.t1, this.stepsVal, this.newtonTolVal)
+
+    ## Integrate a stiff ODE system using adaptive variable-step BDF(1-2).
+    ##
+    ## @return OdeResult holding adaptive time grid t and state matrix y.
+    func solveBdf() -> OdeResult => odeBdf(this.rhs, this.y0, this.t0, this.t1, this.rtolVal, this.atolVal, this.maxStepsVal)
+}
+
+## Create a fluent vector ODE solver builder for y'(t) = rhs(t, y) with initial state y0.
+##
+## @param rhs Derivative function (float, List<float>) -> List<float>.
+## @param y0 Initial state vector.
+## @return OdeProblem builder.
+##
+## Example:
+##   sol = ode((t: float, y: List<float>) -> List<float> => [-y[0]], [1.0]).span(0.0, 1.0).solveRk45()
+func ode(rhs: (float, List<float>) -> List<float>, y0: List<float>) -> OdeProblem => OdeProblem(rhs, y0)
+
+## Fluent builder for scalar initial-value ODEs y'(t) = f(t, y).
+class ScalarOdeProblem {
+    rhs: (float, float) -> float
+    y0: float
+    t0: float
+    t1: float
+    stepsVal: int
+
+    ## Initialize a ScalarOdeProblem with scalar RHS f(t, y) and initial value y0.
+    ##
+    ## @param rhs Scalar derivative function (float, float) -> float.
+    ## @param y0 Initial scalar state.
+    func init(rhs: (float, float) -> float, y0: float) {
+        this.rhs = rhs
+        this.y0 = y0
+        this.t0 = 0.0
+        this.t1 = 1.0
+        this.stepsVal = 100
+    }
+
+    ## Set the integration time interval [t0, t1].
+    ##
+    ## @param t0 Initial time.
+    ## @param t1 Final time.
+    ## @return This ScalarOdeProblem for chaining.
+    func span(t0: float, t1: float) -> ScalarOdeProblem {
+        this.t0 = t0
+        this.t1 = t1
+        return this
+    }
+
+    ## Set the uniform step count.
+    ##
+    ## @param n Positive number of RK4 steps.
+    ## @return This ScalarOdeProblem for chaining.
+    func steps(n: int) -> ScalarOdeProblem {
+        this.stepsVal = n
+        return this
+    }
+
+    ## Integrate the scalar ODE using 4th-order Runge-Kutta.
+    ##
+    ## @return 1D NdArray of length steps + 1.
+    func solveRk4() -> NdArray => odeRk4(this.rhs, this.y0, this.t0, this.t1, this.stepsVal)
+}
+
+## Create a fluent scalar ODE builder for y'(t) = rhs(t, y) with initial condition y0.
+##
+## @param rhs Scalar derivative function (float, float) -> float.
+## @param y0 Initial scalar state.
+## @return ScalarOdeProblem builder.
+##
+## Example:
+##   traj = odeScalar((t: float, y: float) => -0.5 * y, 1.0).span(0.0, 2.0).steps(100).solveRk4()
+func odeScalar(rhs: (float, float) -> float, y0: float) -> ScalarOdeProblem => ScalarOdeProblem(rhs, y0)

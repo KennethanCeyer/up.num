@@ -1,25 +1,25 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 943 exported symbols across 14 modules.
+Complete API reference for `up.num` covering 1173 exported symbols across 14 modules.
 
 ## Modules
 
 | Module | Source | Symbols | Description |
 | --- | --- | ---: | --- |
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
-| [NdArray, Zero-Copy Views, and Shape Ops](#ndarray) | `src/ndarray.up` | 117 | Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and shape manipulation. |
-| [Elementwise Ops, Reductions, and Einsum](#ops) | `src/ops.up` | 176 | General N-D strided broadcasting arithmetic, transcendental ufuncs, comparisons, axis reductions, sorting/sets/histograms, and N-D einsum contraction engine with greedy path planning. |
+| [NdArray, Zero-Copy Views, and Shape Ops](#ndarray) | `src/ndarray.up` | 148 | Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and fluent shape chaining. |
+| [Elementwise Ops, Reductions, and Einsum](#ops) | `src/ops.up` | 225 | General N-D strided broadcasting arithmetic, transcendental ufuncs, comparisons, axis reductions, sorting/sets/histograms, and N-D einsum contraction engine with greedy path planning. |
 | [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 61 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
-| [Linear Algebra](#linalg) | `src/linalg.up` | 121 | BLIS 4x8 SIMD GEMM, LU, Cholesky, Householder QR, symmetric Eigh, Gram/One-Sided Jacobi SVD, Real Schur & Complex Eig, pinv, lstsq, and Pade [13/13] matrix exponential. |
-| [FFT, Bluestein, DCT/DST, and Spectral Analysis](#fft) | `src/fft.up` | 90 | Radix-2/4 Cooley-Tukey FFT, Bluestein O(n log n) arbitrary/prime-length FFT, 2D/N-D FFT, DCT/DST Type-II/III, FFTW3 plans, Welch PSD, and 1D convolution. |
+| [Linear Algebra](#linalg) | `src/linalg.up` | 135 | BLIS 4x8 SIMD GEMM, LU, Cholesky, Householder QR, symmetric Eigh, Gram/One-Sided Jacobi SVD, Real Schur & Complex Eig, pinv, lstsq, and Pade [13/13] matrix exponential. |
+| [FFT, Bluestein, DCT/DST, and Spectral Analysis](#fft) | `src/fft.up` | 110 | Radix-2/4 Cooley-Tukey FFT, Bluestein O(n log n) arbitrary/prime-length FFT, 2D/N-D FFT, DCT/DST Type-II/III, FFTW3 plans, Welch PSD, and 1D convolution. |
 | [Random Number Generation](#random) | `src/random.up` | 43 | Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
-| [Probability Distributions and Statistical Tests](#stats) | `src/stats.up` | 42 | Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and confidence intervals. |
-| [Calculus, Optimization, and ODE Solvers](#calculus) | `src/calculus.up` | 42 | Polynomials, gradients, Jacobian, adaptive Simpson quadrature, cubic splines, root finding, Nelder-Mead/Brent/BFGS/CG/L-BFGS/Levenberg-Marquardt optimization, RK4/RK45, and stiff Implicit Euler/BDF ODE solvers. |
-| [Sparse Matrices and Krylov Solvers](#sparse) | `src/sparse.up` | 60 | CSR, CSC, and COO formats with lossless conversions, Gustavson SpGEMM, CG/Jacobi-PCG/IC(0)-PCG, and non-symmetric BiCGSTAB/GMRES with ILU(0) preconditioning. |
-| [NumPy and CSV I/O](#io) | `src/io.up` | 23 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
-| [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 59 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
+| [Probability Distributions and Statistical Tests](#stats) | `src/stats.up` | 61 | Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and fluent statistical chaining. |
+| [Calculus, Optimization, and ODE Solvers](#calculus) | `src/calculus.up` | 111 | Fluent Polynomial, ScalarProblem, Optimizer, LeastSquaresProblem, and OdeProblem builders alongside gradients, Jacobian, splines, L-BFGS, Levenberg-Marquardt, RK45, and stiff Implicit Euler/BDF ODE solvers. |
+| [Sparse Matrices and Krylov Solvers](#sparse) | `src/sparse.up` | 70 | CSR, CSC, and COO formats with lossless conversions, Gustavson SpGEMM, CG/Jacobi-PCG/IC(0)-PCG, and non-symmetric BiCGSTAB/GMRES with ILU(0) preconditioning. |
+| [NumPy and CSV I/O](#io) | `src/io.up` | 29 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
+| [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 64 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
 | [Reactive Numeric Streams](#stream) | `src/stream.up` | 37 | Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts. |
-| [Hardware Device Acceleration and @device Annotations](#device) | `src/device.up` | 71 | Zero-error @device("...") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution. |
+| [Hardware Device Acceleration and @device Annotations](#device) | `src/device.up` | 78 | Zero-error @device("...") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution. |
 
 <a id="mod"></a>
 ## Package Entry Point
@@ -43,7 +43,7 @@ ver = upNumVersion()
 <a id="ndarray"></a>
 ## NdArray, Zero-Copy Views, and Shape Ops
 
-Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and shape manipulation.
+Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and fluent shape chaining.
 
 ### `ndComputeStrides`
 
@@ -211,16 +211,16 @@ Returns: Float64 element value.
 ### `NdArray.set`
 
 ```up
-func NdArray.set(indices: List<int>, v: float) -> nil
+func NdArray.set(indices: List<int>, v: float) -> NdArray
 ```
 
-Write a value at the given multi-axis index.
+Write a value at the given multi-axis index and return this array for fluent chaining.
 
 Parameters:
 - `indices`: Per-axis integer coordinates.
 - `v`: Replacement float64 value.
 
-Returns: Nil.
+Returns: This NdArray for chaining.
 
 ### `NdArray.get1`
 
@@ -238,16 +238,16 @@ Returns: Float64 element value.
 ### `NdArray.set1`
 
 ```up
-func NdArray.set1(i: int, v: float) -> nil
+func NdArray.set1(i: int, v: float) -> NdArray
 ```
 
-Fast 1D indexed write supporting negative wrap-around indices.
+Fast 1D indexed write supporting negative wrap-around indices, returning this array for chaining.
 
 Parameters:
 - `i`: Element index along axis 0.
 - `v`: Replacement float64 value.
 
-Returns: Nil.
+Returns: This NdArray for chaining.
 
 ### `NdArray.get2`
 
@@ -266,17 +266,17 @@ Returns: Float64 element value.
 ### `NdArray.set2`
 
 ```up
-func NdArray.set2(r: int, c: int, v: float) -> nil
+func NdArray.set2(r: int, c: int, v: float) -> NdArray
 ```
 
-Fast 2D indexed write at row r and column c.
+Fast 2D indexed write at row r and column c, returning this array for chaining.
 
 Parameters:
 - `r`: Row index.
 - `c`: Column index.
 - `v`: Replacement float64 value.
 
-Returns: Nil.
+Returns: This NdArray for chaining.
 
 ### `NdArray.isContiguous`
 
@@ -1622,6 +1622,410 @@ Parameters:
 - `value`: Scalar replacement value.
 
 Returns: Updated contiguous NdArray.
+
+### `NdArray.zerosLike`
+
+```up
+func NdArray.zerosLike() -> NdArray
+```
+
+Return a zero-filled NdArray matching this array's shape.
+
+Returns: Zero-initialized NdArray with the same shape.
+
+### `NdArray.onesLike`
+
+```up
+func NdArray.onesLike() -> NdArray
+```
+
+Return a ones-filled NdArray matching this array's shape.
+
+Returns: One-initialized NdArray with the same shape.
+
+### `NdArray.fullLike`
+
+```up
+func NdArray.fullLike(val: float) -> NdArray
+```
+
+Return an NdArray filled with val matching this array's shape.
+
+Parameters:
+- `val`: Constant fill value.
+
+Returns: Constant-filled NdArray with the same shape.
+
+### `NdArray.broadcastTo`
+
+```up
+func NdArray.broadcastTo(targetShape: List<int>) -> NdArray
+```
+
+Broadcast this array to targetShape, materializing a contiguous array.
+
+Parameters:
+- `targetShape`: Destination shape compatible under NumPy rules.
+
+Returns: Broadcasted contiguous NdArray.
+
+### `NdArray.broadcastWith`
+
+```up
+func NdArray.broadcastWith(other: NdArray) -> List<NdArray>
+```
+
+Broadcast this array and other to their common broadcasted shape.
+
+Parameters:
+- `other`: Second NdArray operand.
+
+Returns: Two-element List<NdArray> sharing the broadcasted shape.
+
+### `NdArray.concat`
+
+```up
+func NdArray.concat(other: NdArray, axis: int = 0) -> NdArray
+```
+
+Concatenate this array with other along the given axis.
+
+Parameters:
+- `other`: Array to append along axis.
+- `axis`: Concatenation axis (default 0).
+
+Returns: Concatenated NdArray.
+
+### `NdArray.vstack`
+
+```up
+func NdArray.vstack(other: NdArray) -> NdArray
+```
+
+Stack this array and other vertically along axis 0.
+
+Parameters:
+- `other`: Bottom NdArray.
+
+Returns: Vertically stacked 2D NdArray.
+
+### `NdArray.hstack`
+
+```up
+func NdArray.hstack(other: NdArray) -> NdArray
+```
+
+Stack this array and other horizontally along the trailing axis.
+
+Parameters:
+- `other`: Right NdArray.
+
+Returns: Horizontally stacked NdArray.
+
+### `NdArray.dstack`
+
+```up
+func NdArray.dstack(other: NdArray) -> NdArray
+```
+
+Stack this array and other depth-wise along axis 2.
+
+Parameters:
+- `other`: Second NdArray.
+
+Returns: Depth-stacked 3D NdArray.
+
+### `NdArray.columnStack`
+
+```up
+func NdArray.columnStack(other: NdArray) -> NdArray
+```
+
+Stack two 1D or 2D arrays as columns into a 2D NdArray.
+
+Parameters:
+- `other`: Second column NdArray.
+
+Returns: Column-stacked 2D NdArray.
+
+### `NdArray.take`
+
+```up
+func NdArray.take(indices: List<int>) -> NdArray
+```
+
+Gather elements at flat indices into a 1D NdArray.
+
+Parameters:
+- `indices`: Flat integer positions.
+
+Returns: 1D NdArray of gathered elements.
+
+### `NdArray.tile`
+
+```up
+func NdArray.tile(reps: int) -> NdArray
+```
+
+Repeat this array reps times along axis 0.
+
+Parameters:
+- `reps`: Repetition count.
+
+Returns: Tiled NdArray.
+
+### `NdArray.repeat`
+
+```up
+func NdArray.repeat(repeats: int, axis: int = -999) -> NdArray
+```
+
+Repeat each element repeats times along the given axis (or flattened when axis is -999).
+
+Parameters:
+- `repeats`: Repetition factor per element.
+- `axis`: Optional target axis (default -999 for flattened repeat).
+
+Returns: Repeated NdArray.
+
+### `NdArray.pad1D`
+
+```up
+func NdArray.pad1D(padBefore: int, padAfter: int, val: float = 0.0) -> NdArray
+```
+
+Pad a 1D array on both ends with a constant value.
+
+Parameters:
+- `padBefore`: Elements to prepend.
+- `padAfter`: Elements to append.
+- `val`: Constant fill value (default 0.0).
+
+Returns: Padded 1D NdArray.
+
+### `NdArray.pad2D`
+
+```up
+func NdArray.pad2D(padTop: int, padBottom: int, padLeft: int, padRight: int, val: float = 0.0) -> NdArray
+```
+
+Pad a 2D array on all four borders with a constant value.
+
+Parameters:
+- `padTop`: Rows prepended at top.
+- `padBottom`: Rows appended at bottom.
+- `padLeft`: Columns prepended at left.
+- `padRight`: Columns appended at right.
+- `val`: Constant fill value (default 0.0).
+
+Returns: Padded 2D NdArray.
+
+### `NdArray.selectWhere`
+
+```up
+func NdArray.selectWhere(a: NdArray, b: NdArray) -> NdArray
+```
+
+Select elements from a where this mask is nonzero, or from b otherwise.
+
+Parameters:
+- `a`: True-branch NdArray.
+- `b`: False-branch NdArray.
+
+Returns: Elementwise selected NdArray.
+
+```up
+m = [1.0, 6.0, 3.0].toNdArray()
+out = m.gtScalar(4.0).selectWhere(m.fullLike(4.0), m)
+```
+
+### `NdArray.maskSelect`
+
+```up
+func NdArray.maskSelect(mask: NdArray) -> NdArray
+```
+
+Extract all elements where mask is nonzero into a 1D NdArray.
+
+Parameters:
+- `mask`: Boolean-like 0.0/1.0 mask NdArray.
+
+Returns: 1D NdArray of selected elements.
+
+### `NdArray.split`
+
+```up
+func NdArray.split(sections: int, axis: int = 0) -> List<NdArray>
+```
+
+Split this array into equal-sized sections along axis.
+
+Parameters:
+- `sections`: Number of equal partitions.
+- `axis`: Split axis (default 0).
+
+Returns: List of partitioned NdArrays.
+
+### `NdArray.arraySplit`
+
+```up
+func NdArray.arraySplit(sections: int, axis: int = 0) -> List<NdArray>
+```
+
+Split this array into sections along axis, allowing near-equal chunk sizes.
+
+Parameters:
+- `sections`: Number of partitions.
+- `axis`: Split axis (default 0).
+
+Returns: List of partitioned NdArrays.
+
+### `NdArray.hsplit`
+
+```up
+func NdArray.hsplit(sections: int) -> List<NdArray>
+```
+
+Split a 2D array horizontally into sections along columns.
+
+Parameters:
+- `sections`: Number of column chunks.
+
+Returns: List of 2D NdArray slices.
+
+### `NdArray.vsplit`
+
+```up
+func NdArray.vsplit(sections: int) -> List<NdArray>
+```
+
+Split a 2D array vertically into sections along rows.
+
+Parameters:
+- `sections`: Number of row chunks.
+
+Returns: List of 2D NdArray slices.
+
+### `NdArray.flatnonzero`
+
+```up
+func NdArray.flatnonzero() -> List<int>
+```
+
+Return flat indices of all nonzero elements in this array.
+
+Returns: List of 0-based flat indices.
+
+### `NdArray.argwhere`
+
+```up
+func NdArray.argwhere() -> List<List<int>>
+```
+
+Return multi-dimensional coordinate tuples for all nonzero elements.
+
+Returns: List of coordinate lists matching ndim().
+
+### `NdArray.nonzero`
+
+```up
+func NdArray.nonzero() -> List<List<int>>
+```
+
+Return per-axis index lists for all nonzero elements (NumPy nonzero convention).
+
+Returns: List of ndim() parallel index lists.
+
+### `NdArray.put`
+
+```up
+func NdArray.put(indices: List<int>, values: List<float>) -> NdArray
+```
+
+Return a copy of this array with flat indices replaced by values.
+
+Parameters:
+- `indices`: Flat target positions.
+- `values`: Replacement float64 values.
+
+Returns: Updated NdArray copy.
+
+### `NdArray.fancyIndex2D`
+
+```up
+func NdArray.fancyIndex2D(rows: List<int>, cols: List<int>) -> NdArray
+```
+
+Gather paired (row, col) coordinates from a 2D NdArray into a 1D result.
+
+Parameters:
+- `rows`: Row index list.
+- `cols`: Matching column index list.
+
+Returns: 1D NdArray of gathered entries.
+
+### `NdArray.meshgrid`
+
+```up
+func NdArray.meshgrid(other: NdArray) -> Meshgrid2D
+```
+
+Build a 2D coordinate meshgrid from this 1D x-vector and another 1D y-vector.
+
+Parameters:
+- `other`: 1D y-coordinate NdArray.
+
+Returns: Meshgrid2D holding xx and yy grids.
+
+### `[NdArray].concat`
+
+```up
+func [NdArray].concat(axis: int = 0) -> NdArray
+```
+
+Concatenate a list of NdArrays along the given axis.
+
+Parameters:
+- `axis`: Concatenation axis (default 0).
+
+Returns: Concatenated NdArray.
+
+### `[NdArray].stack`
+
+```up
+func [NdArray].stack() -> NdArray
+```
+
+Stack a list of equal-shape NdArrays along a new leading axis 0.
+
+Returns: Stacked NdArray of rank ndim + 1.
+
+### `[NdArray].choose`
+
+```up
+func [NdArray].choose(indices: List<int>) -> NdArray
+```
+
+Select elements from this list of choice NdArrays according to per-element indices.
+
+Parameters:
+- `indices`: Per-element index into this choice list.
+
+Returns: Selected NdArray.
+
+### `[NdArray].select`
+
+```up
+func [NdArray].select(choices: List<NdArray>, defaultVal: float = 0.0) -> NdArray
+```
+
+Evaluate a prioritized list of condition masks against matching choice arrays with fallback defaultVal.
+
+Parameters:
+- `choices`: Matching list of value NdArrays.
+- `defaultVal`: Fallback scalar where no condition is nonzero (default 0.0).
+
+Returns: Selected NdArray.
 
 <a id="ops"></a>
 ## Elementwise Ops, Reductions, and Einsum
@@ -3906,6 +4310,620 @@ func NdArray.argsort() -> List<int>
 Fluent ascending argsort wrapper calling ndArgsort(this).
 
 Returns: List of 0 based sorting indices.
+
+### `NdArray.fma`
+
+```up
+func NdArray.fma(b: NdArray, c: NdArray) -> NdArray
+```
+
+Fluent fused multiply-add computing this * b + c elementwise.
+
+Parameters:
+- `b`: Multiplicand NdArray.
+- `c`: Addend NdArray.
+
+Returns: Broadcasted fused multiply-add NdArray.
+
+### `NdArray.eq`
+
+```up
+func NdArray.eq(other: NdArray) -> NdArray
+```
+
+Fluent elementwise equality mask (1.0 where this == other, 0.0 otherwise).
+
+Parameters:
+- `other`: Right operand NdArray.
+
+Returns: Mask NdArray.
+
+### `NdArray.gt`
+
+```up
+func NdArray.gt(other: NdArray) -> NdArray
+```
+
+Fluent elementwise greater-than mask (1.0 where this > other, 0.0 otherwise).
+
+Parameters:
+- `other`: Right operand NdArray.
+
+Returns: Mask NdArray.
+
+### `NdArray.ge`
+
+```up
+func NdArray.ge(other: NdArray) -> NdArray
+```
+
+Fluent elementwise greater-or-equal mask (1.0 where this >= other, 0.0 otherwise).
+
+Parameters:
+- `other`: Right operand NdArray.
+
+Returns: Mask NdArray.
+
+### `NdArray.lt`
+
+```up
+func NdArray.lt(other: NdArray) -> NdArray
+```
+
+Fluent elementwise less-than mask (1.0 where this < other, 0.0 otherwise).
+
+Parameters:
+- `other`: Right operand NdArray.
+
+Returns: Mask NdArray.
+
+### `NdArray.le`
+
+```up
+func NdArray.le(other: NdArray) -> NdArray
+```
+
+Fluent elementwise less-or-equal mask (1.0 where this <= other, 0.0 otherwise).
+
+Parameters:
+- `other`: Right operand NdArray.
+
+Returns: Mask NdArray.
+
+### `NdArray.eqScalar`
+
+```up
+func NdArray.eqScalar(s: float) -> NdArray
+```
+
+Fluent elementwise scalar equality mask (1.0 where this == s, 0.0 otherwise).
+
+Parameters:
+- `s`: Scalar comparison value.
+
+Returns: Mask NdArray.
+
+### `NdArray.gtScalar`
+
+```up
+func NdArray.gtScalar(s: float) -> NdArray
+```
+
+Fluent elementwise scalar greater-than mask (1.0 where this > s, 0.0 otherwise).
+
+Parameters:
+- `s`: Scalar threshold.
+
+Returns: Mask NdArray.
+
+### `NdArray.geScalar`
+
+```up
+func NdArray.geScalar(s: float) -> NdArray
+```
+
+Fluent elementwise scalar greater-or-equal mask (1.0 where this >= s, 0.0 otherwise).
+
+Parameters:
+- `s`: Scalar threshold.
+
+Returns: Mask NdArray.
+
+### `NdArray.ltScalar`
+
+```up
+func NdArray.ltScalar(s: float) -> NdArray
+```
+
+Fluent elementwise scalar less-than mask (1.0 where this < s, 0.0 otherwise).
+
+Parameters:
+- `s`: Scalar threshold.
+
+Returns: Mask NdArray.
+
+### `NdArray.leScalar`
+
+```up
+func NdArray.leScalar(s: float) -> NdArray
+```
+
+Fluent elementwise scalar less-or-equal mask (1.0 where this <= s, 0.0 otherwise).
+
+Parameters:
+- `s`: Scalar threshold.
+
+Returns: Mask NdArray.
+
+### `NdArray.average`
+
+```up
+func NdArray.average(weights: NdArray) -> float
+```
+
+Compute the weighted arithmetic average using matching weights.
+
+Parameters:
+- `weights`: Non-negative weight NdArray.
+
+Returns: Weighted average scalar.
+
+### `NdArray.diff`
+
+```up
+func NdArray.diff(n: int = 1) -> NdArray
+```
+
+Compute the n-th order discrete forward difference along the flattened 1D sequence.
+
+Parameters:
+- `n`: Difference order (default 1).
+
+Returns: 1D NdArray of n-th differences.
+
+### `NdArray.ediff1d`
+
+```up
+func NdArray.ediff1d() -> NdArray
+```
+
+Compute first-order consecutive differences of the flattened array.
+
+Returns: 1D NdArray of consecutive differences.
+
+### `NdArray.isnan`
+
+```up
+func NdArray.isnan() -> NdArray
+```
+
+Return a 0.0/1.0 mask identifying NaN elements.
+
+Returns: Mask NdArray with 1.0 at NaN entries.
+
+### `NdArray.isinf`
+
+```up
+func NdArray.isinf() -> NdArray
+```
+
+Return a 0.0/1.0 mask identifying +Inf and -Inf elements.
+
+Returns: Mask NdArray with 1.0 at infinite entries.
+
+### `NdArray.isfinite`
+
+```up
+func NdArray.isfinite() -> NdArray
+```
+
+Return a 0.0/1.0 mask identifying finite elements.
+
+Returns: Mask NdArray with 1.0 at finite entries.
+
+### `NdArray.nanToNum`
+
+```up
+func NdArray.nanToNum(nan: float = 0.0, posinf: float = 1e308, neginf: float = -1e308) -> NdArray
+```
+
+Replace NaN, +Inf, and -Inf entries with finite replacement scalars.
+
+Parameters:
+- `nan`: Replacement for NaN (default 0.0).
+- `posinf`: Replacement for +Inf (default 1e308).
+- `neginf`: Replacement for -Inf (default -1e308).
+
+Returns: Sanitized NdArray.
+
+### `NdArray.nansum`
+
+```up
+func NdArray.nansum() -> float
+```
+
+Sum all non-NaN elements of this array.
+
+Returns: Scalar NaN-ignoring sum.
+
+### `NdArray.nanmean`
+
+```up
+func NdArray.nanmean() -> float
+```
+
+Compute the arithmetic mean of all non-NaN elements.
+
+Returns: Scalar NaN-ignoring mean.
+
+### `NdArray.nanvar`
+
+```up
+func NdArray.nanvar(ddof: int = 0) -> float
+```
+
+Compute the variance of all non-NaN elements.
+
+Parameters:
+- `ddof`: Delta degrees of freedom (default 0).
+
+Returns: Scalar NaN-ignoring variance.
+
+### `NdArray.nanstd`
+
+```up
+func NdArray.nanstd(ddof: int = 0) -> float
+```
+
+Compute the standard deviation of all non-NaN elements.
+
+Parameters:
+- `ddof`: Delta degrees of freedom (default 0).
+
+Returns: Scalar NaN-ignoring standard deviation.
+
+### `NdArray.nanmin`
+
+```up
+func NdArray.nanmin() -> float
+```
+
+Return the minimum non-NaN element.
+
+Returns: Scalar NaN-ignoring minimum.
+
+### `NdArray.nanmax`
+
+```up
+func NdArray.nanmax() -> float
+```
+
+Return the maximum non-NaN element.
+
+Returns: Scalar NaN-ignoring maximum.
+
+### `NdArray.nanmedian`
+
+```up
+func NdArray.nanmedian() -> float
+```
+
+Compute the median of all non-NaN elements.
+
+Returns: Scalar NaN-ignoring median.
+
+### `NdArray.quantile`
+
+```up
+func NdArray.quantile(q: float) -> float
+```
+
+Compute the q-th quantile in [0.0, 1.0] via linear interpolation.
+
+Parameters:
+- `q`: Quantile level in [0.0, 1.0].
+
+Returns: Interpolated quantile scalar.
+
+### `NdArray.percentile`
+
+```up
+func NdArray.percentile(p: float) -> float
+```
+
+Compute the p-th percentile in [0.0, 100.0] via linear interpolation.
+
+Parameters:
+- `p`: Percentile level in [0.0, 100.0].
+
+Returns: Interpolated percentile scalar.
+
+### `NdArray.median`
+
+```up
+func NdArray.median() -> float
+```
+
+Compute the median of all elements.
+
+Returns: Scalar median.
+
+### `NdArray.cov`
+
+```up
+func NdArray.cov(other: NdArray) -> float
+```
+
+Compute the sample covariance between this 1D array and other.
+
+Parameters:
+- `other`: Second 1D NdArray.
+
+Returns: Scalar sample covariance.
+
+### `NdArray.corrcoef`
+
+```up
+func NdArray.corrcoef(other: NdArray) -> float
+```
+
+Compute the Pearson correlation coefficient between this 1D array and other.
+
+Parameters:
+- `other`: Second 1D NdArray.
+
+Returns: Scalar correlation coefficient in [-1.0, 1.0].
+
+### `NdArray.covMatrix`
+
+```up
+func NdArray.covMatrix(ddof: int = 1) -> NdArray
+```
+
+Compute the covariance matrix across rows (variables) of this 2D observation matrix.
+
+Parameters:
+- `ddof`: Delta degrees of freedom (default 1).
+
+Returns: Symmetric 2D covariance NdArray.
+
+### `NdArray.corrcoefMatrix`
+
+```up
+func NdArray.corrcoefMatrix() -> NdArray
+```
+
+Compute the Pearson correlation matrix across rows of this 2D observation matrix.
+
+Returns: Symmetric 2D correlation NdArray.
+
+### `NdArray.histogram`
+
+```up
+func NdArray.histogram(bins: int) -> HistogramResult
+```
+
+Compute a 1D histogram with the given number of equal-width bins.
+
+Parameters:
+- `bins`: Positive bin count.
+
+Returns: HistogramResult holding counts and bin edges.
+
+### `NdArray.histogram2d`
+
+```up
+func NdArray.histogram2d(other: NdArray, binsX: int, binsY: int) -> Histogram2DResult
+```
+
+Compute a 2D joint histogram of this x-array and other y-array.
+
+Parameters:
+- `other`: Matching y-coordinate NdArray.
+- `binsX`: Number of x bins.
+- `binsY`: Number of y bins.
+
+Returns: Histogram2DResult holding 2D counts and x/y edges.
+
+### `NdArray.partition`
+
+```up
+func NdArray.partition(kth: int) -> NdArray
+```
+
+Partially partition this array around the kth smallest element.
+
+Parameters:
+- `kth`: Pivot rank index.
+
+Returns: Partitioned 1D NdArray.
+
+### `NdArray.argpartition`
+
+```up
+func NdArray.argpartition(kth: int) -> List<int>
+```
+
+Return indices that partially partition this array around the kth smallest element.
+
+Parameters:
+- `kth`: Pivot rank index.
+
+Returns: List of partitioned 0-based indices.
+
+### `NdArray.searchsorted`
+
+```up
+func NdArray.searchsorted(values: NdArray, searchSide: str = "left") -> List<int>
+```
+
+Find insertion indices for values into this sorted 1D array.
+
+Parameters:
+- `values`: Query values NdArray.
+- `searchSide`: Tie-breaking side ("left" or "right", default "left").
+
+Returns: List of insertion indices.
+
+### `NdArray.unique`
+
+```up
+func NdArray.unique() -> NdArray
+```
+
+Return the sorted 1D array of unique elements.
+
+Returns: Sorted 1D NdArray of distinct values.
+
+### `NdArray.uniqueCounts`
+
+```up
+func NdArray.uniqueCounts() -> UniqueResult
+```
+
+Return sorted unique elements along with their occurrence counts.
+
+Returns: UniqueResult holding values and counts.
+
+### `NdArray.bincount`
+
+```up
+func NdArray.bincount(minlength: int = 0) -> List<int>
+```
+
+Count occurrences of each non-negative integer value in this array.
+
+Parameters:
+- `minlength`: Minimum output bin length (default 0).
+
+Returns: List of per-integer counts.
+
+### `NdArray.digitize`
+
+```up
+func NdArray.digitize(bins: NdArray, right: bool = false) -> List<int>
+```
+
+Assign each element to its 1-based bin index relative to monotonically ordered bins.
+
+Parameters:
+- `bins`: Monotonic 1D bin edge array.
+- `right`: Use right-closed intervals when true (default false).
+
+Returns: List of bin indices.
+
+### `NdArray.intersect1d`
+
+```up
+func NdArray.intersect1d(other: NdArray) -> NdArray
+```
+
+Return the sorted set intersection of this array and other.
+
+Parameters:
+- `other`: Second NdArray.
+
+Returns: Sorted 1D NdArray of common elements.
+
+### `NdArray.union1d`
+
+```up
+func NdArray.union1d(other: NdArray) -> NdArray
+```
+
+Return the sorted set union of this array and other.
+
+Parameters:
+- `other`: Second NdArray.
+
+Returns: Sorted 1D NdArray of combined distinct elements.
+
+### `NdArray.setdiff1d`
+
+```up
+func NdArray.setdiff1d(other: NdArray) -> NdArray
+```
+
+Return sorted unique elements present in this array but not in other.
+
+Parameters:
+- `other`: Exclusion NdArray.
+
+Returns: Sorted 1D NdArray of remaining elements.
+
+### `NdArray.isin`
+
+```up
+func NdArray.isin(testElements: NdArray) -> NdArray
+```
+
+Return a 0.0/1.0 mask indicating which elements of this array belong to testElements.
+
+Parameters:
+- `testElements`: Membership set NdArray.
+
+Returns: Mask NdArray matching this array's shape.
+
+### `NdArray.einsum`
+
+```up
+func NdArray.einsum(subscripts: str, other: NdArray) -> NdArray
+```
+
+Evaluate a 2-operand Einstein summation contraction between this array and other.
+
+Parameters:
+- `subscripts`: Einstein notation string (e.g. "ij,jk->ik", "bij,bjk->bik").
+- `other`: Right operand NdArray.
+
+Returns: Contracted NdArray.
+
+```up
+c = ndEye(3).einsum("ij,jk->ik", ndOnes([3, 3]))
+```
+
+### `NdArray.einsumSelf`
+
+```up
+func NdArray.einsumSelf(subscripts: str) -> NdArray
+```
+
+Evaluate a single-operand Einstein summation (trace, diagonal, transpose, axis sum).
+
+Parameters:
+- `subscripts`: Unary Einstein notation string (e.g. "ii->", "ij->ji", "ij->i").
+
+Returns: Resulting NdArray.
+
+```up
+tr = ndEye(4).einsumSelf("ii->")
+```
+
+### `[NdArray].einsum`
+
+```up
+func [NdArray].einsum(subscripts: str) -> NdArray
+```
+
+Evaluate a multi-operand Einstein summation across this list of NdArrays with greedy contraction planning.
+
+Parameters:
+- `subscripts`: Einstein notation string (e.g. "ij,jk,kl->il").
+
+Returns: Contracted NdArray.
+
+### `[NdArray].einsumPath`
+
+```up
+func [NdArray].einsumPath(subscripts: str) -> List<List<int>>
+```
+
+Compute the greedy pairwise contraction order for this list of NdArrays under subscripts.
+
+Parameters:
+- `subscripts`: Einstein notation string.
+
+Returns: List of [i, j] contraction pairs.
 
 <a id="blas"></a>
 ## Runtime BLAS/LAPACK Acceleration
@@ -6231,7 +7249,7 @@ Returns: Solution vector NdArray.
 ### `NdArray.matmulInto`
 
 ```up
-func NdArray.matmulInto(other: NdArray, out: NdArray) -> nil
+func NdArray.matmulInto(other: NdArray, out: NdArray) -> NdArray
 ```
 
 Fluent zero-allocation in-place matrix multiplication receiver calling ndMatmulInto(this, other, out).
@@ -6239,6 +7257,8 @@ Fluent zero-allocation in-place matrix multiplication receiver calling ndMatmulI
 Parameters:
 - `other`: Right 2D matrix NdArray [k, n].
 - `out`: Pre-allocated contiguous 2D output matrix [m, n].
+
+Returns: The populated output NdArray for chaining.
 
 ### `NdArray.schur`
 
@@ -6269,6 +7289,175 @@ func NdArray.expm() -> NdArray
 Fluent matrix exponential wrapper calling linalgExpm(this).
 
 Returns: Matrix exponential exp(A).
+
+### `NdArray.matvec`
+
+```up
+func NdArray.matvec(x: NdArray) -> NdArray
+```
+
+Fluent matrix-vector product calling ndMatvec(this, x).
+
+Parameters:
+- `x`: Input 1D vector NdArray.
+
+Returns: Product vector NdArray.
+
+### `NdArray.bmm`
+
+```up
+func NdArray.bmm(other: NdArray) -> NdArray
+```
+
+Fluent batched 3D matrix multiplication calling ndBmm(this, other).
+
+Parameters:
+- `other`: Right 3D NdArray of shape [b, k, n].
+
+Returns: Batched product NdArray of shape [b, m, n].
+
+### `NdArray.vdot`
+
+```up
+func NdArray.vdot(other: NdArray) -> float
+```
+
+Fluent flattened vector dot product calling ndVdot(this, other).
+
+Parameters:
+- `other`: Right NdArray operand.
+
+Returns: Scalar inner product.
+
+### `NdArray.tensordot`
+
+```up
+func NdArray.tensordot(other: NdArray, axes: int = 1) -> NdArray
+```
+
+Fluent tensor contraction along trailing/leading axes calling ndTensordot(this, other, axes).
+
+Parameters:
+- `other`: Right tensor NdArray.
+- `axes`: Number of trailing axes of this and leading axes of other to contract (default 1).
+
+Returns: Contracted tensor NdArray.
+
+### `NdArray.solveMat`
+
+```up
+func NdArray.solveMat(b: NdArray) -> NdArray
+```
+
+Fluent multi-RHS linear system solver calling linalgSolveMat(this, b).
+
+Parameters:
+- `b`: Right-hand side 2D matrix [n, nrhs].
+
+Returns: Solution matrix X [n, nrhs] satisfying A X = B.
+
+### `NdArray.solveInto`
+
+```up
+func NdArray.solveInto(b: NdArray, out: NdArray, ws: LinalgWorkspace) -> NdArray
+```
+
+Fluent zero-allocation LU solve writing into pre-allocated out using ws.
+
+Parameters:
+- `b`: Right-hand side vector NdArray.
+- `out`: Pre-allocated contiguous solution NdArray.
+- `ws`: Reusable LinalgWorkspace.
+
+Returns: Populated out NdArray for chaining.
+
+### `NdArray.choleskyInto`
+
+```up
+func NdArray.choleskyInto(out: NdArray, ws: LinalgWorkspace) -> NdArray
+```
+
+Fluent zero-allocation Cholesky factorization writing into pre-allocated out using ws.
+
+Parameters:
+- `out`: Pre-allocated contiguous lower-triangular NdArray.
+- `ws`: Reusable LinalgWorkspace.
+
+Returns: Populated out NdArray for chaining.
+
+### `NdArray.powerIteration`
+
+```up
+func NdArray.powerIteration(tol: float = 1e-10, maxIter: int = 200) -> PowerIterResult
+```
+
+Fluent dominant eigenpair solver calling powerIteration(this, tol, maxIter).
+
+Parameters:
+- `tol`: Convergence tolerance (default 1e-10).
+- `maxIter`: Maximum iterations (default 200).
+
+Returns: PowerIterResult holding dominant eigenvalue and eigenvector.
+
+### `NdArray.hessenberg`
+
+```up
+func NdArray.hessenberg() -> SchurResult
+```
+
+Fluent upper Hessenberg reduction calling linalgHessenberg(this).
+
+Returns: SchurResult holding upper Hessenberg H in t and orthogonal Q in q.
+
+### `NdArray.normFrob`
+
+```up
+func NdArray.normFrob() -> float
+```
+
+Fluent Frobenius norm calling linalgNormFrob(this).
+
+Returns: Scalar Frobenius norm.
+
+### `[NdArray].multiDot`
+
+```up
+func [NdArray].multiDot() -> NdArray
+```
+
+Multiply a chain of 2D matrices using optimal DP parenthesization (ndMultiDot).
+
+Returns: Product 2D NdArray.
+
+### `QrResult.reconstruct`
+
+```up
+func QrResult.reconstruct() -> NdArray
+```
+
+Reconstruct A = Q * R from a QrResult for residual verification and chaining.
+
+Returns: Reconstructed 2D NdArray Q * R.
+
+### `SvdResult.reconstruct`
+
+```up
+func SvdResult.reconstruct() -> NdArray
+```
+
+Reconstruct A = U * diag(s) * V^T from an SvdResult for low-rank approximation and chaining.
+
+Returns: Reconstructed 2D NdArray.
+
+### `SchurResult.reconstruct`
+
+```up
+func SchurResult.reconstruct() -> NdArray
+```
+
+Reconstruct A = Q * T * Q^T from a SchurResult for residual verification and chaining.
+
+Returns: Reconstructed 2D NdArray.
 
 <a id="fft"></a>
 ## FFT, Bluestein, DCT/DST, and Spectral Analysis
@@ -7435,6 +8624,19 @@ Parameters:
 
 Returns: 1D DCT-II NdArray.
 
+### `NdArray.idct`
+
+```up
+func NdArray.idct(ortho: bool = false) -> NdArray
+```
+
+Fluent 1D Type-III inverse DCT wrapper calling idct(this, ortho).
+
+Parameters:
+- `ortho`: Apply orthonormal scaling when true (default false).
+
+Returns: Reconstructed 1D NdArray.
+
 ### `NdArray.dst`
 
 ```up
@@ -7447,6 +8649,222 @@ Parameters:
 - `ortho`: Apply orthonormal scaling when true (default false).
 
 Returns: 1D DST-II NdArray.
+
+### `NdArray.idst`
+
+```up
+func NdArray.idst(ortho: bool = false) -> NdArray
+```
+
+Fluent 1D Type-III inverse DST wrapper calling idst(this, ortho).
+
+Parameters:
+- `ortho`: Apply orthonormal scaling when true (default false).
+
+Returns: Reconstructed 1D NdArray.
+
+### `NdArray.rfftPower`
+
+```up
+func NdArray.rfftPower() -> NdArray
+```
+
+Fluent real FFT power spectrum calling rfftPower(this).
+
+Returns: 1D NdArray of squared spectral magnitudes.
+
+### `NdArray.rfft2`
+
+```up
+func NdArray.rfft2() -> ComplexMat
+```
+
+Fluent 2D real FFT calling rfft2(this).
+
+Returns: Half-width 2D ComplexMat spectrum.
+
+### `NdArray.fftn`
+
+```up
+func NdArray.fftn() -> ComplexVec
+```
+
+Fluent N-dimensional FFT calling fftn(this).
+
+Returns: Flattened ComplexVec N-D spectrum.
+
+### `NdArray.fftShift`
+
+```up
+func NdArray.fftShift() -> NdArray
+```
+
+Fluent zero-frequency centering shift calling fftShift(this).
+
+Returns: Shifted 1D NdArray.
+
+### `NdArray.ifftShift`
+
+```up
+func NdArray.ifftShift() -> NdArray
+```
+
+Fluent inverse zero-frequency shift calling ifftshift(this).
+
+Returns: Unshifted 1D NdArray.
+
+### `NdArray.welchPsd`
+
+```up
+func NdArray.welchPsd(fs: float = 1.0, nperseg: int = 256) -> WelchResult
+```
+
+Fluent Welch power spectral density estimation calling welchPsd(this, fs, nperseg).
+
+Parameters:
+- `fs`: Sampling frequency in Hz (default 1.0).
+- `nperseg`: Segment length (default 256).
+
+Returns: WelchResult holding frequencies and PSD estimates.
+
+### `NdArray.interp`
+
+```up
+func NdArray.interp(xp: NdArray, fp: NdArray) -> NdArray
+```
+
+Fluent 1D piecewise-linear interpolation at query points this over sorted knots (xp, fp).
+
+Parameters:
+- `xp`: Monotonically increasing knot x-coordinates.
+- `fp`: Knot y-values matching xp.
+
+Returns: Interpolated 1D NdArray.
+
+### `NdArray.fftBatchParallel`
+
+```up
+func NdArray.fftBatchParallel(workers: int = 4) -> ComplexMat
+```
+
+Fluent parallel row-wise 1D FFT across a 2D signal batch calling fftBatchParallel(this, workers).
+
+Parameters:
+- `workers`: Number of upflow parallel workers (default 4).
+
+Returns: 2D ComplexMat of row spectra.
+
+### `ComplexVec.ifftn`
+
+```up
+func ComplexVec.ifftn(shape: List<int>) -> ComplexVec
+```
+
+Fluent inverse N-dimensional FFT calling ifftn(this, shape).
+
+Parameters:
+- `shape`: Target N-D array shape.
+
+Returns: Reconstructed ComplexVec.
+
+### `ComplexVec.sub`
+
+```up
+func ComplexVec.sub(other: ComplexVec) -> ComplexVec
+```
+
+Subtract another equal-length ComplexVec elementwise.
+
+Parameters:
+- `other`: Right ComplexVec operand.
+
+Returns: Difference ComplexVec.
+
+### `ComplexVec.scale`
+
+```up
+func ComplexVec.scale(s: float) -> ComplexVec
+```
+
+Scale both real and imaginary parts of this ComplexVec by scalar s.
+
+Parameters:
+- `s`: Real scalar multiplier.
+
+Returns: Scaled ComplexVec.
+
+### `ComplexVec.realNd`
+
+```up
+func ComplexVec.realNd() -> NdArray
+```
+
+Extract the real component of this ComplexVec as a 1D NdArray.
+
+Returns: 1D NdArray of real components.
+
+### `ComplexVec.imagNd`
+
+```up
+func ComplexVec.imagNd() -> NdArray
+```
+
+Extract the imaginary component of this ComplexVec as a 1D NdArray.
+
+Returns: 1D NdArray of imaginary components.
+
+### `ComplexVec.power`
+
+```up
+func ComplexVec.power() -> NdArray
+```
+
+Compute the squared power spectrum re^2 + im^2 of this ComplexVec as a 1D NdArray.
+
+Returns: 1D NdArray of spectral powers.
+
+### `ComplexMat.ifft2`
+
+```up
+func ComplexMat.ifft2() -> ComplexMat
+```
+
+Fluent 2D inverse FFT calling ifft2(this).
+
+Returns: Reconstructed 2D ComplexMat.
+
+### `ComplexMat.irfft2`
+
+```up
+func ComplexMat.irfft2(origCols: int = -1) -> NdArray
+```
+
+Fluent 2D inverse real FFT calling irfft2(this, origCols).
+
+Parameters:
+- `origCols`: Original column count (default -1 infers 2 * (cols - 1)).
+
+Returns: Reconstructed real 2D NdArray.
+
+### `ComplexMat.realNd`
+
+```up
+func ComplexMat.realNd() -> NdArray
+```
+
+Extract the real component of this ComplexMat as a 2D NdArray.
+
+Returns: 2D NdArray of real entries.
+
+### `ComplexMat.imagNd`
+
+```up
+func ComplexMat.imagNd() -> NdArray
+```
+
+Extract the imaginary component of this ComplexMat as a 2D NdArray.
+
+Returns: 2D NdArray of imaginary entries.
 
 <a id="random"></a>
 ## Random Number Generation
@@ -8057,7 +9475,7 @@ u = rng.ndUniform([4], 0.0, 1.0)
 <a id="stats"></a>
 ## Probability Distributions and Statistical Tests
 
-Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and confidence intervals.
+Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and fluent statistical chaining.
 
 ### `lgamma`
 
@@ -8698,10 +10116,252 @@ Parameters:
 
 Returns: CiResult containing sample mean estimate, lower bound, and upper bound.
 
+### `NumRng.multivariateNormal`
+
+```up
+func NumRng.multivariateNormal(mean: NdArray, cov: NdArray, nSamples: int) -> NdArray
+```
+
+Draw nSamples i.i.d. samples from a multivariate normal distribution N(mean, cov) using this RNG.
+
+Parameters:
+- `mean`: Mean vector NdArray of length d.
+- `cov`: Symmetric positive-definite d x d covariance NdArray.
+- `nSamples`: Number of multivariate samples to draw.
+
+Returns: 2D NdArray of shape [nSamples, d].
+
+### `NdArray.rankData`
+
+```up
+func NdArray.rankData() -> NdArray
+```
+
+Assign average fractional ranks (1..n) to elements of this NdArray.
+
+Returns: 1D NdArray of ranks.
+
+### `NdArray.skew`
+
+```up
+func NdArray.skew() -> float
+```
+
+Compute the adjusted Fisher-Pearson skewness of this sample.
+
+Returns: Scalar skewness.
+
+### `NdArray.kurtosis`
+
+```up
+func NdArray.kurtosis() -> float
+```
+
+Compute the excess kurtosis (Fisher definition, 0 for normal) of this sample.
+
+Returns: Scalar excess kurtosis.
+
+### `NdArray.zscore`
+
+```up
+func NdArray.zscore(ddof: int = 0) -> NdArray
+```
+
+Standardize elements to zero mean and unit variance: (x - mean) / std.
+
+Parameters:
+- `ddof`: Delta degrees of freedom (default 0).
+
+Returns: Z-score standardized NdArray.
+
+### `NdArray.ttest1Samp`
+
+```up
+func NdArray.ttest1Samp(popmean: float = 0.0) -> StatTestResult
+```
+
+Run a one-sample Student t-test comparing this sample's mean against popmean.
+
+Parameters:
+- `popmean`: Null hypothesis population mean (default 0.0).
+
+Returns: StatTestResult holding t-statistic and two-sided p-value.
+
+### `NdArray.ttestInd`
+
+```up
+func NdArray.ttestInd(other: NdArray, equalVar: bool = false) -> StatTestResult
+```
+
+Run an independent two-sample t-test (Welch by default, or pooled Student when equalVar is true).
+
+Parameters:
+- `other`: Second sample NdArray.
+- `equalVar`: Assume equal variances when true (default false for Welch's t-test).
+
+Returns: StatTestResult holding t-statistic and two-sided p-value.
+
+### `NdArray.chi2GoodnessOfFit`
+
+```up
+func NdArray.chi2GoodnessOfFit(expected: NdArray) -> StatTestResult
+```
+
+Run Pearson's chi-squared goodness-of-fit test comparing observed counts (this) to expected counts.
+
+Parameters:
+- `expected`: Expected counts NdArray.
+
+Returns: StatTestResult holding chi2 statistic and p-value.
+
+### `NdArray.pearsonr`
+
+```up
+func NdArray.pearsonr(other: NdArray, alpha: float = 0.05) -> CorrCiResult
+```
+
+Compute Pearson correlation coefficient with two-sided p-value and Fisher-z confidence interval.
+
+Parameters:
+- `other`: Paired observation NdArray.
+- `alpha`: Significance level (default 0.05 for 95% CI).
+
+Returns: CorrCiResult holding r, p-value, and [ciLow, ciHigh].
+
+### `NdArray.spearmanr`
+
+```up
+func NdArray.spearmanr(other: NdArray) -> StatTestResult
+```
+
+Compute Spearman rank correlation coefficient and two-sided p-value against other.
+
+Parameters:
+- `other`: Paired observation NdArray.
+
+Returns: StatTestResult holding rho and p-value.
+
+### `NdArray.spearmanrCi`
+
+```up
+func NdArray.spearmanrCi(other: NdArray, alpha: float = 0.05) -> CorrCiResult
+```
+
+Compute Spearman rank correlation with Fisher-z confidence interval against other.
+
+Parameters:
+- `other`: Paired observation NdArray.
+- `alpha`: Significance level (default 0.05 for 95% CI).
+
+Returns: CorrCiResult holding rho, p-value, and confidence bounds.
+
+### `NdArray.kendalltau`
+
+```up
+func NdArray.kendalltau(other: NdArray) -> StatTestResult
+```
+
+Compute Kendall's tau-b rank correlation and two-sided p-value against other.
+
+Parameters:
+- `other`: Paired observation NdArray.
+
+Returns: StatTestResult holding tau-b and p-value.
+
+### `NdArray.mannwhitneyu`
+
+```up
+func NdArray.mannwhitneyu(other: NdArray) -> StatTestResult
+```
+
+Run the non-parametric Mann-Whitney U rank-sum test against other.
+
+Parameters:
+- `other`: Second sample NdArray.
+
+Returns: StatTestResult holding U statistic and two-sided p-value.
+
+### `NdArray.ks1Samp`
+
+```up
+func NdArray.ks1Samp(cdfFn: (float) -> float) -> StatTestResult
+```
+
+Run the one-sample Kolmogorov-Smirnov test comparing this sample against a continuous CDF.
+
+Parameters:
+- `cdfFn`: Reference cumulative distribution function (float) -> float.
+
+Returns: StatTestResult holding KS D-statistic and p-value.
+
+### `NdArray.ks2Samp`
+
+```up
+func NdArray.ks2Samp(other: NdArray) -> StatTestResult
+```
+
+Run the two-sample Kolmogorov-Smirnov test comparing empirical CDFs of this sample and other.
+
+Parameters:
+- `other`: Second sample NdArray.
+
+Returns: StatTestResult holding KS D-statistic and p-value.
+
+### `NdArray.meanCi`
+
+```up
+func NdArray.meanCi(alpha: float = 0.05) -> CiResult
+```
+
+Compute the exact Student-t confidence interval for the mean of this sample.
+
+Parameters:
+- `alpha`: Significance level (default 0.05 for 95% CI).
+
+Returns: CiResult holding estimate, low, high, and alpha.
+
+### `NdArray.mvNormLogpdf`
+
+```up
+func NdArray.mvNormLogpdf(mean: NdArray, cov: NdArray) -> float
+```
+
+Evaluate the multivariate normal log-density at point this for the given mean and covariance.
+
+Parameters:
+- `mean`: Mean vector NdArray of length d.
+- `cov`: Symmetric positive-definite d x d covariance NdArray.
+
+Returns: Log probability density scalar.
+
+### `NdArray.mvNormPdf`
+
+```up
+func NdArray.mvNormPdf(mean: NdArray, cov: NdArray) -> float
+```
+
+Evaluate the multivariate normal probability density at point this for the given mean and covariance.
+
+Parameters:
+- `mean`: Mean vector NdArray of length d.
+- `cov`: Symmetric positive-definite d x d covariance NdArray.
+
+Returns: Probability density scalar.
+
+### `[NdArray].fOneWay`
+
+```up
+func [NdArray].fOneWay() -> StatTestResult
+```
+
+Run one-way ANOVA F-test across this list of sample groups.
+
+Returns: StatTestResult holding F-statistic and p-value.
+
 <a id="calculus"></a>
 ## Calculus, Optimization, and ODE Solvers
 
-Polynomials, gradients, Jacobian, adaptive Simpson quadrature, cubic splines, root finding, Nelder-Mead/Brent/BFGS/CG/L-BFGS/Levenberg-Marquardt optimization, RK4/RK45, and stiff Implicit Euler/BDF ODE solvers.
+Fluent Polynomial, ScalarProblem, Optimizer, LeastSquaresProblem, and OdeProblem builders alongside gradients, Jacobian, splines, L-BFGS, Levenberg-Marquardt, RK45, and stiff Implicit Euler/BDF ODE solvers.
 
 ### `polyval`
 
@@ -9405,6 +11065,876 @@ Parameters:
 
 Returns: OdeResult containing accepted times t, state matrix y, step count, and estimated nfev.
 
+### `Polynomial`
+
+```up
+class Polynomial
+```
+
+Chainable polynomial wrapper storing descending-degree coefficients [c_n, ..., c_0].
+
+Fields:
+- `coeffs: List<float>`
+
+### `Polynomial.init`
+
+```up
+func Polynomial.init(coeffs: List<float>) -> Polynomial
+```
+
+Initialize a Polynomial from descending-degree coefficients.
+
+Parameters:
+- `coeffs`: Coefficient list [c_n, ..., c_0].
+
+### `Polynomial.degree`
+
+```up
+func Polynomial.degree() -> int
+```
+
+Return the algebraic degree of this polynomial.
+
+Returns: Degree integer (0 for constant or empty).
+
+### `Polynomial.eval`
+
+```up
+func Polynomial.eval(x: float) -> float
+```
+
+Evaluate this polynomial at scalar x via Horner's method.
+
+Parameters:
+- `x`: Query point.
+
+Returns: Scalar value p(x).
+
+### `Polynomial.evalArray`
+
+```up
+func Polynomial.evalArray(xs: NdArray) -> NdArray
+```
+
+Evaluate this polynomial elementwise across every entry of xs.
+
+Parameters:
+- `xs`: Query NdArray.
+
+Returns: NdArray of matching shape holding p(xs).
+
+### `Polynomial.deriv`
+
+```up
+func Polynomial.deriv() -> Polynomial
+```
+
+Differentiate this polynomial analytically to produce p'(x).
+
+Returns: Derivative Polynomial.
+
+### `Polynomial.integ`
+
+```up
+func Polynomial.integ(c0: float = 0.0) -> Polynomial
+```
+
+Integrate this polynomial analytically with constant of integration c0.
+
+Parameters:
+- `c0`: Integration constant (default 0.0).
+
+Returns: Antiderivative Polynomial.
+
+### `Polynomial.roots`
+
+```up
+func Polynomial.roots() -> NdArray
+```
+
+Find the real roots of this polynomial via its companion matrix.
+
+Returns: 1D NdArray of roots.
+
+### `Polynomial.toNdArray`
+
+```up
+func Polynomial.toNdArray() -> NdArray
+```
+
+Convert polynomial coefficients into a 1D NdArray.
+
+Returns: 1D NdArray of coefficients.
+
+### `poly`
+
+```up
+func poly(coeffs: List<float>) -> Polynomial
+```
+
+Construct a fluent chainable Polynomial from descending-degree coefficients.
+
+Parameters:
+- `coeffs`: Coefficient list [c_n, ..., c_0].
+
+Returns: Polynomial instance.
+
+```up
+val = poly([1.0, 0.0, -4.0]).deriv().eval(3.0)
+```
+
+### `CubicSpline.evalArray`
+
+```up
+func CubicSpline.evalArray(xs: NdArray) -> NdArray
+```
+
+Evaluate a fitted CubicSpline across every element of query array xs.
+
+Parameters:
+- `xs`: Query coordinate NdArray.
+
+Returns: Evaluated NdArray matching xs.shape.
+
+### `NdArray.gradient`
+
+```up
+func NdArray.gradient(dx: float = 1.0) -> NdArray
+```
+
+Fluent central-difference numerical gradient calling ndGradient(this, dx).
+
+Parameters:
+- `dx`: Uniform grid spacing (default 1.0).
+
+Returns: 1D NdArray of first derivatives.
+
+### `NdArray.trapz`
+
+```up
+func NdArray.trapz(x: NdArray) -> float
+```
+
+Fluent trapezoidal definite integral of y = this with respect to x.
+
+Parameters:
+- `x`: Monotonic 1D coordinate NdArray.
+
+Returns: Scalar definite integral.
+
+### `NdArray.trapezoid`
+
+```up
+func NdArray.trapezoid(x: NdArray) -> float
+```
+
+Fluent trapezoidal definite integral alias matching NumPy 2 trapezoid(y, x).
+
+Parameters:
+- `x`: Monotonic 1D coordinate NdArray.
+
+Returns: Scalar definite integral.
+
+### `NdArray.polyfit`
+
+```up
+func NdArray.polyfit(y: NdArray, deg: int) -> List<float>
+```
+
+Fit a least-squares polynomial of degree deg to (this, y) returning raw coefficients.
+
+Parameters:
+- `y`: Dependent variable 1D NdArray.
+- `deg`: Polynomial degree.
+
+Returns: Descending-degree coefficient list.
+
+### `NdArray.fitPoly`
+
+```up
+func NdArray.fitPoly(y: NdArray, deg: int) -> Polynomial
+```
+
+Fit a least-squares polynomial of degree deg to (this, y) returning a fluent Polynomial.
+
+Parameters:
+- `y`: Dependent variable 1D NdArray.
+- `deg`: Polynomial degree.
+
+Returns: Chainable Polynomial instance.
+
+### `NdArray.cubicSpline`
+
+```up
+func NdArray.cubicSpline(y: NdArray) -> CubicSpline
+```
+
+Fit a natural cubic spline through knots (this, y) for fluent evaluation.
+
+Parameters:
+- `y`: Dependent knot values NdArray.
+
+Returns: Fitted CubicSpline instance.
+
+### `NdArray.interp1dLinear`
+
+```up
+func NdArray.interp1dLinear(y: NdArray, xq: float) -> float
+```
+
+Perform 1D linear interpolation at xq over sorted knots (this, y).
+
+Parameters:
+- `y`: Dependent knot values NdArray.
+- `xq`: Scalar query coordinate.
+
+Returns: Interpolated float64 value.
+
+### `NdArray.interp1dCubic`
+
+```up
+func NdArray.interp1dCubic(y: NdArray, xq: float) -> float
+```
+
+Perform 1D natural cubic spline interpolation at xq over sorted knots (this, y).
+
+Parameters:
+- `y`: Dependent knot values NdArray.
+- `xq`: Scalar query coordinate.
+
+Returns: Interpolated float64 value.
+
+### `NdArray.polyroots`
+
+```up
+func NdArray.polyroots() -> NdArray
+```
+
+Compute polynomial roots from descending coefficients stored in this 1D NdArray.
+
+Returns: 1D NdArray of roots.
+
+### `ScalarProblem`
+
+```up
+class ScalarProblem
+```
+
+Fluent builder for 1D scalar root finding, quadrature, and scalar minimization.
+
+Fields:
+- `a: float`
+- `b: float`
+- `tolVal: float`
+- `maxIterVal: int`
+
+### `ScalarProblem.init`
+
+```up
+func ScalarProblem.init(f: (float) -> float) -> ScalarProblem
+```
+
+Initialize a ScalarProblem wrapping scalar objective or integrand f(x).
+
+Parameters:
+- `f`: Scalar function (float) -> float.
+
+### `ScalarProblem.bracket`
+
+```up
+func ScalarProblem.bracket(a: float, b: float) -> ScalarProblem
+```
+
+Set the search bracket [a, b] for root finding or minimization.
+
+Parameters:
+- `a`: Lower endpoint.
+- `b`: Upper endpoint.
+
+Returns: This ScalarProblem for chaining.
+
+### `ScalarProblem.interval`
+
+```up
+func ScalarProblem.interval(a: float, b: float) -> ScalarProblem
+```
+
+Set the definite integration interval [a, b].
+
+Parameters:
+- `a`: Lower integration bound.
+- `b`: Upper integration bound.
+
+Returns: This ScalarProblem for chaining.
+
+### `ScalarProblem.tol`
+
+```up
+func ScalarProblem.tol(tol: float) -> ScalarProblem
+```
+
+Configure convergence tolerance for root finding, minimization, or quadrature.
+
+Parameters:
+- `tol`: Positive convergence tolerance.
+
+Returns: This ScalarProblem for chaining.
+
+### `ScalarProblem.maxIter`
+
+```up
+func ScalarProblem.maxIter(n: int) -> ScalarProblem
+```
+
+Configure maximum iteration count.
+
+Parameters:
+- `n`: Maximum iterations.
+
+Returns: This ScalarProblem for chaining.
+
+### `ScalarProblem.bisect`
+
+```up
+func ScalarProblem.bisect() -> float
+```
+
+Solve f(x) = 0 on [a, b] via bisection.
+
+Returns: Root estimate.
+
+### `ScalarProblem.brentq`
+
+```up
+func ScalarProblem.brentq() -> float
+```
+
+Solve f(x) = 0 on [a, b] via Brent's superlinear method.
+
+Returns: Root estimate.
+
+### `ScalarProblem.newton`
+
+```up
+func ScalarProblem.newton(df: (float) -> float, x0: float) -> float
+```
+
+Solve f(x) = 0 starting at x0 via Newton-Raphson using analytic derivative df.
+
+Parameters:
+- `df`: Derivative function (float) -> float.
+- `x0`: Initial guess.
+
+Returns: Root estimate.
+
+### `ScalarProblem.minimizeBrent`
+
+```up
+func ScalarProblem.minimizeBrent() -> float
+```
+
+Minimize f(x) on [a, b] via Brent's parabolic-golden section search.
+
+Returns: Minimizer x*.
+
+### `ScalarProblem.simpson`
+
+```up
+func ScalarProblem.simpson(n: int = 100) -> float
+```
+
+Integrate f(x) over [a, b] using composite Simpson's rule with n subintervals.
+
+Parameters:
+- `n`: Even positive subinterval count (default 100).
+
+Returns: Scalar definite integral.
+
+### `ScalarProblem.quad`
+
+```up
+func ScalarProblem.quad() -> float
+```
+
+Integrate f(x) over [a, b] using adaptive Simpson quadrature to configured tolerance.
+
+Returns: Scalar definite integral.
+
+### `scalarFn`
+
+```up
+func scalarFn(f: (float) -> float) -> ScalarProblem
+```
+
+Create a fluent ScalarProblem builder for 1D root finding, integration, or minimization.
+
+Parameters:
+- `f`: Scalar function (float) -> float.
+
+Returns: ScalarProblem builder.
+
+```up
+r = scalarFn((x: float) => x * x - 2.0).bracket(1.0, 2.0).tol(1e-12).brentq()
+```
+
+### `Optimizer`
+
+```up
+class Optimizer
+```
+
+Fluent builder for unconstrained multivariate optimization (BFGS, L-BFGS, CG, Nelder-Mead, GD).
+
+Fields:
+- `x0: List<float>`
+- `tolVal: float`
+- `maxIterVal: int`
+- `mHistoryVal: int`
+- `lrVal: float`
+
+### `Optimizer.init`
+
+```up
+func Optimizer.init(f: (List<float>) -> float, x0: List<float>) -> Optimizer
+```
+
+Initialize an Optimizer from objective f and starting point x0.
+
+Parameters:
+- `f`: Objective function (List<float>) -> float.
+- `x0`: Initial parameter vector.
+
+### `Optimizer.tol`
+
+```up
+func Optimizer.tol(tol: float) -> Optimizer
+```
+
+Set the gradient/simplex convergence tolerance.
+
+Parameters:
+- `tol`: Positive tolerance.
+
+Returns: This Optimizer for chaining.
+
+### `Optimizer.maxIter`
+
+```up
+func Optimizer.maxIter(n: int) -> Optimizer
+```
+
+Set the maximum optimization iterations.
+
+Parameters:
+- `n`: Positive iteration cap.
+
+Returns: This Optimizer for chaining.
+
+### `Optimizer.history`
+
+```up
+func Optimizer.history(m: int) -> Optimizer
+```
+
+Set the limited-memory history size m for L-BFGS.
+
+Parameters:
+- `m`: Number of recent curvature pairs to retain.
+
+Returns: This Optimizer for chaining.
+
+### `Optimizer.lr`
+
+```up
+func Optimizer.lr(rate: float) -> Optimizer
+```
+
+Set the fixed step size (learning rate) for gradient descent.
+
+Parameters:
+- `rate`: Positive learning rate.
+
+Returns: This Optimizer for chaining.
+
+### `Optimizer.bfgs`
+
+```up
+func Optimizer.bfgs() -> OptResult
+```
+
+Run dense BFGS quasi-Newton minimization.
+
+Returns: OptResult holding minimizer x, fval, iterations, and convergence flag.
+
+### `Optimizer.lbfgs`
+
+```up
+func Optimizer.lbfgs() -> OptResult
+```
+
+Run limited-memory L-BFGS minimization.
+
+Returns: OptResult holding minimizer x, fval, iterations, and convergence flag.
+
+### `Optimizer.cg`
+
+```up
+func Optimizer.cg() -> OptResult
+```
+
+Run Polak-Ribiere nonlinear Conjugate Gradient minimization.
+
+Returns: OptResult holding minimizer x, fval, iterations, and convergence flag.
+
+### `Optimizer.nelderMead`
+
+```up
+func Optimizer.nelderMead() -> List<float>
+```
+
+Run derivative-free Nelder-Mead simplex minimization.
+
+Returns: Minimizer parameter list.
+
+### `Optimizer.gradDescent`
+
+```up
+func Optimizer.gradDescent() -> List<float>
+```
+
+Run fixed-step gradient descent minimization.
+
+Returns: Minimizer parameter list.
+
+### `optimize`
+
+```up
+func optimize(f: (List<float>) -> float, x0: List<float>) -> Optimizer
+```
+
+Create a fluent multivariate Optimizer builder for objective f starting at x0.
+
+Parameters:
+- `f`: Objective function (List<float>) -> float.
+- `x0`: Initial parameter vector.
+
+Returns: Optimizer builder.
+
+```up
+opt = optimize((p: List<float>) -> float => (p[0] - 2.0) * (p[0] - 2.0), [0.0]).tol(1e-7).lbfgs()
+```
+
+### `LeastSquaresProblem`
+
+```up
+class LeastSquaresProblem
+```
+
+Fluent builder for nonlinear least-squares regression via Levenberg-Marquardt.
+
+Fields:
+- `x0: List<float>`
+- `tolVal: float`
+- `maxIterVal: int`
+
+### `LeastSquaresProblem.init`
+
+```up
+func LeastSquaresProblem.init(resFn: (List<float>) -> List<float>, x0: List<float>) -> LeastSquaresProblem
+```
+
+Initialize a LeastSquaresProblem from residual vector function and initial parameters.
+
+Parameters:
+- `resFn`: Residual function (List<float>) -> List<float>.
+- `x0`: Initial parameter vector.
+
+### `LeastSquaresProblem.tol`
+
+```up
+func LeastSquaresProblem.tol(tol: float) -> LeastSquaresProblem
+```
+
+Set convergence tolerance for step and residual norm.
+
+Parameters:
+- `tol`: Positive tolerance.
+
+Returns: This LeastSquaresProblem for chaining.
+
+### `LeastSquaresProblem.maxIter`
+
+```up
+func LeastSquaresProblem.maxIter(n: int) -> LeastSquaresProblem
+```
+
+Set maximum Levenberg-Marquardt iterations.
+
+Parameters:
+- `n`: Iteration limit.
+
+Returns: This LeastSquaresProblem for chaining.
+
+### `LeastSquaresProblem.solveLm`
+
+```up
+func LeastSquaresProblem.solveLm() -> LmResult
+```
+
+Solve the nonlinear least-squares problem with damped Levenberg-Marquardt.
+
+Returns: LmResult holding fitted parameters, cost, and convergence metadata.
+
+### `leastSquares`
+
+```up
+func leastSquares(resFn: (List<float>) -> List<float>, x0: List<float>) -> LeastSquaresProblem
+```
+
+Create a fluent nonlinear least-squares builder for residual function resFn and initial parameters x0.
+
+Parameters:
+- `resFn`: Residual function (List<float>) -> List<float>.
+- `x0`: Initial parameter guess.
+
+Returns: LeastSquaresProblem builder.
+
+### `OdeProblem`
+
+```up
+class OdeProblem
+```
+
+Fluent builder for vector initial-value ODE systems y'(t) = f(t, y) supporting RK4, RK45, Implicit Euler, and BDF.
+
+Fields:
+- `y0: List<float>`
+- `t0: float`
+- `t1: float`
+- `rtolVal: float`
+- `atolVal: float`
+- `maxStepsVal: int`
+- `stepsVal: int`
+- `newtonTolVal: float`
+
+### `OdeProblem.init`
+
+```up
+func OdeProblem.init(rhs: (float, List<float>) -> List<float>, y0: List<float>) -> OdeProblem
+```
+
+Initialize an OdeProblem with vector RHS f(t, y) and initial state y0.
+
+Parameters:
+- `rhs`: Derivative function (float, List<float>) -> List<float>.
+- `y0`: Initial state vector at t0.
+
+### `OdeProblem.span`
+
+```up
+func OdeProblem.span(t0: float, t1: float) -> OdeProblem
+```
+
+Set the integration time interval [t0, t1].
+
+Parameters:
+- `t0`: Initial time.
+- `t1`: Final time.
+
+Returns: This OdeProblem for chaining.
+
+### `OdeProblem.tol`
+
+```up
+func OdeProblem.tol(rtol: float = 1e-6, atol: float = 1e-9) -> OdeProblem
+```
+
+Configure relative and absolute error tolerances for adaptive RK45 / BDF solvers.
+
+Parameters:
+- `rtol`: Relative tolerance (default 1e-6).
+- `atol`: Absolute tolerance (default 1e-9).
+
+Returns: This OdeProblem for chaining.
+
+### `OdeProblem.maxSteps`
+
+```up
+func OdeProblem.maxSteps(n: int) -> OdeProblem
+```
+
+Configure maximum adaptive steps for RK45 or BDF.
+
+Parameters:
+- `n`: Maximum step count.
+
+Returns: This OdeProblem for chaining.
+
+### `OdeProblem.steps`
+
+```up
+func OdeProblem.steps(n: int) -> OdeProblem
+```
+
+Configure fixed step count for RK4 or Implicit Euler.
+
+Parameters:
+- `n`: Number of uniform steps.
+
+Returns: This OdeProblem for chaining.
+
+### `OdeProblem.newtonTol`
+
+```up
+func OdeProblem.newtonTol(tol: float) -> OdeProblem
+```
+
+Configure inner Newton-Raphson tolerance for Implicit Euler stages.
+
+Parameters:
+- `tol`: Newton convergence tolerance.
+
+Returns: This OdeProblem for chaining.
+
+### `OdeProblem.solveRk4`
+
+```up
+func OdeProblem.solveRk4() -> NdArray
+```
+
+Integrate the ODE system using fixed-step classic 4th-order Runge-Kutta.
+
+Returns: 2D NdArray of shape [steps + 1, dim].
+
+### `OdeProblem.solveRk45`
+
+```up
+func OdeProblem.solveRk45() -> OdeResult
+```
+
+Integrate the ODE system using adaptive Dormand-Prince RK4(5).
+
+Returns: OdeResult holding adaptive time grid t and state matrix y.
+
+### `OdeProblem.solveImplicitEuler`
+
+```up
+func OdeProblem.solveImplicitEuler() -> OdeResult
+```
+
+Integrate a stiff ODE system using fixed-step A-stable Implicit Euler.
+
+Returns: OdeResult holding time grid t and state matrix y.
+
+### `OdeProblem.solveBdf`
+
+```up
+func OdeProblem.solveBdf() -> OdeResult
+```
+
+Integrate a stiff ODE system using adaptive variable-step BDF(1-2).
+
+Returns: OdeResult holding adaptive time grid t and state matrix y.
+
+### `ode`
+
+```up
+func ode(rhs: (float, List<float>) -> List<float>, y0: List<float>) -> OdeProblem
+```
+
+Create a fluent vector ODE solver builder for y'(t) = rhs(t, y) with initial state y0.
+
+Parameters:
+- `rhs`: Derivative function (float, List<float>) -> List<float>.
+- `y0`: Initial state vector.
+
+Returns: OdeProblem builder.
+
+```up
+sol = ode((t: float, y: List<float>) -> List<float> => [-y[0]], [1.0]).span(0.0, 1.0).solveRk45()
+```
+
+### `ScalarOdeProblem`
+
+```up
+class ScalarOdeProblem
+```
+
+Fluent builder for scalar initial-value ODEs y'(t) = f(t, y).
+
+Fields:
+- `y0: float`
+- `t0: float`
+- `t1: float`
+- `stepsVal: int`
+
+### `ScalarOdeProblem.init`
+
+```up
+func ScalarOdeProblem.init(rhs: (float, float) -> float, y0: float) -> ScalarOdeProblem
+```
+
+Initialize a ScalarOdeProblem with scalar RHS f(t, y) and initial value y0.
+
+Parameters:
+- `rhs`: Scalar derivative function (float, float) -> float.
+- `y0`: Initial scalar state.
+
+### `ScalarOdeProblem.span`
+
+```up
+func ScalarOdeProblem.span(t0: float, t1: float) -> ScalarOdeProblem
+```
+
+Set the integration time interval [t0, t1].
+
+Parameters:
+- `t0`: Initial time.
+- `t1`: Final time.
+
+Returns: This ScalarOdeProblem for chaining.
+
+### `ScalarOdeProblem.steps`
+
+```up
+func ScalarOdeProblem.steps(n: int) -> ScalarOdeProblem
+```
+
+Set the uniform step count.
+
+Parameters:
+- `n`: Positive number of RK4 steps.
+
+Returns: This ScalarOdeProblem for chaining.
+
+### `ScalarOdeProblem.solveRk4`
+
+```up
+func ScalarOdeProblem.solveRk4() -> NdArray
+```
+
+Integrate the scalar ODE using 4th-order Runge-Kutta.
+
+Returns: 1D NdArray of length steps + 1.
+
+### `odeScalar`
+
+```up
+func odeScalar(rhs: (float, float) -> float, y0: float) -> ScalarOdeProblem
+```
+
+Create a fluent scalar ODE builder for y'(t) = rhs(t, y) with initial condition y0.
+
+Parameters:
+- `rhs`: Scalar derivative function (float, float) -> float.
+- `y0`: Initial scalar state.
+
+Returns: ScalarOdeProblem builder.
+
+```up
+traj = odeScalar((t: float, y: float) => -0.5 * y, 1.0).span(0.0, 2.0).steps(100).solveRk4()
+```
+
 <a id="sparse"></a>
 ## Sparse Matrices and Krylov Solvers
 
@@ -9668,6 +12198,44 @@ Parameters:
 - `c`: Column index in [0, cols).
 - `v`: Entry value.
 
+### `CooMatrix.withEntry`
+
+```up
+func CooMatrix.withEntry(r: int, c: int, v: float) -> CooMatrix
+```
+
+Fluent chainable triplet appender calling addEntry(r, c, v) and returning this CooMatrix.
+
+Parameters:
+- `r`: Row index in [0, rows).
+- `c`: Column index in [0, cols).
+- `v`: Entry value.
+
+Returns: This CooMatrix for chaining.
+
+### `CooMatrix.matvec`
+
+```up
+func CooMatrix.matvec(x: NdArray) -> NdArray
+```
+
+Fluent matrix-vector product alias calling this.spmv(x).
+
+Parameters:
+- `x`: Input 1D vector NdArray.
+
+Returns: Product vector NdArray.
+
+### `CooMatrix.transpose`
+
+```up
+func CooMatrix.transpose() -> CooMatrix
+```
+
+Return the exact transpose of this COO matrix by swapping row and column index lists.
+
+Returns: Transposed CooMatrix of shape [cols, rows].
+
 ### `CooMatrix.spmv`
 
 ```up
@@ -9841,6 +12409,29 @@ func CscMatrix.toCoo() -> CooMatrix
 Convert this CSC matrix into coordinate list (COO) format.
 
 Returns: Equivalent CooMatrix.
+
+### `CscMatrix.matvec`
+
+```up
+func CscMatrix.matvec(x: NdArray) -> NdArray
+```
+
+Fluent matrix-vector product alias calling this.spmv(x).
+
+Parameters:
+- `x`: Input 1D vector NdArray.
+
+Returns: Product vector NdArray.
+
+### `CscMatrix.transpose`
+
+```up
+func CscMatrix.transpose() -> CscMatrix
+```
+
+Return the exact transpose of this CSC matrix in O(nnz + rows + cols) time.
+
+Returns: Transposed CscMatrix of shape [cols, rows].
 
 ### `CsrMatrix.toCsc`
 
@@ -10219,6 +12810,69 @@ Parameters:
 
 Returns: Solution vector NdArray.
 
+### `CsrMatrix.solveCgInto`
+
+```up
+func CsrMatrix.solveCgInto(b: NdArray, out: NdArray, tol: float = 1e-10, maxIter: int = 500, ws: CgWorkspace = CgWorkspace(4096)) -> NdArray
+```
+
+Fluent zero-allocation CG solver writing into pre-allocated out and returning out for chaining.
+
+Parameters:
+- `b`: Right-hand side vector NdArray.
+- `out`: Pre-allocated contiguous solution vector NdArray.
+- `tol`: Residual tolerance (default 1e-10).
+- `maxIter`: Maximum iterations (default 500).
+- `ws`: Reusable CgWorkspace.
+
+Returns: Populated out NdArray.
+
+### `CsrMatrix.ic0Factor`
+
+```up
+func CsrMatrix.ic0Factor() -> Ic0Factor
+```
+
+Fluent incomplete Cholesky IC(0) factorization wrapper calling csrIc0Factor(this).
+
+Returns: Ic0Factor preconditioner.
+
+### `CsrMatrix.ilu0Factor`
+
+```up
+func CsrMatrix.ilu0Factor() -> Ilu0Factor
+```
+
+Fluent incomplete LU ILU(0) factorization wrapper calling csrIlu0Factor(this).
+
+Returns: Ilu0Factor preconditioner.
+
+### `Ic0Factor.apply`
+
+```up
+func Ic0Factor.apply(r: List<float>) -> List<float>
+```
+
+Apply this IC(0) preconditioner to residual vector r, solving (L L^T) z = r.
+
+Parameters:
+- `r`: Residual float list.
+
+Returns: Preconditioned vector z.
+
+### `Ilu0Factor.apply`
+
+```up
+func Ilu0Factor.apply(r: List<float>) -> List<float>
+```
+
+Apply this ILU(0) preconditioner to residual vector r, solving (L U) z = r.
+
+Parameters:
+- `r`: Residual float list.
+
+Returns: Preconditioned vector z.
+
 <a id="io"></a>
 ## NumPy and CSV I/O
 
@@ -10441,6 +13095,57 @@ Parameters:
 
 Returns: True if present.
 
+### `NpzArchive.add`
+
+```up
+func NpzArchive.add(name: str, arr: NdArray) -> NpzArchive
+```
+
+Append or replace a named NdArray in this archive and return this archive for fluent chaining.
+
+Parameters:
+- `name`: Array key name (without .npy suffix).
+- `arr`: NdArray to store under name.
+
+Returns: This NpzArchive for chaining.
+
+### `NpzArchive.encode`
+
+```up
+func NpzArchive.encode() -> Bytes
+```
+
+Encode all named arrays in this archive into a NumPy-compatible .npz ZIP Bytes buffer.
+
+Returns: Raw .npz ZIP Bytes.
+
+### `NpzArchive.save`
+
+```up
+func NpzArchive.save(path: str) -> int
+```
+
+Save all named arrays in this archive to a NumPy-compatible .npz file on disk.
+
+Parameters:
+- `path`: Destination .npz file path.
+
+Returns: Number of bytes written.
+
+### `npzArchive`
+
+```up
+func npzArchive() -> NpzArchive
+```
+
+Create an empty mutable NpzArchive builder for fluent chaining via .add(name, arr).save(path).
+
+Returns: Empty NpzArchive.
+
+```up
+raw = npzArchive().add("x", [1.0, 2.0].toNdArray()).encode()
+```
+
 ### `npzEncode`
 
 ```up
@@ -10549,6 +13254,31 @@ Fluent .csv save receiver calling csvSave(path, this).
 
 Parameters:
 - `path`: Destination .csv file path.
+
+Returns: Number of bytes written.
+
+### `NdArray.encodeNpy`
+
+```up
+func NdArray.encodeNpy() -> Bytes
+```
+
+Fluent binary .npy encoder calling npyEncode(this).
+
+Returns: Encoded NumPy .npy Bytes buffer.
+
+### `NdArray.saveTxt`
+
+```up
+func NdArray.saveTxt(path: str, delimiter: str = ",", precision: int = 6) -> int
+```
+
+Fluent delimited text writer calling savetxt(path, this, delimiter, precision).
+
+Parameters:
+- `path`: Destination text file path.
+- `delimiter`: Column separator (default ",").
+- `precision`: Decimal digits per entry (default 6).
 
 Returns: Number of bytes written.
 
@@ -10886,6 +13616,19 @@ Parameters:
 
 Returns: Extended LazyArray.
 
+### `LazyArray.scale`
+
+```up
+func LazyArray.scale(s: float) -> LazyArray
+```
+
+Fluent scalar scaling alias matching NdArray.scale(s).
+
+Parameters:
+- `s`: Scalar multiplier.
+
+Returns: Extended LazyArray.
+
 ### `LazyArray.divScalar`
 
 ```up
@@ -11103,6 +13846,32 @@ Compute the arithmetic mean of the fused pipeline with zero NdArray allocations.
 
 Returns: Scalar mean.
 
+### `LazyArray.var`
+
+```up
+func LazyArray.var(ddof: int = 0) -> float
+```
+
+Compute the variance of the fused pipeline with zero intermediate NdArray allocations.
+
+Parameters:
+- `ddof`: Delta degrees of freedom (default 0).
+
+Returns: Scalar variance.
+
+### `LazyArray.std`
+
+```up
+func LazyArray.std(ddof: int = 0) -> float
+```
+
+Compute the standard deviation of the fused pipeline with zero intermediate NdArray allocations.
+
+Parameters:
+- `ddof`: Delta degrees of freedom (default 0).
+
+Returns: Scalar standard deviation.
+
 ### `LazyArray.min`
 
 ```up
@@ -11285,6 +14054,29 @@ Parameters:
 - `other`: Right NdArray operand matching this.arr.size.
 
 Returns: Product NdArray.
+
+### `ParallelArray.sub`
+
+```up
+func ParallelArray.sub(other: NdArray) -> NdArray
+```
+
+Subtract 2 equal-size NdArrays elementwise across parallel workers.
+
+Parameters:
+- `other`: Right NdArray operand matching this.arr.size.
+
+Returns: Difference NdArray.
+
+### `ParallelArray.norm`
+
+```up
+func ParallelArray.norm() -> float
+```
+
+Compute the Euclidean L2 norm across this parallel array.
+
+Returns: Scalar L2 norm.
 
 ### `NdArray.parallel`
 
@@ -11524,35 +14316,41 @@ Returns: Current float64 value.
 ### `WatchValue.set`
 
 ```up
-func WatchValue.set(nextVal: float) -> nil
+func WatchValue.set(nextVal: float) -> WatchValue
 ```
 
-Update the watched value and notify all change subscribers and downstream .stream() pipelines.
+Update the watched value, notify all subscribers and downstream .stream() pipelines, and return this WatchValue.
 
 Parameters:
 - `nextVal`: New float64 value.
 
+Returns: This WatchValue for chaining.
+
 ### `WatchValue.feed`
 
 ```up
-func WatchValue.feed(samples: NdArray) -> nil
+func WatchValue.feed(samples: NdArray) -> WatchValue
 ```
 
-Push a sequence of values from an NdArray into this reactive signal in order.
+Push a sequence of values from an NdArray into this reactive signal in order and return this WatchValue.
 
 Parameters:
 - `samples`: NdArray of observations to feed through the reactive pipeline.
 
+Returns: This WatchValue for chaining.
+
 ### `WatchValue.subscribe`
 
 ```up
-func WatchValue.subscribe(cb: (float, float) -> nil) -> nil
+func WatchValue.subscribe(cb: (float, float) -> nil) -> WatchValue
 ```
 
-Subscribe to (oldVal, newVal) transitions on this watched signal.
+Subscribe to (oldVal, newVal) transitions on this watched signal and return this WatchValue.
 
 Parameters:
 - `cb`: Callback receiving (oldValue, newValue).
+
+Returns: This WatchValue for chaining.
 
 ### `WatchValue.subscriberCount`
 
@@ -11567,10 +14365,12 @@ Returns: Subscriber count.
 ### `WatchValue.unsubscribeAll`
 
 ```up
-func WatchValue.unsubscribeAll() -> nil
+func WatchValue.unsubscribeAll() -> WatchValue
 ```
 
-Remove all direct change subscribers from this watched signal.
+Remove all direct change subscribers from this watched signal and return this WatchValue.
+
+Returns: This WatchValue for chaining.
 
 ### `WatchValue.stream`
 
@@ -11690,13 +14490,15 @@ Returns: Current NdArray.
 ### `WatchArray.set`
 
 ```up
-func WatchArray.set(nextArr: NdArray) -> nil
+func WatchArray.set(nextArr: NdArray) -> WatchArray
 ```
 
-Replace the current NdArray snapshot and emit it downstream.
+Replace the current NdArray snapshot, emit it downstream, and return this WatchArray for chaining.
 
 Parameters:
 - `nextArr`: Updated NdArray.
+
+Returns: This WatchArray for chaining.
 
 ### `WatchArray.stream`
 
@@ -12503,6 +15305,85 @@ func DeviceArray.sum() -> float
 Compute sum reduction of all elements on the bound device.
 
 Returns: Scalar sum.
+
+### `DeviceArray.scale`
+
+```up
+func DeviceArray.scale(s: float) -> DeviceArray
+```
+
+Scale all elements by scalar s while keeping the result bound to this device.
+
+Parameters:
+- `s`: Scalar multiplier.
+
+Returns: Scaled DeviceArray.
+
+### `DeviceArray.addScalar`
+
+```up
+func DeviceArray.addScalar(s: float) -> DeviceArray
+```
+
+Add scalar s to all elements while keeping the result bound to this device.
+
+Parameters:
+- `s`: Scalar addend.
+
+Returns: Shifted DeviceArray.
+
+### `DeviceArray.neg`
+
+```up
+func DeviceArray.neg() -> DeviceArray
+```
+
+Negate all elements while keeping the result bound to this device.
+
+Returns: Negated DeviceArray.
+
+### `DeviceArray.transpose`
+
+```up
+func DeviceArray.transpose() -> DeviceArray
+```
+
+Transpose the underlying array while keeping it bound to this device.
+
+Returns: Transposed DeviceArray.
+
+### `DeviceArray.reshape`
+
+```up
+func DeviceArray.reshape(newShape: List<int>) -> DeviceArray
+```
+
+Reshape the underlying array while keeping it bound to this device.
+
+Parameters:
+- `newShape`: Target shape list.
+
+Returns: Reshaped DeviceArray.
+
+### `DeviceArray.mean`
+
+```up
+func DeviceArray.mean() -> float
+```
+
+Compute arithmetic mean of all elements on the bound device.
+
+Returns: Scalar mean.
+
+### `DeviceArray.norm`
+
+```up
+func DeviceArray.norm() -> float
+```
+
+Compute Euclidean L2 norm on the bound device.
+
+Returns: Scalar L2 norm.
 
 ### `NdArray.onDevice`
 

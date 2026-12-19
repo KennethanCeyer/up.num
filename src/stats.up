@@ -1056,3 +1056,11 @@ func meanConfidenceInterval(x: NdArray, alpha: float = 0.05) -> CiResult {
     margin = tCrit * se
     return CiResult(mean, mean - margin, mean + margin)
 }
+
+## Draw nSamples i.i.d. samples from a multivariate normal distribution N(mean, cov) using this RNG.
+##
+## @param mean Mean vector NdArray of length d.
+## @param cov Symmetric positive-definite d x d covariance NdArray.
+## @param nSamples Number of multivariate samples to draw.
+## @return 2D NdArray of shape [nSamples, d].
+func NumRng.multivariateNormal(mean: NdArray, cov: NdArray, nSamples: int) -> NdArray => multivariateNormalSample(this, mean, cov, nSamples)

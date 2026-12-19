@@ -3,7 +3,7 @@
 # Run from repo root: up run -O3 examples/01_linear_algebra/main.up
 
 import math
-import { ndMat, ndMatvec, powerIteration, toNdArray } from up.num
+import { ndMat, toNdArray } from up.num
 import { Figure, PlotTheme, figureSize, saveSvg, themeDark, themeLight } from up.plot
 
 func fmt2(v: float) -> str => formatFloat(v, 2)
@@ -38,21 +38,20 @@ func main() {
 
     # 1. LU solve + residual check
     x = a.solve(b)
-    resNorm = ndMatvec(a, x).sub(b).norm()
+    resNorm = a.matvec(x).sub(b).norm()
 
     # 2. Cholesky L*L^T = A
     lMat = a.cholesky()
     cholErr = lMat.matmul(lMat.transpose2D()).sub(a).norm()
 
     # 3. QR decomposition Q*R = A
-    qr = a.qr()
-    qrErr = qr.q.matmul(qr.r).sub(a).norm()
+    qrErr = a.qr().reconstruct().sub(a).norm()
 
     # 4. Thin SVD singular spectrum
     sv = a.svd()
     condVal = a.cond()
     detVal = a.det()
-    dom = powerIteration(a, 1e-12, 200)
+    dom = a.powerIteration(1e-12, 200)
 
     labels = List<str>()
     svals = List<float>()

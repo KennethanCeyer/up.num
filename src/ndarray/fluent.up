@@ -1,0 +1,203 @@
+# up.num: Fluent chaining receiver methods for NdArray creation-like, shape, stacking, and indexing
+
+import NdArray from ndarray
+import Meshgrid2D, ndZerosLike, ndOnesLike, ndFullLike, ndMeshgrid from ndarray.create
+import ndBroadcastTo, ndConcat, ndStack, ndVstack, ndHstack, ndDstack, ndColumnStack, ndBroadcastArrays, ndTake, ndTile, ndPad1D, ndPad2D, ndWhere, ndMaskSelect, ndRepeat, ndSplit, ndArraySplit, ndHsplit, ndVsplit, ndFlatnonzero, ndArgwhere, ndNonzero, ndPut, ndChoose, ndSelect, ndFancyIndex2D from ndarray.shape
+
+## Return a zero-filled NdArray matching this array's shape.
+##
+## @return Zero-initialized NdArray with the same shape.
+func NdArray.zerosLike() -> NdArray => ndZerosLike(this)
+
+## Return a ones-filled NdArray matching this array's shape.
+##
+## @return One-initialized NdArray with the same shape.
+func NdArray.onesLike() -> NdArray => ndOnesLike(this)
+
+## Return an NdArray filled with val matching this array's shape.
+##
+## @param val Constant fill value.
+## @return Constant-filled NdArray with the same shape.
+func NdArray.fullLike(val: float) -> NdArray => ndFullLike(this, val)
+
+## Broadcast this array to targetShape, materializing a contiguous array.
+##
+## @param targetShape Destination shape compatible under NumPy rules.
+## @return Broadcasted contiguous NdArray.
+func NdArray.broadcastTo(targetShape: List<int>) -> NdArray => ndBroadcastTo(this, targetShape)
+
+## Broadcast this array and other to their common broadcasted shape.
+##
+## @param other Second NdArray operand.
+## @return Two-element List<NdArray> sharing the broadcasted shape.
+func NdArray.broadcastWith(other: NdArray) -> List<NdArray> => ndBroadcastArrays(this, other)
+
+## Concatenate this array with other along the given axis.
+##
+## @param other Array to append along axis.
+## @param axis Concatenation axis (default 0).
+## @return Concatenated NdArray.
+func NdArray.concat(other: NdArray, axis: int = 0) -> NdArray => ndConcat([this, other], axis)
+
+## Stack this array and other vertically along axis 0.
+##
+## @param other Bottom NdArray.
+## @return Vertically stacked 2D NdArray.
+func NdArray.vstack(other: NdArray) -> NdArray => ndVstack(this, other)
+
+## Stack this array and other horizontally along the trailing axis.
+##
+## @param other Right NdArray.
+## @return Horizontally stacked NdArray.
+func NdArray.hstack(other: NdArray) -> NdArray => ndHstack(this, other)
+
+## Stack this array and other depth-wise along axis 2.
+##
+## @param other Second NdArray.
+## @return Depth-stacked 3D NdArray.
+func NdArray.dstack(other: NdArray) -> NdArray => ndDstack(this, other)
+
+## Stack two 1D or 2D arrays as columns into a 2D NdArray.
+##
+## @param other Second column NdArray.
+## @return Column-stacked 2D NdArray.
+func NdArray.columnStack(other: NdArray) -> NdArray => ndColumnStack(this, other)
+
+## Gather elements at flat indices into a 1D NdArray.
+##
+## @param indices Flat integer positions.
+## @return 1D NdArray of gathered elements.
+func NdArray.take(indices: List<int>) -> NdArray => ndTake(this, indices)
+
+## Repeat this array reps times along axis 0.
+##
+## @param reps Repetition count.
+## @return Tiled NdArray.
+func NdArray.tile(reps: int) -> NdArray => ndTile(this, reps)
+
+## Repeat each element repeats times along the given axis (or flattened when axis is -999).
+##
+## @param repeats Repetition factor per element.
+## @param axis Optional target axis (default -999 for flattened repeat).
+## @return Repeated NdArray.
+func NdArray.repeat(repeats: int, axis: int = -999) -> NdArray => ndRepeat(this, repeats, axis)
+
+## Pad a 1D array on both ends with a constant value.
+##
+## @param padBefore Elements to prepend.
+## @param padAfter Elements to append.
+## @param val Constant fill value (default 0.0).
+## @return Padded 1D NdArray.
+func NdArray.pad1D(padBefore: int, padAfter: int, val: float = 0.0) -> NdArray => ndPad1D(this, padBefore, padAfter, val)
+
+## Pad a 2D array on all four borders with a constant value.
+##
+## @param padTop Rows prepended at top.
+## @param padBottom Rows appended at bottom.
+## @param padLeft Columns prepended at left.
+## @param padRight Columns appended at right.
+## @param val Constant fill value (default 0.0).
+## @return Padded 2D NdArray.
+func NdArray.pad2D(padTop: int, padBottom: int, padLeft: int, padRight: int, val: float = 0.0) -> NdArray => ndPad2D(this, padTop, padBottom, padLeft, padRight, val)
+
+## Select elements from a where this mask is nonzero, or from b otherwise.
+##
+## @param a True-branch NdArray.
+## @param b False-branch NdArray.
+## @return Elementwise selected NdArray.
+##
+## Example:
+##   m = [1.0, 6.0, 3.0].toNdArray()
+##   out = m.gtScalar(4.0).selectWhere(m.fullLike(4.0), m)
+func NdArray.selectWhere(a: NdArray, b: NdArray) -> NdArray => ndWhere(this, a, b)
+
+## Extract all elements where mask is nonzero into a 1D NdArray.
+##
+## @param mask Boolean-like 0.0/1.0 mask NdArray.
+## @return 1D NdArray of selected elements.
+func NdArray.maskSelect(mask: NdArray) -> NdArray => ndMaskSelect(this, mask)
+
+## Split this array into equal-sized sections along axis.
+##
+## @param sections Number of equal partitions.
+## @param axis Split axis (default 0).
+## @return List of partitioned NdArrays.
+func NdArray.split(sections: int, axis: int = 0) -> List<NdArray> => ndSplit(this, sections, axis)
+
+## Split this array into sections along axis, allowing near-equal chunk sizes.
+##
+## @param sections Number of partitions.
+## @param axis Split axis (default 0).
+## @return List of partitioned NdArrays.
+func NdArray.arraySplit(sections: int, axis: int = 0) -> List<NdArray> => ndArraySplit(this, sections, axis)
+
+## Split a 2D array horizontally into sections along columns.
+##
+## @param sections Number of column chunks.
+## @return List of 2D NdArray slices.
+func NdArray.hsplit(sections: int) -> List<NdArray> => ndHsplit(this, sections)
+
+## Split a 2D array vertically into sections along rows.
+##
+## @param sections Number of row chunks.
+## @return List of 2D NdArray slices.
+func NdArray.vsplit(sections: int) -> List<NdArray> => ndVsplit(this, sections)
+
+## Return flat indices of all nonzero elements in this array.
+##
+## @return List of 0-based flat indices.
+func NdArray.flatnonzero() -> List<int> => ndFlatnonzero(this)
+
+## Return multi-dimensional coordinate tuples for all nonzero elements.
+##
+## @return List of coordinate lists matching ndim().
+func NdArray.argwhere() -> List<List<int>> => ndArgwhere(this)
+
+## Return per-axis index lists for all nonzero elements (NumPy nonzero convention).
+##
+## @return List of ndim() parallel index lists.
+func NdArray.nonzero() -> List<List<int>> => ndNonzero(this)
+
+## Return a copy of this array with flat indices replaced by values.
+##
+## @param indices Flat target positions.
+## @param values Replacement float64 values.
+## @return Updated NdArray copy.
+func NdArray.put(indices: List<int>, values: List<float>) -> NdArray => ndPut(this, indices, values)
+
+## Gather paired (row, col) coordinates from a 2D NdArray into a 1D result.
+##
+## @param rows Row index list.
+## @param cols Matching column index list.
+## @return 1D NdArray of gathered entries.
+func NdArray.fancyIndex2D(rows: List<int>, cols: List<int>) -> NdArray => ndFancyIndex2D(this, rows, cols)
+
+## Build a 2D coordinate meshgrid from this 1D x-vector and another 1D y-vector.
+##
+## @param other 1D y-coordinate NdArray.
+## @return Meshgrid2D holding xx and yy grids.
+func NdArray.meshgrid(other: NdArray) -> Meshgrid2D => ndMeshgrid(this, other)
+
+## Concatenate a list of NdArrays along the given axis.
+##
+## @param axis Concatenation axis (default 0).
+## @return Concatenated NdArray.
+func [NdArray].concat(axis: int = 0) -> NdArray => ndConcat(this, axis)
+
+## Stack a list of equal-shape NdArrays along a new leading axis 0.
+##
+## @return Stacked NdArray of rank ndim + 1.
+func [NdArray].stack() -> NdArray => ndStack(this)
+
+## Select elements from this list of choice NdArrays according to per-element indices.
+##
+## @param indices Per-element index into this choice list.
+## @return Selected NdArray.
+func [NdArray].choose(indices: List<int>) -> NdArray => ndChoose(indices, this)
+
+## Evaluate a prioritized list of condition masks against matching choice arrays with fallback defaultVal.
+##
+## @param choices Matching list of value NdArrays.
+## @param defaultVal Fallback scalar where no condition is nonzero (default 0.0).
+## @return Selected NdArray.
+func [NdArray].select(choices: List<NdArray>, defaultVal: float = 0.0) -> NdArray => ndSelect(this, choices, defaultVal)

@@ -29,10 +29,10 @@ const MODULE_META = [
   },
   {
     id: "ndarray",
-    files: ["ndarray.up", "ndarray/create.up", "ndarray/shape.up"],
+    files: ["ndarray.up", "ndarray/create.up", "ndarray/shape.up", "ndarray/fluent.up"],
     file: "ndarray.up",
     title: "NdArray, Zero-Copy Views, and Shape Ops",
-    summary: "Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and shape manipulation."
+    summary: "Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and fluent shape chaining."
   },
   {
     id: "ops",
@@ -71,17 +71,17 @@ const MODULE_META = [
   },
   {
     id: "stats",
-    files: ["stats.up"],
+    files: ["stats.up", "stats/fluent.up"],
     file: "stats.up",
     title: "Probability Distributions and Statistical Tests",
-    summary: "Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and confidence intervals."
+    summary: "Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and fluent statistical chaining."
   },
   {
     id: "calculus",
-    files: ["calculus.up", "calculus/opt_ode.up"],
+    files: ["calculus.up", "calculus/opt_ode.up", "calculus/fluent.up"],
     file: "calculus.up",
     title: "Calculus, Optimization, and ODE Solvers",
-    summary: "Polynomials, gradients, Jacobian, adaptive Simpson quadrature, cubic splines, root finding, Nelder-Mead/Brent/BFGS/CG/L-BFGS/Levenberg-Marquardt optimization, RK4/RK45, and stiff Implicit Euler/BDF ODE solvers."
+    summary: "Fluent Polynomial, ScalarProblem, Optimizer, LeastSquaresProblem, and OdeProblem builders alongside gradients, Jacobian, splines, L-BFGS, Levenberg-Marquardt, RK45, and stiff Implicit Euler/BDF ODE solvers."
   },
   {
     id: "sparse",

@@ -1,0 +1,113 @@
+# up.num: Fluent chaining receiver methods for statistical tests and distributions
+
+import NdArray from ndarray
+import StatTestResult, CiResult, CorrCiResult, ttest1Samp, ttestInd, chi2GoodnessOfFit, ndRankData, spearmanr, ndSkew, ndKurtosis, ndZscore, multivariateNormalLogpdf, multivariateNormalPdf, fOneWay, mannwhitneyu, ks1Samp, ks2Samp, pearsonr, spearmanrCi, kendalltau, meanConfidenceInterval from stats
+
+## Assign average fractional ranks (1..n) to elements of this NdArray.
+##
+## @return 1D NdArray of ranks.
+func NdArray.rankData() -> NdArray => ndRankData(this)
+
+## Compute the adjusted Fisher-Pearson skewness of this sample.
+##
+## @return Scalar skewness.
+func NdArray.skew() -> float => ndSkew(this)
+
+## Compute the excess kurtosis (Fisher definition, 0 for normal) of this sample.
+##
+## @return Scalar excess kurtosis.
+func NdArray.kurtosis() -> float => ndKurtosis(this)
+
+## Standardize elements to zero mean and unit variance: (x - mean) / std.
+##
+## @param ddof Delta degrees of freedom (default 0).
+## @return Z-score standardized NdArray.
+func NdArray.zscore(ddof: int = 0) -> NdArray => ndZscore(this, ddof)
+
+## Run a one-sample Student t-test comparing this sample's mean against popmean.
+##
+## @param popmean Null hypothesis population mean (default 0.0).
+## @return StatTestResult holding t-statistic and two-sided p-value.
+func NdArray.ttest1Samp(popmean: float = 0.0) -> StatTestResult => ttest1Samp(this, popmean)
+
+## Run an independent two-sample t-test (Welch by default, or pooled Student when equalVar is true).
+##
+## @param other Second sample NdArray.
+## @param equalVar Assume equal variances when true (default false for Welch's t-test).
+## @return StatTestResult holding t-statistic and two-sided p-value.
+func NdArray.ttestInd(other: NdArray, equalVar: bool = false) -> StatTestResult => ttestInd(this, other, equalVar)
+
+## Run Pearson's chi-squared goodness-of-fit test comparing observed counts (this) to expected counts.
+##
+## @param expected Expected counts NdArray.
+## @return StatTestResult holding chi2 statistic and p-value.
+func NdArray.chi2GoodnessOfFit(expected: NdArray) -> StatTestResult => chi2GoodnessOfFit(this, expected)
+
+## Compute Pearson correlation coefficient with two-sided p-value and Fisher-z confidence interval.
+##
+## @param other Paired observation NdArray.
+## @param alpha Significance level (default 0.05 for 95% CI).
+## @return CorrCiResult holding r, p-value, and [ciLow, ciHigh].
+func NdArray.pearsonr(other: NdArray, alpha: float = 0.05) -> CorrCiResult => pearsonr(this, other, alpha)
+
+## Compute Spearman rank correlation coefficient and two-sided p-value against other.
+##
+## @param other Paired observation NdArray.
+## @return StatTestResult holding rho and p-value.
+func NdArray.spearmanr(other: NdArray) -> StatTestResult => spearmanr(this, other)
+
+## Compute Spearman rank correlation with Fisher-z confidence interval against other.
+##
+## @param other Paired observation NdArray.
+## @param alpha Significance level (default 0.05 for 95% CI).
+## @return CorrCiResult holding rho, p-value, and confidence bounds.
+func NdArray.spearmanrCi(other: NdArray, alpha: float = 0.05) -> CorrCiResult => spearmanrCi(this, other, alpha)
+
+## Compute Kendall's tau-b rank correlation and two-sided p-value against other.
+##
+## @param other Paired observation NdArray.
+## @return StatTestResult holding tau-b and p-value.
+func NdArray.kendalltau(other: NdArray) -> StatTestResult => kendalltau(this, other)
+
+## Run the non-parametric Mann-Whitney U rank-sum test against other.
+##
+## @param other Second sample NdArray.
+## @return StatTestResult holding U statistic and two-sided p-value.
+func NdArray.mannwhitneyu(other: NdArray) -> StatTestResult => mannwhitneyu(this, other)
+
+## Run the one-sample Kolmogorov-Smirnov test comparing this sample against a continuous CDF.
+##
+## @param cdfFn Reference cumulative distribution function (float) -> float.
+## @return StatTestResult holding KS D-statistic and p-value.
+func NdArray.ks1Samp(cdfFn: (float) -> float) -> StatTestResult => ks1Samp(this, cdfFn)
+
+## Run the two-sample Kolmogorov-Smirnov test comparing empirical CDFs of this sample and other.
+##
+## @param other Second sample NdArray.
+## @return StatTestResult holding KS D-statistic and p-value.
+func NdArray.ks2Samp(other: NdArray) -> StatTestResult => ks2Samp(this, other)
+
+## Compute the exact Student-t confidence interval for the mean of this sample.
+##
+## @param alpha Significance level (default 0.05 for 95% CI).
+## @return CiResult holding estimate, low, high, and alpha.
+func NdArray.meanCi(alpha: float = 0.05) -> CiResult => meanConfidenceInterval(this, alpha)
+
+## Evaluate the multivariate normal log-density at point this for the given mean and covariance.
+##
+## @param mean Mean vector NdArray of length d.
+## @param cov Symmetric positive-definite d x d covariance NdArray.
+## @return Log probability density scalar.
+func NdArray.mvNormLogpdf(mean: NdArray, cov: NdArray) -> float => multivariateNormalLogpdf(this, mean, cov)
+
+## Evaluate the multivariate normal probability density at point this for the given mean and covariance.
+##
+## @param mean Mean vector NdArray of length d.
+## @param cov Symmetric positive-definite d x d covariance NdArray.
+## @return Probability density scalar.
+func NdArray.mvNormPdf(mean: NdArray, cov: NdArray) -> float => multivariateNormalPdf(this, mean, cov)
+
+## Run one-way ANOVA F-test across this list of sample groups.
+##
+## @return StatTestResult holding F-statistic and p-value.
+func [NdArray].fOneWay() -> StatTestResult => fOneWay(this)

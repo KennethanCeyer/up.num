@@ -26,7 +26,7 @@ export const CORE_DOC_CHAPTERS = [
                     codeTitle: "verify_install.up",
                     codeLang: "up",
                     playgroundTab: "matrix",
-                    code: "import { blasBackend, fftwBackend, ndDot, ndVec, upNumVersion } from up.num\n\nfunc main() {\n    u = ndVec([1.0, 2.0, 3.0, 4.0])\n    v = ndVec([0.5, 1.0, 1.5, 2.0])\n    print(\"up.num version =\", upNumVersion())\n    print(\"dot(u, v) =\", formatFloat(ndDot(u, v), 4))\n    print(\"backends probed =\", len(blasBackend()) > 0 && len(fftwBackend()) > 0)\n}"
+                    code: "import { blasBackend, fftwBackend, ndVec, upNumVersion } from up.num\n\nfunc main() {\n    u = ndVec([1.0, 2.0, 3.0, 4.0])\n    v = ndVec([0.5, 1.0, 1.5, 2.0])\n    print(\"up.num version =\", upNumVersion())\n    print(\"dot(u, v) =\", formatFloat(u.dot(v), 4))\n    print(\"backends probed =\", len(blasBackend()) > 0 && len(fftwBackend()) > 0)\n}"
                 }
             },
             {
@@ -77,7 +77,7 @@ export const CORE_DOC_CHAPTERS = [
                     "**Flat float64 backing store**: 8 bytes per element, cache-line friendly for AVX2 / NEON `<4 x double>` SIMD loads.",
                     "**Explicit copies vs zero-copy views**: `viewSliceAxis`, `viewTranspose`, `viewBroadcastTo`, and `sliceSpec` share the backing buffer without copying; `toContiguous()` and `clone()` materialize independent memory.",
                     "**Deterministic ownership (zero GC)**: Buffers are freed immediately when values go out of scope, keeping RSS flat (~18 MB on 1M-element workloads).",
-                    "**Composable method & function styles**: Call `a.matmul(b)` or `ndMatmul(a, b)`, `a.solve(b)` or `linalgSolve(a, b)` interchangeably."
+                    "**Fluent chaining first**: Chain `a.matmul(b)`, `a.solve(b)`, `a.svd()`, `sig.rfft().irfft(n)`, `ode(...).span(...).solveRk45()`, `optimize(...).tol(...).lbfgs()`, and `npzArchive().add(...).save(...)` across every subsystem."
                 ],
                 widget: {
                     type: "diagram",
@@ -98,7 +98,7 @@ export const CORE_DOC_CHAPTERS = [
                     codeTitle: "quickstart.up",
                     codeLang: "up",
                     playgroundTab: "matrix",
-                    code: "import { ndMat, ndMatvec, ndVec } from up.num\n\nfunc main() {\n    a = ndMat(3, 3, [\n        4.0, 1.0, 2.0,\n        1.0, 5.0, 1.0,\n        2.0, 1.0, 6.0\n    ])\n    b = ndVec([7.0, 8.0, 11.0])\n    x = a.solve(b)\n    res = ndMatvec(a, x).sub(b).norm()\n    sv = a.svd()\n    print(\"x =\", x.toString())\n    print(\"||Ax - b||_2 =\", formatFloat(res, 12))\n    print(\"singular values =\", sv.s.toString())\n}"
+                    code: "import { ndMat, ndVec } from up.num\n\nfunc main() {\n    a = ndMat(3, 3, [\n        4.0, 1.0, 2.0,\n        1.0, 5.0, 1.0,\n        2.0, 1.0, 6.0\n    ])\n    b = ndVec([7.0, 8.0, 11.0])\n    x = a.solve(b)\n    res = a.matvec(x).sub(b).norm()\n    sv = a.svd()\n    print(\"x =\", x.toString())\n    print(\"||Ax - b||_2 =\", formatFloat(res, 12))\n    print(\"singular values =\", sv.s.toString())\n}"
                 }
             },
             {
@@ -161,7 +161,7 @@ export const CORE_DOC_CHAPTERS = [
                     snippetId: "create-dtypes",
                     codeTitle: "pretty_print_nan.up",
                     codeLang: "up",
-                    code: "import { ndArange, ndIsfinite, ndNanmean, ndNansum, ndNanToNum, ndVec } from up.num\n\nfunc main() {\n    big = ndArange(0.0, 100.0, 1.0)\n    print(\"large 1D summary:\", big.toString())\n    nanVal = 0.0 / 0.0\n    dirty = ndVec([1.0, nanVal, 3.0, 5.0])\n    print(\"dirty:\", dirty.toString())\n    print(\"nansum =\", formatFloat(ndNansum(dirty), 2), \"nanmean =\", formatFloat(ndNanmean(dirty), 2))\n    clean = ndNanToNum(dirty, 0.0)\n    print(\"cleaned:\", clean.toString(), \"all finite:\", ndIsfinite(clean).sum() == 4.0)\n}"
+                    code: "import { ndArange, ndVec } from up.num\n\nfunc main() {\n    big = ndArange(0.0, 100.0, 1.0)\n    print(\"large 1D summary:\", big.toString())\n    nanVal = 0.0 / 0.0\n    dirty = ndVec([1.0, nanVal, 3.0, 5.0])\n    print(\"dirty:\", dirty.toString())\n    print(\"nansum =\", formatFloat(dirty.nansum(), 2), \"nanmean =\", formatFloat(dirty.nanmean(), 2))\n    clean = dirty.nanToNum(0.0)\n    print(\"cleaned:\", clean.toString(), \"all finite:\", clean.isfinite().sum() == 4.0)\n}"
                 }
             },
             {
@@ -308,7 +308,7 @@ export const CORE_DOC_CHAPTERS = [
                     snippetId: "bcast-example",
                     codeTitle: "broadcasting_nd.up",
                     codeLang: "up",
-                    code: "import { ndAdd, ndArange, ndMeanAxisKeepdims, ndMul, ndShapeStr, ndSub, ndVec } from up.num\n\nfunc main() {\n    # 2D row bias: [3, 4] + [4]\n    x = ndArange(1.0, 13.0, 1.0).reshape([3, 4])\n    bias = ndVec([10.0, 20.0, 30.0, 40.0])\n    shifted = ndAdd(x, bias)\n    print(\"row 0 shifted:\", shifted.sliceAxis(0, 0, 1).flatten().toString())\n\n    # Zero-mean each column via keepdims: [3, 4] - [1, 4]\n    colMean = ndMeanAxisKeepdims(x, 0, true)\n    centered = ndSub(x, colMean)\n    print(\"centered col sums:\", centered.sumAxis(0).toString())\n\n    # 3D broadcasting: [2, 1, 3] * [1, 4, 1] -> [2, 4, 3]\n    a3 = ndArange(1.0, 7.0, 1.0).reshape([2, 1, 3])\n    b3 = ndVec([1.0, 2.0, 3.0, 4.0]).reshape([1, 4, 1])\n    prod3 = ndMul(a3, b3)\n    print(\"3D output shape:\", ndShapeStr(prod3.shape), \"sum =\", formatFloat(prod3.sum(), 1))\n}"
+                    code: "import { ndArange, ndShapeStr, ndVec } from up.num\n\nfunc main() {\n    # 2D row bias: [3, 4] + [4]\n    x = ndArange(1.0, 13.0, 1.0).reshape([3, 4])\n    bias = ndVec([10.0, 20.0, 30.0, 40.0])\n    shifted = x.add(bias)\n    print(\"row 0 shifted:\", shifted.sliceAxis(0, 0, 1).flatten().toString())\n\n    # Zero-mean each column via keepdims: [3, 4] - [1, 4]\n    colMean = x.meanAxis(0, true)\n    centered = x.sub(colMean)\n    print(\"centered col sums:\", centered.sumAxis(0).toString())\n\n    # 3D broadcasting: [2, 1, 3] * [1, 4, 1] -> [2, 4, 3]\n    a3 = ndArange(1.0, 7.0, 1.0).reshape([2, 1, 3])\n    b3 = ndVec([1.0, 2.0, 3.0, 4.0]).reshape([1, 4, 1])\n    prod3 = a3.mul(b3)\n    print(\"3D output shape:\", ndShapeStr(prod3.shape), \"sum =\", formatFloat(prod3.sum(), 1))\n}"
                 }
             },
             {
@@ -367,7 +367,7 @@ export const CORE_DOC_CHAPTERS = [
                     snippetId: "idx-fancy-mask",
                     codeTitle: "fancy_and_masking.up",
                     codeLang: "up",
-                    code: "import { ndArange, ndFancyIndex2D, ndGt, ndFullLike, ndWhere } from up.num\n\nfunc main() {\n    m = ndArange(0.0, 16.0, 1.0).reshape([4, 4])\n    # Gather rows [3, 0, 2]\n    rows = m.fancyIndex(0, [3, 0, 2])\n    # Gather diagonal entries via paired 2D indices\n    diag = ndFancyIndex2D(m, [0, 1, 2, 3], [0, 1, 2, 3])\n    # Boolean mask: elements strictly greater than 9.0\n    mask = ndGt(m, ndFullLike(m, 9.0))\n    picked = m.maskGet(mask)\n    capped = m.maskFill(mask, 9.0)\n    signed = ndWhere(mask, ndFullLike(m, 1.0), ndFullLike(m, -1.0))\n    print(\"gathered row 0 (orig row 3):\", rows.sliceSpec(\"0, :\").toString())\n    print(\"2D fancy diag:\", diag.toString())\n    print(\"maskGet (>9):\", picked.toString())\n    print(\"capped max:\", formatFloat(capped.max(), 1), \"where sum:\", formatFloat(signed.sum(), 1))\n}"
+                    code: "import { ndArange } from up.num\n\nfunc main() {\n    m = ndArange(0.0, 16.0, 1.0).reshape([4, 4])\n    # Gather rows [3, 0, 2]\n    rows = m.fancyIndex(0, [3, 0, 2])\n    # Gather diagonal entries via paired 2D indices\n    diag = m.fancyIndex2D([0, 1, 2, 3], [0, 1, 2, 3])\n    # Boolean mask: elements strictly greater than 9.0\n    mask = m.gtScalar(9.0)\n    picked = m.maskGet(mask)\n    capped = m.maskFill(mask, 9.0)\n    signed = mask.selectWhere(m.fullLike(1.0), m.fullLike(-1.0))\n    print(\"gathered row 0 (orig row 3):\", rows.sliceSpec(\"0, :\").toString())\n    print(\"2D fancy diag:\", diag.toString())\n    print(\"maskGet (>9):\", picked.toString())\n    print(\"capped max:\", formatFloat(capped.max(), 1), \"where sum:\", formatFloat(signed.sum(), 1))\n}"
                 }
             },
             {
@@ -435,7 +435,7 @@ export const CORE_DOC_CHAPTERS = [
                     codeTitle: "einsum_tensors.up",
                     codeLang: "up",
                     playgroundTab: "matrix",
-                    code: "import { ndArange, ndEinsum, ndEinsumList, ndEinsumPath, ndEye, ndKron, ndMat, ndShapeStr, ndTensordot } from up.num\n\nfunc main() {\n    # Batched 3D matmul with Ellipsis: [2, 2, 3] @ [2, 3, 2] -> [2, 2, 2]\n    a = ndArange(1.0, 13.0, 1.0).reshape([2, 2, 3])\n    b = ndArange(1.0, 13.0, 1.0).reshape([2, 3, 2])\n    batched = ndEinsum(\"...ik,...kj->...ij\", a, b)\n    print(\"batched shape:\", ndShapeStr(batched.shape), \"batch 0:\\n\" + batched.sliceSpec(\"0, :, :\").toString())\n\n    # Multi-operand chain with optimal contraction path\n    m1 = ndArange(1.0, 25.0, 1.0).reshape([4, 6])\n    m2 = ndArange(1.0, 13.0, 1.0).reshape([6, 2])\n    m3 = ndArange(1.0, 11.0, 1.0).reshape([2, 5])\n    path = ndEinsumPath(\"ij,jk,kl->il\", [m1, m2, m3])\n    chain = ndEinsumList(\"ij,jk,kl->il\", [m1, m2, m3])\n    print(\"contraction steps =\", len(path), \"first pair =\", ndShapeStr(path[0]), \"result shape =\", ndShapeStr(chain.shape), \"sum =\", formatFloat(chain.sum(), 1))\n\n    # Tensordot & Kronecker product\n    td = ndTensordot(m1, m2, 1)\n    k = ndKron(ndEye(2), ndMat(2, 2, [1.0, 2.0, 3.0, 4.0]))\n    print(\"tensordot shape:\", ndShapeStr(td.shape), \"kron shape:\", ndShapeStr(k.shape), \"kron trace =\", formatFloat(k.trace(), 1))\n}"
+                    code: "import { einsum, einsumPath, ndArange, ndEye, ndMat, ndShapeStr } from up.num\n\nfunc main() {\n    # Batched 3D matmul with Ellipsis: [2, 2, 3] @ [2, 3, 2] -> [2, 2, 2]\n    a = ndArange(1.0, 13.0, 1.0).reshape([2, 2, 3])\n    b = ndArange(1.0, 13.0, 1.0).reshape([2, 3, 2])\n    batched = a.einsum(\"...ik,...kj->...ij\", b)\n    print(\"batched shape:\", ndShapeStr(batched.shape), \"batch 0:\\n\" + batched.sliceSpec(\"0, :, :\").toString())\n\n    # Multi-operand chain with optimal contraction path\n    m1 = ndArange(1.0, 25.0, 1.0).reshape([4, 6])\n    m2 = ndArange(1.0, 13.0, 1.0).reshape([6, 2])\n    m3 = ndArange(1.0, 11.0, 1.0).reshape([2, 5])\n    mats = [m1, m2, m3]\n    path = mats.einsumPath(\"ij,jk,kl->il\")\n    chain = mats.einsum(\"ij,jk,kl->il\")\n    print(\"contraction steps =\", len(path), \"first pair =\", ndShapeStr(path[0]), \"result shape =\", ndShapeStr(chain.shape), \"sum =\", formatFloat(chain.sum(), 1))\n\n    # Tensordot & Kronecker product\n    td = m1.tensordot(m2, 1)\n    k = ndEye(2).kron(ndMat(2, 2, [1.0, 2.0, 3.0, 4.0]))\n    print(\"tensordot shape:\", ndShapeStr(td.shape), \"kron shape:\", ndShapeStr(k.shape), \"kron trace =\", formatFloat(k.trace(), 1))\n}"
                 }
             },
             {

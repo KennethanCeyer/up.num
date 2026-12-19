@@ -5,7 +5,7 @@ import os
 import json
 import reflect
 import NdArray, ndZeros, ndShapesEqual, ndShapeStr from ndarray
-import ndAbs, ndAdd, ndClip, ndSub, ndMul, ndRelu from ops.arith
+import ndAbs, ndAdd, ndClip, ndSub, ndMul, ndMulScalar, ndAddScalar, ndNeg, ndRelu from ops.arith
 import ndSum from ops.reduce
 import blasIsAvailable, blasBackend, blasMatmul from blas
 import ndMatmul, ndGemmStripPtr, ndDot from linalg.blas_kernels
@@ -784,6 +784,47 @@ class DeviceArray {
     ##
     ## @return Scalar sum.
     func sum() -> float => deviceSum(this.arr, this.requestedDevice)
+
+    ## Scale all elements by scalar s while keeping the result bound to this device.
+    ##
+    ## @param s Scalar multiplier.
+    ## @return Scaled DeviceArray.
+    func scale(s: float) -> DeviceArray => DeviceArray(ndMulScalar(this.arr, s), this.requestedDevice, this.precision)
+
+    ## Add scalar s to all elements while keeping the result bound to this device.
+    ##
+    ## @param s Scalar addend.
+    ## @return Shifted DeviceArray.
+    func addScalar(s: float) -> DeviceArray => DeviceArray(ndAddScalar(this.arr, s), this.requestedDevice, this.precision)
+
+    ## Negate all elements while keeping the result bound to this device.
+    ##
+    ## @return Negated DeviceArray.
+    func neg() -> DeviceArray => DeviceArray(ndNeg(this.arr), this.requestedDevice, this.precision)
+
+    ## Transpose the underlying array while keeping it bound to this device.
+    ##
+    ## @return Transposed DeviceArray.
+    func transpose() -> DeviceArray => DeviceArray(this.arr.transpose(), this.requestedDevice, this.precision)
+
+    ## Reshape the underlying array while keeping it bound to this device.
+    ##
+    ## @param newShape Target shape list.
+    ## @return Reshaped DeviceArray.
+    func reshape(newShape: List<int>) -> DeviceArray => DeviceArray(this.arr.reshape(newShape), this.requestedDevice, this.precision)
+
+    ## Compute arithmetic mean of all elements on the bound device.
+    ##
+    ## @return Scalar mean.
+    func mean() -> float {
+        if this.arr.size == 0 { return 0.0 }
+        return this.sum() / float(this.arr.size)
+    }
+
+    ## Compute Euclidean L2 norm on the bound device.
+    ##
+    ## @return Scalar L2 norm.
+    func norm() -> float => sqrt(this.dot(this.arr))
 }
 
 ## Bind an NdArray to a target hardware device ("mps", "gpu", "cuda", "tpu", "npu", "simd", "cpu", "auto") with zero-error fallback.

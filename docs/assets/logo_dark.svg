@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="76" height="76" fill="none" role="img" aria-label="up.num icon">
-  <path d="M3 3H8V5.2H5.2V18.8H8V21H3V3Z" fill="#ffffff"/>
-  <path d="M16 3H21V21H16V18.8H18.8V5.2H16V3Z" fill="#ffffff"/>
-  <rect x="7.5" y="7.5" width="3.8" height="3.8" rx="0.6" fill="#ffffff"/>
-  <rect x="12.7" y="7.5" width="3.8" height="3.8" rx="0.6" fill="#8c8c8c"/>
-  <rect x="7.5" y="12.7" width="3.8" height="3.8" rx="0.6" fill="#8c8c8c"/>
-  <rect x="12.7" y="12.7" width="3.8" height="3.8" rx="0.6" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="76" height="76" fill="none" role="img" aria-label="up.num logo">
+  <path d="M3 3 H8 V5.5 H5.5 V18.5 H8 V21 H3 Z" fill="#ffffff" />
+  <path d="M16 3 H21 V21 H16 V18.5 H18.5 V5.5 H16 Z" fill="#ffffff" />
+  <rect x="7.5" y="7.5" width="3.75" height="3.75" fill="#ffffff" />
+  <rect x="12.75" y="7.5" width="3.75" height="3.75" fill="#8c8c8c" />
+  <rect x="7.5" y="12.75" width="3.75" height="3.75" fill="#8c8c8c" />
+  <rect x="12.75" y="12.75" width="3.75" height="3.75" fill="#ffffff" />
 </svg>
