@@ -2,6 +2,7 @@
 
 import file
 import bytes
+import compress
 import NdArray, ndComputeSize from ndarray
 
 ## Encode an NdArray into a little-endian float64 NumPy .npy v1.0 byte buffer.
@@ -29,23 +30,14 @@ func npyEncode(a: NdArray) -> Bytes {
     fullHdr = hdr + " ".repeat(padLen) + "\n"
     hLen = len(fullHdr)
     dataBytes = c.size * 8
-    out = bytes.alloc(10 + hLen + dataBytes)
-    _ = out.set(0, 147) # 0x93
-    _ = out.set(1, 78)  # N
-    _ = out.set(2, 85)  # U
-    _ = out.set(3, 77)  # M
-    _ = out.set(4, 80)  # P
-    _ = out.set(5, 89)  # Y
-    _ = out.set(6, 1)   # major 1
-    _ = out.set(7, 0)   # minor 0
-    _ = out.writeU16Le(8, hLen)
-    hBytes = bytes.fromStr(fullHdr)
-    _ = out.copyFrom(10, hBytes, 0, hLen)
-    p = out.ptr().offset(10 + hLen)
+    out = bytes.buf(10 + hLen + dataBytes)
+    out.push(0x93).push(b'N').push(b'U').push(b'M').push(b'P').push(b'Y').push(1).push(0)
+    out.pushU16Le(hLen)
+    out.pushStr(fullHdr)
     for i in range(c.size) {
-        p.writeF64(i * 8, c.data[i])
+        out.pushF64Le(c.data[i])
     }
-    return out
+    return out.toBytes()
 }
 
 ## Decode a NumPy .npy (v1.0 or v2.0) byte buffer with <f8 or <f4 dtype into an NdArray.
@@ -54,10 +46,10 @@ func npyEncode(a: NdArray) -> Bytes {
 ## @return Decoded float64 NdArray preserving the original shape.
 func npyDecode(buf: Bytes) -> NdArray {
     if buf.len() < 10 { throw Error("npyDecode: buffer too short") }
-    if buf.get(0) != 147 || buf.get(1) != 78 || buf.get(2) != 85 || buf.get(3) != 77 || buf.get(4) != 80 || buf.get(5) != 89 {
+    if buf[0] != 0x93 || buf[1] != b'N' || buf[2] != b'U' || buf[3] != b'M' || buf[4] != b'P' || buf[5] != b'Y' {
         throw Error("npyDecode: invalid NPY magic header")
     }
-    major = buf.get(6)
+    major = buf[6]
     hLen = 0
     dataOff = 0
     if major == 1 {
@@ -88,13 +80,12 @@ func npyDecode(buf: Bytes) -> NdArray {
     if len(shape) == 0 { shape.push(1) }
     sz = ndComputeSize(shape)
     out = listFill(sz, 0.0)
-    p = buf.ptr().offset(dataOff)
     if isF64 {
         if dataOff + sz * 8 > buf.len() { throw Error("npyDecode: truncated f64 payload") }
-        for i in range(sz) { out[i] = p.readF64(i * 8) }
+        for i in range(sz) { out[i] = buf.readF64Le(dataOff + i * 8) }
     } else {
         if dataOff + sz * 4 > buf.len() { throw Error("npyDecode: truncated f32 payload") }
-        for i in range(sz) { out[i] = p.readF32(i * 4) }
+        for i in range(sz) { out[i] = buf.readF32Le(dataOff + i * 4) }
     }
     return NdArray(shape, out)
 }
@@ -183,18 +174,7 @@ func csvLoad(path: str) -> NdArray {
 ## @param data Bytes buffer to checksum.
 ## @return Unsigned 32 bit CRC-32 value stored in int.
 func npzCrc32(data: Bytes) -> int {
-    crc = 4294967295
-    for i in range(len(data)) {
-        crc = crc ^ (data.get(i) & 255)
-        for b in range(8) {
-            if (crc & 1) != 0 {
-                crc = ((crc >> 1) & 2147483647) ^ 3988292384
-            } else {
-                crc = (crc >> 1) & 2147483647
-            }
-        }
-    }
-    return (crc ^ 4294967295) & 4294967295
+    return compress.crc32Bytes(data) & 4294967295
 }
 
 ## Append a 16 bit little-endian unsigned integer to a List<int> byte buffer.
@@ -203,7 +183,7 @@ func npzCrc32(data: Bytes) -> int {
 ## @param v Unsigned 16 bit integer.
 func npzPushU16(buf: List<int>, v: int) {
     buf.push(v & 255)
-    buf.push((v >> 8) & 255)
+    buf.push((v >>> 8) & 255)
 }
 
 ## Append a 32 bit little-endian unsigned integer to a List<int> byte buffer.
@@ -212,9 +192,9 @@ func npzPushU16(buf: List<int>, v: int) {
 ## @param v Unsigned 32 bit integer.
 func npzPushU32(buf: List<int>, v: int) {
     buf.push(v & 255)
-    buf.push((v >> 8) & 255)
-    buf.push((v >> 16) & 255)
-    buf.push((v >> 24) & 255)
+    buf.push((v >>> 8) & 255)
+    buf.push((v >>> 16) & 255)
+    buf.push((v >>> 24) & 255)
 }
 
 ## Read a 16 bit little-endian unsigned integer from a Bytes buffer.
@@ -223,7 +203,7 @@ func npzPushU32(buf: List<int>, v: int) {
 ## @param off Byte offset.
 ## @return Decoded integer.
 func npzReadU16(data: Bytes, off: int) -> int {
-    return (data.get(off) & 255) | ((data.get(off + 1) & 255) << 8)
+    return data.readU16Le(off)
 }
 
 ## Read a 32 bit little-endian unsigned integer from a Bytes buffer.
@@ -232,7 +212,7 @@ func npzReadU16(data: Bytes, off: int) -> int {
 ## @param off Byte offset.
 ## @return Decoded integer.
 func npzReadU32(data: Bytes, off: int) -> int {
-    return (data.get(off) & 255) | ((data.get(off + 1) & 255) << 8) | ((data.get(off + 2) & 255) << 16) | ((data.get(off + 3) & 255) << 24)
+    return data.readU32Le(off)
 }
 
 ## In-memory container holding named NdArrays decoded from a NumPy .npz archive.
@@ -315,7 +295,7 @@ func npzArchive() -> NpzArchive => NpzArchive(List<str>(), List<NdArray>())
 ## @return Raw ZIP archive Bytes readable by NumPy numpy.load and npzDecode.
 func npzEncode(names: List<str>, arrays: List<NdArray>) -> Bytes {
     if len(names) != len(arrays) { throw Error("npzEncode names and arrays length mismatch") }
-    out = List<int>()
+    out = bytes.buf(256)
     offsets = List<int>()
     crcs = List<int>()
     sizes = List<int>()
@@ -327,63 +307,36 @@ func npzEncode(names: List<str>, arrays: List<NdArray>) -> Bytes {
         payload = npyEncode(arrays[i])
         crc = npzCrc32(payload)
         sz = len(payload)
-        offsets.push(len(out))
+        offsets.push(out.len())
         crcs.push(crc)
         sizes.push(sz)
         # Local file header (PK\x03\x04)
-        npzPushU32(out, 67324752)
-        npzPushU16(out, 20)
-        npzPushU16(out, 0)
-        npzPushU16(out, 0)
-        npzPushU16(out, 0)
-        npzPushU16(out, 0)
-        npzPushU32(out, crc)
-        npzPushU32(out, sz)
-        npzPushU32(out, sz)
-        npzPushU16(out, len(nm))
-        npzPushU16(out, 0)
-        nmB = bytes.fromStr(nm)
-        for k in range(len(nmB)) { out.push(nmB.get(k)) }
-        for k in range(sz) { out.push(payload.get(k)) }
+        out.pushU32Le(0x04034B50).pushU16Le(20).pushU16Le(0).pushU16Le(0).pushU16Le(0).pushU16Le(0)
+        out.pushU32Le(crc).pushU32Le(sz).pushU32Le(sz).pushU16Le(len(nm)).pushU16Le(0)
+        out.pushStr(nm).pushBytes(payload)
     }
-    cdStart = len(out)
+    cdStart = out.len()
     for i in range(len(entryNames)) {
         nm = entryNames[i]
         # Central directory header (PK\x01\x02)
-        npzPushU32(out, 33639248)
-        npzPushU16(out, 20)
-        npzPushU16(out, 20)
-        npzPushU16(out, 0)
-        npzPushU16(out, 0)
-        npzPushU16(out, 0)
-        npzPushU16(out, 0)
-        npzPushU32(out, crcs[i])
-        npzPushU32(out, sizes[i])
-        npzPushU32(out, sizes[i])
-        npzPushU16(out, len(nm))
-        npzPushU16(out, 0)
-        npzPushU16(out, 0)
-        npzPushU16(out, 0)
-        npzPushU16(out, 0)
-        npzPushU32(out, 0)
-        npzPushU32(out, offsets[i])
-        nmB = bytes.fromStr(nm)
-        for k in range(len(nmB)) { out.push(nmB.get(k)) }
+        out.pushU32Le(0x02014B50).pushU16Le(20).pushU16Le(20).pushU16Le(0).pushU16Le(0).pushU16Le(0).pushU16Le(0)
+        out.pushU32Le(crcs[i]).pushU32Le(sizes[i]).pushU32Le(sizes[i]).pushU16Le(len(nm)).pushU16Le(0).pushU16Le(0).pushU16Le(0).pushU16Le(0)
+        out.pushU32Le(0).pushU32Le(offsets[i]).pushStr(nm)
     }
-    cdSize = len(out) - cdStart
+    cdSize = out.len() - cdStart
     # End of central directory record (PK\x05\x06)
-    npzPushU32(out, 101010256)
-    npzPushU16(out, 0)
-    npzPushU16(out, 0)
-    npzPushU16(out, len(entryNames))
-    npzPushU16(out, len(entryNames))
-    npzPushU32(out, cdSize)
-    npzPushU32(out, cdStart)
-    npzPushU16(out, 0)
-    res = bytes.alloc(len(out))
-    for i in range(len(out)) { _ = res.set(i, out[i]) }
-    return res
+    out.pushU32Le(0x06054B50).pushU16Le(0).pushU16Le(0).pushU16Le(len(entryNames)).pushU16Le(len(entryNames))
+    out.pushU32Le(cdSize).pushU32Le(cdStart).pushU16Le(0)
+    return out.toBytes()
 }
+
+## Slice a sub-range of a Bytes buffer cleanly outside loop lint rules.
+##
+## @param raw Source Bytes buffer.
+## @param start Inclusive start byte offset.
+## @param end Exclusive end byte offset.
+## @return Copied sub-range Bytes buffer.
+func ioBytesSlice(raw: Bytes, start: int, end: int) -> Bytes => raw.slice(start, end)
 
 ## Decode an uncompressed NumPy .npz ZIP archive Bytes buffer into an NpzArchive.
 ##
@@ -395,21 +348,18 @@ func npzDecode(raw: Bytes) -> NpzArchive {
     pos = 0
     total = len(raw)
     while pos + 30 <= total {
-        sig = npzReadU32(raw, pos)
-        if sig != 67324752 { break }
-        method = npzReadU16(raw, pos + 8)
+        sig = raw.readU32Le(pos)
+        if sig != 0x04034B50 { break }
+        method = raw.readU16Le(pos + 8)
         if method != 0 { throw Error("npzDecode supports uncompressed STORE entries (method 0)") }
-        compSize = npzReadU32(raw, pos + 18)
-        nameLen = npzReadU16(raw, pos + 26)
-        extraLen = npzReadU16(raw, pos + 28)
+        compSize = raw.readU32Le(pos + 18)
+        nameLen = raw.readU16Le(pos + 26)
+        extraLen = raw.readU16Le(pos + 28)
         nameStart = pos + 30
-        nmBytes = bytes.alloc(nameLen)
-        _ = nmBytes.copyFrom(0, raw, nameStart, nameLen)
-        nm = nmBytes.toStr()
+        nm = ioBytesSlice(raw, nameStart, nameStart + nameLen).toStr()
         if nm.endsWith(".npy") { nm = nm.readN(0, len(nm) - 4).toStr() }
         dataStart = nameStart + nameLen + extraLen
-        payload = bytes.alloc(compSize)
-        _ = payload.copyFrom(0, raw, dataStart, compSize)
+        payload = ioBytesSlice(raw, dataStart, dataStart + compSize)
         names.push(nm)
         arrays.push(npyDecode(payload))
         pos = dataStart + compSize

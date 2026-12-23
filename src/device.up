@@ -10,6 +10,16 @@ import ndSum from ops.reduce
 import blasIsAvailable, blasBackend, blasMatmul from blas
 import ndMatmul, ndGemmStripPtr, ndDot from linalg.blas_kernels
 
+var gDeviceActiveCode: int = 0
+var gDeviceAccelState: int = 0
+var gDeviceMpsState: int = 0
+var gDeviceCudaMode: int = 0
+var gDeviceRocmState: int = 0
+var gDeviceTpuState: int = 0
+var gDeviceNpuState: int = 0
+var gDeviceCublasState: int = 0
+var gDeviceCublasHandle: Ptr = c.null()
+
 ## External macOS Metal default GPU device constructor (MTLCreateSystemDefaultDevice).
 @c.extern(lib = "up_num_metal", sym = "MTLCreateSystemDefaultDevice")
 func extMtlCreateSystemDefaultDevice() -> Ptr
@@ -290,12 +300,11 @@ func deviceFromCode(code: int) -> str {
 ##
 ## @return True when Apple Accelerate framework is available on this host.
 func deviceHasAccelerate() -> bool {
-    v = c.getGlobal(221).addr()
-    if v != 0 { return v == 2 }
-    if os.env("UP_NUM_NO_ACCEL") == "1" { c.setGlobal(221, c.null().offset(1)); return false }
+    if gDeviceAccelState != 0 { return gDeviceAccelState == 2 }
+    if os.env("UP_NUM_NO_ACCEL") == "1" { gDeviceAccelState = 1; return false }
     fw = "@reg:up_num_accel=/System/Library/Frameworks/Accelerate.framework/Accelerate"
     ok = c.hasSym(fw, "cblas_sgemm") && c.hasSym(fw, "vDSP_sveD") && c.hasSym(fw, "vDSP_dotprD") && c.hasSym(fw, "vDSP_vabsD") && c.hasSym(fw, "vDSP_vclipD")
-    c.setGlobal(221, c.null().offset(if ok { 2 } else { 1 }))
+    gDeviceAccelState = if ok { 2 } else { 1 }
     return ok
 }
 
@@ -303,9 +312,8 @@ func deviceHasAccelerate() -> bool {
 ##
 ## @return True when a Metal GPU supporting MPS is active on this host.
 func deviceHasMps() -> bool {
-    v = c.getGlobal(222).addr()
-    if v != 0 { return v == 2 }
-    if os.env("UP_NUM_NO_MPS") == "1" { c.setGlobal(222, c.null().offset(1)); return false }
+    if gDeviceMpsState != 0 { return gDeviceMpsState == 2 }
+    if os.env("UP_NUM_NO_MPS") == "1" { gDeviceMpsState = 1; return false }
     ok = false
     if c.hasSym("@reg:up_num_metal=/System/Library/Frameworks/Metal.framework/Metal", "MTLCreateSystemDefaultDevice") && c.hasSym("@reg:up_num_mps=/System/Library/Frameworks/MetalPerformanceShaders.framework/MetalPerformanceShaders", "MPSSupportsMTLDevice") {
         dev = extMtlCreateSystemDefaultDevice()
@@ -314,7 +322,7 @@ func deviceHasMps() -> bool {
             if c.hasSym("@reg:up_num_cf=/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", "CFRelease") { extCfRelease(dev) }
         }
     }
-    c.setGlobal(222, c.null().offset(if ok { 2 } else { 1 }))
+    gDeviceMpsState = if ok { 2 } else { 1 }
     return ok
 }
 
@@ -322,9 +330,8 @@ func deviceHasMps() -> bool {
 ##
 ## @return True when CUDA runtime or NVIDIA driver reports at least one active CUDA device.
 func deviceHasCuda() -> bool {
-    v = c.getGlobal(223).addr()
-    if v != 0 { return v >= 2 }
-    if os.env("UP_NUM_NO_CUDA") == "1" { c.setGlobal(223, c.null().offset(1)); return false }
+    if gDeviceCudaMode != 0 { return gDeviceCudaMode >= 2 }
+    if os.env("UP_NUM_NO_CUDA") == "1" { gDeviceCudaMode = 1; return false }
     mode = 1
     cands = ["libcudart.so.13", "libcudart.so.12", "libcudart.so", "cudart64_13.dll", "cudart64_12.dll", "cudart64_120.dll", "cudart64_110.dll"]
     for i in range(len(cands)) {
@@ -342,7 +349,7 @@ func deviceHasCuda() -> bool {
             }
         }
     }
-    c.setGlobal(223, c.null().offset(mode))
+    gDeviceCudaMode = mode
     return mode >= 2
 }
 
@@ -350,16 +357,15 @@ func deviceHasCuda() -> bool {
 ##
 ## @return True when cuBLAS GPU matrix multiplication can be invoked on this host.
 func deviceHasCublas() -> bool {
-    v = c.getGlobal(227).addr()
-    if v != 0 { return v == 2 }
+    if gDeviceCublasState != 0 { return gDeviceCublasState == 2 }
     ok = false
-    if deviceHasCuda() && c.getGlobal(223).addr() == 3 && c.hasSym("up_num_cuda", "cudaMalloc") && c.hasSym("up_num_cuda", "cudaMemcpy") && c.hasSym("up_num_cuda", "cudaFree") {
+    if deviceHasCuda() && gDeviceCudaMode == 3 && c.hasSym("up_num_cuda", "cudaMalloc") && c.hasSym("up_num_cuda", "cudaMemcpy") && c.hasSym("up_num_cuda", "cudaFree") {
         cands = ["libcublas.so.13", "libcublas.so.12", "libcublas.so", "cublas64_13.dll", "cublas64_12.dll", "cublas64_120.dll", "cublas64_110.dll"]
         for i in range(len(cands)) {
             if c.hasSym("@reg:up_num_cublas=" + cands[i], "cublasDgemm_v2") && c.hasSym("up_num_cublas", "cublasCreate_v2") && c.hasSym("up_num_cublas", "cublasDestroy_v2") { ok = true; break }
         }
     }
-    c.setGlobal(227, c.null().offset(if ok { 2 } else { 1 }))
+    gDeviceCublasState = if ok { 2 } else { 1 }
     return ok
 }
 
@@ -367,10 +373,9 @@ func deviceHasCublas() -> bool {
 ##
 ## @return True when librocblas or libhipblas is present on this host.
 func deviceHasRocm() -> bool {
-    v = c.getGlobal(224).addr()
-    if v != 0 { return v == 2 }
+    if gDeviceRocmState != 0 { return gDeviceRocmState == 2 }
     ok = c.hasSym("librocblas.so", "rocblas_create_handle") || c.hasSym("libhipblas.so", "hipblasCreate")
-    c.setGlobal(224, c.null().offset(if ok { 2 } else { 1 }))
+    gDeviceRocmState = if ok { 2 } else { 1 }
     return ok
 }
 
@@ -378,10 +383,9 @@ func deviceHasRocm() -> bool {
 ##
 ## @return True when libtpu or PJRT TPU environment is detected.
 func deviceHasTpu() -> bool {
-    v = c.getGlobal(225).addr()
-    if v != 0 { return v == 2 }
+    if gDeviceTpuState != 0 { return gDeviceTpuState == 2 }
     ok = os.env("PJRT_DEVICE") == "TPU" || os.env("TPU_NAME") != "" || c.hasSym("libtpu.so", "GetPjrtApi")
-    c.setGlobal(225, c.null().offset(if ok { 2 } else { 1 }))
+    gDeviceTpuState = if ok { 2 } else { 1 }
     return ok
 }
 
@@ -389,18 +393,24 @@ func deviceHasTpu() -> bool {
 ##
 ## @return True when a supported NPU runtime library is present on this host.
 func deviceHasNpu() -> bool {
-    v = c.getGlobal(226).addr()
-    if v != 0 { return v == 2 }
+    if gDeviceNpuState != 0 { return gDeviceNpuState == 2 }
     ok = c.hasSym("/System/Library/Frameworks/CoreML.framework/CoreML", "MLModelErrorDomain") || c.hasSym("libopenvino_c.so", "ov_core_create") || c.hasSym("libQnnHtp.so", "QnnInterface_getProviders") || c.hasSym("DirectML.dll", "DMLCreateDevice")
-    c.setGlobal(226, c.null().offset(if ok { 2 } else { 1 }))
+    gDeviceNpuState = if ok { 2 } else { 1 }
     return ok
 }
 
 ## Reset cached hardware device probe results, active device selection, and any cached GPU cuBLAS handle.
 func deviceReset() {
-    h = c.getGlobal(228)
-    if !h.isNull() && c.getGlobal(227).addr() == 2 { _ = extCublasDestroy(h) }
-    for slot in range(220, 229) { c.setGlobal(slot, c.null()) }
+    if !gDeviceCublasHandle.isNull() && gDeviceCublasState == 2 { _ = extCublasDestroy(gDeviceCublasHandle) }
+    gDeviceActiveCode = 0
+    gDeviceAccelState = 0
+    gDeviceMpsState = 0
+    gDeviceCudaMode = 0
+    gDeviceRocmState = 0
+    gDeviceTpuState = 0
+    gDeviceNpuState = 0
+    gDeviceCublasState = 0
+    gDeviceCublasHandle = c.null()
 }
 
 ## Return true if the requested hardware device backend is natively available on this host.
@@ -478,14 +488,14 @@ func deviceList() -> List<str> {
 ## @return Concrete resolved backend identifier.
 func deviceSet(name: str) -> str {
     norm = deviceNormalize(name)
-    c.setGlobal(220, c.null().offset(deviceToCode(norm)))
+    gDeviceActiveCode = deviceToCode(norm)
     return deviceResolve(norm)
 }
 
 ## Return the currently active requested device name (defaults to "auto").
 ##
 ## @return Canonical active device identifier.
-func deviceCurrent() -> str => deviceFromCode(c.getGlobal(220).addr())
+func deviceCurrent() -> str => deviceFromCode(gDeviceActiveCode)
 
 ## Inspect full hardware acceleration capabilities and resolved backend for an optional target device.
 ##
@@ -562,11 +572,9 @@ func deviceRun(target: str, ctx: DeviceContext) -> bool {
     ok = false
     try {
         ok = reflect.invoke(target, ctx)
-    } catch e {
+    } finally {
         _ = deviceSet(prev)
-        throw e
     }
-    _ = deviceSet(prev)
     return ok
 }
 
@@ -608,7 +616,7 @@ func deviceMatmul(a: NdArray, b: NdArray, device: str = "", precision: str = "fp
         }
         if res == "cuda" && deviceHasCublas() && m * k * n >= 262144 {
             aa = a.asContiguous(); bb = b.asContiguous(); out = listFill(m * n, 0.0)
-            h = c.getGlobal(228); if h.isNull() { hs = listFill(2, 0); if extCublasCreate(hs.cPtr()) == 0 { h = hs.cPtr().readPtr(0); c.setGlobal(228, h) } }
+            h = gDeviceCublasHandle; if h.isNull() { hs = listFill(2, 0); if extCublasCreate(hs.cPtr()) == 0 { h = hs.cPtr().readPtr(0); gDeviceCublasHandle = h } }
             if !h.isNull() {
                 dp = listFill(4, 0); p = dp.cPtr(); ba = m * k * 8; bb2 = k * n * 8; bc = m * n * 8
                 ok = extCudaMalloc(p, ba) == 0 && extCudaMalloc(p.offset(8), bb2) == 0 && extCudaMalloc(p.offset(16), bc) == 0

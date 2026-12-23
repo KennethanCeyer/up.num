@@ -10,8 +10,7 @@ import NdArray, ndComputeSize from ndarray
 ## @param k Bit rotation count in [1, 63].
 ## @return Left-rotated 64 bit integer.
 func rotl64(x: int, k: int) -> int {
-    mask = (1 << k) - 1
-    return (x << k) | ((x >> (64 - k)) & mask)
+    return (x << k) | (x >>> (64 - k))
 }
 
 ## Advance a single-element SplitMix64 state and return the next 64 bit pseudo-random integer.
@@ -64,7 +63,7 @@ func rngUniformChunkPtr(outPtr: Ptr, start: int, stop: int, lo: float, hi: float
         s0 = s0 ^ s3
         s2 = s2 ^ t
         s3 = rotl64(s3, 45)
-        u = (res >> 11) & 9007199254740991
+        u = res >>> 11
         outPtr.writeF64(i * 8, lo + span * (float(u) / 9007199254740992.0))
     }
     return stop - start
@@ -101,14 +100,14 @@ func rngNormalChunkPtr(outPtr: Ptr, start: int, stop: int, mean: float, std: flo
             res1 = rotl64(s1 * 5, 7) * 9
             t1 = s1 << 17
             s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t1; s3 = rotl64(s3, 45)
-            u1 = float((res1 >> 11) & 9007199254740991) / 9007199254740992.0
+            u1 = float(res1 >>> 11) / 9007199254740992.0
         }
         res2 = rotl64(s1 * 5, 7) * 9
         t2 = s1 << 17
         s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t2; s3 = rotl64(s3, 45)
-        u2 = float((res2 >> 11) & 9007199254740991) / 9007199254740992.0
+        u2 = float(res2 >>> 11) / 9007199254740992.0
         mag = sqrt(-2.0 * math.log(u1))
-        ang = 6.28318530717958647692 * u2
+        ang = 2.0 * math.pi() * u2
         spare = mag * math.sin(ang)
         hasSpare = true
         outPtr.writeF64(i * 8, mean + std * mag * math.cos(ang))
@@ -129,8 +128,6 @@ func rngZigReject(iz: int, hz: int, kn: List<int>, wn: List<float>, fn: List<flo
     s0 = st[0]; s1 = st[1]; s2 = st[2]; s3 = st[3]
     r = 3.6541528853610088
     invR = 1.0 / r
-    mask7 = 127
-    mask45 = (1 << 45) - 1
     curIz = iz
     curHz = hz
     while true {
@@ -139,17 +136,17 @@ func rngZigReject(iz: int, hz: int, kn: List<int>, wn: List<float>, fn: List<flo
             yTail = 0.0
             while true {
                 x5a = s1 * 5
-                r1 = ((x5a << 7) | ((x5a >> 57) & mask7)) * 9
+                r1 = ((x5a << 7) | (x5a >>> 57)) * 9
                 t1 = s1 << 17
                 s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t1
-                s3 = (s3 << 45) | ((s3 >> 19) & mask45)
-                u1 = float(((r1 >> 11) & 9007199254740991) + 1) / 9007199254740993.0
+                s3 = (s3 << 45) | (s3 >>> 19)
+                u1 = float((r1 >>> 11) + 1) / 9007199254740993.0
                 x5b = s1 * 5
-                r2 = ((x5b << 7) | ((x5b >> 57) & mask7)) * 9
+                r2 = ((x5b << 7) | (x5b >>> 57)) * 9
                 t2 = s1 << 17
                 s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t2
-                s3 = (s3 << 45) | ((s3 >> 19) & mask45)
-                u2 = float(((r2 >> 11) & 9007199254740991) + 1) / 9007199254740993.0
+                s3 = (s3 << 45) | (s3 >>> 19)
+                u2 = float((r2 >>> 11) + 1) / 9007199254740993.0
                 xTail = -math.log(u1) * invR
                 yTail = -math.log(u2)
                 if yTail + yTail >= xTail * xTail { break }
@@ -160,20 +157,20 @@ func rngZigReject(iz: int, hz: int, kn: List<int>, wn: List<float>, fn: List<flo
         }
         x = float(curHz) * wn[curIz]
         x5c = s1 * 5
-        r3 = ((x5c << 7) | ((x5c >> 57) & mask7)) * 9
+        r3 = ((x5c << 7) | (x5c >>> 57)) * 9
         t3 = s1 << 17
         s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t3
-        s3 = (s3 << 45) | ((s3 >> 19) & mask45)
-        u3 = float((r3 >> 11) & 9007199254740991) / 9007199254740992.0
+        s3 = (s3 << 45) | (s3 >>> 19)
+        u3 = float(r3 >>> 11) / 9007199254740992.0
         if fn[curIz] + u3 * (fn[curIz - 1] - fn[curIz]) < math.exp(-0.5 * x * x) {
             st[0] = s0; st[1] = s1; st[2] = s2; st[3] = s3
             return x
         }
         x5 = s1 * 5
-        res = ((x5 << 7) | ((x5 >> 57) & mask7)) * 9
+        res = ((x5 << 7) | (x5 >>> 57)) * 9
         t = s1 << 17
         s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t
-        s3 = (s3 << 45) | ((s3 >> 19) & mask45)
+        s3 = (s3 << 45) | (s3 >>> 19)
         curIz = res & 255
         curHz = res >> 32
         ahz = curHz
@@ -267,7 +264,7 @@ class NumRng {
     ##
     ## @return Uniform sample in [0.0, 1.0).
     func nextFloat() -> float {
-        u = (this.nextInt64() >> 11) & 9007199254740991
+        u = this.nextInt64() >>> 11
         return float(u) / 9007199254740992.0
     }
 
@@ -320,7 +317,7 @@ class NumRng {
         while u1 <= 1e-15 { u1 = this.nextFloat() }
         u2 = this.nextFloat()
         mag = sqrt(-2.0 * math.log(u1))
-        ang = 6.28318530717958647692 * u2
+        ang = 2.0 * math.pi() * u2
         this.spare = mag * math.sin(ang)
         this.hasSpare = true
         return mean + std * mag * math.cos(ang)
@@ -523,15 +520,13 @@ class NumRng {
         s0 = this.s0; s1 = this.s1; s2 = this.s2; s3 = this.s3
         span = hi - lo
         inv53 = 1.0 / 9007199254740992.0
-        mask7 = 127
-        mask45 = (1 << 45) - 1
         for i in range(sz) {
             x5 = s1 * 5
-            res = ((x5 << 7) | ((x5 >> 57) & mask7)) * 9
+            res = ((x5 << 7) | (x5 >>> 57)) * 9
             t = s1 << 17
             s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t
-            s3 = (s3 << 45) | ((s3 >> 19) & mask45)
-            u = (res >> 11) & 9007199254740991
+            s3 = (s3 << 45) | (s3 >>> 19)
+            u = res >>> 11
             out[i] = lo + span * (float(u) * inv53)
         }
         this.s0 = s0; this.s1 = s1; this.s2 = s2; this.s3 = s3
@@ -551,8 +546,6 @@ class NumRng {
         wn = this.zigWn
         fn = this.zigFn
         s0 = this.s0; s1 = this.s1; s2 = this.s2; s3 = this.s3
-        mask7 = 127
-        mask45 = (1 << 45) - 1
         cap = (sz >> 4) + 256
         badIdx = listFill(cap, 0)
         badIz = listFill(cap, 0)
@@ -561,10 +554,10 @@ class NumRng {
         # Pass 1: 98.5% fast path with ZERO function calls (full list hoisting + zero scope overhead)
         for idx in range(sz) {
             x5 = s1 * 5
-            res = ((x5 << 7) | ((x5 >> 57) & mask7)) * 9
+            res = ((x5 << 7) | (x5 >>> 57)) * 9
             t = s1 << 17
             s2 = s2 ^ s0; s3 = s3 ^ s1; s1 = s1 ^ s2; s0 = s0 ^ s3; s2 = s2 ^ t
-            s3 = (s3 << 45) | ((s3 >> 19) & mask45)
+            s3 = (s3 << 45) | (s3 >>> 19)
             iz = res & 255
             hz = res >> 32
             ahz = hz
@@ -813,7 +806,7 @@ class Pcg64Rng {
         old = this.state
         # Knuth / O'Neill 64 bit LCG multiplier 6364136223846793005
         this.state = old * 6364136223846793005 + this.inc
-        shift = ((old >> 59) & 31) + 5
+        shift = (old >>> 59) + 5
         word = ((old >> shift) ^ old) * (-5840758589994634535)
         return (word >> 43) ^ word
     }
@@ -822,7 +815,7 @@ class Pcg64Rng {
     ##
     ## @return Uniform sample in [0.0, 1.0).
     func nextFloat() -> float {
-        u = (this.nextInt64() >> 11) & 9007199254740991
+        u = this.nextInt64() >>> 11
         return float(u) / 9007199254740992.0
     }
 
@@ -849,7 +842,7 @@ class Pcg64Rng {
         while u1 <= 1e-15 { u1 = this.nextFloat() }
         u2 = this.nextFloat()
         mag = sqrt(-2.0 * math.log(u1))
-        ang = 6.28318530717958647692 * u2
+        ang = 2.0 * math.pi() * u2
         this.spare = mag * math.sin(ang)
         this.hasSpare = true
         return mean + std * mag * math.cos(ang)

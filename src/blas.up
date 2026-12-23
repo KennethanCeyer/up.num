@@ -4,6 +4,18 @@ import c
 import os
 import NdArray from ndarray
 
+var gBlasMallocTrimState: int = 0
+var gBlasMode: int = 0
+var gBlasHasLevel3: bool = false
+var gBlasHasSolve: bool = false
+var gBlasHasChol: bool = false
+var gBlasHasInv: bool = false
+var gBlasHasMatvec: bool = false
+var gBlasHasDot: bool = false
+var gBlasHasQr: bool = false
+var gBlasHasSvd: bool = false
+var gBlasHasEigh: bool = false
+
 ## External glibc allocator heap-trim binding (malloc_trim, optional on Linux glibc).
 @c.extern(lib = "up_num_libc", sym = "malloc_trim")
 func extGlibcMallocTrim(pad: int64) -> int32
@@ -14,17 +26,14 @@ func extGlibcMallocTrim(pad: int64) -> int32
 ##
 ## @return True when memory trimming was supported and executed, false otherwise.
 func ndTrimMemory() -> bool {
-    cached = c.getGlobal(249).addr()
-    if cached == 0 {
+    if gBlasMallocTrimState == 0 {
         if c.hasSym("@reg:up_num_libc=libc.so.6", "malloc_trim") {
-            c.setGlobal(249, c.null().offset(2))
-            cached = 2
+            gBlasMallocTrimState = 2
         } else {
-            c.setGlobal(249, c.null().offset(1))
-            cached = 1
+            gBlasMallocTrimState = 1
         }
     }
-    if cached == 2 {
+    if gBlasMallocTrimState == 2 {
         _ = extGlibcMallocTrim(0)
         return true
     }
@@ -197,15 +206,15 @@ func blasProbeLapackFlags(is64: bool) {
         sSvd = "scipy_dgesdd_64_"; sEigh = "scipy_dsyevd_64_"
         sTrsm = "scipy_cblas_dtrsm64_"; sSyrk = "scipy_cblas_dsyrk64_"; sTrmm = "scipy_cblas_dtrmm64_"
     }
-    if c.hasSym("up_num_blas", sSolve) { c.setGlobal(241, c.null().offset(1)) }
-    if c.hasSym("up_num_blas", sChol) { c.setGlobal(242, c.null().offset(1)) }
-    if c.hasSym("up_num_blas", sInv) { c.setGlobal(243, c.null().offset(1)) }
-    if c.hasSym("up_num_blas", sMv) { c.setGlobal(244, c.null().offset(1)) }
-    if c.hasSym("up_num_blas", sDot) { c.setGlobal(245, c.null().offset(1)) }
-    if c.hasSym("up_num_blas", sQr1) && c.hasSym("up_num_blas", sQr2) { c.setGlobal(246, c.null().offset(1)) }
-    if c.hasSym("up_num_blas", sSvd) { c.setGlobal(247, c.null().offset(1)) }
-    if c.hasSym("up_num_blas", sEigh) { c.setGlobal(248, c.null().offset(1)) }
-    if c.hasSym("up_num_blas", sTrsm) && c.hasSym("up_num_blas", sSyrk) && c.hasSym("up_num_blas", sTrmm) { c.setGlobal(239, c.null().offset(1)) }
+    gBlasHasSolve = c.hasSym("up_num_blas", sSolve)
+    gBlasHasChol = c.hasSym("up_num_blas", sChol)
+    gBlasHasInv = c.hasSym("up_num_blas", sInv)
+    gBlasHasMatvec = c.hasSym("up_num_blas", sMv)
+    gBlasHasDot = c.hasSym("up_num_blas", sDot)
+    gBlasHasQr = c.hasSym("up_num_blas", sQr1) && c.hasSym("up_num_blas", sQr2)
+    gBlasHasSvd = c.hasSym("up_num_blas", sSvd)
+    gBlasHasEigh = c.hasSym("up_num_blas", sEigh)
+    gBlasHasLevel3 = c.hasSym("up_num_blas", sTrsm) && c.hasSym("up_num_blas", sSyrk) && c.hasSym("up_num_blas", sTrmm)
 }
 
 ## Probe and cache optional high-performance system BLAS/LAPACK libraries at runtime without compile-time dependencies.
@@ -214,14 +223,13 @@ func blasProbeLapackFlags(is64: bool) {
 ##
 ## @return Mode code: 2 for LP64 CBLAS/LAPACK, 3 for ILP64 scipy-openblas64, or 1 for pure-up fallback.
 func blasProbeMode() -> int {
-    cached = c.getGlobal(240).addr()
-    if cached != 0 { return cached }
-    if os.env("UP_NUM_NO_BLAS") == "1" { c.setGlobal(240, c.null().offset(1)); return 1 }
+    if gBlasMode != 0 { return gBlasMode }
+    if os.env("UP_NUM_NO_BLAS") == "1" { gBlasMode = 1; return 1 }
     custom = os.env("UP_NUM_BLAS_LIB")
     if custom != "" {
         spec = "@reg:up_num_blas=" + custom
-        if c.hasSym(spec, "cblas_dgemm") { c.setGlobal(240, c.null().offset(2)); blasProbeLapackFlags(false); return 2 }
-        if c.hasSym(spec, "scipy_cblas_dgemm64_") { c.setGlobal(240, c.null().offset(3)); blasProbeLapackFlags(true); return 3 }
+        if c.hasSym(spec, "cblas_dgemm") { gBlasMode = 2; blasProbeLapackFlags(false); return 2 }
+        if c.hasSym(spec, "scipy_cblas_dgemm64_") { gBlasMode = 3; blasProbeLapackFlags(true); return 3 }
     }
     cands = [
         "/System/Library/Frameworks/Accelerate.framework/Accelerate",
@@ -229,24 +237,35 @@ func blasProbeMode() -> int {
         "libopenblas.dll", "openblas.dll", "mkl_rt.dll"
     ]
     for i in range(len(cands)) {
-        if c.hasSym("@reg:up_num_blas=" + cands[i], "cblas_dgemm") { c.setGlobal(240, c.null().offset(2)); blasProbeLapackFlags(false); return 2 }
+        if c.hasSym("@reg:up_num_blas=" + cands[i], "cblas_dgemm") { gBlasMode = 2; blasProbeLapackFlags(false); return 2 }
     }
-    c.setGlobal(240, c.null().offset(1))
+    gBlasMode = 1
     return 1
 }
 
 ## Reset the cached BLAS runtime probe state (useful after changing UP_NUM_NO_BLAS or UP_NUM_BLAS_LIB).
 func blasResetProbe() {
-    c.setGlobal(239, c.null())
-    c.setGlobal(240, c.null()); c.setGlobal(241, c.null()); c.setGlobal(242, c.null())
-    c.setGlobal(243, c.null()); c.setGlobal(244, c.null()); c.setGlobal(245, c.null())
-    c.setGlobal(246, c.null()); c.setGlobal(247, c.null()); c.setGlobal(248, c.null())
+    gBlasMode = 0
+    gBlasHasLevel3 = false
+    gBlasHasSolve = false
+    gBlasHasChol = false
+    gBlasHasInv = false
+    gBlasHasMatvec = false
+    gBlasHasDot = false
+    gBlasHasQr = false
+    gBlasHasSvd = false
+    gBlasHasEigh = false
 }
 
 ## Return true when Level-3 CBLAS kernels (dgemm, dtrsm, dsyrk, dtrmm) are available.
 ##
 ## @return True if Level-3 CBLAS blocked decompositions can be invoked.
-func blasHasLevel3() -> bool => blasProbeMode() >= 2 && c.getGlobal(239).addr() != 0
+func blasHasLevel3() -> bool => blasProbeMode() >= 2 && gBlasHasLevel3
+
+## Check whether LAPACK LU linear solve and determinant routines are available.
+##
+## @return True if native LAPACK LU solve/determinant routines can be invoked.
+func blasHasSolve() -> bool => blasProbeMode() >= 2 && gBlasHasSolve
 
 ## Dispatch raw row-major CBLAS dgemm (C = alpha * op(A) * op(B) + beta * C) across LP64 and ILP64 backends.
 ##
@@ -329,22 +348,22 @@ func blasIsAvailable() -> bool => blasProbeMode() >= 2
 ## Return true when native CBLAS ddot is available on the probed BLAS library.
 ##
 ## @return True if blasDot can be invoked.
-func blasHasDot() -> bool => blasProbeMode() >= 2 && c.getGlobal(245).addr() != 0
+func blasHasDot() -> bool => blasProbeMode() >= 2 && gBlasHasDot
 
 ## Return true when native LAPACK QR (dgeqrf_ + dorgqr_) is available.
 ##
 ## @return True if blasQr can be invoked.
-func blasHasQr() -> bool => blasProbeMode() >= 2 && c.getGlobal(246).addr() != 0
+func blasHasQr() -> bool => blasProbeMode() >= 2 && gBlasHasQr
 
 ## Return true when native LAPACK divide-and-conquer SVD (dgesdd_) is available.
 ##
 ## @return True if blasSvd can be invoked.
-func blasHasSvd() -> bool => blasProbeMode() >= 2 && c.getGlobal(247).addr() != 0
+func blasHasSvd() -> bool => blasProbeMode() >= 2 && gBlasHasSvd
 
 ## Return true when native LAPACK divide-and-conquer symmetric eigensolver (dsyevd_) is available.
 ##
 ## @return True if blasEigh can be invoked.
-func blasHasEigh() -> bool => blasProbeMode() >= 2 && c.getGlobal(248).addr() != 0
+func blasHasEigh() -> bool => blasProbeMode() >= 2 && gBlasHasEigh
 
 ## Return the active linear-algebra execution backend name ("cblas", "cblas64", or "pure-up").
 ##
@@ -408,7 +427,7 @@ func blasMatmul(a: NdArray, b: NdArray) -> NdArray {
 ## @return Result vector NdArray [m] (or empty NdArray when dgemv symbol is unavailable).
 func blasMatvec(a: NdArray, x: NdArray) -> NdArray {
     mode = blasProbeMode()
-    if c.getGlobal(244).addr() == 0 { return NdArray([0], List<float>()) }
+    if !gBlasHasMatvec { return NdArray([0], List<float>()) }
     m = a.shape[0]; k = a.shape[1]
     out = listFill(m, 0.0)
     pa = a.data.cPtr(); px = x.data.cPtr(); py = out.cPtr()
@@ -440,9 +459,9 @@ func blasDot(a: NdArray, b: NdArray) -> float {
 ## @param meta Pre-allocated int64 metadata buffer of length >= 8.
 ## @return True on success, false if LAPACK dgetrs_ is unavailable.
 func blasSolveInto(a: NdArray, b: NdArray, xOut: List<float>, aWork: List<float>, ipiv: List<int>, meta: List<int>) -> bool {
-    mode = blasProbeMode(); if mode < 2 || c.getGlobal(241).addr() == 0 { return false }
+    mode = blasProbeMode(); if mode < 2 || !gBlasHasSolve { return false }
     n = a.shape[0]; pa = aWork.cPtr(); pb = xOut.cPtr(); pp = ipiv.cPtr(); pm = meta.cPtr()
-    pa.copyFrom(a.data.cPtr(), n * n * 8); pb.copyFrom(b.data.cPtr(), n * 8); pm.writeI8(24, 84); pm.writeI8(25, 0); info = 0
+    pa.copyFrom(a.data.cPtr(), n * n * 8); pb.copyFrom(b.data.cPtr(), n * 8); pm.writeI8(24, b'T'); pm.writeI8(25, 0); info = 0
     if mode == 2 {
         pm.writeI32(0, n); pm.writeI32(4, 1); pm.writeI32(8, 0)
         extLapackDgetrf(pm, pm, pa, pm, pp, pm.offset(8)); info = pm.readI32(8)
@@ -462,7 +481,7 @@ func blasSolveInto(a: NdArray, b: NdArray, xOut: List<float>, aWork: List<float>
 ## @param b Contiguous 1D RHS vector [n].
 ## @return Solution vector NdArray [n] (or empty NdArray when LAPACK symbols are unavailable).
 func blasSolve(a: NdArray, b: NdArray) -> NdArray {
-    if c.getGlobal(241).addr() == 0 { return NdArray([0], List<float>()) }
+    if !gBlasHasSolve { return NdArray([0], List<float>()) }
     n = a.shape[0]; aWork = listFill(n * n, 0.0); xOut = listFill(n, 0.0); ipiv = listFill(n, 0); meta = listFill(8, 0)
     if !blasSolveInto(a, b, xOut, aWork, ipiv, meta) { return NdArray([0], List<float>()) }
     return NdArray([n], xOut)
@@ -490,8 +509,8 @@ func blasDet(a: NdArray) -> float {
 ## @param meta Pre-allocated int64 metadata buffer of length >= 8.
 ## @return True on success, false if LAPACK dpotrf_ is unavailable.
 func blasCholeskyInto(a: NdArray, out: List<float>, meta: List<int>) -> bool {
-    mode = blasProbeMode(); if mode < 2 || c.getGlobal(242).addr() == 0 { return false }
-    n = a.shape[0]; pa = out.cPtr(); pm = meta.cPtr(); pa.copyFrom(a.data.cPtr(), n * n * 8); pm.writeI8(16, 85); pm.writeI8(17, 0); info = 0
+    mode = blasProbeMode(); if mode < 2 || !gBlasHasChol { return false }
+    n = a.shape[0]; pa = out.cPtr(); pm = meta.cPtr(); pa.copyFrom(a.data.cPtr(), n * n * 8); pm.writeI8(16, b'U'); pm.writeI8(17, 0); info = 0
     if mode == 2 { pm.writeI32(0, n); pm.writeI32(4, 0); extLapackDpotrf(pm.offset(16), pm, pa, pm, pm.offset(4)); info = pm.readI32(4) }
     else { pm.writeI64(0, n); pm.writeI64(8, 0); extScipyDpotrf64(pm.offset(16), pm, pa, pm, pm.offset(8)); info = pm.readI64(8) }
     if info != 0 { throw Error("matrix is not symmetric positive definite") }
@@ -504,7 +523,7 @@ func blasCholeskyInto(a: NdArray, out: List<float>, meta: List<int>) -> bool {
 ## @param a Contiguous square SPD 2D matrix [n, n].
 ## @return Lower-triangular NdArray [n, n] (or empty NdArray when LAPACK symbol is unavailable).
 func blasCholesky(a: NdArray) -> NdArray {
-    if c.getGlobal(242).addr() == 0 { return NdArray([0], List<float>()) }
+    if !gBlasHasChol { return NdArray([0], List<float>()) }
     n = a.shape[0]; out = listFill(n * n, 0.0); meta = listFill(8, 0)
     if !blasCholeskyInto(a, out, meta) { return NdArray([0], List<float>()) }
     return NdArray([n, n], out)
@@ -515,7 +534,7 @@ func blasCholesky(a: NdArray) -> NdArray {
 ## @param a Contiguous nonsingular square 2D matrix [n, n].
 ## @return Inverse 2D NdArray [n, n] (or empty NdArray when LAPACK symbols are unavailable).
 func blasInv(a: NdArray) -> NdArray {
-    mode = blasProbeMode(); if c.getGlobal(243).addr() == 0 { return NdArray([0], List<float>()) }
+    mode = blasProbeMode(); if !gBlasHasInv { return NdArray([0], List<float>()) }
     n = a.shape[0]; lwork = n * 64; out = listFill(n * n, 0.0); work = listFill(lwork, 0.0); ipiv = listFill(n, 0); meta = listFill(8, 0)
     pa = out.cPtr(); pw = work.cPtr(); pp = ipiv.cPtr(); pm = meta.cPtr(); pa.copyFrom(a.data.cPtr(), n * n * 8); info = 0
     if mode == 2 {
@@ -542,7 +561,7 @@ func blasInv(a: NdArray) -> NdArray {
 ## @param meta Pre-allocated int64 metadata buffer of length >= 8.
 ## @return True on success, false if LAPACK dgeqrf_/dorgqr_ are unavailable.
 func blasQrInto(a: NdArray, qOut: List<float>, rOut: List<float>, colWork: List<float>, tau: List<float>, work: List<float>, meta: List<int>) -> bool {
-    mode = blasProbeMode(); if mode < 2 || c.getGlobal(246).addr() == 0 { return false }
+    mode = blasProbeMode(); if mode < 2 || !gBlasHasQr { return false }
     m = a.shape[0]; n = a.shape[1]; k = m; if n < k { k = n }; lwork = len(work)
     pa = a.data.cPtr(); pc = colWork.cPtr(); pt = tau.cPtr(); pw = work.cPtr(); pq = qOut.cPtr(); pr = rOut.cPtr(); pm = meta.cPtr()
     blasTransposePtr(pa, pc, m, n); info = 0
@@ -577,10 +596,10 @@ func blasQrInto(a: NdArray, qOut: List<float>, rOut: List<float>, colWork: List<
 ## @param meta Pre-allocated int64 metadata buffer of length >= 8.
 ## @return True on success, false if LAPACK dgesdd_ is unavailable.
 func blasSvdInto(a: NdArray, uOut: List<float>, sOut: List<float>, vtOut: List<float>, aWork: List<float>, work: List<float>, iwork: List<int>, meta: List<int>) -> bool {
-    mode = blasProbeMode(); if mode < 2 || c.getGlobal(247).addr() == 0 { return false }
+    mode = blasProbeMode(); if mode < 2 || !gBlasHasSvd { return false }
     m = a.shape[0]; n = a.shape[1]; k = m; if n < k { k = n }; lwork = len(work)
     pa = aWork.cPtr(); ps = sOut.cPtr(); pu = uOut.cPtr(); pvt = vtOut.cPtr(); pw = work.cPtr(); piw = iwork.cPtr(); pm = meta.cPtr()
-    pa.copyFrom(a.data.cPtr(), m * n * 8); pm.writeI8(56, 83); pm.writeI8(57, 0); info = 0
+    pa.copyFrom(a.data.cPtr(), m * n * 8); pm.writeI8(56, b'S'); pm.writeI8(57, 0); info = 0
     if mode == 2 {
         pm.writeI32(0, n); pm.writeI32(4, m); pm.writeI32(8, k); pm.writeI32(12, lwork); pm.writeI32(16, 0)
         extLapackDgesdd(pm.offset(56), pm, pm.offset(4), pa, pm, ps, pvt, pm, pu, pm.offset(8), pw, pm.offset(12), piw, pm.offset(16)); info = pm.readI32(16)
@@ -602,10 +621,10 @@ func blasSvdInto(a: NdArray, uOut: List<float>, sOut: List<float>, vtOut: List<f
 ## @param meta Pre-allocated int64 metadata buffer of length >= 8.
 ## @return True on success, false if LAPACK dsyevd_ is unavailable.
 func blasEighInto(a: NdArray, valsOut: List<float>, vecsOut: List<float>, aWork: List<float>, work: List<float>, iwork: List<int>, meta: List<int>) -> bool {
-    mode = blasProbeMode(); if mode < 2 || c.getGlobal(248).addr() == 0 { return false }
+    mode = blasProbeMode(); if mode < 2 || !gBlasHasEigh { return false }
     n = a.shape[0]; lwork = len(work); liwork = len(iwork); if mode == 2 { liwork = liwork * 2 }
     pa = aWork.cPtr(); pwVals = valsOut.cPtr(); pv = vecsOut.cPtr(); pw = work.cPtr(); piw = iwork.cPtr(); pm = meta.cPtr()
-    pa.copyFrom(a.data.cPtr(), n * n * 8); pm.writeI8(48, 86); pm.writeI8(49, 0); pm.writeI8(52, 85); pm.writeI8(53, 0); info = 0
+    pa.copyFrom(a.data.cPtr(), n * n * 8); pm.writeI8(48, b'V'); pm.writeI8(49, 0); pm.writeI8(52, b'U'); pm.writeI8(53, 0); info = 0
     if mode == 2 {
         pm.writeI32(0, n); pm.writeI32(4, lwork); pm.writeI32(8, liwork); pm.writeI32(12, 0)
         extLapackDsyevd(pm.offset(48), pm.offset(52), pm, pa, pm, pwVals, pw, pm.offset(4), piw, pm.offset(8), pm.offset(12)); info = pm.readI32(12)

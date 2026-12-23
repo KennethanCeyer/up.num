@@ -3,7 +3,7 @@
 import math
 import c
 import NdArray, ndZeros, ndEye, ndShapeStr from ndarray
-import blasIsAvailable, blasHasLevel3, blasDgemmRaw, blasDtrsmRaw, blasSolveInto, blasDet, blasInv, blasZeroF64 from blas
+import blasIsAvailable, blasHasLevel3, blasHasSolve, blasDgemmRaw, blasDtrsmRaw, blasSolveInto, blasDet, blasInv, blasZeroF64 from blas
 import LinalgWorkspace, ndMatmul, ndMatvec, ndDot from linalg.blas_kernels
 import luColRecPanel, luColApplyPivots, luColTrsmSimd, luColGemm4x8Simd, luDecomp, qrDecomp, cholesky from linalg.decompositions
 import svd from linalg.svd
@@ -87,7 +87,7 @@ func linalgDet(a: NdArray) -> float {
     if len(a.shape) != 2 || a.shape[0] != a.shape[1] {
         throw Error("linalgDet requires a square 2D matrix, got shape " + ndShapeStr(a.shape))
     }
-    if a.shape[0] >= 64 && blasIsAvailable() && c.getGlobal(241).addr() != 0 {
+    if a.shape[0] >= 64 && blasHasSolve() {
         return blasDet(a.asContiguous())
     }
     try {

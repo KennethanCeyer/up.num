@@ -8,6 +8,8 @@ import ndTrimMemory from blas
 import NUM_PI, ComplexVec, ComplexMat, fft, rfft, fftIsPow2, fftRadix2Stages, fftRealPacked, fftBluestein from fft.core
 import fftBitRevTable, fftForwardTwiddles, fftStagesPrecomp, fft2 from fft.nd
 
+var gFftwMode: int = 0
+
 ## External FFTW3 16/32-byte SIMD-aligned heap allocator (fftw_malloc).
 @c.extern(lib = "up_num_fftw", sym = "fftw_malloc")
 func extFftwMalloc(n: int64) -> Ptr
@@ -38,14 +40,13 @@ func extFftwDestroyPlan(plan: Ptr) -> nil
 ##
 ## @return Mode code: 2 when native FFTW3 is available, or 1 for pure-up fallback.
 func fftwProbeMode() -> int {
-    cached = c.getGlobal(250).addr()
-    if cached != 0 { return cached }
-    if os.env("UP_NUM_NO_FFTW") == "1" { c.setGlobal(250, c.null().offset(1)); return 1 }
+    if gFftwMode != 0 { return gFftwMode }
+    if os.env("UP_NUM_NO_FFTW") == "1" { gFftwMode = 1; return 1 }
     custom = os.env("UP_NUM_FFTW_LIB")
     if custom != "" {
         spec = "@reg:up_num_fftw=" + custom
         if c.hasSym(spec, "fftw_plan_dft_r2c_1d") && c.hasSym(spec, "fftw_malloc") {
-            c.setGlobal(250, c.null().offset(2))
+            gFftwMode = 2
             return 2
         }
     }
@@ -58,17 +59,17 @@ func fftwProbeMode() -> int {
     for i in range(len(cands)) {
         spec = "@reg:up_num_fftw=" + cands[i]
         if c.hasSym(spec, "fftw_plan_dft_r2c_1d") && c.hasSym(spec, "fftw_malloc") {
-            c.setGlobal(250, c.null().offset(2))
+            gFftwMode = 2
             return 2
         }
     }
-    c.setGlobal(250, c.null().offset(1))
+    gFftwMode = 1
     return 1
 }
 
 ## Reset the cached FFTW3 runtime probe state (useful after changing UP_NUM_NO_FFTW or UP_NUM_FFTW_LIB).
 func fftwResetProbe() {
-    c.setGlobal(250, c.null())
+    gFftwMode = 0
 }
 
 ## Return true when a native system FFTW3 library is available at runtime.
