@@ -1,6 +1,5 @@
 # NdArray core container, views, broadcasting, ops, reductions, pretty-print, and edge-case tests
 
-import c
 import file
 import os
 import math

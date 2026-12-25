@@ -2,7 +2,6 @@
 
 import math
 import NdArray from ndarray
-import NUM_PI from fft.core
 import ndErfScalar from ops.arith
 import ndArgsort, ndCorrcoef, ndSortCopy from ops.sort_stats
 import cholesky from linalg.decompositions
@@ -37,7 +36,7 @@ func lgamma(x: float) -> float {
     acc += p7 / (z + 7.0)
     acc += p8 / (z + 8.0)
     t = z + 7.5
-    return 0.5 * math.log(2.0 * NUM_PI) + (z + 0.5) * math.log(t) - t + math.log(acc)
+    return 0.5 * math.log(2.0 * math.pi()) + (z + 0.5) * math.log(t) - t + math.log(acc)
 }
 
 ## Compute the regularized lower incomplete gamma function P(a, x) = gamma(a, x) / Gamma(a).
@@ -165,7 +164,7 @@ func betainc(a: float, b: float, x: float) -> float {
 func normPdf(x: float, mu: float = 0.0, sigma: float = 1.0) -> float {
     if sigma <= 0.0 { throw Error("normPdf requires sigma > 0") }
     z = (x - mu) / sigma
-    return math.exp(-0.5 * z * z) / (sigma * sqrt(2.0 * NUM_PI))
+    return math.exp(-0.5 * z * z) / (sigma * sqrt(2.0 * math.pi()))
 }
 
 ## Evaluate the Normal (Gaussian) cumulative distribution function P(X <= x).
@@ -260,7 +259,7 @@ func exponPpf(p: float, rate: float = 1.0) -> float {
 ## @return Density value >= 0.
 func tPdf(x: float, df: float) -> float {
     if df <= 0.0 { throw Error("tPdf requires df > 0") }
-    logC = lgamma(0.5 * (df + 1.0)) - lgamma(0.5 * df) - 0.5 * math.log(df * NUM_PI)
+    logC = lgamma(0.5 * (df + 1.0)) - lgamma(0.5 * df) - 0.5 * math.log(df * math.pi())
     return math.exp(logC - 0.5 * (df + 1.0) * math.log(1.0 + (x * x) / df))
 }
 
@@ -677,7 +676,7 @@ func multivariateNormalLogpdf(x: NdArray, mean: NdArray, cov: NdArray) -> float 
         quad += yi * yi
         logDetHalf += math.log(lii)
     }
-    return -0.5 * (float(d) * math.log(2.0 * NUM_PI) + 2.0 * logDetHalf + quad)
+    return -0.5 * (float(d) * math.log(2.0 * math.pi()) + 2.0 * logDetHalf + quad)
 }
 
 ## Evaluate the probability density of a Multivariate Normal distribution N(mean, cov).

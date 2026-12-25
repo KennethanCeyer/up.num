@@ -3,7 +3,7 @@
 import math
 import c
 import NdArray, ndZeros, ndComputeSize, ndShapeStr from ndarray
-import NUM_PI, ComplexVec, ComplexMat, fftIsPow2, fftRadix2, fftRadix2Stages, fftBluestein from fft.core
+import ComplexVec, ComplexMat, fftIsPow2, fftRadix2, fftRadix2Stages, fftBluestein from fft.core
 
 ## Precompute bit-reversal permutation table for power-of-2 length n.
 ##
@@ -32,7 +32,7 @@ func fftForwardTwiddles(n: int) -> List<List<float>> {
     twOff = 0
     while size <= n {
         half = size >> 1
-        ang = -2.0 * NUM_PI / float(size)
+        ang = -2.0 * math.pi() / float(size)
         wsr = math.cos(ang); wsi = math.sin(ang)
         wr = 1.0; wi = 0.0
         for k in range(half) {
@@ -174,7 +174,7 @@ func fft2(a: NdArray) -> ComplexMat {
         twC = fftForwardTwiddles(halfC)
         twCRe = twC[0]; twCIm = twC[1]
         brC = fftBitRevTable(halfC)
-        angC = -2.0 * NUM_PI / float(c)
+        angC = -2.0 * math.pi() / float(c)
         wsrC = math.cos(angC); wsiC = math.sin(angC)
         uTwRe = listFill(halfC, 0.0)
         uTwIm = listFill(halfC, 0.0)
@@ -488,7 +488,7 @@ func fftRowStripPtr(inPtr: Ptr, outRePtr: Ptr, outImPtr: Ptr, r0: int, r1: int, 
             length = 2
             while length <= cols {
                 half = length >> 1
-                ang = -2.0 * NUM_PI / float(length)
+                ang = -2.0 * math.pi() / float(length)
                 wStepRe = math.cos(ang)
                 wStepIm = math.sin(ang)
                 start = 0
@@ -518,7 +518,7 @@ func fftRowStripPtr(inPtr: Ptr, outRePtr: Ptr, outImPtr: Ptr, r0: int, r1: int, 
             }
         } else {
             # Zero-allocation direct DFT for non-power-of-2 widths
-            invN = -2.0 * NUM_PI / float(cols)
+            invN = -2.0 * math.pi() / float(cols)
             for k in range(cols) {
                 sRe = 0.0
                 sIm = 0.0

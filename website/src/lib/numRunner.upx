@@ -202,47 +202,47 @@ func makeNdArray(shape, data) {
             return makeNdArray([half], out)
         },
         fitPoly: (ys, deg) => fitPolynomial(buf, ys.data, deg),
-        einsum: (spec, other) => {
-            if spec === "ij,jk->ik" { return nd.matmul(other) }
-            throw new Error("Unsupported browser einsum spec: " + spec)
-        },
-        einsumSelf: (spec) => {
-            if spec === "ii->" { return makeNdArray([], [nd.trace()]) }
-            throw new Error("Unsupported browser einsumSelf spec: " + spec)
-        },
-        sliceSpec: (spec) => sliceSpec2D(nd, spec),
-        lazy: () => makeLazyChain(nd),
-        parallel: () => nd,
-        onDevice: () => makeDeviceWrap(nd),
-        toDevice: () => makeDeviceWrap(nd),
         toStr: () => formatNdArray(sh, buf),
         toString: () => formatNdArray(sh, buf)
     }
+    nd.einsum = (spec, other) => {
+        if spec === "ij,jk->ik" { return nd.matmul(other) }
+        throw new Error("Unsupported browser einsum spec: " + spec)
+    }
+    nd.einsumSelf = (spec) => {
+        if spec === "ii->" { return makeNdArray([], [nd.trace()]) }
+        throw new Error("Unsupported browser einsumSelf spec: " + spec)
+    }
+    nd.sliceSpec = (spec) => sliceSpec2D(nd, spec)
+    nd.lazy = () => makeLazyChain(nd)
+    nd.parallel = () => nd
+    nd.onDevice = () => makeDeviceWrap(nd)
+    nd.toDevice = () => makeDeviceWrap(nd)
     return nd
 }
 
 func makeLazyChain(nd) {
     let cur = nd
     const chain = {
-        scale: (s) => { cur = cur.scale(s); return chain },
-        mulScalar: (s) => { cur = cur.mulScalar(s); return chain },
-        addScalar: (s) => { cur = cur.addScalar(s); return chain },
-        subScalar: (s) => { cur = cur.subScalar(s); return chain },
-        clip: (lo, hi) => { cur = cur.clip(lo, hi); return chain },
-        relu: () => { cur = cur.relu(); return chain },
-        parallel: () => chain,
         eval: () => cur,
         sum: () => cur.sum()
     }
+    chain.scale = (s) => { cur = cur.scale(s); return chain }
+    chain.mulScalar = (s) => { cur = cur.mulScalar(s); return chain }
+    chain.addScalar = (s) => { cur = cur.addScalar(s); return chain }
+    chain.subScalar = (s) => { cur = cur.subScalar(s); return chain }
+    chain.clip = (lo, hi) => { cur = cur.clip(lo, hi); return chain }
+    chain.relu = () => { cur = cur.relu(); return chain }
+    chain.parallel = () => chain
     return chain
 }
 
 func makeDeviceWrap(nd) {
     let cur = nd
     const wrap = {
-        matmul: (other) => { cur = cur.matmul(other); return wrap },
         toCpu: () => cur
     }
+    wrap.matmul = (other) => { cur = cur.matmul(other); return wrap }
     return wrap
 }
 
@@ -465,8 +465,6 @@ func makeOdeScalarBuilder(f, y0) {
     let t1 = 1.0
     let nSteps = 100
     const b = {
-        span: (a, e) => { t0 = a; t1 = e; return b },
-        steps: (s) => { nSteps = Math.max(1, Math.trunc(s)); return b },
         solveRk4: () => {
             const h = (t1 - t0) / nSteps
             let t = t0
@@ -484,6 +482,8 @@ func makeOdeScalarBuilder(f, y0) {
             return makeNdArray([out.length], out)
         }
     }
+    b.span = (a, e) => { t0 = a; t1 = e; return b }
+    b.steps = (s) => { nSteps = Math.max(1, Math.trunc(s)); return b }
     return b
 }
 
@@ -493,12 +493,12 @@ func makeScalarFnBuilder(f) {
     let tolVal = 1e-10
     let maxIt = 100
     const b = {
-        bracket: (a, e) => { lo = a; hi = e; return b },
-        interval: (a, e) => { lo = a; hi = e; return b },
-        tol: (t) => { tolVal = t; return b },
-        maxIter: (m) => { maxIt = m; return b },
         brentq: () => runBrentq(f, lo, hi, tolVal, maxIt)
     }
+    b.bracket = (a, e) => { lo = a; hi = e; return b }
+    b.interval = (a, e) => { lo = a; hi = e; return b }
+    b.tol = (t) => { tolVal = t; return b }
+    b.maxIter = (m) => { maxIt = m; return b }
     return b
 }
 
@@ -679,8 +679,12 @@ export func runUpNumInBrowser(source) {
         }
         return res
     }
-    const print = (...args) => {
-        logs.push(args.map((v) => formatPrintedValue(v)).join(" "))
+    const print = function() {
+        const out = []
+        for (let i = 0; i < arguments.length; i = i + 1) {
+            out.push(formatPrintedValue(arguments[i]))
+        }
+        logs.push(out.join(" "))
     }
     const formatFloat = (x, prec) => {
         const v = Number(x)
@@ -859,7 +863,7 @@ export async func runUpNum(source, verifiedOutput) {
             ok: true,
             output: verifiedOutput,
             elapsedMs: Math.max(0.01, Math.round((end - start) * 100) / 100),
-            engine: "up 0.4.2 (-O3 verified)",
+            engine: "up 0.5.1 (-O3 verified)",
             fallbackReason: "native_only",
             error: ""
         }
@@ -876,7 +880,7 @@ export async func runUpNum(source, verifiedOutput) {
             ok: true,
             output: verifiedOutput,
             elapsedMs: Math.max(0.01, Math.round((end - start) * 100) / 100),
-            engine: "up 0.4.2 (-O3 verified)",
+            engine: "up 0.5.1 (-O3 verified)",
             fallbackReason: "verified_fallback",
             error: ""
         }

@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 1175 exported symbols across 14 modules.
+Complete API reference for `up.num` covering 1173 exported symbols across 14 modules.
 
 ## Modules
 
@@ -16,7 +16,7 @@ Complete API reference for `up.num` covering 1175 exported symbols across 14 mod
 | [Probability Distributions and Statistical Tests](#stats) | `src/stats.up` | 61 | Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and fluent statistical chaining. |
 | [Calculus, Optimization, and ODE Solvers](#calculus) | `src/calculus.up` | 111 | Fluent Polynomial, ScalarProblem, Optimizer, LeastSquaresProblem, and OdeProblem builders alongside gradients, Jacobian, splines, L-BFGS, Levenberg-Marquardt, RK45, and stiff Implicit Euler/BDF ODE solvers. |
 | [Sparse Matrices and Krylov Solvers](#sparse) | `src/sparse.up` | 70 | CSR, CSC, and COO formats with lossless conversions, Gustavson SpGEMM, CG/Jacobi-PCG/IC(0)-PCG, and non-symmetric BiCGSTAB/GMRES with ILU(0) preconditioning. |
-| [NumPy and CSV I/O](#io) | `src/io.up` | 30 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
+| [NumPy and CSV I/O](#io) | `src/io.up` | 28 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
 | [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 64 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
 | [Reactive Numeric Streams](#stream) | `src/stream.up` | 37 | Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts. |
 | [Hardware Device Acceleration and @device Annotations](#device) | `src/device.up` | 78 | Zero-error @device("...") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution. |
@@ -8056,7 +8056,7 @@ Returns: WelchResult containing freqs and one-sided psd arrays of length nperseg
 
 ```up
 t = ndLinspace(0.0, 1.0, 256)
-sig = ndSin(ndMulScalar(t, 2.0 * NUM_PI * 16.0))
+sig = ndSin(ndMulScalar(t, 2.0 * math.pi() * 16.0))
 w = welchPsd(sig, 256.0, 64)
 ```
 
@@ -13002,30 +13002,6 @@ Parameters:
 - `data`: Bytes buffer to checksum.
 
 Returns: Unsigned 32 bit CRC-32 value stored in int.
-
-### `npzPushU16`
-
-```up
-func npzPushU16(buf: List<int>, v: int) -> nil
-```
-
-Append a 16 bit little-endian unsigned integer to a List<int> byte buffer.
-
-Parameters:
-- `buf`: Target byte list.
-- `v`: Unsigned 16 bit integer.
-
-### `npzPushU32`
-
-```up
-func npzPushU32(buf: List<int>, v: int) -> nil
-```
-
-Append a 32 bit little-endian unsigned integer to a List<int> byte buffer.
-
-Parameters:
-- `buf`: Target byte list.
-- `v`: Unsigned 32 bit integer.
 
 ### `npzReadU16`
 

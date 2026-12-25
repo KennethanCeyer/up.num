@@ -1,7 +1,6 @@
 # up.num: Symmetric eigendecomposition (TRED2 + Wilkinson QL) and high-precision SVD (Gram + One-Sided Jacobi + LAPACK)
 
 import math
-import c
 import NdArray, ndZeros, ndShapeStr from ndarray
 import blasIsAvailable, blasHasSvd, blasHasEigh, blasGramAtAInto, blasMatmulABtInto, blasSvdInto, blasEighInto, blasZeroF64 from blas
 import LinalgWorkspace, ndMatmul from linalg.blas_kernels

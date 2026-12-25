@@ -1,7 +1,6 @@
 # up.num: LinalgWorkspace, BLIS 4x8 SIMD GEMM kernels, batched matmul, dot/outer/kron, and tensor products
 
 import math
-import c
 import NdArray, ndZeros, ndEye, ndShapeStr from ndarray
 import blasIsAvailable, blasHasDot, blasMatmul, blasMatmulInto, blasMatvec, blasDot, blasZeroF64 from blas
 

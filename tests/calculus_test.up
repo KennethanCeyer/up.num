@@ -1,6 +1,5 @@
 # Calculus, ODE, splines, optimization, RNG, sparse matrices, stats, I/O, and numerical stability tests
 
-import c
 import file
 import os
 import math

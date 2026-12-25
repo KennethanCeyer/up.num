@@ -174,27 +174,7 @@ func csvLoad(path: str) -> NdArray {
 ## @param data Bytes buffer to checksum.
 ## @return Unsigned 32 bit CRC-32 value stored in int.
 func npzCrc32(data: Bytes) -> int {
-    return compress.crc32Bytes(data) & 4294967295
-}
-
-## Append a 16 bit little-endian unsigned integer to a List<int> byte buffer.
-##
-## @param buf Target byte list.
-## @param v Unsigned 16 bit integer.
-func npzPushU16(buf: List<int>, v: int) {
-    buf.push(v & 255)
-    buf.push((v >>> 8) & 255)
-}
-
-## Append a 32 bit little-endian unsigned integer to a List<int> byte buffer.
-##
-## @param buf Target byte list.
-## @param v Unsigned 32 bit integer.
-func npzPushU32(buf: List<int>, v: int) {
-    buf.push(v & 255)
-    buf.push((v >>> 8) & 255)
-    buf.push((v >>> 16) & 255)
-    buf.push((v >>> 24) & 255)
+    return compress.crc32Bytes(data)
 }
 
 ## Read a 16 bit little-endian unsigned integer from a Bytes buffer.

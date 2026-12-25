@@ -807,8 +807,8 @@ class Pcg64Rng {
         # Knuth / O'Neill 64 bit LCG multiplier 6364136223846793005
         this.state = old * 6364136223846793005 + this.inc
         shift = (old >>> 59) + 5
-        word = ((old >> shift) ^ old) * (-5840758589994634535)
-        return (word >> 43) ^ word
+        word = ((old >>> shift) ^ old) * (-5840758589994634535)
+        return (word >>> 43) ^ word
     }
 
     ## Draw a uniform float64 in [0.0, 1.0) with 53 bits of significand precision.

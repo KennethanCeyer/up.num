@@ -1,7 +1,6 @@
 # up.num: Blocked SIMD Cholesky, LU, and Householder QR decompositions
 
 import math
-import c
 import NdArray, ndZeros, ndEye, ndShapeStr from ndarray
 import blasIsAvailable, blasHasLevel3, blasHasQr, blasDgemmRaw, blasDtrsmRaw, blasDsyrkRaw, blasDtrmmRaw, blasCholesky, blasCholeskyInto, blasSolveInto, blasQrInto, blasZeroF64 from blas
 import LinalgWorkspace, ndMatmul from linalg.blas_kernels

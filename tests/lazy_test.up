@@ -1,6 +1,5 @@
 # LazyArray fusion, ParallelArray, WatchValue/NumStream, and @device hardware acceleration tests
 
-import c
 import file
 import os
 import math

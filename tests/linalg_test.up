@@ -1,6 +1,5 @@
 # Linear algebra, BLIS 4x8 SIMD GEMM, decompositions, workspaces, BLAS/Simd parity, and edge-case tests
 
-import c
 import file
 import os
 import math

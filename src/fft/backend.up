@@ -5,7 +5,7 @@ import c
 import os
 import NdArray, ndZeros, ndShapeStr from ndarray
 import ndTrimMemory from blas
-import NUM_PI, ComplexVec, ComplexMat, fft, rfft, fftIsPow2, fftRadix2Stages, fftRealPacked, fftBluestein from fft.core
+import ComplexVec, ComplexMat, fft, rfft, fftIsPow2, fftRadix2Stages, fftRealPacked, fftBluestein from fft.core
 import fftBitRevTable, fftForwardTwiddles, fftStagesPrecomp, fft2 from fft.nd
 
 var gFftwMode: int = 0
@@ -191,7 +191,7 @@ class FftPlan {
             tw = fftForwardTwiddles(h)
             this.twRe = tw[0]
             this.twIm = tw[1]
-            ang = -2.0 * NUM_PI / float(n)
+            ang = -2.0 * math.pi() / float(n)
             wsr = math.cos(ang); wsi = math.sin(ang)
             lim = (h >> 1) + 1
             this.uTwRe = listFill(lim, 0.0)
@@ -417,7 +417,7 @@ class Fft2Plan {
             twC = fftForwardTwiddles(halfC)
             this.twCRe = twC[0]; this.twCIm = twC[1]
             this.brC = fftBitRevTable(halfC)
-            angC = -2.0 * NUM_PI / float(cols)
+            angC = -2.0 * math.pi() / float(cols)
             wsrC = math.cos(angC); wsiC = math.sin(angC)
             limC = (halfC >> 1) + 1
             this.uTwRe = listFill(limC, 0.0)

@@ -1,7 +1,6 @@
 # up.num: Linear solvers, matrix inverse, determinant, least-squares, pseudoinverse, condition number, norms, and matrix exponential
 
 import math
-import c
 import NdArray, ndZeros, ndEye, ndShapeStr from ndarray
 import blasIsAvailable, blasHasLevel3, blasHasSolve, blasDgemmRaw, blasDtrsmRaw, blasSolveInto, blasDet, blasInv, blasZeroF64 from blas
 import LinalgWorkspace, ndMatmul, ndMatvec, ndDot from linalg.blas_kernels
@@ -444,7 +443,7 @@ func powerIteration(a: NdArray, tol: float, maxIter: int) -> PowerIterResult {
         iters = k + 1
         w = ndMatvec(a, vec)
         nrm = linalgNormFrob(w)
-        if nrm <= 1e-15 || nrm != nrm { break }
+        if nrm <= 1e-15 || math.isNaN(nrm) { break }
         invN = 1.0 / nrm
         for i in range(n) { vec.data[i] = w.data[i] * invN }
         av = ndMatvec(a, vec)

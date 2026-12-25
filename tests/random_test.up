@@ -1,0 +1,246 @@
+# Dedicated unit tests covering src/random.up (NumRng, Pcg64Rng, distributions, parallel sampling, choice/shuffle/permutation)
+
+import math
+import { NdArray, NumRng, Pcg64Rng, defaultRng, ndMat, ndMean, ndStd, ndVec, pcgRng, rotl64, splitMix64Mix, splitMix64Next } from mod
+
+test "rotl64 and SplitMix64 helpers" {
+    assertEq(rotl64(1, 3), 8)
+    st = [42]
+    a = splitMix64Next(st)
+    b = splitMix64Next(st)
+    assertTrue(a != b)
+    m1 = splitMix64Mix(123456789)
+    m2 = splitMix64Mix(123456790)
+    assertTrue(m1 != m2)
+}
+
+test "NumRng determinism, uniform, randint, and integers" {
+    r1 = defaultRng(42)
+    r2 = defaultRng(42)
+    for i in range(16) {
+        assertEq(r1.nextInt64(), r2.nextInt64())
+    }
+    for i in range(64) {
+        u = r1.nextFloat()
+        assertTrue(u >= 0.0 && u < 1.0)
+        v = r1.uniform(-5.0, 10.0)
+        assertTrue(v >= -5.0 && v < 10.0)
+        k = r1.randint(3, 9)
+        assertTrue(k >= 3 && k < 9)
+    }
+    assertEq(r1.randint(5, 5), 5)
+    assertEq(r1.randint(7, 3), 7)
+    ints = r1.integers(10, 20, 32)
+    assertEq(len(ints), 32)
+    for i in range(len(ints)) {
+        assertTrue(ints[i] >= 10 && ints[i] < 20)
+    }
+}
+
+test "NumRng scalar distributions (normal, exponential, bernoulli, binomial, poisson, gamma, beta, laplace, lognormal)" {
+    rng = defaultRng(1337)
+    # Normal Box-Muller (tests both fresh and spare path)
+    nSum = 0.0
+    for i in range(1000) {
+        nSum += rng.normal(2.5, 0.5)
+    }
+    nMean = nSum / 1000.0
+    assertTrue(abs(nMean - 2.5) < 0.15)
+
+    # Exponential(rate = 2.0) -> mean 0.5
+    eSum = 0.0
+    for i in range(1000) {
+        x = rng.exponential(2.0)
+        assertTrue(x >= 0.0)
+        eSum += x
+    }
+    assertTrue(abs(eSum / 1000.0 - 0.5) < 0.15)
+
+    # Bernoulli and Binomial
+    bHits = 0.0
+    for i in range(500) {
+        v = rng.bernoulli(0.3)
+        assertTrue(v == 0.0 || v == 1.0)
+        bHits += v
+    }
+    assertTrue(abs(bHits / 500.0 - 0.3) < 0.12)
+    assertEq(rng.binomial(0, 0.5), 0)
+    assertEq(rng.binomial(10, 0.0), 0)
+    assertEq(rng.binomial(10, 1.0), 10)
+    bn = rng.binomial(20, 0.5)
+    assertTrue(bn >= 0 && bn <= 20)
+
+    # Poisson
+    pSum = 0
+    for i in range(500) {
+        k = rng.poisson(3.0)
+        assertTrue(k >= 0)
+        pSum += k
+    }
+    assertTrue(abs(float(pSum) / 500.0 - 3.0) < 0.4)
+
+    # Gamma (both shape < 1 and shape >= 1) and Beta
+    for i in range(20) {
+        assertTrue(rng.gamma(0.5, 2.0) > 0.0)
+        assertTrue(rng.gamma(3.5, 1.5) > 0.0)
+        bt = rng.beta(2.0, 5.0)
+        assertTrue(bt >= 0.0 && bt <= 1.0)
+    }
+
+    # Laplace and LogNormal
+    lSum = 0.0
+    for i in range(500) {
+        lSum += rng.laplace(1.0, 0.5)
+        assertTrue(rng.lognormal(0.0, 0.5) > 0.0)
+    }
+    assertTrue(abs(lSum / 500.0 - 1.0) < 0.25)
+}
+
+test "NumRng dirichlet and multivariateNormal" {
+    rng = defaultRng(99)
+    d = rng.dirichlet([2.0, 3.0, 5.0])
+    assertEq(d.size, 3)
+    s = d.data[0] + d.data[1] + d.data[2]
+    assertTrue(abs(s - 1.0) < 1e-12)
+    for i in range(3) { assertTrue(d.data[i] >= 0.0) }
+
+    threwDir = false
+    try { _ = rng.dirichlet(List<float>()) } catch e { threwDir = true }
+    assertTrue(threwDir)
+
+    mu = ndVec([1.0, -2.0])
+    cov = ndMat(2, 2, [1.0, 0.5, 0.5, 2.0])
+    mv = rng.multivariateNormal(mu, cov, 400)
+    assertEq(mv.shape[0], 400)
+    assertEq(mv.shape[1], 2)
+    m0 = 0.0
+    m1 = 0.0
+    for i in range(400) {
+        m0 += mv.get2(i, 0)
+        m1 += mv.get2(i, 1)
+    }
+    assertTrue(abs(m0 / 400.0 - 1.0) < 0.25)
+    assertTrue(abs(m1 / 400.0 - (-2.0)) < 0.35)
+
+    threwMv = false
+    try { _ = rng.multivariateNormal(mu, ndVec([1.0, 2.0]), 2) } catch e { threwMv = true }
+    assertTrue(threwMv)
+}
+
+test "NumRng ndUniform, ndRandn Ziggurat, standardNormal, and parallel sampling" {
+    r1 = defaultRng(2026)
+    r2 = defaultRng(2026)
+    u1 = r1.ndUniform([100], -2.0, 3.0)
+    u2 = r2.ndUniform([100], -2.0, 3.0)
+    assertEq(u1.size, 100)
+    for i in range(100) {
+        assertEq(u1.data[i], u2.data[i])
+        assertTrue(u1.data[i] >= -2.0 && u1.data[i] < 3.0)
+    }
+
+    # Empty shape and large Ziggurat draw (triggers rejection & tail branches)
+    emptyZ = r1.ndRandn([0])
+    assertEq(emptyZ.size, 0)
+    z = r1.standardNormal([4096])
+    assertEq(z.size, 4096)
+    zm = ndMean(z)
+    zs = ndStd(z, 0)
+    assertTrue(abs(zm) < 0.1)
+    assertTrue(abs(zs - 1.0) < 0.1)
+
+    # Parallel uniform & normal (both small sequential fallback and large parallel chunk path)
+    upSmall = r1.uniformParallel([64], 0.0, 1.0, 2)
+    assertEq(upSmall.size, 64)
+    upBig = r1.uniformParallel([8192], -1.0, 1.0, 4)
+    assertEq(upBig.size, 8192)
+    for i in range(0, 8192, 128) {
+        assertTrue(upBig.data[i] >= -1.0 && upBig.data[i] < 1.0)
+    }
+
+    npSmall = r1.normalParallel([64], 0.0, 1.0, 2)
+    assertEq(npSmall.size, 64)
+    npBig = r1.normalParallel([8192], 3.0, 2.0, 4)
+    assertEq(npBig.size, 8192)
+    assertTrue(abs(ndMean(npBig) - 3.0) < 0.15)
+    assertTrue(abs(ndStd(npBig, 0) - 2.0) < 0.15)
+}
+
+test "NumRng choice, shuffle, and permutation" {
+    rng = defaultRng(77)
+    pop = ndVec([10.0, 20.0, 30.0, 40.0, 50.0])
+
+    # Unweighted with and without replacement
+    cRep = rng.choice(pop, 12, true)
+    assertEq(cRep.size, 12)
+    for i in range(12) {
+        assertTrue(cRep.data[i] >= 10.0 && cRep.data[i] <= 50.0)
+    }
+    cNoRep = rng.choice(pop, 5, false)
+    assertEq(cNoRep.size, 5)
+    sumNoRep = 0.0
+    for i in range(5) { sumNoRep += cNoRep.data[i] }
+    assertTrue(abs(sumNoRep - 150.0) < 1e-12)
+
+    # Weighted with and without replacement
+    cW = rng.choice(pop, 20, true, [0.0, 0.0, 1.0, 0.0, 0.0])
+    for i in range(20) { assertEq(cW.data[i], 30.0) }
+    cWNoRep = rng.choice(pop, 3, false, [0.1, 0.2, 0.3, 0.2, 0.2])
+    assertEq(cWNoRep.size, 3)
+
+    # Choice error cases
+    threwLarge = false
+    try { _ = rng.choice(pop, 6, false) } catch e { threwLarge = true }
+    assertTrue(threwLarge)
+    threwWLen = false
+    try { _ = rng.choice(pop, 2, true, [0.5, 0.5]) } catch e { threwWLen = true }
+    assertTrue(threwWLen)
+
+    # Shuffle 1D and 2D
+    s1 = rng.shuffle(pop)
+    assertEq(s1.size, 5)
+    sumS1 = 0.0
+    for i in range(5) { sumS1 += s1.data[i] }
+    assertTrue(abs(sumS1 - 150.0) < 1e-12)
+
+    m = ndMat(3, 2, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    s2 = rng.shuffle(m)
+    assertEq(s2.shape[0], 3)
+    assertEq(s2.shape[1], 2)
+    for r in range(3) {
+        assertTrue(abs(s2.get2(r, 1) - s2.get2(r, 0) - 1.0) < 1e-12)
+    }
+
+    # Permutation
+    p = rng.permutation(10)
+    assertEq(len(p), 10)
+    pSum = 0
+    for i in range(10) { pSum += p[i] }
+    assertEq(pSum, 45)
+}
+
+test "Pcg64Rng determinism, independent streams, and distributions" {
+    p1 = pcgRng(42, 1)
+    p2 = pcgRng(42, 1)
+    p3 = pcgRng(42, 2)
+    same = true
+    diff = false
+    for i in range(16) {
+        v1 = p1.nextInt64()
+        v2 = p2.nextInt64()
+        v3 = p3.nextInt64()
+        if v1 != v2 { same = false }
+        if v1 != v3 { diff = true }
+    }
+    assertTrue(same)
+    assertTrue(diff)
+
+    u = p1.ndUniform([100], 2.0, 5.0)
+    assertEq(u.size, 100)
+    for i in range(100) {
+        assertTrue(u.data[i] >= 2.0 && u.data[i] < 5.0)
+    }
+    z = p1.ndRandn([2000])
+    assertEq(z.size, 2000)
+    assertTrue(abs(ndMean(z)) < 0.15)
+    assertTrue(abs(ndStd(z, 0) - 1.0) < 0.15)
+}

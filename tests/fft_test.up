@@ -1,6 +1,5 @@
 # 1D/2D/N-D FFT, RFFT, windows, Welch PSD, FFTW3/pure-up plans, and edge-case tests
 
-import c
 import file
 import os
 import math

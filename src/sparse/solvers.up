@@ -1,6 +1,5 @@
 # up.num: Sparse linear solvers (CG, Jacobi-PCG, IC(0)-PCG, BiCGSTAB, GMRES) and incomplete factor preconditioners
 
-import c
 import NdArray from ndarray
 import ndDot from linalg.blas_kernels
 import CgWorkspace, CsrMatrix, sparseZeroF64 from sparse

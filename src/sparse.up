@@ -1,6 +1,5 @@
 # up.num: Sparse matrix containers (CSR, CSC, COO), mutual conversions, and Gustavson SpGEMM
 
-import c
 import NdArray from ndarray
 
 ## Reusable Conjugate Gradient scratch workspace holding residual, search direction, and SpMV vectors.

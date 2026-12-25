@@ -40,7 +40,7 @@ func ndShapeStr(shape: List<int>) -> str {
 ## @param v Scalar float64 value.
 ## @return Formatted string representation.
 func ndFmtElem(v: float) -> str {
-    if v != v { return "nan" }
+    if math.isNaN(v) { return "nan" }
     if v > 1.7976931348623157e308 { return "inf" }
     if v < -1.7976931348623157e308 { return "-inf" }
     return formatFloat(v, 4)
