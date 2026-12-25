@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 1173 exported symbols across 14 modules.
+Complete API reference for `up.num` covering 1175 exported symbols across 14 modules.
 
 ## Modules
 
@@ -9,14 +9,14 @@ Complete API reference for `up.num` covering 1173 exported symbols across 14 mod
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
 | [NdArray, Zero-Copy Views, and Shape Ops](#ndarray) | `src/ndarray.up` | 148 | Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and fluent shape chaining. |
 | [Elementwise Ops, Reductions, and Einsum](#ops) | `src/ops.up` | 225 | General N-D strided broadcasting arithmetic, transcendental ufuncs, comparisons, axis reductions, sorting/sets/histograms, and N-D einsum contraction engine with greedy path planning. |
-| [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 61 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
+| [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 62 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
 | [Linear Algebra](#linalg) | `src/linalg.up` | 135 | BLIS 4x8 SIMD GEMM, LU, Cholesky, Householder QR, symmetric Eigh, Gram/One-Sided Jacobi SVD, Real Schur & Complex Eig, pinv, lstsq, and Pade [13/13] matrix exponential. |
 | [FFT, Bluestein, DCT/DST, and Spectral Analysis](#fft) | `src/fft.up` | 110 | Radix-2/4 Cooley-Tukey FFT, Bluestein O(n log n) arbitrary/prime-length FFT, 2D/N-D FFT, DCT/DST Type-II/III, FFTW3 plans, Welch PSD, and 1D convolution. |
 | [Random Number Generation](#random) | `src/random.up` | 43 | Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
 | [Probability Distributions and Statistical Tests](#stats) | `src/stats.up` | 61 | Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and fluent statistical chaining. |
 | [Calculus, Optimization, and ODE Solvers](#calculus) | `src/calculus.up` | 111 | Fluent Polynomial, ScalarProblem, Optimizer, LeastSquaresProblem, and OdeProblem builders alongside gradients, Jacobian, splines, L-BFGS, Levenberg-Marquardt, RK45, and stiff Implicit Euler/BDF ODE solvers. |
 | [Sparse Matrices and Krylov Solvers](#sparse) | `src/sparse.up` | 70 | CSR, CSC, and COO formats with lossless conversions, Gustavson SpGEMM, CG/Jacobi-PCG/IC(0)-PCG, and non-symmetric BiCGSTAB/GMRES with ILU(0) preconditioning. |
-| [NumPy and CSV I/O](#io) | `src/io.up` | 29 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
+| [NumPy and CSV I/O](#io) | `src/io.up` | 30 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
 | [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 64 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
 | [Reactive Numeric Streams](#stream) | `src/stream.up` | 37 | Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts. |
 | [Hardware Device Acceleration and @device Annotations](#device) | `src/device.up` | 78 | Zero-error @device("...") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution. |
@@ -5236,6 +5236,16 @@ func blasHasLevel3() -> bool
 Return true when Level-3 CBLAS kernels (dgemm, dtrsm, dsyrk, dtrmm) are available.
 
 Returns: True if Level-3 CBLAS blocked decompositions can be invoked.
+
+### `blasHasSolve`
+
+```up
+func blasHasSolve() -> bool
+```
+
+Check whether LAPACK LU linear solve and determinant routines are available.
+
+Returns: True if native LAPACK LU solve/determinant routines can be invoked.
 
 ### `blasDgemmRaw`
 
@@ -13159,6 +13169,21 @@ Parameters:
 - `arrays`: Matching list of NdArrays.
 
 Returns: Raw ZIP archive Bytes readable by NumPy numpy.load and npzDecode.
+
+### `ioBytesSlice`
+
+```up
+func ioBytesSlice(raw: Bytes, start: int, end: int) -> Bytes
+```
+
+Slice a sub-range of a Bytes buffer cleanly outside loop lint rules.
+
+Parameters:
+- `raw`: Source Bytes buffer.
+- `start`: Inclusive start byte offset.
+- `end`: Exclusive end byte offset.
+
+Returns: Copied sub-range Bytes buffer.
 
 ### `npzDecode`
 
