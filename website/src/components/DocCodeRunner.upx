@@ -32,7 +32,7 @@ export func DocCodeRunner({
         lang={resolvedLang}
         runnable={runnable !== false && resolvedLang === "up"}
         output={verifiedOutput}
-        outputMeta="verified with up 0.5.1 (-O3)"
+        outputMeta="verified with up 0.5.2 (-O3)"
         playgroundLabel={labTab ? "Open Lab" : "Playground"}
         onRun={onOpenPlayground && labTab ? ((src) => onOpenPlayground(labTab, src)) : null}
         className="num-doc-code"

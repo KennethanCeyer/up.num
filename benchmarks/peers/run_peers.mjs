@@ -598,7 +598,7 @@ function main() {
 
   // Environment metadata
   const envJson = loadBenchEnvJson();
-  const upVer = envJson?.upVersion || toolFirstLine(upBin, ["version"]) || "up 0.2.0";
+  const upVer = envJson?.upVersion || toolFirstLine(upBin, ["version"]) || "up 0.5.2";
   const gppVer = toolFirstLine("g++", ["--version"]);
   const rustVer = toolFirstLine("rustc", ["--version"]);
   const machineType = envJson?.machineType || "local";

@@ -107,9 +107,9 @@
 
 ---
 
-## `up 0.5.1` Toolchain & Chaining Design Notes
+## `up 0.5.2` Toolchain & Chaining Design Notes
 
-All 1,173 exported symbols compile and pass 100% cleanly on `up 0.5.1` with 0-byte memory leaks:
+All 1,173 exported symbols compile and pass 100% cleanly on `up 0.5.2` with 0-byte memory leaks:
 
 1. **Reserved language keywords (`where`, `side`)**: `where` is reserved for `upquery` expressions and `side` is reserved for `side` coroutines. Accordingly, `up.num` exposes `mask.selectWhere(a, b)`, `a.whereMask { it > 0.0 }`, and `sorted.searchsorted(values, searchSide = "left")`.
 2. **Fluent chaining everywhere**: Every array, spectral, sparse, statistical, and I/O operation exposes chainable receiver methods (`a.gtScalar(5.0).selectWhere(...)`, `a.svd().reconstruct()`, `sig.mul(win).rfft().irfft(n)`, `npzArchive().add(...).save(...)`), while multi-option scientific solvers expose fluent builders (`ode(...).span(...).tol(...).solveRk45()`, `optimize(...).tol(...).lbfgs()`, `scalarFn(...).bracket(...).brentq()`, `poly(...).deriv().eval(...)`).

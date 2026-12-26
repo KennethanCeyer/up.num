@@ -3,6 +3,9 @@ name = "up-num-examples"
 version = "0.1.0"
 edition = "2026"
 
+[toolchain]
+up = "0.5.2"
+
 [dependencies]
 "up.plot" = "github.com/KennethanCeyer/up.plot@main"
 "up.num" = "../"

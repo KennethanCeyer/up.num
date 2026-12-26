@@ -40,23 +40,23 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: KennethanCeyer/up
-          ref: main
+          ref: v0.5.2
           path: up
 
-      - name: Install standalone up v0.5.1 toolchain (Unix)
+      - name: Install standalone up v0.5.2 toolchain (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.1/install.sh | UP_VERSION=v0.5.1 sh
+          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.2/install.sh | UP_VERSION=v0.5.2 sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
           VER_OUT="$(up version --verbose)"
           printf '%s\n' "$VER_OUT"
-          printf '%s\n' "$VER_OUT" | grep -q "up 0.5.1"
+          printf '%s\n' "$VER_OUT" | grep -q "up 0.5.2"
           printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"
 
-      - name: Install standalone up v0.5.1 toolchain (Windows, zero Zig required)
+      - name: Install standalone up v0.5.2 toolchain (Windows, zero Zig required)
         if: runner.os == 'Windows'
         shell: pwsh
         env:
@@ -64,16 +64,16 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $Script = Join-Path $env:RUNNER_TEMP "install-up.ps1"
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.1/install.ps1" -OutFile $Script -UseBasicParsing
-          $env:UP_VERSION = "v0.5.1"
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.2/install.ps1" -OutFile $Script -UseBasicParsing
+          $env:UP_VERSION = "v0.5.2"
           pwsh -NoProfile -File $Script
           $UpBinDir = Join-Path $env:LOCALAPPDATA "up\bin"
           Add-Content -Path $env:GITHUB_PATH -Value $UpBinDir
           $UpExe = Join-Path $UpBinDir "up.exe"
           $ver = & $UpExe version --verbose
           Write-Host ($ver -join "`n")
-          if (($ver -join "`n") -notmatch "up 0\.5\.1") {
-            throw "Expected standalone up 0.5.1 release on Windows"
+          if (($ver -join "`n") -notmatch "up 0\.5\.2") {
+            throw "Expected standalone up 0.5.2 release on Windows"
           }
           if (($ver -join "`n") -notmatch "libLLVM 18 in-process") {
             throw "Expected embedded libLLVM 18 backend on Windows"
@@ -170,7 +170,7 @@ jobs:
           & up.exe test --coverage --min-coverage 95 tests/
           if ($LASTEXITCODE -ne 0) { throw "up.num test suite failed on Windows (exit $LASTEXITCODE)" }
 
-      - name: Build native musl up v0.5.1 compiler artifact for Alpine Linux CI
+      - name: Build native musl up v0.5.2 compiler artifact for Alpine Linux CI
         if: matrix.coverage_gate
         working-directory: up
         shell: bash
@@ -252,7 +252,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: KennethanCeyer/up
-          ref: main
+          ref: v0.5.2
           path: up
 
       - name: Download musl up compiler (Alpine)
@@ -283,10 +283,10 @@ jobs:
             chmod +x /tmp/up-musl-boot/up-musl
             cp -f /tmp/up-musl-boot/up-musl "$HOME/.local/bin/up"
           else
-            curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.1/install.sh | UP_VERSION=v0.5.1 sh
+            curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.2/install.sh | UP_VERSION=v0.5.2 sh
             VER_OUT="$(up version --verbose)"
             printf '%s\n' "$VER_OUT"
-            printf '%s\n' "$VER_OUT" | grep -q "up 0.5.1"
+            printf '%s\n' "$VER_OUT" | grep -q "up 0.5.2"
             if printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"; then
               export UP_BACKEND=embedded
             else
