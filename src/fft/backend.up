@@ -10,29 +10,31 @@ import fftBitRevTable, fftForwardTwiddles, fftStagesPrecomp, fft2 from fft.nd
 
 var gFftwMode: int = 0
 
-## External FFTW3 16/32-byte SIMD-aligned heap allocator (fftw_malloc).
-@c.extern(lib = "up_num_fftw", sym = "fftw_malloc")
-func extFftwMalloc(n: int64) -> Ptr
+@c.extern(lib = "up_num_fftw") {
+    ## External FFTW3 16/32-byte SIMD-aligned heap allocator (fftw_malloc).
+    @c.extern(sym = "fftw_malloc")
+    func extFftwMalloc(n: int64) -> Ptr
 
-## External FFTW3 aligned heap deallocator (fftw_free).
-@c.extern(lib = "up_num_fftw", sym = "fftw_free")
-func extFftwFree(p: Ptr) -> nil
+    ## External FFTW3 aligned heap deallocator (fftw_free).
+    @c.extern(sym = "fftw_free")
+    func extFftwFree(p: Ptr) -> nil
 
-## External FFTW3 1D real-to-complex plan builder (fftw_plan_dft_r2c_1d).
-@c.extern(lib = "up_num_fftw", sym = "fftw_plan_dft_r2c_1d")
-func extFftwPlanR2C1D(n: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
+    ## External FFTW3 1D real-to-complex plan builder (fftw_plan_dft_r2c_1d).
+    @c.extern(sym = "fftw_plan_dft_r2c_1d")
+    func extFftwPlanR2C1D(n: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
 
-## External FFTW3 2D real-to-complex plan builder (fftw_plan_dft_r2c_2d).
-@c.extern(lib = "up_num_fftw", sym = "fftw_plan_dft_r2c_2d")
-func extFftwPlanR2C2D(n0: int32, n1: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
+    ## External FFTW3 2D real-to-complex plan builder (fftw_plan_dft_r2c_2d).
+    @c.extern(sym = "fftw_plan_dft_r2c_2d")
+    func extFftwPlanR2C2D(n0: int32, n1: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
 
-## External FFTW3 new-array real-to-complex executor (fftw_execute_dft_r2c).
-@c.extern(lib = "up_num_fftw", sym = "fftw_execute_dft_r2c")
-func extFftwExecR2C(plan: Ptr, inPtr: Ptr, outPtr: Ptr) -> nil
+    ## External FFTW3 new-array real-to-complex executor (fftw_execute_dft_r2c).
+    @c.extern(sym = "fftw_execute_dft_r2c")
+    func extFftwExecR2C(plan: Ptr, inPtr: Ptr, outPtr: Ptr) -> nil
 
-## External FFTW3 plan destructor (fftw_destroy_plan).
-@c.extern(lib = "up_num_fftw", sym = "fftw_destroy_plan")
-func extFftwDestroyPlan(plan: Ptr) -> nil
+    ## External FFTW3 plan destructor (fftw_destroy_plan).
+    @c.extern(sym = "fftw_destroy_plan")
+    func extFftwDestroyPlan(plan: Ptr) -> nil
+}
 
 ## Probe and cache optional system FFTW3 shared library at runtime without compile-time dependencies.
 ##

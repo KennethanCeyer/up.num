@@ -40,117 +40,119 @@ func ndTrimMemory() -> bool {
     return false
 }
 
-## External LP64 CBLAS double-precision GEMM binding (cblas_dgemm).
-@c.extern(lib = "up_num_blas", sym = "cblas_dgemm")
-func extCblasDgemm(order: int32, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: float64, cBuf: Ptr, ldc: int32) -> nil
+@c.extern(lib = "up_num_blas") {
+    ## External LP64 CBLAS double-precision GEMM binding (cblas_dgemm).
+    @c.extern(sym = "cblas_dgemm")
+    func extCblasDgemm(order: int32, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: float64, cBuf: Ptr, ldc: int32) -> nil
 
-## External ILP64 scipy-openblas64 double-precision GEMM binding (scipy_cblas_dgemm64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_cblas_dgemm64_")
-func extScipyDgemm64(order: int32, ta: int32, tb: int32, m: int64, n: int64, k: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64, beta: float64, cBuf: Ptr, ldc: int64) -> nil
+    ## External ILP64 scipy-openblas64 double-precision GEMM binding (scipy_cblas_dgemm64_).
+    @c.extern(sym = "scipy_cblas_dgemm64_")
+    func extScipyDgemm64(order: int32, ta: int32, tb: int32, m: int64, n: int64, k: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64, beta: float64, cBuf: Ptr, ldc: int64) -> nil
 
-## External LP64 CBLAS double-precision matrix-vector product binding (cblas_dgemv).
-@c.extern(lib = "up_num_blas", sym = "cblas_dgemv")
-func extCblasDgemv(order: int32, ta: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, x: Ptr, incx: int32, beta: float64, y: Ptr, incy: int32) -> nil
+    ## External LP64 CBLAS double-precision matrix-vector product binding (cblas_dgemv).
+    @c.extern(sym = "cblas_dgemv")
+    func extCblasDgemv(order: int32, ta: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, x: Ptr, incx: int32, beta: float64, y: Ptr, incy: int32) -> nil
 
-## External ILP64 scipy-openblas64 double-precision matrix-vector product binding (scipy_cblas_dgemv64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_cblas_dgemv64_")
-func extScipyDgemv64(order: int32, ta: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, x: Ptr, incx: int64, beta: float64, y: Ptr, incy: int64) -> nil
+    ## External ILP64 scipy-openblas64 double-precision matrix-vector product binding (scipy_cblas_dgemv64_).
+    @c.extern(sym = "scipy_cblas_dgemv64_")
+    func extScipyDgemv64(order: int32, ta: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, x: Ptr, incx: int64, beta: float64, y: Ptr, incy: int64) -> nil
 
-## External LP64 CBLAS double-precision dot product binding (cblas_ddot).
-@c.extern(lib = "up_num_blas", sym = "cblas_ddot")
-func extCblasDdot(n: int32, x: Ptr, incx: int32, y: Ptr, incy: int32) -> float64
+    ## External LP64 CBLAS double-precision dot product binding (cblas_ddot).
+    @c.extern(sym = "cblas_ddot")
+    func extCblasDdot(n: int32, x: Ptr, incx: int32, y: Ptr, incy: int32) -> float64
 
-## External ILP64 scipy-openblas64 double-precision dot product binding (scipy_cblas_ddot64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_cblas_ddot64_")
-func extScipyDdot64(n: int64, x: Ptr, incx: int64, y: Ptr, incy: int64) -> float64
+    ## External ILP64 scipy-openblas64 double-precision dot product binding (scipy_cblas_ddot64_).
+    @c.extern(sym = "scipy_cblas_ddot64_")
+    func extScipyDdot64(n: int64, x: Ptr, incx: int64, y: Ptr, incy: int64) -> float64
 
-## External LP64 CBLAS triangular matrix solve binding (cblas_dtrsm).
-@c.extern(lib = "up_num_blas", sym = "cblas_dtrsm")
-func extCblasDtrsm(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32) -> nil
+    ## External LP64 CBLAS triangular matrix solve binding (cblas_dtrsm).
+    @c.extern(sym = "cblas_dtrsm")
+    func extCblasDtrsm(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32) -> nil
 
-## External ILP64 scipy-openblas64 triangular matrix solve binding (scipy_cblas_dtrsm64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_cblas_dtrsm64_")
-func extScipyDtrsm64(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64) -> nil
+    ## External ILP64 scipy-openblas64 triangular matrix solve binding (scipy_cblas_dtrsm64_).
+    @c.extern(sym = "scipy_cblas_dtrsm64_")
+    func extScipyDtrsm64(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64) -> nil
 
-## External LP64 CBLAS symmetric rank-k update binding (cblas_dsyrk).
-@c.extern(lib = "up_num_blas", sym = "cblas_dsyrk")
-func extCblasDsyrk(order: int32, uplo: int32, trans: int32, n: int32, k: int32, alpha: float64, a: Ptr, lda: int32, beta: float64, cBuf: Ptr, ldc: int32) -> nil
+    ## External LP64 CBLAS symmetric rank-k update binding (cblas_dsyrk).
+    @c.extern(sym = "cblas_dsyrk")
+    func extCblasDsyrk(order: int32, uplo: int32, trans: int32, n: int32, k: int32, alpha: float64, a: Ptr, lda: int32, beta: float64, cBuf: Ptr, ldc: int32) -> nil
 
-## External ILP64 scipy-openblas64 symmetric rank-k update binding (scipy_cblas_dsyrk64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_cblas_dsyrk64_")
-func extScipyDsyrk64(order: int32, uplo: int32, trans: int32, n: int64, k: int64, alpha: float64, a: Ptr, lda: int64, beta: float64, cBuf: Ptr, ldc: int64) -> nil
+    ## External ILP64 scipy-openblas64 symmetric rank-k update binding (scipy_cblas_dsyrk64_).
+    @c.extern(sym = "scipy_cblas_dsyrk64_")
+    func extScipyDsyrk64(order: int32, uplo: int32, trans: int32, n: int64, k: int64, alpha: float64, a: Ptr, lda: int64, beta: float64, cBuf: Ptr, ldc: int64) -> nil
 
-## External LP64 CBLAS triangular matrix multiply binding (cblas_dtrmm).
-@c.extern(lib = "up_num_blas", sym = "cblas_dtrmm")
-func extCblasDtrmm(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32) -> nil
+    ## External LP64 CBLAS triangular matrix multiply binding (cblas_dtrmm).
+    @c.extern(sym = "cblas_dtrmm")
+    func extCblasDtrmm(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32) -> nil
 
-## External ILP64 scipy-openblas64 triangular matrix multiply binding (scipy_cblas_dtrmm64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_cblas_dtrmm64_")
-func extScipyDtrmm64(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64) -> nil
+    ## External ILP64 scipy-openblas64 triangular matrix multiply binding (scipy_cblas_dtrmm64_).
+    @c.extern(sym = "scipy_cblas_dtrmm64_")
+    func extScipyDtrmm64(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64) -> nil
 
-## External LP64 LAPACK LU factorization binding (dgetrf_).
-@c.extern(lib = "up_num_blas", sym = "dgetrf_")
-func extLapackDgetrf(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> nil
+    ## External LP64 LAPACK LU factorization binding (dgetrf_).
+    @c.extern(sym = "dgetrf_")
+    func extLapackDgetrf(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> nil
 
-## External LP64 LAPACK LU triangular solver binding (dgetrs_).
-@c.extern(lib = "up_num_blas", sym = "dgetrs_")
-func extLapackDgetrs(trans: Ptr, n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
+    ## External LP64 LAPACK LU triangular solver binding (dgetrs_).
+    @c.extern(sym = "dgetrs_")
+    func extLapackDgetrs(trans: Ptr, n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
 
-## External LP64 LAPACK Cholesky factorization binding (dpotrf_).
-@c.extern(lib = "up_num_blas", sym = "dpotrf_")
-func extLapackDpotrf(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
+    ## External LP64 LAPACK Cholesky factorization binding (dpotrf_).
+    @c.extern(sym = "dpotrf_")
+    func extLapackDpotrf(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
 
-## External LP64 LAPACK LU-based matrix inversion binding (dgetri_).
-@c.extern(lib = "up_num_blas", sym = "dgetri_")
-func extLapackDgetri(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+    ## External LP64 LAPACK LU-based matrix inversion binding (dgetri_).
+    @c.extern(sym = "dgetri_")
+    func extLapackDgetri(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
 
-## External LP64 LAPACK QR factorization binding (dgeqrf_).
-@c.extern(lib = "up_num_blas", sym = "dgeqrf_")
-func extLapackDgeqrf(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+    ## External LP64 LAPACK QR factorization binding (dgeqrf_).
+    @c.extern(sym = "dgeqrf_")
+    func extLapackDgeqrf(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
 
-## External LP64 LAPACK orthogonal Q reconstruction binding (dorgqr_).
-@c.extern(lib = "up_num_blas", sym = "dorgqr_")
-func extLapackDorgqr(m: Ptr, n: Ptr, k: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+    ## External LP64 LAPACK orthogonal Q reconstruction binding (dorgqr_).
+    @c.extern(sym = "dorgqr_")
+    func extLapackDorgqr(m: Ptr, n: Ptr, k: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
 
-## External LP64 LAPACK divide-and-conquer SVD binding (dgesdd_).
-@c.extern(lib = "up_num_blas", sym = "dgesdd_")
-func extLapackDgesdd(jobz: Ptr, m: Ptr, n: Ptr, a: Ptr, lda: Ptr, s: Ptr, u: Ptr, ldu: Ptr, vt: Ptr, ldvt: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, info: Ptr) -> nil
+    ## External LP64 LAPACK divide-and-conquer SVD binding (dgesdd_).
+    @c.extern(sym = "dgesdd_")
+    func extLapackDgesdd(jobz: Ptr, m: Ptr, n: Ptr, a: Ptr, lda: Ptr, s: Ptr, u: Ptr, ldu: Ptr, vt: Ptr, ldvt: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, info: Ptr) -> nil
 
-## External LP64 LAPACK divide-and-conquer symmetric eigensolver binding (dsyevd_).
-@c.extern(lib = "up_num_blas", sym = "dsyevd_")
-func extLapackDsyevd(jobz: Ptr, uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, w: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, liwork: Ptr, info: Ptr) -> nil
+    ## External LP64 LAPACK divide-and-conquer symmetric eigensolver binding (dsyevd_).
+    @c.extern(sym = "dsyevd_")
+    func extLapackDsyevd(jobz: Ptr, uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, w: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, liwork: Ptr, info: Ptr) -> nil
 
-## External ILP64 scipy-openblas64 LAPACK LU factorization binding (scipy_dgetrf_64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_dgetrf_64_")
-func extScipyDgetrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> nil
+    ## External ILP64 scipy-openblas64 LAPACK LU factorization binding (scipy_dgetrf_64_).
+    @c.extern(sym = "scipy_dgetrf_64_")
+    func extScipyDgetrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> nil
 
-## External ILP64 scipy-openblas64 LAPACK LU triangular solver binding (scipy_dgetrs_64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_dgetrs_64_")
-func extScipyDgetrs64(trans: Ptr, n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
+    ## External ILP64 scipy-openblas64 LAPACK LU triangular solver binding (scipy_dgetrs_64_).
+    @c.extern(sym = "scipy_dgetrs_64_")
+    func extScipyDgetrs64(trans: Ptr, n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
 
-## External ILP64 scipy-openblas64 LAPACK Cholesky factorization binding (scipy_dpotrf_64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_dpotrf_64_")
-func extScipyDpotrf64(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
+    ## External ILP64 scipy-openblas64 LAPACK Cholesky factorization binding (scipy_dpotrf_64_).
+    @c.extern(sym = "scipy_dpotrf_64_")
+    func extScipyDpotrf64(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
 
-## External ILP64 scipy-openblas64 LAPACK LU-based matrix inversion binding (scipy_dgetri_64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_dgetri_64_")
-func extScipyDgetri64(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+    ## External ILP64 scipy-openblas64 LAPACK LU-based matrix inversion binding (scipy_dgetri_64_).
+    @c.extern(sym = "scipy_dgetri_64_")
+    func extScipyDgetri64(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
 
-## External ILP64 scipy-openblas64 LAPACK QR factorization binding (scipy_dgeqrf_64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_dgeqrf_64_")
-func extScipyDgeqrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+    ## External ILP64 scipy-openblas64 LAPACK QR factorization binding (scipy_dgeqrf_64_).
+    @c.extern(sym = "scipy_dgeqrf_64_")
+    func extScipyDgeqrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
 
-## External ILP64 scipy-openblas64 LAPACK orthogonal Q reconstruction binding (scipy_dorgqr_64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_dorgqr_64_")
-func extScipyDorgqr64(m: Ptr, n: Ptr, k: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
+    ## External ILP64 scipy-openblas64 LAPACK orthogonal Q reconstruction binding (scipy_dorgqr_64_).
+    @c.extern(sym = "scipy_dorgqr_64_")
+    func extScipyDorgqr64(m: Ptr, n: Ptr, k: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
 
-## External ILP64 scipy-openblas64 LAPACK divide-and-conquer SVD binding (scipy_dgesdd_64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_dgesdd_64_")
-func extScipyDgesdd64(jobz: Ptr, m: Ptr, n: Ptr, a: Ptr, lda: Ptr, s: Ptr, u: Ptr, ldu: Ptr, vt: Ptr, ldvt: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, info: Ptr) -> nil
+    ## External ILP64 scipy-openblas64 LAPACK divide-and-conquer SVD binding (scipy_dgesdd_64_).
+    @c.extern(sym = "scipy_dgesdd_64_")
+    func extScipyDgesdd64(jobz: Ptr, m: Ptr, n: Ptr, a: Ptr, lda: Ptr, s: Ptr, u: Ptr, ldu: Ptr, vt: Ptr, ldvt: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, info: Ptr) -> nil
 
-## External ILP64 scipy-openblas64 LAPACK divide-and-conquer symmetric eigensolver binding (scipy_dsyevd_64_).
-@c.extern(lib = "up_num_blas", sym = "scipy_dsyevd_64_")
-func extScipyDsyevd64(jobz: Ptr, uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, w: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, liwork: Ptr, info: Ptr) -> nil
+    ## External ILP64 scipy-openblas64 LAPACK divide-and-conquer symmetric eigensolver binding (scipy_dsyevd_64_).
+    @c.extern(sym = "scipy_dsyevd_64_")
+    func extScipyDsyevd64(jobz: Ptr, uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, w: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, liwork: Ptr, info: Ptr) -> nil
+}
 
 ## Zero n float64 elements starting at raw pointer p using 16-wide SIMD stores.
 ##
