@@ -672,17 +672,9 @@ func csrMatmul(a: CsrMatrix, b: CsrMatrix, tol: float = 1e-15) -> CsrMatrix {
                 }
             }
         }
-        # Insertion-sort active column indices for canonical sorted CSR row
+        # Sort active column indices for canonical sorted CSR row
+        rowCols.sort()
         rcLen = len(rowCols)
-        for p in range(1, rcLen) {
-            key = rowCols[p]
-            q = p - 1
-            while q >= 0 && rowCols[q] > key {
-                rowCols[q + 1] = rowCols[q]
-                q -= 1
-            }
-            rowCols[q + 1] = key
-        }
         for p in range(rcLen) {
             col = rowCols[p]
             v = acc[col]

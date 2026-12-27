@@ -12,42 +12,8 @@ import ndMean, ndVar, ndStd, ndMin, ndMax, isNanVal from ops.reduce
 ## @param lo0 Inclusive start index.
 ## @param hi0 Inclusive end index.
 func ndSortQsortRange(a: List<float>, lo0: int, hi0: int) {
-    stLo = listFill(64, 0)
-    stHi = listFill(64, 0)
-    stLo[0] = lo0; stHi[0] = hi0; top = 1
-    while top > 0 {
-        top -= 1
-        lo = stLo[top]; hi = stHi[top]
-        while hi - lo > 24 {
-            mid = (lo + hi) >> 1
-            aLo = a[lo]; aMid = a[mid]; aHi = a[hi]
-            if aMid < aLo { a[lo] = aMid; a[mid] = aLo; t = aLo; aLo = aMid; aMid = t }
-            if aHi < aMid {
-                a[mid] = aHi; a[hi] = aMid; t = aMid; aMid = aHi; aHi = t
-                if aMid < aLo { a[lo] = aMid; a[mid] = aLo }
-            }
-            piv = a[mid]
-            i = lo; j = hi
-            while true {
-                while a[i] < piv { i += 1 }
-                while a[j] > piv { j -= 1 }
-                if i >= j { break }
-                t = a[i]; a[i] = a[j]; a[j] = t
-                i += 1; j -= 1
-            }
-            if j - lo < hi - j {
-                if j + 1 < hi { stLo[top] = j + 1; stHi[top] = hi; top += 1 }
-                hi = j
-            } else {
-                if lo < j { stLo[top] = lo; stHi[top] = j; top += 1 }
-                lo = j + 1
-            }
-        }
-        for i in range(lo + 1, hi + 1) {
-            key = a[i]; j = i - 1
-            while j >= lo && a[j] > key { a[j + 1] = a[j]; j -= 1 }
-            a[j + 1] = key
-        }
+    if lo0 < hi0 {
+        a.sortRange(lo0, hi0 + 1)
     }
 }
 

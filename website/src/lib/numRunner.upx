@@ -2,16 +2,7 @@
 // Supports live execution for NdArray, linear algebra, FFT/windowing, RK4 ODE, and polynomial
 // snippets, with zero-delay fallback to verified `up run -O3` outputs for native-only FFI/IO APIs.
 
-const NATIVE_ONLY_RE = new RegExp(
-    "\\b(saveSvg|npySave|npyLoad|npyEncode|npyDecode|npzArchive|npzLoad|npzDecode|csvSave|csvLoad|" +
-    "blasBackend|fftwBackend|deviceRun|deviceInfo|DeviceContext|@device|NumRng|defaultRng|pcgRng|" +
-    "odeBdf|odeRk45|odeImplicitEuler|minimizeBfgs|minimizeLbfgs|minimizeNelderMead|minimizeCg|minimizeBrent|" +
-    "leastSquaresLm|CooMatrix|CsrMatrix|csrFromDense|cooFromTriplets|csrCgSolve|csrPcgSolve|" +
-    "welchPsd|ttest1Samp|ttestInd|chi2GoodnessOfFit|spearmanr|fOneWay|mannwhitneyu|ks1Samp|" +
-    "pearsonr|kendalltau|normPdf|normCdf|normPpf|tCdf|chi2Cdf|lgamma|gammainc|betainc|ndJacobian|" +
-    "watchValue|einsumPath|ndEinsumPath|linalgSchur|linalgEigComplex|linalgExpm|linalgLstsq|linalgPinv|" +
-    "fftBluestein|dct|idct|dst|idst|FftPlan|ndGrad|ndHessian|quadAdaptive|cubicSplineFit|cubicSpline)\\b"
-)
+const NATIVE_ONLY_RE = /\b(saveSvg|npySave|npyLoad|npyEncode|npyDecode|npzArchive|npzLoad|npzDecode|csvSave|csvLoad|blasBackend|fftwBackend|deviceRun|deviceInfo|DeviceContext|@device|NumRng|defaultRng|pcgRng|odeBdf|odeRk45|odeImplicitEuler|minimizeBfgs|minimizeLbfgs|minimizeNelderMead|minimizeCg|minimizeBrent|leastSquaresLm|CooMatrix|CsrMatrix|csrFromDense|cooFromTriplets|csrCgSolve|csrPcgSolve|welchPsd|ttest1Samp|ttestInd|chi2GoodnessOfFit|spearmanr|fOneWay|mannwhitneyu|ks1Samp|pearsonr|kendalltau|normPdf|normCdf|normPpf|tCdf|chi2Cdf|lgamma|gammainc|betainc|ndJacobian|watchValue|einsumPath|ndEinsumPath|linalgSchur|linalgEigComplex|linalgExpm|linalgLstsq|linalgPinv|fftBluestein|dct|idct|dst|idst|FftPlan|ndGrad|ndHessian|quadAdaptive|cubicSplineFit|cubicSpline)\b/
 
 func fmtUpFloat(v) {
     if !Number.isFinite(v) {
@@ -559,18 +550,18 @@ func transpileUpNumToJs(source) {
         if trimmed === "" || trimmed.startsWith("import ") || trimmed.startsWith("@") {
             continue
         }
-        if new RegExp("^func\\s+main\\s*\\(").test(trimmed) {
+        if /^func\s+main\s*\(/.test(trimmed) {
             hasMain = true
             declared.clear()
             out.push("function main() {")
             continue
         }
-        const fnArrow = new RegExp("^func\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(([^)]*)\\)(?:\\s*->\\s*[^=>{]+)?\\s*=>\\s*(.+)$").exec(trimmed)
+        const fnArrow = /^func\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)(?:\s*->\s*[^=>{]+)?\s*=>\s*(.+)$/.exec(trimmed)
         if fnArrow {
             out.push("function " + fnArrow[1] + "(" + stripTypesInParams(fnArrow[2]) + ") { return (" + normalizeLine(fnArrow[3]) + "); }")
             continue
         }
-        const fnBlock = new RegExp("^func\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(([^)]*)\\)(?:\\s*->\\s*[^{=>]+)?\\s*\\{$").exec(trimmed)
+        const fnBlock = /^func\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)(?:\s*->\s*[^{=>]+)?\s*\{$/.exec(trimmed)
         if fnBlock {
             declared.clear()
             out.push("function " + fnBlock[1] + "(" + stripTypesInParams(fnBlock[2]) + ") {")
@@ -580,17 +571,17 @@ func transpileUpNumToJs(source) {
         let norm = normalizeLine(trimmed)
         if norm.indexOf("print(") >= 0 { hasPrint = true }
 
-        const forRange = new RegExp("^for\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+in\\s+range\\(([^)]+)\\)\\s*\\{(.*)$").exec(norm)
+        const forRange = /^for\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+range\(([^)]+)\)\s*\{(.*)$/.exec(norm)
         if forRange {
             out.push("for (const " + forRange[1] + " of __upRange(" + forRange[2] + ")) { __upTick();" + forRange[3])
             continue
         }
-        const ifM = new RegExp("^if\\s+(.+?)\\s*\\{(.*)$").exec(norm)
+        const ifM = /^if\s+(.+?)\s*\{(.*)$/.exec(norm)
         if ifM {
             out.push("if (" + ifM[1] + ") {" + ifM[2])
             continue
         }
-        const varM = new RegExp("^([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*([^=].*)$").exec(norm)
+        const varM = /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^=].*)$/.exec(norm)
         if varM {
             const vName = varM[1]
             lastAssignedVar = vName
@@ -615,15 +606,15 @@ func normalizeLine(s) {
     let res = s
     // Typed lambdas: `(x: float, y: float) -> float => expr` or `(x: float) => expr`
     res = res.replace(
-        new RegExp("\\(([^)]*:[^)]*)\\)(?:\\s*->\\s*[A-Za-z0-9_<>\\[\\]]+)?\\s*=>", "g"),
+        /\(([^)]*:[^)]*)\)(?:\s*->\s*[A-Za-z0-9_<>\[\]]+)?\s*=>/g,
         (_, params) => "(" + stripTypesInParams(params) + ") =>"
     )
     // Trailing single-argument blocks: `.map { it * 2.0 }`
     res = res.replace(
-        new RegExp("\\.([A-Za-z_][A-Za-z0-9_]*)\\s*\\{\\s*([^}]+?)\\s*\\}", "g"),
+        /\.([A-Za-z_][A-Za-z0-9_]*)\s*\{\s*([^}]+?)\s*\}/g,
         ".$1((it) => ($2))"
     )
-    res = res.replace(new RegExp("\\bnil\\b", "g"), "null")
+    res = res.replace(/\bnil\b/g, "null")
     return res
 }
 
@@ -863,7 +854,7 @@ export async func runUpNum(source, verifiedOutput) {
             ok: true,
             output: verifiedOutput,
             elapsedMs: Math.max(0.01, Math.round((end - start) * 100) / 100),
-            engine: "up 0.5.7 (-O3 verified)",
+            engine: "up 0.5.8 (-O3 verified)",
             fallbackReason: "native_only",
             error: ""
         }
@@ -880,7 +871,7 @@ export async func runUpNum(source, verifiedOutput) {
             ok: true,
             output: verifiedOutput,
             elapsedMs: Math.max(0.01, Math.round((end - start) * 100) / 100),
-            engine: "up 0.5.7 (-O3 verified)",
+            engine: "up 0.5.8 (-O3 verified)",
             fallbackReason: "verified_fallback",
             error: ""
         }

@@ -129,7 +129,7 @@ function main() {
     logicalCores: cpus.length,
     memoryGb: round(os.totalmem() / (1024 ** 3), 1),
     upCompiler: `${upVersion} (LLVM 18 embedded, -O3)`,
-    baselineCompiler: "C (-O3 -lm, Clang 18 via zig cc)",
+    baselineCompiler: `C (-O3 -lm, ${path.basename(ccBin)})`,
     rssMb: upParsed.rssMb
   };
 
