@@ -40,23 +40,23 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: KennethanCeyer/up
-          ref: v0.5.5
+          ref: v0.5.7
           path: up
 
-      - name: Install standalone up v0.5.5 toolchain (Unix)
+      - name: Install standalone up v0.5.7 toolchain (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.5/install.sh | UP_VERSION=v0.5.5 sh
+          curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.7/install.sh | UP_VERSION=v0.5.7 sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
           VER_OUT="$(up version --verbose)"
           printf '%s\n' "$VER_OUT"
-          printf '%s\n' "$VER_OUT" | grep -q "up 0.5.5"
+          printf '%s\n' "$VER_OUT" | grep -q "up 0.5.7"
           printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"
 
-      - name: Install standalone up v0.5.5 toolchain (Windows, zero Zig required)
+      - name: Install standalone up v0.5.7 toolchain (Windows, zero Zig required)
         if: runner.os == 'Windows'
         shell: pwsh
         env:
@@ -64,16 +64,16 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $Script = Join-Path $env:RUNNER_TEMP "install-up.ps1"
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.5/install.ps1" -OutFile $Script -UseBasicParsing
-          $env:UP_VERSION = "v0.5.5"
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.7/install.ps1" -OutFile $Script -UseBasicParsing
+          $env:UP_VERSION = "v0.5.7"
           pwsh -NoProfile -File $Script
           $UpBinDir = Join-Path $env:LOCALAPPDATA "up\bin"
           Add-Content -Path $env:GITHUB_PATH -Value $UpBinDir
           $UpExe = Join-Path $UpBinDir "up.exe"
           $ver = & $UpExe version --verbose
           Write-Host ($ver -join "`n")
-          if (($ver -join "`n") -notmatch "up 0\.5\.4") {
-            throw "Expected standalone up 0.5.5 release on Windows"
+          if (($ver -join "`n") -notmatch "up 0\.5\.6") {
+            throw "Expected standalone up 0.5.7 release on Windows"
           }
           if (($ver -join "`n") -notmatch "libLLVM 18 in-process") {
             throw "Expected embedded libLLVM 18 backend on Windows"
@@ -128,17 +128,6 @@ jobs:
             UP_NUM_NO_BLAS=1 "${RUNNER_TEMP:-/tmp}/${name}_o3_fma"
           done
 
-      - name: Install Zig 0.13.0 for Linux 0-byte malloc leak wrapper & Alpine musl artifact
-        if: matrix.coverage_gate
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
-          curl -fsSL "https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz" \
-            | tar -xJ -C "$HOME/.local/opt"
-          ln -sf "$HOME/.local/opt/zig-linux-x86_64-0.13.0/zig" "$HOME/.local/bin/zig"
-          "$HOME/.local/bin/zig" version
-
       - name: Strict 0-byte memory leak check across all test suites (Linux)
         if: matrix.coverage_gate
         working-directory: pkg
@@ -170,7 +159,7 @@ jobs:
           & up.exe test --coverage --min-coverage 95 tests/
           if ($LASTEXITCODE -ne 0) { throw "up.num test suite failed on Windows (exit $LASTEXITCODE)" }
 
-      - name: Build native musl up v0.5.5 compiler artifact for Alpine Linux CI
+      - name: Build native musl up v0.5.7 compiler artifact for Alpine Linux CI
         if: matrix.coverage_gate
         working-directory: up
         shell: bash
@@ -226,13 +215,24 @@ jobs:
         run: |
           set -eu
           case "${{ matrix.distro }}" in
-            ubuntu|debian)
+            ubuntu)
               export DEBIAN_FRONTEND=noninteractive
               apt-get update -qq
               apt-get install -y -qq --no-install-recommends bash ca-certificates curl tar gzip xz-utils coreutils libstdc++6 libzstd1 zlib1g
               ;;
+            debian)
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends bash ca-certificates curl tar gzip xz-utils coreutils libstdc++6 libzstd1 zlib1g gnupg
+              curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm-archive-keyring.gpg
+              echo "deb [signed-by=/usr/share/keyrings/llvm-archive-keyring.gpg] http://apt.llvm.org/bookworm/ llvm-toolchain-bookworm-18 main" > /etc/apt/sources.list.d/llvm-18.list
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends libllvm18 lld-18
+              ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+              ln -sf /usr/lib/x86_64-linux-gnu/libLLVM-18.so.1 /usr/local/lib/libLLVM-18.so
+              ;;
             alpine)
-              apk add --no-cache bash ca-certificates curl git tar xz coreutils
+              apk add --no-cache bash ca-certificates curl git tar xz coreutils llvm18-libs lld gcc musl-dev
               ;;
             fedora)
               dnf install -y -q bash ca-certificates curl-minimal tar gzip coreutils findutils
@@ -252,7 +252,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: KennethanCeyer/up
-          ref: v0.5.5
+          ref: v0.5.7
           path: up
 
       - name: Download musl up compiler (Alpine)
@@ -261,17 +261,6 @@ jobs:
         with:
           name: up-musl-x86_64
           path: /tmp/up-musl-boot
-
-      - name: Install Zig 0.13.0 (Alpine musl only)
-        if: matrix.musl
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
-          curl -fsSL "https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz" \
-            | tar -xJ -C "$HOME/.local/opt"
-          ln -sf "$HOME/.local/opt/zig-linux-x86_64-0.13.0/zig" "$HOME/.local/bin/zig"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Run up.num tests & coverage (${{ matrix.label }})
         shell: bash
@@ -283,20 +272,12 @@ jobs:
             chmod +x /tmp/up-musl-boot/up-musl
             cp -f /tmp/up-musl-boot/up-musl "$HOME/.local/bin/up"
           else
-            curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.5/install.sh | UP_VERSION=v0.5.5 sh
+            curl -fsSL https://raw.githubusercontent.com/KennethanCeyer/up/v0.5.7/install.sh | UP_VERSION=v0.5.7 sh
             VER_OUT="$(up version --verbose)"
             printf '%s\n' "$VER_OUT"
-            printf '%s\n' "$VER_OUT" | grep -q "up 0.5.5"
+            printf '%s\n' "$VER_OUT" | grep -q "up 0.5.7"
             if printf '%s\n' "$VER_OUT" | grep -q "libLLVM 18 in-process"; then
-              export UP_BACKEND=embedded
-            else
-              echo "Distro ${{ matrix.label }} using driver backend; installing Zig 0.13.0"
-              mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
-              curl -fsSL "https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz" \
-                | tar -xJ -C "$HOME/.local/opt"
-              ln -sf "$HOME/.local/opt/zig-linux-x86_64-0.13.0/zig" "$HOME/.local/bin/zig"
-              "$HOME/.local/bin/zig" version
-            fi
+              export UP_BACKEND=embedded            fi
           fi
           chmod +x "$HOME/.local/bin/up"
           cd pkg

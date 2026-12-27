@@ -100,11 +100,7 @@ func ndBroadcastShape(a: List<int>, b: List<int>) -> List<int> {
 ## @param b Second shape.
 ## @return True when both shapes have the same length and matching dimensions.
 func ndShapesEqual(a: List<int>, b: List<int>) -> bool {
-    if len(a) != len(b) { return false }
-    for i in range(len(a)) {
-        if a[i] != b[i] { return false }
-    }
-    return true
+    return a == b
 }
 
 ## Strided row-major N-dimensional IEEE 754 float64 array container.
