@@ -34,7 +34,7 @@ func eighTridiagReduceSimd(pz: Ptr, pq: Ptr, pd: Ptr, pe: Ptr, n: int) {
                 g = sqrt(h)
                 if f >= 0.0 { g = -g }
                 pe.writeF64(i * 8, scale * g)
-                h = h - f * g
+                h -= f * g
                 pz.writeF64((ziBase + l) * 8, f - g)
                 for k in range(l + 1) { pe.writeF64(k * 8, 0.0) }
                 for j in range(l + 1) {

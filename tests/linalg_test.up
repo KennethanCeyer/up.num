@@ -283,8 +283,8 @@ test "up.num: up 0.3.0 Simd.fma and accel_simd parity" {
         yv = math.cos(float(i) * 0.11)
         xs[i] = xv
         ys[i] = yv
-        refDot = refDot + xv * yv
-        refSum = refSum + xv
+        refDot += xv * yv
+        refSum += xv
     }
     assertNear(ndDot(ndVec(xs), ndVec(ys)), refDot, 1e-11)
     assertNear(ndSum(ndVec(xs)), refSum, 1e-11)

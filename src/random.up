@@ -790,7 +790,7 @@ class Pcg64Rng {
         this.hasSpare = false
         this.spare = 0.0
         _ = this.nextInt64()
-        this.state = this.state + seed
+        this.state += seed
         _ = this.nextInt64()
     }
 
