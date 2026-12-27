@@ -1,7 +1,6 @@
 # up.num: Zero-allocation fused LazyArray pipelines and upflow parallel execution controls
 
 import math
-import c
 import NdArray, ndZeros, ndShapeStr from ndarray
 
 ## Single fused operation stage stored inside a LazyArray pipeline.
@@ -529,22 +528,20 @@ class LazyArray {
         if isPure && this.workers > 1 && n >= 4096 {
             w = this.workers
             if w > n { w = n }
-            memIn = c.alloc(n * 8)
-            memOut = c.alloc(n * 8)
-            memOps = c.alloc((ns + 1) * 8)
-            memS1 = c.alloc((ns + 1) * 8)
-            memS2 = c.alloc((ns + 1) * 8)
-            pIn = memIn.ptr()
-            pOut = memOut.ptr()
-            pOps = memOps.ptr()
-            pS1 = memS1.ptr()
-            pS2 = memS2.ptr()
-            for i in range(n) { pIn.writeF64(i * 8, this.base.data[i]) }
+            out = listFill(n, 0.0)
+            opsF = listFill(ns + 1, 0.0)
+            s1F = listFill(ns + 1, 0.0)
+            s2F = listFill(ns + 1, 0.0)
             for s in range(ns) {
-                pOps.writeF64(s * 8, float(this.stages[s].op))
-                pS1.writeF64(s * 8, this.stages[s].s1)
-                pS2.writeF64(s * 8, this.stages[s].s2)
+                opsF[s] = float(this.stages[s].op)
+                s1F[s] = this.stages[s].s1
+                s2F[s] = this.stages[s].s2
             }
+            pIn = this.base.data.cPtr()
+            pOut = out.cPtr()
+            pOps = opsF.cPtr()
+            pS1 = s1F.cPtr()
+            pS2 = s2F.cPtr()
             flows = List<UpFlow<int>>()
             chunk = (n + w - 1) / w
             r0 = 0
@@ -555,8 +552,6 @@ class LazyArray {
                 r0 = r1
             }
             for fi in range(len(flows)) { _ = down flows[fi] }
-            out = listFill(n, 0.0)
-            for i in range(n) { out[i] = pOut.readF64(i * 8) }
             return NdArray(this.base.shape.clone(), out)
         }
         out = listFill(n, 0.0)
@@ -887,20 +882,18 @@ class LazyArray {
             if this.workers > 1 && n >= 4096 {
                 w = this.workers
                 if w > n { w = n }
-                memIn = c.alloc(n * 8)
-                memOps = c.alloc((cns + 1) * 8)
-                memS1 = c.alloc((cns + 1) * 8)
-                memS2 = c.alloc((cns + 1) * 8)
-                pIn = memIn.ptr()
-                pOps = memOps.ptr()
-                pS1 = memS1.ptr()
-                pS2 = memS2.ptr()
-                for i in range(n) { pIn.writeF64(i * 8, this.base.data[i]) }
+                opsF = listFill(cns + 1, 0.0)
+                s1F = listFill(cns + 1, 0.0)
+                s2F = listFill(cns + 1, 0.0)
                 for k in range(cns) {
-                    pOps.writeF64(k * 8, float(ops[k]))
-                    pS1.writeF64(k * 8, p1[k])
-                    pS2.writeF64(k * 8, p2[k])
+                    opsF[k] = float(ops[k])
+                    s1F[k] = p1[k]
+                    s2F[k] = p2[k]
                 }
+                pIn = this.base.data.cPtr()
+                pOps = opsF.cPtr()
+                pS1 = s1F.cPtr()
+                pS2 = s2F.cPtr()
                 flows = List<UpFlow<float>>()
                 chunk = (n + w - 1) / w
                 r0 = 0

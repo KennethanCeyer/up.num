@@ -1,7 +1,6 @@
 # up.num: Deterministic Xoshiro256** / SplitMix64 Generator, NumPy distributions, and upflow parallel sampling
 
 import math
-import c
 import NdArray, ndComputeSize from ndarray
 
 ## Perform a portable 64 bit bitwise left rotation without external runtime dependencies.
@@ -604,8 +603,8 @@ class NumRng {
         }
         w = workers
         if w > sz { w = sz }
-        buf = c.alloc(sz * 8)
-        p = buf.ptr()
+        out = listFill(sz, 0.0)
+        p = out.cPtr()
         chunk = (sz + w - 1) / w
         seeds = listFill(w, 0)
         for t in range(w) { seeds[t] = this.nextInt64() }
@@ -620,8 +619,6 @@ class NumRng {
         for t in range(len(flows)) {
             done = down flows[t]
         }
-        out = listFill(sz, 0.0)
-        for i in range(sz) { out[i] = p.readF64(i * 8) }
         return NdArray(shape, out)
     }
 
@@ -641,8 +638,8 @@ class NumRng {
         }
         w = workers
         if w > sz { w = sz }
-        buf = c.alloc(sz * 8)
-        p = buf.ptr()
+        out = listFill(sz, 0.0)
+        p = out.cPtr()
         chunk = (sz + w - 1) / w
         seeds = listFill(w, 0)
         for t in range(w) { seeds[t] = this.nextInt64() }
@@ -657,8 +654,6 @@ class NumRng {
         for t in range(len(flows)) {
             done = down flows[t]
         }
-        out = listFill(sz, 0.0)
-        for i in range(sz) { out[i] = p.readF64(i * 8) }
         return NdArray(shape, out)
     }
 

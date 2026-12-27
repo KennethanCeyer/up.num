@@ -1,6 +1,5 @@
 # up.num: Multi-threaded ParallelArray execution controls built on upflow
 
-import c
 import NdArray, ndZeros, ndShapeStr from ndarray
 import ndMulScalar from ops.arith
 import ndMatmulPar from linalg.blas_kernels
@@ -56,9 +55,7 @@ class ParallelArray {
             return acc
         }
         if w > n { w = n }
-        mem = c.alloc(n * 8)
-        p = mem.ptr()
-        for i in range(n) { p.writeF64(i * 8, this.arr.data[i]) }
+        p = this.arr.data.cPtr()
         flows = List<UpFlow<float>>()
         chunk = (n + w - 1) / w
         r0 = 0
@@ -94,11 +91,9 @@ class ParallelArray {
             return NdArray(this.arr.shape.clone(), out)
         }
         if w > n { w = n }
-        memIn = c.alloc(n * 8)
-        memOut = c.alloc(n * 8)
-        pIn = memIn.ptr()
-        pOut = memOut.ptr()
-        for i in range(n) { pIn.writeF64(i * 8, this.arr.data[i]) }
+        out = listFill(n, 0.0)
+        pIn = this.arr.data.cPtr()
+        pOut = out.cPtr()
         flows = List<UpFlow<int>>()
         chunk = (n + w - 1) / w
         r0 = 0
@@ -109,8 +104,6 @@ class ParallelArray {
             r0 = r1
         }
         for fi in range(len(flows)) { _ = down flows[fi] }
-        out = listFill(n, 0.0)
-        for i in range(n) { out[i] = pOut.readF64(i * 8) }
         return NdArray(this.arr.shape.clone(), out)
     }
 
@@ -129,11 +122,9 @@ class ParallelArray {
             return NdArray(this.arr.shape.clone(), out)
         }
         if w > n { w = n }
-        memIn = c.alloc(n * 8)
-        memOut = c.alloc(n * 8)
-        pIn = memIn.ptr()
-        pOut = memOut.ptr()
-        for i in range(n) { pIn.writeF64(i * 8, this.arr.data[i]) }
+        out = listFill(n, 0.0)
+        pIn = this.arr.data.cPtr()
+        pOut = out.cPtr()
         flows = List<UpFlow<int>>()
         chunk = (n + w - 1) / w
         r0 = 0
@@ -144,8 +135,6 @@ class ParallelArray {
             r0 = r1
         }
         for fi in range(len(flows)) { _ = down flows[fi] }
-        out = listFill(n, 0.0)
-        for i in range(n) { out[i] = pOut.readF64(i * 8) }
         return NdArray(this.arr.shape.clone(), out)
     }
 
@@ -164,16 +153,10 @@ class ParallelArray {
             return NdArray(this.arr.shape.clone(), out)
         }
         if w > n { w = n }
-        memA = c.alloc(n * 8)
-        memB = c.alloc(n * 8)
-        memOut = c.alloc(n * 8)
-        pA = memA.ptr()
-        pB = memB.ptr()
-        pOut = memOut.ptr()
-        for i in range(n) {
-            pA.writeF64(i * 8, this.arr.data[i])
-            pB.writeF64(i * 8, bb.data[i])
-        }
+        out = listFill(n, 0.0)
+        pA = this.arr.data.cPtr()
+        pB = bb.data.cPtr()
+        pOut = out.cPtr()
         flows = List<UpFlow<int>>()
         chunk = (n + w - 1) / w
         r0 = 0
@@ -184,8 +167,6 @@ class ParallelArray {
             r0 = r1
         }
         for fi in range(len(flows)) { _ = down flows[fi] }
-        out = listFill(n, 0.0)
-        for i in range(n) { out[i] = pOut.readF64(i * 8) }
         return NdArray(this.arr.shape.clone(), out)
     }
 
@@ -204,16 +185,10 @@ class ParallelArray {
             return NdArray(this.arr.shape.clone(), out)
         }
         if w > n { w = n }
-        memA = c.alloc(n * 8)
-        memB = c.alloc(n * 8)
-        memOut = c.alloc(n * 8)
-        pA = memA.ptr()
-        pB = memB.ptr()
-        pOut = memOut.ptr()
-        for i in range(n) {
-            pA.writeF64(i * 8, this.arr.data[i])
-            pB.writeF64(i * 8, bb.data[i])
-        }
+        out = listFill(n, 0.0)
+        pA = this.arr.data.cPtr()
+        pB = bb.data.cPtr()
+        pOut = out.cPtr()
         flows = List<UpFlow<int>>()
         chunk = (n + w - 1) / w
         r0 = 0
@@ -224,8 +199,6 @@ class ParallelArray {
             r0 = r1
         }
         for fi in range(len(flows)) { _ = down flows[fi] }
-        out = listFill(n, 0.0)
-        for i in range(n) { out[i] = pOut.readF64(i * 8) }
         return NdArray(this.arr.shape.clone(), out)
     }
 

@@ -434,8 +434,7 @@ func isNanVal(x: float) -> bool {
 ## @param x Float64 value.
 ## @return True when |x| is infinite.
 func isInfVal(x: float) -> bool {
-    if math.isNaN(x) { return false }
-    return (x - x) != 0.0
+    return math.isInf(x)
 }
 
 ## Test whether a single float64 value is finite (neither NaN nor infinite).
@@ -443,7 +442,7 @@ func isInfVal(x: float) -> bool {
 ## @param x Float64 value.
 ## @return True when x is finite.
 func isFiniteVal(x: float) -> bool {
-    return !isNanVal(x) && !isInfVal(x)
+    return math.isFinite(x)
 }
 
 ## Elementwise test for NaN returning a 0.0/1.0 mask, matching NumPy isnan.

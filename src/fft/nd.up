@@ -1,7 +1,6 @@
 # up.num: 2D and N-D FFT/IFFT/RFFT2/IRFFT2 and multi-threaded batch FFT
 
 import math
-import c
 import NdArray, ndZeros, ndComputeSize, ndShapeStr from ndarray
 import ComplexVec, ComplexMat, fftIsPow2, fftRadix2, fftRadix2Stages, fftBluestein from fft.core
 
@@ -569,13 +568,11 @@ func fftBatchParallel(mat: NdArray, workers: int = 4) -> ComplexMat {
         }
         return ComplexMat(rows, cols, NdArray([rows, cols], outRe), NdArray([rows, cols], outIm))
     }
-    memIn = c.alloc(rows * cols * 8)
-    memRe = c.alloc(rows * cols * 8)
-    memIm = c.alloc(rows * cols * 8)
-    pIn = memIn.ptr()
-    pRe = memRe.ptr()
-    pIm = memIm.ptr()
-    for i in range(rows * cols) { pIn.writeF64(i * 8, src.data[i]) }
+    outRe = listFill(rows * cols, 0.0)
+    outIm = listFill(rows * cols, 0.0)
+    pIn = src.data.cPtr()
+    pRe = outRe.cPtr()
+    pIm = outIm.cPtr()
     flows = List<UpFlow<int>>()
     chunk = (rows + w - 1) / w
     r0 = 0
@@ -586,12 +583,6 @@ func fftBatchParallel(mat: NdArray, workers: int = 4) -> ComplexMat {
         r0 = r1
     }
     for fi in range(len(flows)) { _ = down flows[fi] }
-    outRe = listFill(rows * cols, 0.0)
-    outIm = listFill(rows * cols, 0.0)
-    for i in range(rows * cols) {
-        outRe[i] = pRe.readF64(i * 8)
-        outIm[i] = pIm.readF64(i * 8)
-    }
     return ComplexMat(rows, cols, NdArray([rows, cols], outRe), NdArray([rows, cols], outIm))
 }
 

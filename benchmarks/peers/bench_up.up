@@ -49,15 +49,8 @@ func buildTridiagCsr(n: int) -> CsrMatrix {
 }
 
 func sortInts(xs: List<int>) -> List<int> {
-    n = len(xs)
     s = xs.clone()
-    for i in range(n) {
-        for j in range(i + 1, n) {
-            if s[j] < s[i] {
-                t = s[i]; s[i] = s[j]; s[j] = t
-            }
-        }
-    }
+    s.sort()
     return s
 }
 
