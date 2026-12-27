@@ -100,7 +100,7 @@ func windowWeight(kind, i, n) {
 func computeFftLab(n, f1, f2, noiseAmp, winKind) {
     const raw = []
     const windowed = []
-    for (let t = 0; t < n; t = t + 1) {
+    for (let t = 0; t < n; t += 1) {
         const phase = (2.0 * Math.PI * t) / n
         let v = Math.sin(phase * f1)
         if f2 > 0 { v = v + 0.55 * Math.sin(phase * f2) }
@@ -114,10 +114,10 @@ func computeFftLab(n, f1, f2, noiseAmp, winKind) {
     const mags = []
     let maxMag = 0.001
     let peakBin = 0
-    for (let k = 0; k < half; k = k + 1) {
+    for (let k = 0; k < half; k += 1) {
         let re = 0.0
         let im = 0.0
-        for (let t = 0; t < n; t = t + 1) {
+        for (let t = 0; t < n; t += 1) {
             const ang = (-2.0 * Math.PI * k * t) / n
             re = re + windowed[t] * Math.cos(ang)
             im = im + windowed[t] * Math.sin(ang)
@@ -131,10 +131,10 @@ func computeFftLab(n, f1, f2, noiseAmp, winKind) {
     }
     let sideSum = 0.0
     let sideCnt = 0
-    for (let k = 0; k < half; k = k + 1) {
+    for (let k = 0; k < half; k += 1) {
         if Math.abs(k - peakBin) > 2 {
             sideSum = sideSum + mags[k]
-            sideCnt = sideCnt + 1
+            sideCnt += 1
         }
     }
     const noiseFloor = sideCnt > 0 ? sideSum / sideCnt : 0.0
@@ -168,7 +168,7 @@ func computeDampedOscillator(zeta) {
     let x = 1.0
     let v = 0.0
     const pts = [{ t: 0.0, y: x }]
-    for (let i = 0; i < steps; i = i + 1) {
+    for (let i = 0; i < steps; i += 1) {
         const dx1 = v
         const dv1 = -2.0 * zeta * omega * v - omega * omega * x
         const x2 = x + 0.5 * h * dx1
@@ -201,7 +201,7 @@ func computeLotkaVolterra(beta) {
     let pred = 0.8
     const preyPts = [{ t: 0.0, y: prey }]
     const predPts = [{ t: 0.0, y: pred }]
-    for (let i = 0; i < steps; i = i + 1) {
+    for (let i = 0; i < steps; i += 1) {
         const dp1 = alpha * prey - beta * prey * pred
         const dq1 = delta * prey * pred - gamma * pred
         const p2 = prey + 0.5 * h * dp1
@@ -229,22 +229,22 @@ func solveNormalEquations(xs, ys, deg) {
     const n = xs.length
     const ata = []
     const atb = []
-    for (let r = 0; r < m; r = r + 1) {
+    for (let r = 0; r < m; r += 1) {
         const row = []
-        for (let c = 0; c < m; c = c + 1) {
+        for (let c = 0; c < m; c += 1) {
             let s = 0.0
-            for (let i = 0; i < n; i = i + 1) { s = s + Math.pow(xs[i], r + c) }
+            for (let i = 0; i < n; i += 1) { s = s + Math.pow(xs[i], r + c) }
             row.push(s + (r === c ? 1e-9 : 0.0))
         }
         ata.push(row)
         let b = 0.0
-        for (let i = 0; i < n; i = i + 1) { b = b + Math.pow(xs[i], r) * ys[i] }
+        for (let i = 0; i < n; i += 1) { b = b + Math.pow(xs[i], r) * ys[i] }
         atb.push(b)
     }
     // Gaussian elimination with partial pivoting
-    for (let k = 0; k < m; k = k + 1) {
+    for (let k = 0; k < m; k += 1) {
         let piv = k
-        for (let r = k + 1; r < m; r = r + 1) {
+        for (let r = k + 1; r < m; r += 1) {
             if Math.abs(ata[r][k]) > Math.abs(ata[piv][k]) { piv = r }
         }
         if piv !== k {
@@ -252,17 +252,17 @@ func solveNormalEquations(xs, ys, deg) {
             const tb = atb[k]; atb[k] = atb[piv]; atb[piv] = tb
         }
         const diag = Math.abs(ata[k][k]) > 1e-12 ? ata[k][k] : 1e-12
-        for (let r = k + 1; r < m; r = r + 1) {
+        for (let r = k + 1; r < m; r += 1) {
             const fac = ata[r][k] / diag
-            for (let c = k; c < m; c = c + 1) { ata[r][c] = ata[r][c] - fac * ata[k][c] }
+            for (let c = k; c < m; c += 1) { ata[r][c] = ata[r][c] - fac * ata[k][c] }
             atb[r] = atb[r] - fac * atb[k]
         }
     }
     const coeffsAsc = []
-    for (let i = 0; i < m; i = i + 1) { coeffsAsc.push(0.0) }
+    for (let i = 0; i < m; i += 1) { coeffsAsc.push(0.0) }
     for (let k = m - 1; k >= 0; k = k - 1) {
         let s = atb[k]
-        for (let c = k + 1; c < m; c = c + 1) { s = s - ata[k][c] * coeffsAsc[c] }
+        for (let c = k + 1; c < m; c += 1) { s = s - ata[k][c] * coeffsAsc[c] }
         coeffsAsc[k] = s / (Math.abs(ata[k][k]) > 1e-12 ? ata[k][k] : 1e-12)
     }
     return coeffsAsc
@@ -272,7 +272,7 @@ func computePolyFitLab(deg) {
     const xs = []
     const ys = []
     const nPts = 18
-    for (let i = 0; i < nPts; i = i + 1) {
+    for (let i = 0; i < nPts; i += 1) {
         const x = -1.0 + (2.0 * i) / (nPts - 1)
         const noise = 0.08 * Math.sin(i * 4.3 + 0.7)
         const y = Math.sin(2.4 * x) + 0.25 * x * x + noise
@@ -286,13 +286,13 @@ func computePolyFitLab(deg) {
         return acc
     }
     let sqErr = 0.0
-    for (let i = 0; i < nPts; i = i + 1) {
+    for (let i = 0; i < nPts; i += 1) {
         const e = evalPoly(xs[i]) - ys[i]
         sqErr = sqErr + e * e
     }
     const rmse = Math.sqrt(sqErr / nPts)
     const curvePts = []
-    for (let i = 0; i <= 60; i = i + 1) {
+    for (let i = 0; i <= 60; i += 1) {
         const x = -1.0 + (2.0 * i) / 60.0
         curvePts.push({ x, y: evalPoly(x) })
     }
@@ -365,7 +365,7 @@ export func PlaygroundPage({ initialTab }) {
     const matRes = computeMatrixSvd2x2(a00, a01, a10, a11)
     const scaleNorm = Math.max(matRes.s0, 1.5)
     const ellPts = []
-    for (let i = 0; i <= 48; i = i + 1) {
+    for (let i = 0; i <= 48; i += 1) {
         const th = (2.0 * Math.PI * i) / 48
         const ux = Math.cos(th)
         const uy = Math.sin(th)

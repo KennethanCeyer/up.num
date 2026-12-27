@@ -31,7 +31,7 @@ export func BenchmarkChart({ compact }) {
         const syncFromHash = () => {
             const raw = window.location.hash ? window.location.hash.slice(1) : ""
             if raw === "" { return }
-            for (let i = 0; i < suitesList.length; i = i + 1) {
+            for (let i = 0; i < suitesList.length; i += 1) {
                 if suitesList[i].id === raw {
                     setActiveId(raw)
                     break
@@ -44,7 +44,7 @@ export func BenchmarkChart({ compact }) {
     }, [])
 
     let suite = suitesList.length > 0 ? suitesList[0] : BENCH_SUITES[0]
-    for (let i = 0; i < suitesList.length; i = i + 1) {
+    for (let i = 0; i < suitesList.length; i += 1) {
         if suitesList[i].id === activeId {
             suite = suitesList[i]
             break
@@ -65,7 +65,7 @@ export func BenchmarkChart({ compact }) {
 
     let maxVal = 0.0001
     let upVal = 0
-    for (let i = 0; i < sorted.length; i = i + 1) {
+    for (let i = 0; i < sorted.length; i += 1) {
         if sorted[i].value > maxVal { maxVal = sorted[i].value }
         if sorted[i].highlight { upVal = sorted[i].value }
     }

@@ -43,7 +43,7 @@ export func HomePage({ navigate, theme }) {
     const [zoomItem, setZoomItem] = useState(null)
 
     let activeEx = SHOWCASE_EXAMPLES[0]
-    for (let i = 0; i < SHOWCASE_EXAMPLES.length; i = i + 1) {
+    for (let i = 0; i < SHOWCASE_EXAMPLES.length; i += 1) {
         if SHOWCASE_EXAMPLES[i].id === activeExId {
             activeEx = SHOWCASE_EXAMPLES[i]
             break

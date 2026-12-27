@@ -50,7 +50,7 @@ export func ReferencePage() {
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase()
         const out = []
-        for (let i = 0; i < indexedItems.length; i = i + 1) {
+        for (let i = 0; i < indexedItems.length; i += 1) {
             const entry = indexedItems[i]
             const item = entry.item
             if activeModule !== "all" && item.module !== activeModule { continue }
@@ -94,7 +94,7 @@ export func ReferencePage() {
 
     const activeModuleObj = useMemo(() => {
         if activeModule === "all" { return null }
-        for (let i = 0; i < REFERENCE_MODULES.length; i = i + 1) {
+        for (let i = 0; i < REFERENCE_MODULES.length; i += 1) {
             if REFERENCE_MODULES[i].id === activeModule { return REFERENCE_MODULES[i] }
         }
         return null

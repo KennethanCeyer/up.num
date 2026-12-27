@@ -50,7 +50,7 @@ export func renderTextWithMathHtml(rawText) {
             }
         }
         out.push(escapeHtml(str[i]))
-        i = i + 1
+        i += 1
     }
     return out.join("")
 }
@@ -85,7 +85,7 @@ export func enhanceMathInDom(rootEl) {
         }
         node = walker.nextNode()
     }
-    for (let i = 0; i < targets.length; i = i + 1) {
+    for (let i = 0; i < targets.length; i += 1) {
         const tNode = targets[i]
         const raw = tNode.nodeValue || ""
         const rendered = renderTextWithMathHtml(raw)

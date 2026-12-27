@@ -73,57 +73,57 @@ func makeNdArray(shape, data) {
         gtScalar: (v) => makeNdArray(sh, buf.map((x) => x > v ? 1.0 : 0.0)),
         selectWhere: (a, b) => {
             const out = []
-            for (let i = 0; i < size; i = i + 1) {
+            for (let i = 0; i < size; i += 1) {
                 out.push(buf[i] !== 0 ? a.data[i % a.size] : b.data[i % b.size])
             }
             return makeNdArray(sh, out)
         },
         add: (other) => {
             const out = []
-            for (let i = 0; i < size; i = i + 1) { out.push(buf[i] + other.data[i % other.size]) }
+            for (let i = 0; i < size; i += 1) { out.push(buf[i] + other.data[i % other.size]) }
             return makeNdArray(sh, out)
         },
         sub: (other) => {
             const out = []
-            for (let i = 0; i < size; i = i + 1) { out.push(buf[i] - other.data[i % other.size]) }
+            for (let i = 0; i < size; i += 1) { out.push(buf[i] - other.data[i % other.size]) }
             return makeNdArray(sh, out)
         },
         mul: (other) => {
             const out = []
-            for (let i = 0; i < size; i = i + 1) { out.push(buf[i] * other.data[i % other.size]) }
+            for (let i = 0; i < size; i += 1) { out.push(buf[i] * other.data[i % other.size]) }
             return makeNdArray(sh, out)
         },
         div: (other) => {
             const out = []
-            for (let i = 0; i < size; i = i + 1) { out.push(buf[i] / other.data[i % other.size]) }
+            for (let i = 0; i < size; i += 1) { out.push(buf[i] / other.data[i % other.size]) }
             return makeNdArray(sh, out)
         },
         sum: () => buf.reduce((a, b) => a + b, 0.0),
         mean: () => size > 0 ? buf.reduce((a, b) => a + b, 0.0) / size : 0.0,
         max: () => {
             let m = buf[0]
-            for (let i = 1; i < size; i = i + 1) { if buf[i] > m { m = buf[i] } }
+            for (let i = 1; i < size; i += 1) { if buf[i] > m { m = buf[i] } }
             return m
         },
         min: () => {
             let m = buf[0]
-            for (let i = 1; i < size; i = i + 1) { if buf[i] < m { m = buf[i] } }
+            for (let i = 1; i < size; i += 1) { if buf[i] < m { m = buf[i] } }
             return m
         },
         argmax: () => {
             let best = 0
-            for (let i = 1; i < size; i = i + 1) { if buf[i] > buf[best] { best = i } }
+            for (let i = 1; i < size; i += 1) { if buf[i] > buf[best] { best = i } }
             return best
         },
         argmin: () => {
             let best = 0
-            for (let i = 1; i < size; i = i + 1) { if buf[i] < buf[best] { best = i } }
+            for (let i = 1; i < size; i += 1) { if buf[i] < buf[best] { best = i } }
             return best
         },
         norm: () => Math.sqrt(buf.reduce((a, b) => a + b * b, 0.0)),
         dot: (other) => {
             let s = 0.0
-            for (let i = 0; i < size; i = i + 1) { s = s + buf[i] * other.data[i] }
+            for (let i = 0; i < size; i += 1) { s = s + buf[i] * other.data[i] }
             return s
         },
         trace: () => {
@@ -131,15 +131,15 @@ func makeNdArray(shape, data) {
             const cols = sh[1] || 0
             const n = Math.min(rows, cols)
             let s = 0.0
-            for (let i = 0; i < n; i = i + 1) { s = s + buf[i * cols + i] }
+            for (let i = 0; i < n; i += 1) { s = s + buf[i * cols + i] }
             return s
         },
         transpose2D: () => {
             const r = sh[0]
             const c = sh[1]
             const out = new Array(r * c)
-            for (let i = 0; i < r; i = i + 1) {
-                for (let j = 0; j < c; j = j + 1) { out[j * r + i] = buf[i * c + j] }
+            for (let i = 0; i < r; i += 1) {
+                for (let j = 0; j < c; j += 1) { out[j * r + i] = buf[i * c + j] }
             }
             return makeNdArray([c, r], out)
         },
@@ -148,10 +148,10 @@ func makeNdArray(shape, data) {
             const k = sh[1]
             const n = other.shape[1]
             const out = new Array(m * n).fill(0.0)
-            for (let i = 0; i < m; i = i + 1) {
-                for (let j = 0; j < n; j = j + 1) {
+            for (let i = 0; i < m; i += 1) {
+                for (let j = 0; j < n; j += 1) {
                     let s = 0.0
-                    for (let p = 0; p < k; p = p + 1) { s = s + buf[i * k + p] * other.data[p * n + j] }
+                    for (let p = 0; p < k; p += 1) { s = s + buf[i * k + p] * other.data[p * n + j] }
                     out[i * n + j] = s
                 }
             }
@@ -161,9 +161,9 @@ func makeNdArray(shape, data) {
             const m = sh[0]
             const k = sh[1]
             const out = new Array(m).fill(0.0)
-            for (let i = 0; i < m; i = i + 1) {
+            for (let i = 0; i < m; i += 1) {
                 let s = 0.0
-                for (let p = 0; p < k; p = p + 1) { s = s + buf[i * k + p] * v.data[p] }
+                for (let p = 0; p < k; p += 1) { s = s + buf[i * k + p] * v.data[p] }
                 out[i] = s
             }
             return makeNdArray([m], out)
@@ -180,10 +180,10 @@ func makeNdArray(shape, data) {
             const n = size
             const half = Math.floor(n / 2) + 1
             const out = new Array(half)
-            for (let k = 0; k < half; k = k + 1) {
+            for (let k = 0; k < half; k += 1) {
                 let re = 0.0
                 let im = 0.0
-                for (let t = 0; t < n; t = t + 1) {
+                for (let t = 0; t < n; t += 1) {
                     const ang = (-2.0 * Math.PI * k * t) / n
                     re = re + buf[t] * Math.cos(ang)
                     im = im + buf[t] * Math.sin(ang)
@@ -265,8 +265,8 @@ func sliceSpec2D(nd, spec) {
     const rIdxs = parseSlice(parts[0], r)
     const cIdxs = parseSlice(parts[1], c)
     const out = []
-    for (let i = 0; i < rIdxs.length; i = i + 1) {
-        for (let j = 0; j < cIdxs.length; j = j + 1) {
+    for (let i = 0; i < rIdxs.length; i += 1) {
+        for (let j = 0; j < cIdxs.length; j += 1) {
             out.push(nd.data[rIdxs[i] * c + cIdxs[j]])
         }
     }
@@ -286,7 +286,7 @@ func formatNdArray(shape, data) {
         const cols = shape[1]
         const rowStrs = []
         const showRows = rows <= 6 ? rows : 6
-        for (let r = 0; r < rows; r = r + 1) {
+        for (let r = 0; r < rows; r += 1) {
             if rows > 6 && r === 3 {
                 rowStrs.push("   ...")
                 r = rows - 4
@@ -304,11 +304,11 @@ func computeDet(n, buf) {
     if n === 1 { return buf[0] }
     if n === 2 { return buf[0] * buf[3] - buf[1] * buf[2] }
     const a = []
-    for (let r = 0; r < n; r = r + 1) { a.push(buf.slice(r * n, (r + 1) * n)) }
+    for (let r = 0; r < n; r += 1) { a.push(buf.slice(r * n, (r + 1) * n)) }
     let det = 1.0
-    for (let k = 0; k < n; k = k + 1) {
+    for (let k = 0; k < n; k += 1) {
         let piv = k
-        for (let r = k + 1; r < n; r = r + 1) {
+        for (let r = k + 1; r < n; r += 1) {
             if Math.abs(a[r][k]) > Math.abs(a[piv][k]) { piv = r }
         }
         if piv !== k {
@@ -317,9 +317,9 @@ func computeDet(n, buf) {
         }
         if Math.abs(a[k][k]) < 1e-15 { return 0.0 }
         det = det * a[k][k]
-        for (let r = k + 1; r < n; r = r + 1) {
+        for (let r = k + 1; r < n; r += 1) {
             const fac = a[r][k] / a[k][k]
-            for (let c = k + 1; c < n; c = c + 1) { a[r][c] = a[r][c] - fac * a[k][c] }
+            for (let c = k + 1; c < n; c += 1) { a[r][c] = a[r][c] - fac * a[k][c] }
         }
     }
     return det
@@ -328,10 +328,10 @@ func computeDet(n, buf) {
 func solveLinear(n, buf, rhs) {
     const a = []
     const b = rhs.slice()
-    for (let r = 0; r < n; r = r + 1) { a.push(buf.slice(r * n, (r + 1) * n)) }
-    for (let k = 0; k < n; k = k + 1) {
+    for (let r = 0; r < n; r += 1) { a.push(buf.slice(r * n, (r + 1) * n)) }
+    for (let k = 0; k < n; k += 1) {
         let piv = k
-        for (let r = k + 1; r < n; r = r + 1) {
+        for (let r = k + 1; r < n; r += 1) {
             if Math.abs(a[r][k]) > Math.abs(a[piv][k]) { piv = r }
         }
         if piv !== k {
@@ -339,16 +339,16 @@ func solveLinear(n, buf, rhs) {
             const tb = b[k]; b[k] = b[piv]; b[piv] = tb
         }
         const diag = a[k][k]
-        for (let r = k + 1; r < n; r = r + 1) {
+        for (let r = k + 1; r < n; r += 1) {
             const fac = a[r][k] / diag
-            for (let c = k; c < n; c = c + 1) { a[r][c] = a[r][c] - fac * a[k][c] }
+            for (let c = k; c < n; c += 1) { a[r][c] = a[r][c] - fac * a[k][c] }
             b[r] = b[r] - fac * b[k]
         }
     }
     const x = new Array(n).fill(0.0)
     for (let k = n - 1; k >= 0; k = k - 1) {
         let s = b[k]
-        for (let c = k + 1; c < n; c = c + 1) { s = s - a[k][c] * x[c] }
+        for (let c = k + 1; c < n; c += 1) { s = s - a[k][c] * x[c] }
         x[k] = s / a[k][k]
     }
     return makeNdArray([n], x)
@@ -372,16 +372,16 @@ func computeSvd(m, n, buf) {
     }
     // Symmetric Jacobi eigenvalues of A^T A for general small matrices
     const ata = new Array(n * n).fill(0.0)
-    for (let i = 0; i < n; i = i + 1) {
-        for (let j = 0; j < n; j = j + 1) {
+    for (let i = 0; i < n; i += 1) {
+        for (let j = 0; j < n; j += 1) {
             let s = 0.0
-            for (let r = 0; r < m; r = r + 1) { s = s + buf[r * n + i] * buf[r * n + j] }
+            for (let r = 0; r < m; r += 1) { s = s + buf[r * n + i] * buf[r * n + j] }
             ata[i * n + j] = s
         }
     }
-    for (let sweep = 0; sweep < 32; sweep = sweep + 1) {
-        for (let p = 0; p < n; p = p + 1) {
-            for (let q = p + 1; q < n; q = q + 1) {
+    for (let sweep = 0; sweep < 32; sweep += 1) {
+        for (let p = 0; p < n; p += 1) {
+            for (let q = p + 1; q < n; q += 1) {
                 const apq = ata[p * n + q]
                 if Math.abs(apq) < 1e-14 { continue }
                 const tau = (ata[q * n + q] - ata[p * n + p]) / (2.0 * apq)
@@ -394,7 +394,7 @@ func computeSvd(m, n, buf) {
                 ata[q * n + q] = s * s * app + 2.0 * s * c * apq + c * c * aqq
                 ata[p * n + q] = 0.0
                 ata[q * n + p] = 0.0
-                for (let r = 0; r < n; r = r + 1) {
+                for (let r = 0; r < n; r += 1) {
                     if r === p || r === q { continue }
                     const arp = ata[r * n + p]
                     const arq = ata[r * n + q]
@@ -407,7 +407,7 @@ func computeSvd(m, n, buf) {
         }
     }
     const sv = []
-    for (let i = 0; i < n; i = i + 1) { sv.push(Math.sqrt(Math.max(0.0, ata[i * n + i]))) }
+    for (let i = 0; i < n; i += 1) { sv.push(Math.sqrt(Math.max(0.0, ata[i * n + i]))) }
     sv.sort((x, y) => y - x)
     return { s: makeNdArray([n], sv) }
 }
@@ -417,14 +417,14 @@ func fitPolynomial(xs, ys, deg) {
     const n = xs.length
     const ata = new Array(m * m).fill(0.0)
     const atb = new Array(m).fill(0.0)
-    for (let r = 0; r < m; r = r + 1) {
-        for (let c = 0; c < m; c = c + 1) {
+    for (let r = 0; r < m; r += 1) {
+        for (let c = 0; c < m; c += 1) {
             let s = 0.0
-            for (let i = 0; i < n; i = i + 1) { s = s + Math.pow(xs[i], r + c) }
+            for (let i = 0; i < n; i += 1) { s = s + Math.pow(xs[i], r + c) }
             ata[r * m + c] = s + (r === c ? 1e-12 : 0.0)
         }
         let b = 0.0
-        for (let i = 0; i < n; i = i + 1) { b = b + Math.pow(xs[i], r) * ys[i] }
+        for (let i = 0; i < n; i += 1) { b = b + Math.pow(xs[i], r) * ys[i] }
         atb[r] = b
     }
     const coeffsAsc = solveLinear(m, ata, atb).data
@@ -438,14 +438,14 @@ func makePolynomial(coeffsDesc) {
         coeffs: coeffsDesc.slice(),
         eval: (x) => {
             let acc = 0.0
-            for (let i = 0; i < coeffsDesc.length; i = i + 1) { acc = acc * x + coeffsDesc[i] }
+            for (let i = 0; i < coeffsDesc.length; i += 1) { acc = acc * x + coeffsDesc[i] }
             return acc
         },
         deriv: () => {
             const n = coeffsDesc.length
             if n <= 1 { return makePolynomial([0.0]) }
             const d = []
-            for (let i = 0; i < n - 1; i = i + 1) { d.push(coeffsDesc[i] * (n - 1 - i)) }
+            for (let i = 0; i < n - 1; i += 1) { d.push(coeffsDesc[i] * (n - 1 - i)) }
             return makePolynomial(d)
         }
     }
@@ -461,7 +461,7 @@ func makeOdeScalarBuilder(f, y0) {
             let t = t0
             let y = y0
             const out = [y]
-            for (let i = 0; i < nSteps; i = i + 1) {
+            for (let i = 0; i < nSteps; i += 1) {
                 const k1 = f(t, y)
                 const k2 = f(t + 0.5 * h, y + 0.5 * h * k1)
                 const k3 = f(t + 0.5 * h, y + 0.5 * h * k2)
@@ -500,7 +500,7 @@ func runBrentq(f, a0, b0, tol, maxIter) {
     let fb = f(b)
     if Math.abs(fa) < tol { return a }
     if Math.abs(fb) < tol { return b }
-    for (let i = 0; i < maxIter; i = i + 1) {
+    for (let i = 0; i < maxIter; i += 1) {
         const m = 0.5 * (a + b)
         const fm = f(m)
         if Math.abs(fm) < tol || 0.5 * Math.abs(b - a) < tol { return m }
@@ -515,7 +515,7 @@ func runBrentq(f, a0, b0, tol, maxIter) {
 
 func stripLineComment(line) {
     let inQ = ""
-    for (let k = 0; k < line.length; k = k + 1) {
+    for (let k = 0; k < line.length; k += 1) {
         const ch = line[k]
         if inQ !== "" {
             if ch === "\\" { k = k + 1; continue }
@@ -544,7 +544,7 @@ func transpileUpNumToJs(source) {
     let hasPrint = false
     let lastAssignedVar = ""
 
-    for (let i = 0; i < rawLines.length; i = i + 1) {
+    for (let i = 0; i < rawLines.length; i += 1) {
         const line = stripLineComment(rawLines[i])
         const trimmed = line.trim()
         if trimmed === "" || trimmed.startsWith("import ") || trimmed.startsWith("@") {
@@ -644,8 +644,8 @@ export func runUpNumInBrowser(source) {
                     const rows = this.length
                     const cols = this[0].length
                     const flat = []
-                    for (let r = 0; r < rows; r = r + 1) {
-                        for (let c = 0; c < cols; c = c + 1) { flat.push(Number(this[r][c])) }
+                    for (let r = 0; r < rows; r += 1) {
+                        for (let c = 0; c < cols; c += 1) { flat.push(Number(this[r][c])) }
                     }
                     return makeNdArray([rows, cols], flat)
                 }
@@ -656,7 +656,7 @@ export func runUpNumInBrowser(source) {
     }
 
     const __upTick = () => {
-        steps = steps + 1
+        steps += 1
         if steps > MAX_STEPS { throw new Error("Step limit exceeded") }
     }
     const __upRange = (a, b, step) => {
@@ -672,7 +672,7 @@ export func runUpNumInBrowser(source) {
     }
     const print = function() {
         const out = []
-        for (let i = 0; i < arguments.length; i = i + 1) {
+        for (let i = 0; i < arguments.length; i += 1) {
             out.push(formatPrintedValue(arguments[i]))
         }
         logs.push(out.join(" "))
@@ -699,17 +699,17 @@ export func runUpNumInBrowser(source) {
     const ndShapeStr = (sh) => "[" + sh.join(", ") + "]"
     const ndZeros = (shape) => {
         let sz = 1
-        for (let i = 0; i < shape.length; i = i + 1) { sz = sz * shape[i] }
+        for (let i = 0; i < shape.length; i += 1) { sz = sz * shape[i] }
         return makeNdArray(shape, new Array(sz).fill(0.0))
     }
     const ndOnes = (shape) => {
         let sz = 1
-        for (let i = 0; i < shape.length; i = i + 1) { sz = sz * shape[i] }
+        for (let i = 0; i < shape.length; i += 1) { sz = sz * shape[i] }
         return makeNdArray(shape, new Array(sz).fill(1.0))
     }
     const ndFull = (shape, val) => {
         let sz = 1
-        for (let i = 0; i < shape.length; i = i + 1) { sz = sz * shape[i] }
+        for (let i = 0; i < shape.length; i += 1) { sz = sz * shape[i] }
         return makeNdArray(shape, new Array(sz).fill(Number(val)))
     }
     const ndScalar = (val) => makeNdArray([], [Number(val)])
@@ -717,19 +717,19 @@ export func runUpNumInBrowser(source) {
     const ndMat = (r, c, xs) => makeNdArray([r, c], xs.map((x) => Number(x)))
     const ndEye = (n) => {
         const d = new Array(n * n).fill(0.0)
-        for (let i = 0; i < n; i = i + 1) { d[i * n + i] = 1.0 }
+        for (let i = 0; i < n; i += 1) { d[i * n + i] = 1.0 }
         return makeNdArray([n, n], d)
     }
     const ndDiag = (xs) => {
         const n = xs.length
         const d = new Array(n * n).fill(0.0)
-        for (let i = 0; i < n; i = i + 1) { d[i * n + i] = Number(xs[i]) }
+        for (let i = 0; i < n; i += 1) { d[i * n + i] = Number(xs[i]) }
         return makeNdArray([n, n], d)
     }
     const ndLinspace = (a, b, n) => {
         const out = []
         if n <= 1 { return makeNdArray([n], n === 1 ? [a] : []) }
-        for (let i = 0; i < n; i = i + 1) { out.push(a + ((b - a) * i) / (n - 1)) }
+        for (let i = 0; i < n; i += 1) { out.push(a + ((b - a) * i) / (n - 1)) }
         return makeNdArray([n], out)
     }
     const ndArange = (a, b, step) => {
@@ -747,20 +747,20 @@ export func runUpNumInBrowser(source) {
         const nr = r + top + bot
         const nc = c + left + right
         const out = new Array(nr * nc).fill(Number(val))
-        for (let i = 0; i < r; i = i + 1) {
-            for (let j = 0; j < c; j = j + 1) { out[(i + top) * nc + (j + left)] = a.data[i * c + j] }
+        for (let i = 0; i < r; i += 1) {
+            for (let j = 0; j < c; j += 1) { out[(i + top) * nc + (j + left)] = a.data[i * c + j] }
         }
         return makeNdArray([nr, nc], out)
     }
     const ndGt = (a, b) => makeNdArray(a.shape, a.data.map((x, i) => x > b.data[i % b.size] ? 1.0 : 0.0))
     const ndMaskSelect = (a, m) => {
         const out = []
-        for (let i = 0; i < a.size; i = i + 1) { if m.data[i] !== 0 { out.push(a.data[i]) } }
+        for (let i = 0; i < a.size; i += 1) { if m.data[i] !== 0 { out.push(a.data[i]) } }
         return makeNdArray([out.length], out)
     }
     const ndArgsort = (a) => {
         const idx = []
-        for (let i = 0; i < a.size; i = i + 1) { idx.push(i) }
+        for (let i = 0; i < a.size; i += 1) { idx.push(i) }
         idx.sort((i, j) => a.data[i] - a.data[j])
         return idx
     }
@@ -775,17 +775,17 @@ export func runUpNumInBrowser(source) {
     }
     const windowHann = (n) => {
         const out = []
-        for (let i = 0; i < n; i = i + 1) { out.push(0.5 * (1.0 - Math.cos((2.0 * Math.PI * i) / (n - 1)))) }
+        for (let i = 0; i < n; i += 1) { out.push(0.5 * (1.0 - Math.cos((2.0 * Math.PI * i) / (n - 1)))) }
         return makeNdArray([n], out)
     }
     const windowHamming = (n) => {
         const out = []
-        for (let i = 0; i < n; i = i + 1) { out.push(0.54 - 0.46 * Math.cos((2.0 * Math.PI * i) / (n - 1))) }
+        for (let i = 0; i < n; i += 1) { out.push(0.54 - 0.46 * Math.cos((2.0 * Math.PI * i) / (n - 1))) }
         return makeNdArray([n], out)
     }
     const windowBlackman = (n) => {
         const out = []
-        for (let i = 0; i < n; i = i + 1) {
+        for (let i = 0; i < n; i += 1) {
             const r = (2.0 * Math.PI * i) / (n - 1)
             out.push(0.42 - 0.5 * Math.cos(r) + 0.08 * Math.cos(2.0 * r))
         }

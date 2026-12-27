@@ -9,7 +9,7 @@ func fmtVal(v) {
 }
 
 func findPeer(rows, matcher) {
-    for (let i = 0; i < rows.length; i = i + 1) {
+    for (let i = 0; i < rows.length; i += 1) {
         if matcher(rows[i]) { return rows[i] }
     }
     return null

@@ -15,7 +15,7 @@ export func getPrerenderRoutes() {
         { path: "/reference", ...getRouteMeta("/reference") },
         { path: "/benchmarks", ...getRouteMeta("/benchmarks") }
     ]
-    for (let i = 0; i < NUM_DOC_CHAPTERS.length; i = i + 1) {
+    for (let i = 0; i < NUM_DOC_CHAPTERS.length; i += 1) {
         const p = "/docs/" + NUM_DOC_CHAPTERS[i].slug
         routes.push({ path: p, ...getRouteMeta(p) })
     }
