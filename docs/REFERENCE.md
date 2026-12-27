@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 1173 exported symbols across 14 modules.
+Complete API reference for `up.num` covering 1125 exported symbols across 14 modules.
 
 ## Modules
 
@@ -9,9 +9,9 @@ Complete API reference for `up.num` covering 1173 exported symbols across 14 mod
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
 | [NdArray, Zero-Copy Views, and Shape Ops](#ndarray) | `src/ndarray.up` | 148 | Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and fluent shape chaining. |
 | [Elementwise Ops, Reductions, and Einsum](#ops) | `src/ops.up` | 225 | General N-D strided broadcasting arithmetic, transcendental ufuncs, comparisons, axis reductions, sorting/sets/histograms, and N-D einsum contraction engine with greedy path planning. |
-| [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 62 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
+| [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 34 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
 | [Linear Algebra](#linalg) | `src/linalg.up` | 135 | BLIS 4x8 SIMD GEMM, LU, Cholesky, Householder QR, symmetric Eigh, Gram/One-Sided Jacobi SVD, Real Schur & Complex Eig, pinv, lstsq, and Pade [13/13] matrix exponential. |
-| [FFT, Bluestein, DCT/DST, and Spectral Analysis](#fft) | `src/fft.up` | 110 | Radix-2/4 Cooley-Tukey FFT, Bluestein O(n log n) arbitrary/prime-length FFT, 2D/N-D FFT, DCT/DST Type-II/III, FFTW3 plans, Welch PSD, and 1D convolution. |
+| [FFT, Bluestein, DCT/DST, and Spectral Analysis](#fft) | `src/fft.up` | 104 | Radix-2/4 Cooley-Tukey FFT, Bluestein O(n log n) arbitrary/prime-length FFT, 2D/N-D FFT, DCT/DST Type-II/III, FFTW3 plans, Welch PSD, and 1D convolution. |
 | [Random Number Generation](#random) | `src/random.up` | 43 | Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, normal, exponential, Bernoulli, Poisson, Gamma, and Beta samplers. |
 | [Probability Distributions and Statistical Tests](#stats) | `src/stats.up` | 61 | Special functions, Normal/Exponential/Student-t/Chi-squared/F/Multivariate Normal distributions, t-tests, ANOVA, Mann-Whitney U, Kolmogorov-Smirnov, Pearson/Spearman/Kendall correlations, and fluent statistical chaining. |
 | [Calculus, Optimization, and ODE Solvers](#calculus) | `src/calculus.up` | 111 | Fluent Polynomial, ScalarProblem, Optimizer, LeastSquaresProblem, and OdeProblem builders alongside gradients, Jacobian, splines, L-BFGS, Levenberg-Marquardt, RK45, and stiff Implicit Euler/BDF ODE solvers. |
@@ -19,7 +19,7 @@ Complete API reference for `up.num` covering 1173 exported symbols across 14 mod
 | [NumPy and CSV I/O](#io) | `src/io.up` | 28 | Binary NumPy .npy (v1.0/v2.0, <f8 and <f4), multi-array .npz ZIP archives, and CSV/TSV loadtxt/savetxt helpers. |
 | [Lazy Kernel Fusion and upflow Parallelism](#lazy) | `src/lazy.up` | 64 | Zero-allocation deferred LazyArray pipelines with algebraic affine fusion and upflow multi-threaded ParallelArray execution controls. |
 | [Reactive Numeric Streams](#stream) | `src/stream.up` | 37 | Watch-style reactive numeric signals (WatchValue, WatchArray) and composable NumStream pipelines with rolling mean/std, EMA, z-score, and threshold alerts. |
-| [Hardware Device Acceleration and @device Annotations](#device) | `src/device.up` | 78 | Zero-error @device("...") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution. |
+| [Hardware Device Acceleration and @device Annotations](#device) | `src/device.up` | 64 | Zero-error @device("...") annotation dispatch (MPS, GPU/CUDA, ROCm, TPU, NPU, Accelerate AMX/vDSP, BLAS, SIMD, CPU) with runtime capability probing and fluent DeviceArray execution. |
 
 <a id="mod"></a>
 ## Package Entry Point
@@ -4948,230 +4948,6 @@ Return unused freed heap pages back to the OS kernel when running under glibc ma
 
 Returns: True when memory trimming was supported and executed, false otherwise.
 
-### `extCblasDgemm`
-
-```up
-func extCblasDgemm(order: int32, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: float64, cBuf: Ptr, ldc: int32) -> nil
-```
-
-External LP64 CBLAS double-precision GEMM binding (cblas_dgemm).
-
-### `extScipyDgemm64`
-
-```up
-func extScipyDgemm64(order: int32, ta: int32, tb: int32, m: int64, n: int64, k: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64, beta: float64, cBuf: Ptr, ldc: int64) -> nil
-```
-
-External ILP64 scipy-openblas64 double-precision GEMM binding (scipy_cblas_dgemm64_).
-
-### `extCblasDgemv`
-
-```up
-func extCblasDgemv(order: int32, ta: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, x: Ptr, incx: int32, beta: float64, y: Ptr, incy: int32) -> nil
-```
-
-External LP64 CBLAS double-precision matrix-vector product binding (cblas_dgemv).
-
-### `extScipyDgemv64`
-
-```up
-func extScipyDgemv64(order: int32, ta: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, x: Ptr, incx: int64, beta: float64, y: Ptr, incy: int64) -> nil
-```
-
-External ILP64 scipy-openblas64 double-precision matrix-vector product binding (scipy_cblas_dgemv64_).
-
-### `extCblasDdot`
-
-```up
-func extCblasDdot(n: int32, x: Ptr, incx: int32, y: Ptr, incy: int32) -> float64
-```
-
-External LP64 CBLAS double-precision dot product binding (cblas_ddot).
-
-### `extScipyDdot64`
-
-```up
-func extScipyDdot64(n: int64, x: Ptr, incx: int64, y: Ptr, incy: int64) -> float64
-```
-
-External ILP64 scipy-openblas64 double-precision dot product binding (scipy_cblas_ddot64_).
-
-### `extCblasDtrsm`
-
-```up
-func extCblasDtrsm(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32) -> nil
-```
-
-External LP64 CBLAS triangular matrix solve binding (cblas_dtrsm).
-
-### `extScipyDtrsm64`
-
-```up
-func extScipyDtrsm64(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64) -> nil
-```
-
-External ILP64 scipy-openblas64 triangular matrix solve binding (scipy_cblas_dtrsm64_).
-
-### `extCblasDsyrk`
-
-```up
-func extCblasDsyrk(order: int32, uplo: int32, trans: int32, n: int32, k: int32, alpha: float64, a: Ptr, lda: int32, beta: float64, cBuf: Ptr, ldc: int32) -> nil
-```
-
-External LP64 CBLAS symmetric rank-k update binding (cblas_dsyrk).
-
-### `extScipyDsyrk64`
-
-```up
-func extScipyDsyrk64(order: int32, uplo: int32, trans: int32, n: int64, k: int64, alpha: float64, a: Ptr, lda: int64, beta: float64, cBuf: Ptr, ldc: int64) -> nil
-```
-
-External ILP64 scipy-openblas64 symmetric rank-k update binding (scipy_cblas_dsyrk64_).
-
-### `extCblasDtrmm`
-
-```up
-func extCblasDtrmm(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int32, n: int32, alpha: float64, a: Ptr, lda: int32, b: Ptr, ldb: int32) -> nil
-```
-
-External LP64 CBLAS triangular matrix multiply binding (cblas_dtrmm).
-
-### `extScipyDtrmm64`
-
-```up
-func extScipyDtrmm64(order: int32, sd: int32, uplo: int32, transa: int32, diag: int32, m: int64, n: int64, alpha: float64, a: Ptr, lda: int64, b: Ptr, ldb: int64) -> nil
-```
-
-External ILP64 scipy-openblas64 triangular matrix multiply binding (scipy_cblas_dtrmm64_).
-
-### `extLapackDgetrf`
-
-```up
-func extLapackDgetrf(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> nil
-```
-
-External LP64 LAPACK LU factorization binding (dgetrf_).
-
-### `extLapackDgetrs`
-
-```up
-func extLapackDgetrs(trans: Ptr, n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
-```
-
-External LP64 LAPACK LU triangular solver binding (dgetrs_).
-
-### `extLapackDpotrf`
-
-```up
-func extLapackDpotrf(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
-```
-
-External LP64 LAPACK Cholesky factorization binding (dpotrf_).
-
-### `extLapackDgetri`
-
-```up
-func extLapackDgetri(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
-```
-
-External LP64 LAPACK LU-based matrix inversion binding (dgetri_).
-
-### `extLapackDgeqrf`
-
-```up
-func extLapackDgeqrf(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
-```
-
-External LP64 LAPACK QR factorization binding (dgeqrf_).
-
-### `extLapackDorgqr`
-
-```up
-func extLapackDorgqr(m: Ptr, n: Ptr, k: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
-```
-
-External LP64 LAPACK orthogonal Q reconstruction binding (dorgqr_).
-
-### `extLapackDgesdd`
-
-```up
-func extLapackDgesdd(jobz: Ptr, m: Ptr, n: Ptr, a: Ptr, lda: Ptr, s: Ptr, u: Ptr, ldu: Ptr, vt: Ptr, ldvt: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, info: Ptr) -> nil
-```
-
-External LP64 LAPACK divide-and-conquer SVD binding (dgesdd_).
-
-### `extLapackDsyevd`
-
-```up
-func extLapackDsyevd(jobz: Ptr, uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, w: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, liwork: Ptr, info: Ptr) -> nil
-```
-
-External LP64 LAPACK divide-and-conquer symmetric eigensolver binding (dsyevd_).
-
-### `extScipyDgetrf64`
-
-```up
-func extScipyDgetrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, info: Ptr) -> nil
-```
-
-External ILP64 scipy-openblas64 LAPACK LU factorization binding (scipy_dgetrf_64_).
-
-### `extScipyDgetrs64`
-
-```up
-func extScipyDgetrs64(trans: Ptr, n: Ptr, nrhs: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, b: Ptr, ldb: Ptr, info: Ptr) -> nil
-```
-
-External ILP64 scipy-openblas64 LAPACK LU triangular solver binding (scipy_dgetrs_64_).
-
-### `extScipyDpotrf64`
-
-```up
-func extScipyDpotrf64(uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, info: Ptr) -> nil
-```
-
-External ILP64 scipy-openblas64 LAPACK Cholesky factorization binding (scipy_dpotrf_64_).
-
-### `extScipyDgetri64`
-
-```up
-func extScipyDgetri64(n: Ptr, a: Ptr, lda: Ptr, ipiv: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
-```
-
-External ILP64 scipy-openblas64 LAPACK LU-based matrix inversion binding (scipy_dgetri_64_).
-
-### `extScipyDgeqrf64`
-
-```up
-func extScipyDgeqrf64(m: Ptr, n: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
-```
-
-External ILP64 scipy-openblas64 LAPACK QR factorization binding (scipy_dgeqrf_64_).
-
-### `extScipyDorgqr64`
-
-```up
-func extScipyDorgqr64(m: Ptr, n: Ptr, k: Ptr, a: Ptr, lda: Ptr, tau: Ptr, work: Ptr, lwork: Ptr, info: Ptr) -> nil
-```
-
-External ILP64 scipy-openblas64 LAPACK orthogonal Q reconstruction binding (scipy_dorgqr_64_).
-
-### `extScipyDgesdd64`
-
-```up
-func extScipyDgesdd64(jobz: Ptr, m: Ptr, n: Ptr, a: Ptr, lda: Ptr, s: Ptr, u: Ptr, ldu: Ptr, vt: Ptr, ldvt: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, info: Ptr) -> nil
-```
-
-External ILP64 scipy-openblas64 LAPACK divide-and-conquer SVD binding (scipy_dgesdd_64_).
-
-### `extScipyDsyevd64`
-
-```up
-func extScipyDsyevd64(jobz: Ptr, uplo: Ptr, n: Ptr, a: Ptr, lda: Ptr, w: Ptr, work: Ptr, lwork: Ptr, iwork: Ptr, liwork: Ptr, info: Ptr) -> nil
-```
-
-External ILP64 scipy-openblas64 LAPACK divide-and-conquer symmetric eigensolver binding (scipy_dsyevd_64_).
-
 ### `blasZeroF64`
 
 ```up
@@ -7477,7 +7253,7 @@ Radix-2/4 Cooley-Tukey FFT, Bluestein O(n log n) arbitrary/prime-length FFT, 2D/
 ### `NUM_PI`
 
 ```up
-const NUM_PI: float = 3.14159265358979323846
+const NUM_PI: float = math.pi()
 ```
 
 Mathematical constant pi in IEEE 754 float64 precision.
@@ -8216,54 +7992,6 @@ Parameters:
 - `workers`: Number of parallel upflow workers (default 4).
 
 Returns: ComplexMat of shape [batch, n] holding per-row spectra.
-
-### `extFftwMalloc`
-
-```up
-func extFftwMalloc(n: int64) -> Ptr
-```
-
-External FFTW3 16/32-byte SIMD-aligned heap allocator (fftw_malloc).
-
-### `extFftwFree`
-
-```up
-func extFftwFree(p: Ptr) -> nil
-```
-
-External FFTW3 aligned heap deallocator (fftw_free).
-
-### `extFftwPlanR2C1D`
-
-```up
-func extFftwPlanR2C1D(n: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
-```
-
-External FFTW3 1D real-to-complex plan builder (fftw_plan_dft_r2c_1d).
-
-### `extFftwPlanR2C2D`
-
-```up
-func extFftwPlanR2C2D(n0: int32, n1: int32, inPtr: Ptr, outPtr: Ptr, flags: int32) -> Ptr
-```
-
-External FFTW3 2D real-to-complex plan builder (fftw_plan_dft_r2c_2d).
-
-### `extFftwExecR2C`
-
-```up
-func extFftwExecR2C(plan: Ptr, inPtr: Ptr, outPtr: Ptr) -> nil
-```
-
-External FFTW3 new-array real-to-complex executor (fftw_execute_dft_r2c).
-
-### `extFftwDestroyPlan`
-
-```up
-func extFftwDestroyPlan(plan: Ptr) -> nil
-```
-
-External FFTW3 plan destructor (fftw_destroy_plan).
 
 ### `fftwProbeMode`
 
@@ -14552,118 +14280,6 @@ func extCfRelease(obj: Ptr) -> nil
 ```
 
 External macOS CoreFoundation object release (CFRelease) to guarantee zero leaks after Metal probing.
-
-### `extCudaGetDeviceCount`
-
-```up
-func extCudaGetDeviceCount(countPtr: Ptr) -> int32
-```
-
-External NVIDIA CUDA runtime device count query (cudaGetDeviceCount).
-
-### `extCudaMalloc`
-
-```up
-func extCudaMalloc(devPtrPtr: Ptr, bytes: int64) -> int32
-```
-
-External NVIDIA CUDA runtime device allocation (cudaMalloc).
-
-### `extCudaMemcpy`
-
-```up
-func extCudaMemcpy(dst: Ptr, src: Ptr, bytes: int64, kind: int32) -> int32
-```
-
-External NVIDIA CUDA runtime host/device memory transfer (cudaMemcpy).
-
-### `extCudaFree`
-
-```up
-func extCudaFree(devPtr: Ptr) -> int32
-```
-
-External NVIDIA CUDA runtime device deallocation (cudaFree).
-
-### `extCuInit`
-
-```up
-func extCuInit(flags: int32) -> int32
-```
-
-External NVIDIA CUDA driver API initialization (cuInit).
-
-### `extCuDeviceGetCount`
-
-```up
-func extCuDeviceGetCount(countPtr: Ptr) -> int32
-```
-
-External NVIDIA CUDA driver API device count query (cuDeviceGetCount).
-
-### `extCublasCreate`
-
-```up
-func extCublasCreate(handlePtr: Ptr) -> int32
-```
-
-External NVIDIA cuBLAS handle creation (cublasCreate_v2).
-
-### `extCublasDestroy`
-
-```up
-func extCublasDestroy(handle: Ptr) -> int32
-```
-
-External NVIDIA cuBLAS handle destruction (cublasDestroy_v2).
-
-### `extCublasDgemm`
-
-```up
-func extCublasDgemm(handle: Ptr, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: Ptr, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: Ptr, cBuf: Ptr, ldc: int32) -> int32
-```
-
-External NVIDIA cuBLAS double-precision GEMM (cublasDgemm_v2).
-
-### `extAccelSgemm`
-
-```up
-func extAccelSgemm(order: int32, ta: int32, tb: int32, m: int32, n: int32, k: int32, alpha: float32, a: Ptr, lda: int32, b: Ptr, ldb: int32, beta: float32, cBuf: Ptr, ldc: int32) -> nil
-```
-
-External Apple Accelerate single-precision GEMM (cblas_sgemm) for AMX FP32 acceleration.
-
-### `extVdspSumD`
-
-```up
-func extVdspSumD(a: Ptr, stride: int64, out: Ptr, n: int64) -> nil
-```
-
-External Apple Accelerate double-precision vector sum (vDSP_sveD).
-
-### `extVdspDotD`
-
-```up
-func extVdspDotD(a: Ptr, sa: int64, b: Ptr, sb: int64, out: Ptr, n: int64) -> nil
-```
-
-External Apple Accelerate double-precision dot product (vDSP_dotprD).
-
-### `extVdspAbsD`
-
-```up
-func extVdspAbsD(a: Ptr, sa: int64, out: Ptr, so: int64, n: int64) -> nil
-```
-
-External Apple Accelerate double-precision elementwise absolute value (vDSP_vabsD).
-
-### `extVdspClipD`
-
-```up
-func extVdspClipD(a: Ptr, sa: int64, loPtr: Ptr, hiPtr: Ptr, out: Ptr, so: int64, n: int64) -> nil
-```
-
-External Apple Accelerate double-precision elementwise clamp (vDSP_vclipD).
 
 ### `DeviceSpec`
 

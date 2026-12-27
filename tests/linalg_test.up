@@ -357,20 +357,23 @@ test "up.num: LinalgWorkspace buffer reuse, blocked/recursive SIMD kernels, and 
     ws.ensureSvd(16, 16, true)
     _ = blasHasQr(); _ = blasHasSvd(); _ = blasHasEigh()
     prevNoBlas = os.env("UP_NUM_NO_BLAS"); prevBlasLib = os.env("UP_NUM_BLAS_LIB")
-    os.setEnv("UP_NUM_NO_BLAS", ""); os.setEnv("UP_NUM_BLAS_LIB", "__nonexistent_blas_lib__")
-    blasResetProbe()
-    _ = blasBackend()
-    blasProbeLapackFlags(false); blasProbeLapackFlags(true)
-    if !blasIsAvailable() {
-        dummy = listFill(16, 0.0); dInt = listFill(8, 0)
-        assertTrue(!blasSolveInto(ndEye(4), ndOnes([4]), dummy, dummy, dInt, dInt))
-        assertTrue(!blasCholeskyInto(ndEye(4), dummy, dInt))
-        assertTrue(!blasQrInto(ndEye(4), dummy, dummy, dummy, dummy, dummy, dInt))
-        assertTrue(!blasSvdInto(ndEye(4), dummy, dummy, dummy, dummy, dummy, dInt, dInt))
-        assertTrue(!blasEighInto(ndEye(4), dummy, dummy, dummy, dummy, dInt, dInt))
+    try {
+        os.setEnv("UP_NUM_NO_BLAS", ""); os.setEnv("UP_NUM_BLAS_LIB", "__nonexistent_blas_lib__")
+        blasResetProbe()
+        _ = blasBackend()
+        blasProbeLapackFlags(false); blasProbeLapackFlags(true)
+        if !blasIsAvailable() {
+            dummy = listFill(16, 0.0); dInt = listFill(8, 0)
+            assertTrue(!blasSolveInto(ndEye(4), ndOnes([4]), dummy, dummy, dInt, dInt))
+            assertTrue(!blasCholeskyInto(ndEye(4), dummy, dInt))
+            assertTrue(!blasQrInto(ndEye(4), dummy, dummy, dummy, dummy, dummy, dInt))
+            assertTrue(!blasSvdInto(ndEye(4), dummy, dummy, dummy, dummy, dummy, dInt, dInt))
+            assertTrue(!blasEighInto(ndEye(4), dummy, dummy, dummy, dummy, dInt, dInt))
+        }
+    } finally {
+        os.setEnv("UP_NUM_NO_BLAS", prevNoBlas); os.setEnv("UP_NUM_BLAS_LIB", prevBlasLib)
+        blasResetProbe()
     }
-    os.setEnv("UP_NUM_NO_BLAS", prevNoBlas); os.setEnv("UP_NUM_BLAS_LIB", prevBlasLib)
-    blasResetProbe()
     srcT = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
     dstT = listFill(18, 0.0)
     blasTransposePtr(srcT.cPtr(), dstT.cPtr(), 2, 3)
@@ -572,9 +575,9 @@ test "up.num: linalg singular, non-square, non-SPD, 0-length, and NaN/Inf defens
     # NaN / Inf / subnormal propagation in dot, matvec, matmul
     nanVal = 0.0 / 0.0
     dNan = ndDot(ndVec([1.0, nanVal, 3.0]), ndVec([1.0, 2.0, 3.0]))
-    assertTrue(dNan != dNan)
+    assertTrue(math.isNaN(dNan))
     mvNan = ndMatvec(ndMat(2, 2, [1.0, nanVal, 0.0, 1.0]), ndVec([1.0, 2.0]))
-    assertTrue(mvNan.get1(0) != mvNan.get1(0))
+    assertTrue(math.isNaN(mvNan.get1(0)))
     assertNear(mvNan.get1(1), 2.0, 1e-12)
     sub = 1e-310
     mmSub = ndMatmul(ndMat(2, 2, [sub, 0.0, 0.0, sub]), ndMat(2, 2, [2.0, 0.0, 0.0, 3.0]))

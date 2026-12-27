@@ -393,19 +393,22 @@ test "up.num: @device annotations, hardware acceleration fallback, and DeviceArr
     # Env override guards (UP_NUM_NO_ACCEL, UP_NUM_NO_MPS, UP_NUM_NO_CUDA, PJRT_DEVICE=TPU) + clean reset
     prevNoAcc = os.env("UP_NUM_NO_ACCEL"); prevNoMps = os.env("UP_NUM_NO_MPS")
     prevNoCuda = os.env("UP_NUM_NO_CUDA"); prevPjrt = os.env("PJRT_DEVICE")
-    os.setEnv("UP_NUM_NO_ACCEL", "1"); os.setEnv("UP_NUM_NO_MPS", "1")
-    os.setEnv("UP_NUM_NO_CUDA", "1"); os.setEnv("PJRT_DEVICE", "TPU")
-    deviceReset()
-    assertTrue(!deviceHasAccelerate())
-    assertTrue(!deviceHasMps())
-    assertTrue(!deviceHasCuda())
-    assertTrue(!deviceHasCublas())
-    assertTrue(deviceHasTpu())
-    assertEq(deviceResolve("tpu"), "tpu")
-    assertTrue(len(deviceList()) >= 3)
-    os.setEnv("UP_NUM_NO_ACCEL", prevNoAcc); os.setEnv("UP_NUM_NO_MPS", prevNoMps)
-    os.setEnv("UP_NUM_NO_CUDA", prevNoCuda); os.setEnv("PJRT_DEVICE", prevPjrt)
-    deviceReset()
+    try {
+        os.setEnv("UP_NUM_NO_ACCEL", "1"); os.setEnv("UP_NUM_NO_MPS", "1")
+        os.setEnv("UP_NUM_NO_CUDA", "1"); os.setEnv("PJRT_DEVICE", "TPU")
+        deviceReset()
+        assertTrue(!deviceHasAccelerate())
+        assertTrue(!deviceHasMps())
+        assertTrue(!deviceHasCuda())
+        assertTrue(!deviceHasCublas())
+        assertTrue(deviceHasTpu())
+        assertEq(deviceResolve("tpu"), "tpu")
+        assertTrue(len(deviceList()) >= 3)
+    } finally {
+        os.setEnv("UP_NUM_NO_ACCEL", prevNoAcc); os.setEnv("UP_NUM_NO_MPS", prevNoMps)
+        os.setEnv("UP_NUM_NO_CUDA", prevNoCuda); os.setEnv("PJRT_DEVICE", prevPjrt)
+        deviceReset()
+    }
 }
 
 test "up.num: LazyArray & @device shape/size diagnostics, 0-length, and NaN/Inf/subnormal pipelines" {

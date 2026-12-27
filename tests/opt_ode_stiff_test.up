@@ -141,7 +141,7 @@ test "up.num: Stiff ODE solvers (Implicit Euler & adaptive BDF-2) + RK45 harmoni
 
     # 3. Non-stiff harmonic oscillator with adaptive RK45: energy 0.5*(y0^2 + y1^2) == 0.5 conserved!
     harm = (t: float, y: List<float>) -> List<float> => [y[1], -y[0]]
-    solRk = odeRk45(harm, [1.0, 0.0], 0.0, 6.283185307179586, 1e-9, 1e-11, 2000)
+    solRk = odeRk45(harm, [1.0, 0.0], 0.0, 2.0 * math.pi(), 1e-9, 1e-11, 2000)
     last = solRk.steps
     y0f = solRk.y.get2(last, 0); y1f = solRk.y.get2(last, 1)
     assertNear(y0f, 1.0, 1e-7)

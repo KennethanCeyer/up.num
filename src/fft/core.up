@@ -4,7 +4,7 @@ import math
 import NdArray, ndZeros, ndShapeStr from ndarray
 
 ## Mathematical constant pi in IEEE 754 float64 precision.
-const NUM_PI: float = 3.14159265358979323846
+const NUM_PI: float = math.pi()
 
 ## Split-array complex vector storing parallel real and imaginary float64 lanes.
 class ComplexVec {
