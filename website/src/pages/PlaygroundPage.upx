@@ -260,7 +260,7 @@ func solveNormalEquations(xs, ys, deg) {
     }
     const coeffsAsc = []
     for (let i = 0; i < m; i += 1) { coeffsAsc.push(0.0) }
-    for (let k = m - 1; k >= 0; k = k - 1) {
+    for (let k = m - 1; k >= 0; k -= 1) {
         let s = atb[k]
         for (let c = k + 1; c < m; c += 1) { s = s - ata[k][c] * coeffsAsc[c] }
         coeffsAsc[k] = s / (Math.abs(ata[k][k]) > 1e-12 ? ata[k][k] : 1e-12)
@@ -282,7 +282,7 @@ func computePolyFitLab(deg) {
     const coeffsAsc = solveNormalEquations(xs, ys, deg)
     const evalPoly = (x) => {
         let acc = 0.0
-        for (let k = coeffsAsc.length - 1; k >= 0; k = k - 1) { acc = acc * x + coeffsAsc[k] }
+        for (let k = coeffsAsc.length - 1; k >= 0; k -= 1) { acc = acc * x + coeffsAsc[k] }
         return acc
     }
     let sqErr = 0.0
@@ -537,7 +537,7 @@ export func PlaygroundPage({ initialTab }) {
                         <text x="444" y="186" fill="var(--text-tertiary)" fontSize="11" fontFamily="var(--font-mono)">32 Hz</text>
                     </svg>
                 </div>
-                <CodeBlock code={fftCode} title="Matching up.num snippet" lang="up" runnable={true} output={fftOutput} outputMeta="verified with up 0.5.10" gaSurface="playground" gaPreset={"fft_" + winKind} gaModified={fftModified} />
+                <CodeBlock code={fftCode} title="Matching up.num snippet" lang="up" runnable={true} output={fftOutput} outputMeta="verified with up 0.5.11" gaSurface="playground" gaPreset={"fft_" + winKind} gaModified={fftModified} />
             </div>
         </div>}
 
@@ -573,7 +573,7 @@ export func PlaygroundPage({ initialTab }) {
                         <text x="16" y="44" fill="var(--text-primary)" fontSize="11" fontFamily="var(--font-mono)">solid: A*u and basis</text>
                     </svg>
                 </div>
-                <CodeBlock code={matrixCode} title="Matching up.num snippet" lang="up" runnable={true} output={matrixOutput} outputMeta="verified with up 0.5.10" gaSurface="playground" gaPreset="matrix_svd" gaModified={matrixModified} />
+                <CodeBlock code={matrixCode} title="Matching up.num snippet" lang="up" runnable={true} output={matrixOutput} outputMeta="verified with up 0.5.11" gaSurface="playground" gaPreset="matrix_svd" gaModified={matrixModified} />
             </div>
         </div>}
 
@@ -647,7 +647,7 @@ export func PlaygroundPage({ initialTab }) {
                         </g>}
                     </svg>
                 </div>
-                <CodeBlock code={simCode} title="Matching up.num snippet" lang="up" runnable={true} output={simOutput} outputMeta="verified with up 0.5.10" gaSurface="playground" gaPreset={"ode_" + simMode} gaModified={simModified} />
+                <CodeBlock code={simCode} title="Matching up.num snippet" lang="up" runnable={true} output={simOutput} outputMeta="verified with up 0.5.11" gaSurface="playground" gaPreset={"ode_" + simMode} gaModified={simModified} />
             </div>
         </div>}
     </div>

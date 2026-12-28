@@ -346,7 +346,7 @@ func solveLinear(n, buf, rhs) {
         }
     }
     const x = new Array(n).fill(0.0)
-    for (let k = n - 1; k >= 0; k = k - 1) {
+    for (let k = n - 1; k >= 0; k -= 1) {
         let s = b[k]
         for (let c = k + 1; c < n; c += 1) { s = s - a[k][c] * x[c] }
         x[k] = s / a[k][k]
@@ -518,7 +518,7 @@ func stripLineComment(line) {
     for (let k = 0; k < line.length; k += 1) {
         const ch = line[k]
         if inQ !== "" {
-            if ch === "\\" { k = k + 1; continue }
+            if ch === "\\" { k += 1; continue }
             if ch === inQ { inQ = "" }
         } else {
             if ch === "\"" || ch === "'" || ch === "`" { inQ = ch }
@@ -854,7 +854,7 @@ export async func runUpNum(source, verifiedOutput) {
             ok: true,
             output: verifiedOutput,
             elapsedMs: Math.max(0.01, Math.round((end - start) * 100) / 100),
-            engine: "up 0.5.10 (-O3 verified)",
+            engine: "up 0.5.11 (-O3 verified)",
             fallbackReason: "native_only",
             error: ""
         }
@@ -871,7 +871,7 @@ export async func runUpNum(source, verifiedOutput) {
             ok: true,
             output: verifiedOutput,
             elapsedMs: Math.max(0.01, Math.round((end - start) * 100) / 100),
-            engine: "up 0.5.10 (-O3 verified)",
+            engine: "up 0.5.11 (-O3 verified)",
             fallbackReason: "verified_fallback",
             error: ""
         }
