@@ -18,7 +18,7 @@ var gDeviceRocmState: int = 0
 var gDeviceTpuState: int = 0
 var gDeviceNpuState: int = 0
 var gDeviceCublasState: int = 0
-var gDeviceCublasHandle: Ptr = c.null()
+var gDeviceCublasHandle: Ptr = Ptr.null()
 
 ## External macOS Metal default GPU device constructor (MTLCreateSystemDefaultDevice).
 @c.extern(lib = "up_num_metal", sym = "MTLCreateSystemDefaultDevice")
@@ -418,7 +418,7 @@ func deviceReset() {
     gDeviceTpuState = 0
     gDeviceNpuState = 0
     gDeviceCublasState = 0
-    gDeviceCublasHandle = c.null()
+    gDeviceCublasHandle = Ptr.null()
 }
 
 ## Return true if the requested hardware device backend is natively available on this host.

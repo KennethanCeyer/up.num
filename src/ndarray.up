@@ -41,8 +41,10 @@ func ndShapeStr(shape: List<int>) -> str {
 ## @return Formatted string representation.
 func ndFmtElem(v: float) -> str {
     if math.isNaN(v) { return "nan" }
-    if v > 1.7976931348623157e308 { return "inf" }
-    if v < -1.7976931348623157e308 { return "-inf" }
+    if math.isInf(v) {
+        if v > 0.0 { return "inf" }
+        return "-inf"
+    }
     return formatFloat(v, 4)
 }
 

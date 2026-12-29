@@ -60,7 +60,7 @@ func npyDecode(buf: Bytes) -> NdArray {
         dataOff = 12 + hLen
     }
     if dataOff > buf.len() { throw Error("npyDecode: truncated NPY header") }
-    hdr = buf.slice(dataOff - hLen, dataOff).toStr()
+    hdr = buf.readStr(dataOff - hLen, hLen)
     isF32 = hdr.contains("<f4")
     isF64 = hdr.contains("<f8")
     if !isF32 && !isF64 { throw Error("npyDecode: only <f8 and <f4 dtypes are supported") }
@@ -336,7 +336,7 @@ func npzDecode(raw: Bytes) -> NpzArchive {
         nameLen = raw.readU16Le(pos + 26)
         extraLen = raw.readU16Le(pos + 28)
         nameStart = pos + 30
-        nm = ioBytesSlice(raw, nameStart, nameStart + nameLen).toStr()
+        nm = raw.readStr(nameStart, nameLen)
         if nm.endsWith(".npy") { nm = nm.readN(0, len(nm) - 4).toStr() }
         dataStart = nameStart + nameLen + extraLen
         payload = ioBytesSlice(raw, dataStart, dataStart + compSize)

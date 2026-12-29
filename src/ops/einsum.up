@@ -49,27 +49,29 @@ func einsumParseSpec(rawInputs: List<str>, rawOutput: str, explicitOut: bool, op
     if rawOutput.contains("...") { hasEll = true }
     # Pick unused labels for ellipsis axes from pool A-Z then a-z
     pool = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-    used = rawOutput
-    for k in range(len(rawInputs)) { used = used + rawInputs[k] }
-    ellLabels = ""
+    usedBuf = StrBuf()
+    usedBuf.append(rawOutput)
+    for k in range(len(rawInputs)) { usedBuf.append(rawInputs[k]) }
+    used = usedBuf.str()
+    ellBuf = StrBuf()
     if hasEll && ellRank > 0 {
         pi = 0
-        while len(ellLabels) < ellRank && pi < len(pool) {
+        while ellBuf.len() < ellRank && pi < len(pool) {
             ch = pool[pi]
-            if !used.contains(ch) { ellLabels = ellLabels + ch }
+            if !used.contains(ch) { ellBuf.append(ch) }
             pi += 1
         }
-        if len(ellLabels) < ellRank { throw Error("einsum exceeded maximum distinct index labels") }
+        if ellBuf.len() < ellRank { throw Error("einsum exceeded maximum distinct index labels") }
     }
+    ellLabels = ellBuf.str()
     normInputs = List<str>()
     for k in range(len(rawInputs)) {
         sub = rawInputs[k]
         if sub.contains("...") {
             explicitAxes = len(sub) - 3
             need = operands[k].ndim() - explicitAxes
-            rep = ""
-            if need > 0 { for ei in range(ellRank - need, ellRank) { rep = rep + ellLabels[ei] } }
-            sub = sub.replace("...", rep)
+            repStr = need > 0 ? ellLabels.readN(ellRank - need, need).toStr() : ""
+            sub = sub.replace("...", repStr)
         }
         if len(sub) != operands[k].ndim() {
             throw Error("einsum subscript '" + rawInputs[k] + "' length does not match operand " + str(k) + " shape " + ndShapeStr(operands[k].shape))
@@ -82,9 +84,11 @@ func einsumParseSpec(rawInputs: List<str>, rawOutput: str, explicitOut: bool, op
         else { normOut = rawOutput }
     } else {
         # Implicit mode: ellipsis labels first, then single-occurrence labels in ASCII order
-        allChars = ""
-        for k in range(len(normInputs)) { allChars = allChars + normInputs[k] }
-        normOut = ellLabels
+        allBuf = StrBuf()
+        for k in range(len(normInputs)) { allBuf.append(normInputs[k]) }
+        allChars = allBuf.str()
+        outBuf = StrBuf()
+        outBuf.append(ellLabels)
         for pi in range(len(pool)) {
             ch = pool[pi]
             if ellLabels.contains(ch) { continue }
@@ -92,8 +96,9 @@ func einsumParseSpec(rawInputs: List<str>, rawOutput: str, explicitOut: bool, op
             for ci in range(len(allChars)) {
                 if allChars[ci] == ch { cnt += 1 }
             }
-            if cnt == 1 { normOut = normOut + ch }
+            if cnt == 1 { outBuf.append(ch) }
         }
+        normOut = outBuf.str()
     }
     return EinsumSpec(normInputs, normOut, hasEll)
 }
@@ -169,12 +174,13 @@ func einsumUnary(a: NdArray, subIn: str, subOut: str) -> NdArray {
 ## @param s Input subscript string.
 ## @return Subscript string containing each distinct character once.
 func einsumUniqueChars(s: str) -> str {
-    res = ""
+    seen = Set<str>()
+    sb = StrBuf()
     for i in range(len(s)) {
         ch = s[i]
-        if !res.contains(ch) { res = res + ch }
+        if !seen.has(ch) { seen.add(ch); sb.append(ch) }
     }
-    return res
+    return sb.str()
 }
 
 ## Contract two NdArrays along arbitrary subscripts by lowering to batched/dense BLIS SIMD GEMM.
@@ -190,16 +196,18 @@ func einsumUniqueChars(s: str) -> str {
 ## @return Contracted NdArray.
 func einsumBinary(a: NdArray, subA: str, b: NdArray, subB: str, subOut: str) -> NdArray {
     # Eliminate repeated or purely internal single-operand axes first
-    keepA = ""
+    seenA = Set<str>(); keepABuf = StrBuf()
     for i in range(len(subA)) {
         ch = subA[i]
-        if (subB.contains(ch) || subOut.contains(ch)) && !keepA.contains(ch) { keepA = keepA + ch }
+        if (subB.contains(ch) || subOut.contains(ch)) && !seenA.has(ch) { seenA.add(ch); keepABuf.append(ch) }
     }
-    keepB = ""
+    keepA = keepABuf.str()
+    seenB = Set<str>(); keepBBuf = StrBuf()
     for i in range(len(subB)) {
         ch = subB[i]
-        if (subA.contains(ch) || subOut.contains(ch)) && !keepB.contains(ch) { keepB = keepB + ch }
+        if (subA.contains(ch) || subOut.contains(ch)) && !seenB.has(ch) { seenB.add(ch); keepBBuf.append(ch) }
     }
+    keepB = keepBBuf.str()
     aa = a
     sa = subA
     if keepA != subA {
@@ -215,19 +223,20 @@ func einsumBinary(a: NdArray, subA: str, b: NdArray, subB: str, subOut: str) -> 
         if len(keepB) == 0 { bb = NdArray(List<int>(), [bb.data[0]]) }
     }
     # Classify labels into batch (in A, B, Out), contract (in A, B, not Out), freeA (A & Out only), freeB (B & Out only)
-    batchLabs = ""; contractLabs = ""; freeALabs = ""; freeBLabs = ""
+    batchBuf = StrBuf(); contractBuf = StrBuf(); freeABuf = StrBuf(); freeBBuf = StrBuf()
     for i in range(len(sa)) {
         ch = sa[i]
         inB = sb.contains(ch)
         inO = subOut.contains(ch)
-        if inB && inO { batchLabs = batchLabs + ch }
-        else if inB && !inO { contractLabs = contractLabs + ch }
-        else if inO { freeALabs = freeALabs + ch }
+        if inB && inO { batchBuf.append(ch) }
+        else if inB && !inO { contractBuf.append(ch) }
+        else if inO { freeABuf.append(ch) }
     }
     for i in range(len(sb)) {
         ch = sb[i]
-        if !sa.contains(ch) && subOut.contains(ch) { freeBLabs = freeBLabs + ch }
+        if !sa.contains(ch) && subOut.contains(ch) { freeBBuf.append(ch) }
     }
+    batchLabs = batchBuf.str(); contractLabs = contractBuf.str(); freeALabs = freeABuf.str(); freeBLabs = freeBBuf.str()
     # Validate shared label dimensions
     batchShape = List<int>(); freeAShape = List<int>(); freeBShape = List<int>()
     batchSz = 1; mSz = 1; nSz = 1; kSz = 1
@@ -346,12 +355,14 @@ func ndEinsumPath(subscripts: str, operands: List<NdArray>) -> List<List<int>> {
         for i in range(m - 1) {
             for j in range(i + 1, m) {
                 # Determine labels needed after contracting active[i] and active[j]
-                rest = spec.output
+                restSb = StrBuf()
+                restSb.append(spec.output)
                 for r in range(m) {
-                    if r != i && r != j { rest = rest + active[r] }
+                    if r != i && r != j { restSb.append(active[r]) }
                 }
+                rest = restSb.str()
                 unionAB = einsumUniqueChars(active[i] + active[j])
-                outIJ = ""
+                outSb = StrBuf()
                 cost = 1.0
                 for u in range(len(unionAB)) {
                     ch = unionAB[u]
@@ -360,8 +371,9 @@ func ndEinsumPath(subscripts: str, operands: List<NdArray>) -> List<List<int>> {
                         if labelNames[ln] == ch { dim = labelDims[ln]; break }
                     }
                     cost *= float(dim)
-                    if rest.contains(ch) { outIJ = outIJ + ch }
+                    if rest.contains(ch) { outSb.append(ch) }
                 }
+                outIJ = outSb.str()
                 if cost < bestCost {
                     bestCost = cost
                     bestI = i; bestJ = j
@@ -422,15 +434,18 @@ func ndEinsumList(subscripts: str, operands: List<NdArray>) -> NdArray {
         isLast = step == len(path) - 1
         targetSub = spec.output
         if !isLast {
-            rest = spec.output
+            restSb2 = StrBuf()
+            restSb2.append(spec.output)
             for r in range(len(activeSubs)) {
-                if r != pi && r != pj { rest = rest + activeSubs[r] }
+                if r != pi && r != pj { restSb2.append(activeSubs[r]) }
             }
+            rest = restSb2.str()
             uab = einsumUniqueChars(activeSubs[pi] + activeSubs[pj])
-            targetSub = ""
+            tgtSb = StrBuf()
             for u in range(len(uab)) {
-                if rest.contains(uab[u]) { targetSub = targetSub + uab[u] }
+                if rest.contains(uab[u]) { tgtSb.append(uab[u]) }
             }
+            targetSub = tgtSb.str()
         }
         contracted = einsumBinary(activeArrs[pi], activeSubs[pi], activeArrs[pj], activeSubs[pj], targetSub)
         if !isLast && len(targetSub) == 0 {

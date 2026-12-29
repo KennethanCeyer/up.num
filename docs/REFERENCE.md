@@ -1,6 +1,6 @@
 # up.num API Reference
 
-Complete API reference for `up.num` covering 1125 exported symbols across 14 modules.
+Complete API reference for `up.num` covering 1124 exported symbols across 14 modules.
 
 ## Modules
 
@@ -8,7 +8,7 @@ Complete API reference for `up.num` covering 1125 exported symbols across 14 mod
 | --- | --- | ---: | --- |
 | [Package Entry Point](#mod) | `src/mod.up` | 1 | Unified module re-exporting every up.num subsystem and package version metadata. |
 | [NdArray, Zero-Copy Views, and Shape Ops](#ndarray) | `src/ndarray.up` | 148 | Strided row-major float64 arrays, zero-copy views, Ellipsis/negative-step sliceSpec, fancy/boolean indexing, N-D broadcasting, and fluent shape chaining. |
-| [Elementwise Ops, Reductions, and Einsum](#ops) | `src/ops.up` | 225 | General N-D strided broadcasting arithmetic, transcendental ufuncs, comparisons, axis reductions, sorting/sets/histograms, and N-D einsum contraction engine with greedy path planning. |
+| [Elementwise Ops, Reductions, and Einsum](#ops) | `src/ops.up` | 224 | General N-D strided broadcasting arithmetic, transcendental ufuncs, comparisons, axis reductions, sorting/sets/histograms, and N-D einsum contraction engine with greedy path planning. |
 | [Runtime BLAS/LAPACK Acceleration](#blas) | `src/blas.up` | 34 | Optional zero-dependency runtime probe and CBLAS/LAPACK bridge (Accelerate, OpenBLAS, MKL, BLIS) with automatic pure-up fallback. |
 | [Linear Algebra](#linalg) | `src/linalg.up` | 135 | BLIS 4x8 SIMD GEMM, LU, Cholesky, Householder QR, symmetric Eigh, Gram/One-Sided Jacobi SVD, Real Schur & Complex Eig, pinv, lstsq, and Pade [13/13] matrix exponential. |
 | [FFT, Bluestein, DCT/DST, and Spectral Analysis](#fft) | `src/fft.up` | 104 | Radix-2/4 Cooley-Tukey FFT, Bluestein O(n log n) arbitrary/prime-length FFT, 2D/N-D FFT, DCT/DST Type-II/III, FFTW3 plans, Welch PSD, and 1D convolution. |
@@ -3105,26 +3105,13 @@ Parameters:
 
 Returns: Maximum non-NaN value.
 
-### `ndSortQsortRange`
-
-```up
-func ndSortQsortRange(a: List<float>, lo0: int, hi0: int) -> nil
-```
-
-Sort a float64 subrange [lo0, hi0] in place via iterative median-of-3 quicksort with insertion-sort tail.
-
-Parameters:
-- `a`: Mutable list of float64 values.
-- `lo0`: Inclusive start index.
-- `hi0`: Inclusive end index.
-
 ### `ndSortCopy`
 
 ```up
 func ndSortCopy(vals: List<float>) -> List<float>
 ```
 
-Return an ascending sorted copy of a List<float> via L2-friendly bucket scatter + median-of-3 quicksort/insertion sort.
+Return an ascending sorted copy of a List<float> via L2-friendly bucket scatter + native introsort.
 
 Parameters:
 - `vals`: Input list of floats.
@@ -8615,7 +8602,7 @@ Deterministic Xoshiro256** and multi-stream PCG64 generators with uniform, norma
 func rotl64(x: int, k: int) -> int
 ```
 
-Perform a portable 64 bit bitwise left rotation without external runtime dependencies.
+Perform a portable 64 bit bitwise left rotation via the native `bits.rotl` intrinsic.
 
 Parameters:
 - `x`: 64 bit integer value to rotate.

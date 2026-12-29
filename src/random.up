@@ -1,15 +1,16 @@
 # up.num: Deterministic Xoshiro256** / SplitMix64 Generator, NumPy distributions, and upflow parallel sampling
 
+import bits
 import math
 import NdArray, ndComputeSize from ndarray
 
-## Perform a portable 64 bit bitwise left rotation without external runtime dependencies.
+## Perform a portable 64 bit bitwise left rotation via the native `bits.rotl` intrinsic.
 ##
 ## @param x 64 bit integer value to rotate.
 ## @param k Bit rotation count in [1, 63].
 ## @return Left-rotated 64 bit integer.
 func rotl64(x: int, k: int) -> int {
-    return (x << k) | (x >>> (64 - k))
+    return bits.rotl(x, k)
 }
 
 ## Advance a single-element SplitMix64 state and return the next 64 bit pseudo-random integer.

@@ -169,9 +169,9 @@ class FftPlan {
         this.half = n >> 1
         this.isPow2 = fftIsPow2(n)
         this.useFftw = false
-        this.planPtr = c.null()
-        this.inBuf = c.null()
-        this.outBuf = c.null()
+        this.planPtr = Ptr.null()
+        this.inBuf = Ptr.null()
+        this.outBuf = Ptr.null()
         this.brHalf = List<int>()
         this.twRe = List<float>()
         this.twIm = List<float>()
@@ -346,9 +346,9 @@ class FftPlan {
     ## Release any native FFTW3 plan and aligned buffers held by this FftPlan (safe to call multiple times).
     func destroy() {
         if this.useFftw {
-            if this.planPtr.addr() != 0 { extFftwDestroyPlan(this.planPtr); this.planPtr = c.null() }
-            if this.inBuf.addr() != 0 { extFftwFree(this.inBuf); this.inBuf = c.null() }
-            if this.outBuf.addr() != 0 { extFftwFree(this.outBuf); this.outBuf = c.null() }
+            if this.planPtr.addr() != 0 { extFftwDestroyPlan(this.planPtr); this.planPtr = Ptr.null() }
+            if this.inBuf.addr() != 0 { extFftwFree(this.inBuf); this.inBuf = Ptr.null() }
+            if this.outBuf.addr() != 0 { extFftwFree(this.outBuf); this.outBuf = Ptr.null() }
             this.useFftw = false
         }
     }
@@ -391,9 +391,9 @@ class Fft2Plan {
         this.halfCols = cols >> 1
         this.isPow2 = rows >= 4 && cols >= 4 && fftIsPow2(rows) && fftIsPow2(cols)
         this.useFftw = false
-        this.planPtr = c.null()
-        this.inBuf = c.null()
-        this.outBuf = c.null()
+        this.planPtr = Ptr.null()
+        this.inBuf = Ptr.null()
+        this.outBuf = Ptr.null()
         this.brC = List<int>()
         this.twCRe = List<float>()
         this.twCIm = List<float>()
@@ -529,9 +529,9 @@ class Fft2Plan {
     ## Release any native FFTW3 plan and aligned buffers held by this Fft2Plan (safe to call multiple times).
     func destroy() {
         if this.useFftw {
-            if this.planPtr.addr() != 0 { extFftwDestroyPlan(this.planPtr); this.planPtr = c.null() }
-            if this.inBuf.addr() != 0 { extFftwFree(this.inBuf); this.inBuf = c.null() }
-            if this.outBuf.addr() != 0 { extFftwFree(this.outBuf); this.outBuf = c.null() }
+            if this.planPtr.addr() != 0 { extFftwDestroyPlan(this.planPtr); this.planPtr = Ptr.null() }
+            if this.inBuf.addr() != 0 { extFftwFree(this.inBuf); this.inBuf = Ptr.null() }
+            if this.outBuf.addr() != 0 { extFftwFree(this.outBuf); this.outBuf = Ptr.null() }
             this.useFftw = false
         }
         _ = ndTrimMemory()

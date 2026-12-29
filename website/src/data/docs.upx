@@ -35,7 +35,7 @@ export func resolveDocSlug(slug) {
 
 export func findNumDocChapter(slug) {
     const target = resolveDocSlug(slug)
-    for (let i = 0; i < NUM_DOC_CHAPTERS.length; i = i + 1) {
+    for (let i = 0; i < NUM_DOC_CHAPTERS.length; i += 1) {
         if NUM_DOC_CHAPTERS[i].slug === target {
             return NUM_DOC_CHAPTERS[i]
         }
