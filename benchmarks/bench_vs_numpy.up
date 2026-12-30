@@ -9,13 +9,7 @@ import { NumRng, blasBackend, cholesky, eigh, fft, fft2, linalgDet, linalgInv, l
 func medianMs(samplesUs: List<int>) -> float {
     n = len(samplesUs)
     s = samplesUs.clone()
-    for i in range(n) {
-        for j in range(i + 1, n) {
-            if s[j] < s[i] {
-                t = s[i]; s[i] = s[j]; s[j] = t
-            }
-        }
-    }
+    s.sort()
     if (n & 1) == 1 { return float(s[n / 2]) / 1000.0 }
     return float(s[n / 2 - 1] + s[n / 2]) / 2000.0
 }

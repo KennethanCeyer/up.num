@@ -854,7 +854,7 @@ export async func runUpNum(source, verifiedOutput) {
             ok: true,
             output: verifiedOutput,
             elapsedMs: Math.max(0.01, Math.round((end - start) * 100) / 100),
-            engine: "up 0.5.14 (-O3 verified)",
+            engine: "up 0.5.16 (-O3 verified)",
             fallbackReason: "native_only",
             error: ""
         }
@@ -871,7 +871,7 @@ export async func runUpNum(source, verifiedOutput) {
             ok: true,
             output: verifiedOutput,
             elapsedMs: Math.max(0.01, Math.round((end - start) * 100) / 100),
-            engine: "up 0.5.14 (-O3 verified)",
+            engine: "up 0.5.16 (-O3 verified)",
             fallbackReason: "verified_fallback",
             error: ""
         }
