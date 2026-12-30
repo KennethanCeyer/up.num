@@ -1,5 +1,6 @@
 # Comprehensive fluent chaining API test suite across all up.num modules
 
+import compress
 import file
 import math
 import os
@@ -371,6 +372,11 @@ test "up.num: fluent calculus builders (Polynomial, ScalarProblem, Optimizer, Le
     arc = npzDecode(npzArchive().add("a", arr).add("a", arr.scale(2.0)).add("b", rhs).encode())
     assertTrue(arc.get("a").allclose(arr.scale(2.0)))
     assertTrue(arc.get("b").allclose(rhs))
+    # DEFLATE-compressed .npz (NumPy savez_compressed compatibility)
+    defNpz = compress.zipPack(["a.npy", "b.npy"], [arr.encodeNpy(), rhs.encodeNpy()], 6)
+    arcDef = npzDecode(defNpz)
+    assertTrue(arcDef.get("a").allclose(arr))
+    assertTrue(arcDef.get("b").allclose(rhs))
     tmpBase = file.tempDir() + "/upnum_fluent_" + str(os.pid())
     tmpTxt = tmpBase + ".txt"
     tmpNpz = tmpBase + ".npz"

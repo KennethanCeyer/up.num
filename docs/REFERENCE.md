@@ -12882,10 +12882,10 @@ Returns: Copied sub-range Bytes buffer.
 func npzDecode(raw: Bytes) -> NpzArchive
 ```
 
-Decode an uncompressed NumPy .npz ZIP archive Bytes buffer into an NpzArchive.
+Decode a NumPy .npz ZIP archive Bytes buffer (STORE or DEFLATE) into an NpzArchive.
 
 Parameters:
-- `raw`: Raw Bytes of an uncompressed .npz archive.
+- `raw`: Raw Bytes of a .npz archive (NumPy savez or savez_compressed).
 
 Returns: NpzArchive containing all decoded NdArrays.
 

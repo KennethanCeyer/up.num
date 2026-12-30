@@ -318,9 +318,9 @@ func npzEncode(names: List<str>, arrays: List<NdArray>) -> Bytes {
 ## @return Copied sub-range Bytes buffer.
 func ioBytesSlice(raw: Bytes, start: int, end: int) -> Bytes => raw.slice(start, end)
 
-## Decode an uncompressed NumPy .npz ZIP archive Bytes buffer into an NpzArchive.
+## Decode a NumPy .npz ZIP archive Bytes buffer (STORE or DEFLATE) into an NpzArchive.
 ##
-## @param raw Raw Bytes of an uncompressed .npz archive.
+## @param raw Raw Bytes of a .npz archive (NumPy savez or savez_compressed).
 ## @return NpzArchive containing all decoded NdArrays.
 func npzDecode(raw: Bytes) -> NpzArchive {
     names = List<str>()
@@ -331,7 +331,9 @@ func npzDecode(raw: Bytes) -> NpzArchive {
         sig = raw.readU32Le(pos)
         if sig != 0x04034B50 { break }
         method = raw.readU16Le(pos + 8)
-        if method != 0 { throw Error("npzDecode supports uncompressed STORE entries (method 0)") }
+        if method != 0 && method != 8 {
+            throw Error("npzDecode supports STORE (0) and DEFLATE (8) entries")
+        }
         compSize = raw.readU32Le(pos + 18)
         nameLen = raw.readU16Le(pos + 26)
         extraLen = raw.readU16Le(pos + 28)
@@ -340,6 +342,7 @@ func npzDecode(raw: Bytes) -> NpzArchive {
         if nm.endsWith(".npy") { nm = nm.readN(0, len(nm) - 4).toStr() }
         dataStart = nameStart + nameLen + extraLen
         payload = ioBytesSlice(raw, dataStart, dataStart + compSize)
+        if method == 8 { payload = compress.inflate(payload) }
         names.push(nm)
         arrays.push(npyDecode(payload))
         pos = dataStart + compSize
